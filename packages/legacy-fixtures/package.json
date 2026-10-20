@@ -1,0 +1,21 @@
+{
+  "name": "@psieasy/legacy-fixtures",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bancos do PsiEasy 1.x INVENTADOS, com todos os formatos do banco real, para testar o migrador",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@psieasy/db": "workspace:*",
+    "fast-check": "4.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "7.0.2"
+  }
+}
