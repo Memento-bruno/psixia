@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsiEasy · Prova 3: PDF no celular</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.5; }
+      button, a.botao { display: block; box-sizing: border-box; font-size: 1rem; padding: 0.75rem 1rem;
+        margin: 0.25rem 0; width: 100%; border-radius: 0.5rem; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <h1>Prova 3: PDF no celular</h1>
+    <p>Gera o recibo e a declaração do PsiEasy dentro do navegador, com dados <strong>inventados</strong>.
+      Toque em "Preparar" com internet; depois pode pôr o celular em modo avião e gerar os PDFs.</p>
+    <button type="button" id="preparar">1. Preparar o gerador</button>
+    <button type="button" id="recibo">2. Gerar recibo</button>
+    <button type="button" id="declaracao">3. Gerar declaração</button>
+    <p id="status"></p>
+    <a id="baixar" class="botao" hidden>Abrir o PDF</a>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
