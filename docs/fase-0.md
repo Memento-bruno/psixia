@@ -30,29 +30,26 @@ Para abrir uma prova no navegador durante o desenvolvimento: `pnpm --filter ./sp
 
 ## O que depende do Bruno
 
-### 1. Publicar as páginas de teste (Cloudflare Pages, grátis)
+### 1. Publicar as páginas de teste (Cloudflare, grátis)
 
-As provas 1, 3 e 4 precisam de um endereço HTTPS para abrir no celular.
+As provas 1, 3 e 4 precisam de um endereço HTTPS para abrir no celular. O Cloudflare hoje cria
+**Workers** (antes eram "Pages"); o repositório já tem o `wrangler.jsonc` que diz ao Cloudflare o que
+publicar: só os arquivos da pasta `site/`, sem código rodando no servidor.
 
-1. Criar a conta em <https://dash.cloudflare.com/sign-up> (e-mail e senha; ligar a verificação em
-   duas etapas em *My Profile → Authentication*).
-2. No painel: **Workers & Pages → Create → Pages → Connect to Git**.
-3. Autorizar o GitHub e escolher só o repositório `Memento-bruno/psieasy`.
-4. Configurar o build:
-   - Project name: `psieasy-provas`
-   - Production branch: `main`
-   - Framework preset: `None`
+1. Conta em <https://dash.cloudflare.com/sign-up>, com verificação em duas etapas ligada.
+2. **Workers & Pages → Create → Import a repository**, escolher `Memento-bruno/psieasy`.
+3. Configurar:
+   - Project name: `psieasy-provas` (tem de ser igual ao `name` do `wrangler.jsonc`)
    - Build command: `pnpm install --frozen-lockfile && pnpm build:provas`
-   - Build output directory: `site`
-   - Environment variables: `NODE_VERSION` = `22` e `PNPM_VERSION` = `10.28.0`
-5. **Save and Deploy.** Cada branch ganha um endereço de prévia. O desta fase fica parecido com
-   `https://claude-fase-0-provas-tecnicas-0pneuk.psieasy-provas.pages.dev` (o Cloudflare mostra o
-   endereço exato em *Deployments*).
-6. Mandar o endereço na conversa da Fase 0.
+   - Deploy command: `npx wrangler deploy`
+   - Non-production branch deploy command: `npx wrangler versions upload`
+   - Em *Advanced → Build variables*: `NODE_VERSION` = `22` e `PNPM_VERSION` = `10.28.0`
+4. O endereço fica `https://psieasy-provas.<sua-conta>.workers.dev` (aparece no topo do Worker).
 
-Enquanto o PR da Fase 0 não for juntado, o build de produção (branch `main`) falha com
-`No package.json found`: a `main` ainda só tem o README. É esperado. Use o endereço de prévia da
-branch das provas, que aparece em *Deployments → Preview*.
+O primeiro build da `main` só funciona depois que o PR da Fase 0 for juntado: antes disso a `main`
+só tem o README e falha com `No package.json found`. E as prévias de outras branches falham com
+"This Worker does not exist" até o primeiro build da `main` dar certo, porque a prévia é uma versão
+de um Worker que ainda não existe.
 
 O site só tem dados inventados e pede aos buscadores para não indexar (`noindex`).
 

@@ -15,12 +15,14 @@
     "test": "pnpm -r --if-present test",
     "test:e2e": "pnpm -r --workspace-concurrency=1 --if-present test:e2e",
     "build:provas": "pnpm --filter \"./spikes/sqlite-opfs\" --filter \"./spikes/typst-pdf\" --filter \"./spikes/passkey-prf\" build && node scripts/montar-site-provas.mjs",
-    "test:site": "pnpm build:provas && playwright test -c playwright.site.config.ts"
+    "test:site": "pnpm build:provas && playwright test -c playwright.site.config.ts",
+    "deploy:provas": "wrangler deploy"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
     "@playwright/test": "1.56.1",
     "@types/node": "^22.20.5",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "wrangler": "4.151.1"
   }
 }
