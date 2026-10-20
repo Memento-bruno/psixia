@@ -41,6 +41,12 @@ const resumo = elemento<HTMLDivElement>('#resumo');
 const escrever = (texto: string) => {
   log.textContent += `${texto}\n`;
 };
+const avisar = (texto: string) => {
+  const p = document.createElement('p');
+  p.className = 'aviso';
+  p.textContent = `ℹ ${texto}`;
+  resumo.append(p);
+};
 const marcar = (ok: boolean, texto: string) => {
   const p = document.createElement('p');
   p.className = ok ? 'ok' : 'falha';
@@ -93,9 +99,12 @@ async function etapa1(): Promise<ResultadoEtapa1> {
     !arquivo.cabecalhoSqlitePuro && !arquivo.textoClinicoVisivel,
     'O arquivo gravado é ilegível sem a chave (nem cabeçalho nem texto aparecem)',
   );
-  marcar(
-    persistente !== false,
-    `Navegador aceitou guardar os dados de forma persistente (${persistente})`,
+  // Não é falha da prova: o navegador só concede "persistente" a sites instalados como app ou
+  // muito usados. Numa página de teste aberta uma vez, o normal é negar.
+  avisar(
+    persistente === true
+      ? 'O navegador já aceitou guardar os dados de forma persistente'
+      : 'Aviso, não é erro: o navegador ainda não marcou estes dados como persistentes. Ele só faz isso com o app instalado na tela inicial',
   );
   escrever('Agora feche esta aba (ou o navegador), abra de novo e toque na Etapa 2.');
   (document.querySelector('#etapa2') as HTMLButtonElement).disabled = false;
