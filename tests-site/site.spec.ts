@@ -7,7 +7,7 @@ test('as três provas funcionam no site publicado, com CSP e isolamento', async 
   page.on('pageerror', (e) => erros.push(e.message));
 
   await page.goto('/');
-  await expect(page.getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('link')).toHaveCount(4);
 
   await page.goto('/prova-1/');
   await page.waitForFunction(() => 'prova1' in window);
@@ -35,5 +35,24 @@ test('as três provas funcionam no site publicado, com CSP e isolamento', async 
 
   await page.goto('/prova-4/');
   await page.waitForFunction(() => 'prova4' in window);
+  expect(erros).toEqual([]);
+});
+
+test('o verificador do banco funciona no site publicado, sem mandar nada para fora', async ({
+  page,
+  baseURL,
+}) => {
+  const fora: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith(baseURL ?? '') && !r.url().startsWith('blob:')) fora.push(r.url());
+  });
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  page.on('pageerror', (e) => erros.push(e.message));
+  await page.goto('/verificador/');
+  // Banco INVENTADO, gerado por apps/verificador/scripts/gerar-bancos-teste.ts.
+  await page.setInputFiles('#arquivo', 'apps/verificador/bancos-teste/minhaclinica.db');
+  await expect(page.locator('#veredito')).toContainText('Tudo confere', { timeout: 60_000 });
+  expect(fora).toEqual([]);
   expect(erros).toEqual([]);
 });

@@ -18,6 +18,11 @@ const PROVAS = [
     origem: 'spikes/passkey-prf/dist',
     titulo: 'Prova 4: destravar com digital ou rosto',
   },
+  {
+    pasta: 'verificador',
+    origem: 'apps/verificador/dist',
+    titulo: 'Verificador do banco do PsiEasy atual (Fase 1)',
+  },
 ];
 
 rmSync('site', { recursive: true, force: true });
@@ -74,6 +79,7 @@ writeFileSync(
 ${regra('/', csp(''))}
 ${regra('/prova-1/*', csp(''))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
-${regra('/prova-4/*', csp(''))}`,
+${regra('/prova-4/*', csp(''))}
+${regra('/verificador/*', csp(''))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);
