@@ -6,7 +6,8 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://localhost:4174' },
   webServer: {
-    command: 'node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4174 --strictPort',
+    command:
+      'node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4174 --strictPort',
     url: 'http://localhost:4174',
     reuseExistingServer: false,
   },
