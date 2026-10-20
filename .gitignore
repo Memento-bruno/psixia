@@ -11,3 +11,4 @@ playwright-report/
 *.sqlite3
 spikes/**/out/
 site/
+apps/verificador/bancos-teste/

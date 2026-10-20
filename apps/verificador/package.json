@@ -1,0 +1,28 @@
+{
+  "name": "@psieasy/verificador",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Página que confere, no próprio navegador, se um minhaclinica.db migra para o PsiEasy 2 sem perder nada",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test:e2e": "tsx scripts/gerar-bancos-teste.ts && playwright test"
+  },
+  "dependencies": {
+    "@aztec/sqlite3mc-wasm": "5.2.1",
+    "@psieasy/db": "workspace:*",
+    "@psieasy/legacy-import": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@psieasy/legacy-fixtures": "workspace:*",
+    "@sqlite.org/sqlite-wasm": "3.50.4-build1",
+    "@types/node": "^22.20.5",
+    "tsx": "4.21.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

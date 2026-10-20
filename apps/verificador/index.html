@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>PsiEasy 2 · Verificador do banco</title>
+    <link rel="stylesheet" href="/src/estilo.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Verificador do banco do PsiEasy</h1>
+      <p class="lead">
+        Escolha o <code>minhaclinica.db</code> do PsiEasy atual. A página faz a migração para o
+        PsiEasy 2 <strong>só na memória deste navegador</strong> e mostra se tudo chegou igual.
+      </p>
+      <ul class="garantias">
+        <li>O arquivo <strong>não sai deste computador</strong>: a página não tem permissão de enviar nada pela internet.</li>
+        <li>O arquivo original <strong>não é alterado</strong>: a página lê uma cópia, só para leitura.</li>
+        <li>O resultado mostra <strong>só contagens e totais</strong>, nunca nomes ou anotações.</li>
+      </ul>
+      <p class="onde">
+        No Windows, o arquivo fica em
+        <code>Documentos\PsiEasy\data\minhaclinica.db</code>.
+      </p>
+      <label class="escolher">
+        <input type="file" id="arquivo" accept=".db,.sqlite,.sqlite3,application/x-sqlite3,application/octet-stream" />
+        <span>Escolher o arquivo…</span>
+      </label>
+      <p id="situacao" role="status" aria-live="polite"></p>
+      <section id="resultado" hidden>
+        <div id="veredito"></div>
+        <dl id="resumo"></dl>
+        <h2>Verificações</h2>
+        <table id="verificacoes">
+          <thead><tr><th>O que foi conferido</th><th>Antes</th><th>Depois</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="diferencas"></div>
+        <h2>O que precisou de interpretação</h2>
+        <p class="nota">Valores do jeito antigo que foram convertidos. O original de cada um fica guardado.</p>
+        <ul id="avisos"></ul>
+        <button type="button" id="copiar">Copiar o resultado (só números)</button>
+        <pre id="texto" hidden></pre>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
