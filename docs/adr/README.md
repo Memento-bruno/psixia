@@ -6,10 +6,10 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | Nº | Decisão | Situação |
 |---|---|---|
 | [0001](0001-dados-no-aparelho-e-nuvem-do-psicologo.md) | Dados no aparelho, cópia cifrada na nuvem do próprio psicólogo | Aceita (2026-10-20) |
-| [0002](0002-banco-cifrado-no-navegador.md) | Banco no navegador: SQLite3 Multiple Ciphers sobre o OPFS (`opfs-sahpool`) | Aceita no Chromium; falta celular de verdade |
-| [0003](0003-pdf-com-typst.md) | Recibo e declaração em PDF com Typst dentro do navegador | Aceita no Chromium; falta celular de verdade |
+| [0002](0002-banco-cifrado-no-navegador.md) | Banco no navegador: SQLite3 Multiple Ciphers sobre o OPFS (`opfs-sahpool`) | Aceita; passou no Android e no iPhone |
+| [0003](0003-pdf-com-typst.md) | Recibo e declaração em PDF com Typst dentro do navegador | Aceita; passou no Android e no iPhone |
 | [0004](0004-sincronizacao-propria.md) | Sincronização própria (HLC + registro de alterações), não Evolu | Aceita |
-| [0005](0005-passkey-com-prf.md) | Digital, rosto ou Windows Hello pela passkey com PRF, sempre com a senha de reserva | Aceita no Chromium; falta aparelho de verdade |
+| [0005](0005-passkey-com-prf.md) | Digital, rosto ou Windows Hello pela passkey com PRF, sempre com a senha de reserva | Aceita; falta o Windows Hello |
 | [0006](0006-banco-novo-e-migrador.md) | Banco do PsiEasy 2 (Drizzle, migrações numeradas) e migrador do banco antigo com relatório de conferência | Aceita com bancos inventados; falta o banco real |
 
 ## Modelo
