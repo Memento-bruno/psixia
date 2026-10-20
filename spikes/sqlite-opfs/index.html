@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsiEasy · Prova 1: banco cifrado no navegador</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.5; }
+      button { font-size: 1rem; padding: 0.75rem 1rem; margin: 0.25rem 0; width: 100%; border-radius: 0.5rem; }
+      #log { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 0.85rem;
+             background: color-mix(in srgb, currentColor 8%, transparent); padding: 0.75rem; border-radius: 0.5rem; }
+      .ok { color: #15803d; } .falha { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <h1>Prova 1: banco cifrado no navegador</h1>
+    <p>Esta página cria um banco com 1.000 pacientes <strong>inventados</strong>, cifrado, guardado no armazenamento
+      do próprio navegador. Nenhum dado sai do aparelho.</p>
+    <button type="button" id="etapa1">Etapa 1: criar o banco e testar</button>
+    <button type="button" id="etapa2" disabled>Etapa 2: reabrir depois de fechar a aba</button>
+    <button type="button" id="apagar">Apagar o banco de teste</button>
+    <h2>Resultado</h2>
+    <div id="resumo"></div>
+    <div id="log"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
