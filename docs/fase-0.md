@@ -50,6 +50,10 @@ As provas 1, 3 e 4 precisam de um endereço HTTPS para abrir no celular.
    endereço exato em *Deployments*).
 6. Mandar o endereço na conversa da Fase 0.
 
+Enquanto o PR da Fase 0 não for juntado, o build de produção (branch `main`) falha com
+`No package.json found`: a `main` ainda só tem o README. É esperado. Use o endereço de prévia da
+branch das provas, que aparece em *Deployments → Preview*.
+
 O site só tem dados inventados e pede aos buscadores para não indexar (`noindex`).
 
 ### 2. Testar nos aparelhos
