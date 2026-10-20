@@ -1,0 +1,12 @@
+{
+  "projeto": "https://github.com/utelle/SQLite3MultipleCiphers",
+  "versao": "2.6.1",
+  "sqlite": "3.54.0",
+  "url": "https://github.com/utelle/SQLite3MultipleCiphers/releases/download/v2.6.1/sqlite3mc-2.6.1-sqlite-3.54.0-wasm.zip",
+  "sha256": "aba121490fd6123bcbef8404ee26df9b26c0301063781e2aa31f05aed6f48384",
+  "arquivos": {
+    "sqlite3mc-wasm-3540000/jswasm/sqlite3.mjs": "sqlite3.mjs",
+    "sqlite3mc-wasm-3540000/jswasm/sqlite3.wasm": "sqlite3.wasm",
+    "sqlite3mc-wasm-3540000/README.txt": "README.txt"
+  }
+}

@@ -1,19 +1,15 @@
 // Roda a verificação fora da tela (Web Worker), com o mesmo SQLite do app no celular.
 // O arquivo é lido em memória; nada é gravado no aparelho e nada sai do navegador.
-import sqlite3InitModule from '@aztec/sqlite3mc-wasm';
 import { abrirBancoMemoria, abrirCopiaSomenteLeitura } from '@psieasy/db/wasm';
 import { ErroImportacao, type Relatorio, verificarBytes } from '@psieasy/legacy-import';
+import { iniciarSqlite3mc, VERSAO_SQLITE3MC } from '@psieasy/sqlite3mc';
 
 export type Resposta =
   | { ok: true; relatorio: Relatorio; sqlite: string }
   | { ok: false; codigo: string; mensagem: string };
 
-const pronto = (async () => {
-  Object.assign(globalThis, {
-    sqlite3ApiConfig: { disable: { vfs: { opfs: true, 'opfs-vfs': true, 'opfs-wl': true } } },
-  });
-  return sqlite3InitModule();
-})();
+// SQLite3MC oficial, conferido pelo SHA-256 do zip da release (packages/sqlite3mc).
+const pronto = iniciarSqlite3mc();
 
 self.onmessage = async (ev: MessageEvent<{ bytes: ArrayBuffer; nome: string }>) => {
   let resposta: Resposta;
@@ -27,7 +23,11 @@ self.onmessage = async (ev: MessageEvent<{ bytes: ArrayBuffer; nome: string }>) 
       new Uint8Array(ev.data.bytes),
       ev.data.nome,
     );
-    resposta = { ok: true, relatorio, sqlite: sqlite3.version.libVersion };
+    resposta = {
+      ok: true,
+      relatorio,
+      sqlite: `${sqlite3.version.libVersion}, SQLite3MC ${VERSAO_SQLITE3MC}`,
+    };
   } catch (erro) {
     resposta =
       erro instanceof ErroImportacao

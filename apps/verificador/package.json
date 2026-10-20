@@ -12,9 +12,9 @@
     "test:e2e": "tsx scripts/gerar-bancos-teste.ts && playwright test"
   },
   "dependencies": {
-    "@aztec/sqlite3mc-wasm": "5.2.1",
     "@psieasy/db": "workspace:*",
-    "@psieasy/legacy-import": "workspace:*"
+    "@psieasy/legacy-import": "workspace:*",
+    "@psieasy/sqlite3mc": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",

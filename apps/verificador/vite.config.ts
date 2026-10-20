@@ -27,6 +27,6 @@ const cspNoBuild: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [cspNoBuild],
-  optimizeDeps: { exclude: ['@aztec/sqlite3mc-wasm'] },
+  optimizeDeps: { exclude: ['@psieasy/sqlite3mc'] },
   worker: { format: 'es' },
 });

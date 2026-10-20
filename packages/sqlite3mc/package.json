@@ -1,0 +1,24 @@
+{
+  "name": "@psieasy/sqlite3mc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "SQLite3 Multiple Ciphers em WebAssembly, copiado do zip oficial com SHA-256 fixado (ADR 0002)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "node scripts/conferir.mjs && vitest run",
+    "conferir": "node scripts/conferir.mjs",
+    "vendorizar": "node scripts/vendorizar.mjs",
+    "conferir:zip": "node scripts/vendorizar.mjs --conferir"
+  },
+  "devDependencies": {
+    "@sqlite.org/sqlite-wasm": "3.50.4-build1",
+    "@types/node": "^22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

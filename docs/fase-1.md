@@ -18,15 +18,14 @@ Decisões e porquês: [ADR 0006](adr/0006-banco-novo-e-migrador.md).
 | Bancos antigos inventados com todos os formatos do banco real (6 variações) | `packages/legacy-fixtures` | ✅ |
 | 2.000 bancos aleatórios a cada push; teste das 99 colunas | `packages/legacy-import/tests` | ✅ |
 | Página do verificador (navegador, sem rede) e verificador de linha de comando | `apps/verificador`, `psieasy-migrar` | ✅ no Chromium |
-| SQLite3MC baixado do zip oficial com SHA-256 fixado (ADR 0002) | — | ⏳ próximo PR |
+| SQLite3MC baixado do zip oficial com SHA-256 fixado (ADR 0002) | `packages/sqlite3mc` | ✅ 2.6.1 (SQLite 3.54.0) |
 | Bancos das versões 1.0.1 a 1.0.5 | — | ⏳ precisa abrir os zips no PC do Bruno |
-| **Verificador no banco real** | PC do Bruno | ⏳ Bruno |
+| **Verificador no banco real** | PC do Bruno | ✅ 2026-10-20: conferência OK, nada se perdeu |
 
 ## O que depende do Bruno
 
-1. **Rodar o verificador no `minhaclinica.db` real** e mandar o resultado (o botão "Copiar o
-   resultado" copia só números e códigos). O arquivo não sai do computador: a página não tem
-   permissão de enviar nada.
+1. ~~Rodar o verificador no `minhaclinica.db` real~~: feito em 2026-10-20, conferência 100% OK
+   (749 pacientes, 1.995 sessões, 140 anamneses, 67 históricos, totais em reais iguais).
 2. **Deixar o PC conectado ao Claude uma vez** para abrir os zips 1.0.1 a 1.0.5 em `E:\VSC` e ver
    como eram os bancos antigos.
 3. Ativar a proteção da branch `main` no GitHub (nada entra sem testes verdes e sem aprovação).

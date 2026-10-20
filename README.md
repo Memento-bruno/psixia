@@ -17,7 +17,8 @@ técnicas da Fase 0 estão em [docs/fase-0.md](docs/fase-0.md).
 
 ```
 apps/      verificador do banco antigo; app web (PWA) e app Windows (Tauri) a partir da Fase 2
-packages/  db (banco novo), legacy-import (migrador), legacy-fixtures (bancos antigos inventados)
+packages/  db (banco novo), legacy-import (migrador), legacy-fixtures (bancos antigos inventados),
+           sqlite3mc (SQLite cifrado oficial, SHA-256 fixado)
 spikes/    provas técnicas descartáveis da Fase 0
 docs/adr/  registros de decisão
 ```
