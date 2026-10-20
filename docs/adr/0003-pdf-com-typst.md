@@ -1,6 +1,6 @@
 # 0003. Recibo e declaração em PDF com Typst dentro do navegador
 
-- Situação: aceita no Chromium; falta confirmar em celular de verdade
+- Situação: aceita. Passou no Chromium, no Chrome do Windows, num Samsung S26 Ultra e num iPhone 11, offline, em 2026-10-20
 - Data: 2026-10-20
 - Prova: `spikes/typst-pdf` (prova 3)
 

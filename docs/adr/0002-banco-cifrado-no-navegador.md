@@ -1,6 +1,6 @@
 # 0002. Banco cifrado no navegador: SQLite3 Multiple Ciphers sobre o OPFS
 
-- Situação: aceita no Chromium (computador e celular emulado); falta confirmar em iPhone e Android reais
+- Situação: aceita. Passou no Chromium (teste automático), no Chrome do Windows, num Samsung S26 Ultra e num iPhone 11 (Safari), em 2026-10-20. Falta ver se o iPhone mantém os dados depois de dias sem abrir
 - Data: 2026-10-20
 - Prova: `spikes/sqlite-opfs` (prova 1)
 

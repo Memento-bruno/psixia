@@ -1,6 +1,6 @@
 # 0005. Digital, rosto ou Windows Hello pela passkey com PRF
 
-- Situação: aceita no Chromium (autenticador virtual); falta Windows Hello, Android e iPhone reais
+- Situação: aceita. Passou no Chromium (autenticador virtual), num Samsung S26 Ultra e num iPhone 11 em 2026-10-20. Falta o Windows Hello
 - Data: 2026-10-20
 - Prova: `spikes/passkey-prf` (prova 4)
 
