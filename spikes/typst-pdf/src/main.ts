@@ -1,3 +1,5 @@
+import interRegular from '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf?url';
+import interBold from '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf?url';
 import {
   CompileFormatEnum,
   createTypstCompiler,
@@ -5,8 +7,6 @@ import {
 } from '@myriaddreamin/typst.ts/compiler';
 import { disableDefaultFontAssets, loadFonts } from '@myriaddreamin/typst.ts/options.init';
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
-import interBold from '@expo-google-fonts/inter/700Bold/Inter_700Bold.ttf?url';
-import interRegular from '@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf?url';
 import modelo from './documento.typ?raw';
 import {
   type DadosDocumento,
