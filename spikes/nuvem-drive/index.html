@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsiEasy · Prova 2: Drive e OneDrive</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.5; }
+      button { font-size: 1rem; padding: 0.75rem 1rem; margin: 0.25rem 0; width: 100%; border-radius: 0.5rem; }
+      label { display: block; margin: 0.5rem 0 0.25rem; }
+      input { box-sizing: border-box; width: 100%; font-size: 1rem; padding: 0.5rem; }
+      code { word-break: break-all; }
+      details { margin: 1rem 0; }
+      .ok { color: #15803d; } .falha { color: #b91c1c; } .aviso { color: #b45309; }
+    </style>
+  </head>
+  <body>
+    <h1>Prova 2: Google Drive e OneDrive</h1>
+    <p>Grava 10 pacotes cifrados e inventados na pasta escondida que só o PsiEasy enxerga na sua nuvem,
+      lê de volta e lê também os pacotes deixados por outro aparelho. O app não vê os seus outros arquivos.</p>
+
+    <button type="button" id="testar-google">Entrar e testar o Google Drive</button>
+    <button type="button" id="testar-microsoft">Entrar e testar o OneDrive</button>
+    <div id="resumo"></div>
+
+    <details>
+      <summary>Configuração</summary>
+      <label for="id-google">ID do cliente do Google</label>
+      <input id="id-google" autocomplete="off" placeholder="....apps.googleusercontent.com" />
+      <label for="id-microsoft">ID do aplicativo (cliente) da Microsoft</label>
+      <input id="id-microsoft" autocomplete="off" placeholder="00000000-0000-0000-0000-000000000000" />
+      <label for="frase">Frase de teste (a mesma nos dois aparelhos)</label>
+      <input id="frase" autocomplete="off" />
+      <p>Este aparelho: <code id="aparelho"></code><br />
+        Endereço de volta para cadastrar no Google e na Microsoft: <code id="volta"></code></p>
+      <button type="button" id="apagar-google">Apagar do Google Drive os pacotes deste aparelho</button>
+      <button type="button" id="apagar-microsoft">Apagar do OneDrive os pacotes deste aparelho</button>
+    </details>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

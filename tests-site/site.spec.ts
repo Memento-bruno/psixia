@@ -1,13 +1,15 @@
 // Confere o site montado (pnpm build:provas) com os cabeçalhos de segurança do Cloudflare.
 import { expect, test } from '@playwright/test';
 
-test('as três provas funcionam no site publicado, com CSP e isolamento', async ({ page }) => {
+test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
+  page,
+}) => {
   const erros: string[] = [];
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
   page.on('pageerror', (e) => erros.push(e.message));
 
   await page.goto('/');
-  await expect(page.getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('link')).toHaveCount(4);
 
   await page.goto('/prova-1/');
   await page.waitForFunction(() => 'prova1' in window);
@@ -17,6 +19,9 @@ test('as três provas funcionam no site publicado, com CSP e isolamento', async 
     ).prova1.etapa1(),
   );
   expect(p1.abrir.total).toBe(1000);
+
+  await page.goto('/prova-2/');
+  await page.waitForFunction(() => 'prova2' in window);
 
   await page.goto('/prova-3/');
   await page.waitForFunction(() => 'prova3' in window);

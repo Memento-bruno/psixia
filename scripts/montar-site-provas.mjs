@@ -1,4 +1,4 @@
-// Junta as páginas das provas num site só (pasta site/), pronto para o Cloudflare Pages.
+// Junta as páginas das provas num site só (pasta site/), pronto para o Worker do Cloudflare.
 // Uso: pnpm build:provas
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 
@@ -7,6 +7,11 @@ const PROVAS = [
     pasta: 'prova-1',
     origem: 'spikes/sqlite-opfs/dist',
     titulo: 'Prova 1: banco cifrado no navegador',
+  },
+  {
+    pasta: 'prova-2',
+    origem: 'spikes/nuvem-drive/dist',
+    titulo: 'Prova 2: Google Drive e OneDrive',
   },
   {
     pasta: 'prova-3',
@@ -53,12 +58,14 @@ ${itens}
 `,
 );
 
-// Cabeçalhos do Cloudflare Pages. COOP/COEP deixam o navegador isolado (SharedArrayBuffer),
+// Cabeçalhos do Cloudflare (o Worker de arquivos estáticos lê o _headers). COOP/COEP deixam o navegador isolado (SharedArrayBuffer),
 // o que o banco no navegador pode precisar; nosniff e a CSP fecham portas comuns de ataque.
 // A prova 3 precisa de 'unsafe-eval': o código gerado do compilador Typst cria funções a partir
 // de texto (new Function). Por isso a CSP vai por pasta, e só a prova 3 recebe a versão relaxada.
-const csp = (extra) =>
-  `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
+// A prova 2 conversa com o Google e a Microsoft. O OneDrive entrega os arquivos por endereços de
+// download que mudam de domínio, por isso só ela libera conexões HTTPS em geral.
+const csp = (extra, conexoes = '') =>
+  `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
 const regra = (caminho, politica) => `${caminho}
   Content-Security-Policy: ${politica}
 `;
@@ -73,6 +80,7 @@ writeFileSync(
 
 ${regra('/', csp(''))}
 ${regra('/prova-1/*', csp(''))}
+${regra('/prova-2/*', csp('', ' https:'))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}`,
 );

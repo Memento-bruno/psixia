@@ -1,6 +1,6 @@
 # 0005. Digital, rosto ou Windows Hello pela passkey com PRF
 
-- Situação: aceita. Passou no Chromium (autenticador virtual), num Samsung S26 Ultra e num iPhone 11 em 2026-10-20. Falta o Windows Hello
+- Situação: aceita. Passou no Chromium (autenticador virtual), num Samsung S26 Ultra, num iPhone 11 e no Windows Hello em 2026-10-20
 - Data: 2026-10-20
 - Prova: `spikes/passkey-prf` (prova 4)
 
@@ -27,7 +27,7 @@ com a digital, o rosto ou o Windows Hello, sem enfraquecer a cifra.
 
 ## Consequências
 
-- **Falta o principal:** testar no Windows Hello, num Android e num iPhone. O suporte a PRF depende
-  do sistema e do gerenciador de senhas (a confirmar em cada um).
+- **Testado nos aparelhos do Bruno (2026-10-20):** Windows Hello, Samsung S26 Ultra e iPhone 11 criaram
+  a passkey e destravaram o cofre. Outros aparelhos podem não ter PRF; o app detecta e oferece só a senha.
 - Passkey sincronizada pela conta Google/Apple: se a conta for invadida, a passkey vai junto, mas a
   digital/rosto do aparelho continua exigida. Na Fase 3, avaliar passkey só do aparelho.
