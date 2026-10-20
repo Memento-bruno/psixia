@@ -1,0 +1,19 @@
+{
+  "name": "@psieasy/spike-passkey-prf",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prova 4: destravar o cofre com digital, rosto ou Windows Hello (passkey com a extensão PRF)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

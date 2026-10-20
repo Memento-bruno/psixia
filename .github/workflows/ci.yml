@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Formatação e lint (Biome)
+        run: pnpm lint
+      - name: Checagem de tipos (TypeScript)
+        run: pnpm typecheck
+      - name: Testes de unidade e de propriedade (Vitest)
+        run: pnpm test
+      - name: Navegador para os testes de tela
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Provas no navegador (Playwright, computador e celular)
+        run: pnpm test:e2e
+      - name: Site das provas com os cabeçalhos de segurança
+        run: pnpm test:site
+      - name: Guardar o site das provas
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-provas
+          path: site/
+          retention-days: 14

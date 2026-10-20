@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PsiEasy · Prova 4: destravar com digital</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.5; }
+      button { font-size: 1rem; padding: 0.75rem 1rem; margin: 0.25rem 0; width: 100%; border-radius: 0.5rem; }
+      .ok { color: #15803d; } .falha { color: #b91c1c; }
+    </style>
+  </head>
+  <body>
+    <h1>Prova 4: destravar com digital, rosto ou Windows Hello</h1>
+    <p>Cria uma chave de acesso (passkey) só para este teste e usa a digital ou o rosto para abrir um cofre
+      de mentira. Nenhum dado sai do aparelho.</p>
+    <button type="button" id="criar">1. Criar a chave de acesso</button>
+    <button type="button" id="destravar">2. Destravar o cofre</button>
+    <button type="button" id="apagar">Esquecer o teste</button>
+    <div id="resumo"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -18,6 +18,16 @@ import {
 
 let compilador: TypstCompiler | undefined;
 
+/** No build publicado o .wasm vem compactado (ver vite.config.ts); em desenvolvimento, não. */
+async function carregarWasm(): Promise<ArrayBuffer> {
+  if (!import.meta.env.PROD) return (await baixar(wasmUrl)).buffer as ArrayBuffer;
+  const bytes = await baixar(`${wasmUrl}.gz`);
+  // Se o servidor já descompactou (Content-Encoding), os bytes começam com "\0asm".
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes.buffer as ArrayBuffer;
+  const fluxo = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(fluxo).arrayBuffer();
+}
+
 async function baixar(url: string): Promise<Uint8Array> {
   const r = await fetch(url);
   if (!r.ok) throw new Error(`Falhou ao baixar ${url}: ${r.status}`);
@@ -52,7 +62,7 @@ export async function preparar(): Promise<{ ms: number }> {
     const [regular, bold] = await Promise.all([baixar(interRegular), baixar(interBold)]);
     const c = createTypstCompiler();
     await c.init({
-      getModule: () => fetch(wasmUrl),
+      getModule: carregarWasm,
       // Sem isto o typst.ts busca as fontes padrão num CDN; aqui só entram as fontes do próprio app.
       beforeBuild: [disableDefaultFontAssets(), loadFonts([regular, bold])],
     });

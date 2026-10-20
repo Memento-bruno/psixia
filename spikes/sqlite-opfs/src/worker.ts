@@ -23,6 +23,11 @@ let pool: SAHPoolUtil;
 
 async function iniciar(): Promise<void> {
   if (sqlite3) return;
+  // Só usamos o "opfs-sahpool". Os VFS "opfs" e "opfs-wl" tentariam subir um worker auxiliar que
+  // não empacotamos; desligá-los evita erros no console quando a página está isolada (COOP/COEP).
+  Object.assign(globalThis, {
+    sqlite3ApiConfig: { disable: { vfs: { opfs: true, 'opfs-vfs': true, 'opfs-wl': true } } },
+  });
   sqlite3 = await sqlite3InitModule();
   pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL, initialCapacity: 6 });
   const capi = sqlite3.capi as unknown as {

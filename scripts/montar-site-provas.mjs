@@ -1,0 +1,79 @@
+// Junta as páginas das provas num site só (pasta site/), pronto para o Cloudflare Pages.
+// Uso: pnpm build:provas
+import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+
+const PROVAS = [
+  {
+    pasta: 'prova-1',
+    origem: 'spikes/sqlite-opfs/dist',
+    titulo: 'Prova 1: banco cifrado no navegador',
+  },
+  {
+    pasta: 'prova-3',
+    origem: 'spikes/typst-pdf/dist',
+    titulo: 'Prova 3: recibo e declaração em PDF',
+  },
+  {
+    pasta: 'prova-4',
+    origem: 'spikes/passkey-prf/dist',
+    titulo: 'Prova 4: destravar com digital ou rosto',
+  },
+];
+
+rmSync('site', { recursive: true, force: true });
+mkdirSync('site');
+for (const p of PROVAS) cpSync(p.origem, `site/${p.pasta}`, { recursive: true });
+
+const itens = PROVAS.map((p) => `      <li><a href="./${p.pasta}/">${p.titulo}</a></li>`).join(
+  '\n',
+);
+writeFileSync(
+  'site/index.html',
+  `<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>PsiEasy 2 · Provas técnicas</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.6; }
+      li { margin: 0.75rem 0; font-size: 1.1rem; }
+    </style>
+  </head>
+  <body>
+    <h1>PsiEasy 2 · Provas técnicas</h1>
+    <p>Páginas descartáveis da Fase 0. Usam só dados inventados e nada sai do aparelho.</p>
+    <ul>
+${itens}
+    </ul>
+  </body>
+</html>
+`,
+);
+
+// Cabeçalhos do Cloudflare Pages. COOP/COEP deixam o navegador isolado (SharedArrayBuffer),
+// o que o banco no navegador pode precisar; nosniff e a CSP fecham portas comuns de ataque.
+// A prova 3 precisa de 'unsafe-eval': o código gerado do compilador Typst cria funções a partir
+// de texto (new Function). Por isso a CSP vai por pasta, e só a prova 3 recebe a versão relaxada.
+const csp = (extra) =>
+  `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
+const regra = (caminho, politica) => `${caminho}
+  Content-Security-Policy: ${politica}
+`;
+writeFileSync(
+  'site/_headers',
+  `/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex
+
+${regra('/', csp(''))}
+${regra('/prova-1/*', csp(''))}
+${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
+${regra('/prova-4/*', csp(''))}`,
+);
+console.log(`site/ montado com ${PROVAS.length} provas`);

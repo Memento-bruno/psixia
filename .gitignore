@@ -10,3 +10,4 @@ playwright-report/
 *.sqlite
 *.sqlite3
 spikes/**/out/
+site/
