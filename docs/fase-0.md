@@ -9,7 +9,7 @@ Todas usam **dados inventados**; nenhum dado real entra no repositório.
 | Prova | Onde | No computador (Chromium) | Em aparelho de verdade | ADR |
 |---|---|---|---|---|
 | 1. Banco cifrado no celular | `spikes/sqlite-opfs` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: lista em 6,5 ms, reabriu depois de fechar); ✅ Samsung S26 Ultra (Android); ✅ iPhone 11 (Safari); repetida e aprovada em todos em 2026-10-20. A repetição no iPhone depois de dias sem abrir saiu da Fase 0 a pedido do Bruno; o risco de o Safari apagar os dados fica coberto pelo app instalado na tela inicial e pela cópia cifrada na nuvem | [0002](adr/0002-banco-cifrado-no-navegador.md) |
-| 2. Ida e volta pelo Drive e OneDrive | `spikes/nuvem-drive` | ✅ passou contra o Google e a Microsoft simulados (login, gravar, listar, ler, apagar) | ⏳ espera os IDs de cliente do Google e da Microsoft | — |
+| 2. Ida e volta pelo Drive e OneDrive | `spikes/nuvem-drive` | ✅ passou contra o Google e a Microsoft simulados (login, gravar, listar, ler, apagar) | ✅ OneDrive no Chrome do PC (Bruno, 2026-10-20: 10 pacotes ida e volta, gravar ~1,1 s e ler ~0,3 s por pacote); ⏳ OneDrive entre dois aparelhos; ⏳ Google Drive | — |
 | 3. PDF no celular | `spikes/typst-pdf` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: recibo e declaração certos); ✅ Samsung S26 Ultra; ✅ iPhone 11 | [0003](adr/0003-pdf-com-typst.md) |
 | 4. Destravar com digital ou rosto | `spikes/passkey-prf` | ✅ passou (autenticador simulado) | ✅ Samsung S26 Ultra; ✅ iPhone 11; ✅ Windows Hello | [0005](adr/0005-passkey-com-prf.md) |
 | 5. MSIX e atualização na Store | ainda não escrita | — | ⏳ Bruno: grupo fechado no Partner Center | — |
@@ -91,14 +91,18 @@ Dizer também o modelo e a versão do sistema de cada aparelho (Ajustes → Sobr
 5. Mandar só o **ID do cliente** (termina em `.apps.googleusercontent.com`). Não precisa mandar a
    chave secreta: o app no navegador não usa.
 
-**Microsoft Entra** (<https://entra.microsoft.com>, entrar com a conta Microsoft do Bruno):
+**Microsoft Entra** (feito pelo Bruno em 2026-10-20; ID do aplicativo `977b9d38-27c7-4a94-95bf-40ed054935f4`,
+já gravado na página da prova 2). Conta pessoal (Outlook/Hotmail) não tem diretório próprio: antes é
+preciso criar a conta gratuita do Azure em <https://azure.microsoft.com/free> (pede cartão só para
+confirmar, não cobra); sem isso o portal dá AADSTS50020. Depois, em <https://portal.azure.com>:
 
 1. *Identidade → Aplicativos → Registros de aplicativo → Novo registro*.
 2. Nome `PsiEasy`; tipos de conta: **contas em qualquer diretório organizacional e contas pessoais
-   da Microsoft**.
+   da Microsoft** (com "Somente minha organização" o login dá AADSTS50194).
 3. URI de redirecionamento: plataforma **Aplicativo de página única (SPA)**, com
    `https://psieasy-provas.brunofelixf.workers.dev/prova-2/`. Depois de criar, em *Autenticação*,
-   acrescentar também `http://localhost:5173/`.
+   acrescentar também `http://localhost:5173/`. Sem esse endereço, ou com ele em "Web", a Microsoft
+   responde `invalid_request ... redirect_uri`.
 4. *Permissões de API → Adicionar → Microsoft Graph → Permissões delegadas*: `Files.ReadWrite.AppFolder`.
 5. Mandar o **ID do aplicativo (cliente)**.
 
