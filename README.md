@@ -10,13 +10,14 @@ cifrados. Não existe servidor do PsiEasy com dados de pacientes. Veja o
 
 ## Situação
 
-Fase 0: provas técnicas. Resultado de cada prova em [docs/fase-0.md](docs/fase-0.md).
+Fase 1: banco novo e migrador do banco antigo ([docs/fase-1.md](docs/fase-1.md)). As provas
+técnicas da Fase 0 estão em [docs/fase-0.md](docs/fase-0.md).
 
 ## Estrutura
 
 ```
-apps/      app web (PWA) e app Windows (Tauri), a partir da Fase 1
-packages/  regras, banco, sincronização, cifra, formulários, documentos, a partir da Fase 1
+apps/      verificador do banco antigo; app web (PWA) e app Windows (Tauri) a partir da Fase 2
+packages/  db (banco novo), legacy-import (migrador), legacy-fixtures (bancos antigos inventados)
 spikes/    provas técnicas descartáveis da Fase 0
 docs/adr/  registros de decisão
 ```

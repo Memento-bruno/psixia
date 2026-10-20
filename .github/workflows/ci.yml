@@ -29,7 +29,9 @@ jobs:
         run: pnpm lint
       - name: Checagem de tipos (TypeScript)
         run: pnpm typecheck
-      - name: Testes de unidade e de propriedade (Vitest)
+      - name: Migrações do banco geradas a partir do schema (drizzle-kit)
+        run: pnpm --filter @psieasy/db db:conferir
+      - name: Testes de unidade e de propriedade, inclusive 2.000 bancos antigos aleatórios (Vitest)
         run: pnpm test
       - name: Navegador para os testes de tela
         run: pnpm exec playwright install --with-deps chromium
