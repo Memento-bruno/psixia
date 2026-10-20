@@ -1,0 +1,20 @@
+{
+  "name": "@psieasy/spike-sync",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prova 6: sincronização própria (HLC + registro de alterações + pacotes cifrados numa pasta de nuvem simulada)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "libsodium-wrappers-sumo": "0.8.4"
+  },
+  "devDependencies": {
+    "@types/libsodium-wrappers-sumo": "0.8.2",
+    "fast-check": "4.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

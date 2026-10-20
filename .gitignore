@@ -1,0 +1,13 @@
+node_modules/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
+.vite/
+# Bancos e PDFs gerados nas provas: nunca versionar
+*.db
+*.sqlite
+*.sqlite3
+spikes/**/out/
+site/

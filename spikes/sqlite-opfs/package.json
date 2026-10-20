@@ -1,0 +1,23 @@
+{
+  "name": "@psieasy/spike-sqlite-opfs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Prova 1: SQLite cifrado (SQLite3 Multiple Ciphers) gravando no OPFS do navegador",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p .",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@aztec/sqlite3mc-wasm": "5.2.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1",
+    "@sqlite.org/sqlite-wasm": "3.50.4-build1",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}
