@@ -10,6 +10,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0003](0003-pdf-com-typst.md) | Recibo e declaração em PDF com Typst dentro do navegador | Aceita; passou no Android e no iPhone |
 | [0004](0004-sincronizacao-propria.md) | Sincronização própria (HLC + registro de alterações), não Evolu | Aceita |
 | [0005](0005-passkey-com-prf.md) | Digital, rosto ou Windows Hello pela passkey com PRF, sempre com a senha de reserva | Aceita; passou no Android, no iPhone e no Windows Hello |
+| [0006](0006-banco-novo-e-migrador.md) | Banco do PsiEasy 2 (Drizzle, migrações numeradas) e migrador do banco antigo com relatório de conferência | Aceita com bancos inventados; falta o banco real |
 
 ## Modelo
 

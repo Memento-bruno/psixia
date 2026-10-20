@@ -1,0 +1,442 @@
+// Tabelas do PsiEasy 2 (plano de arquitetura §5.4). Fonte única: as migrações SQL em drizzle/ são
+// geradas a partir deste arquivo com `pnpm --filter @psieasy/db db:gerar`.
+//
+// Convenções (plano §5.1):
+// - `id` é UUIDv7 em texto; quem referencia outra tabela guarda esse `id`.
+// - Datas sem hora em ISO `AAAA-MM-DD`; carimbos de tempo em ISO UTC (`2026-10-20T21:49:15.000Z`).
+// - Dinheiro em centavos inteiros. Booleanos 0/1 com CHECK.
+// - Nada é apagado de verdade: `excluido_em` marca a exclusão (a "lápide" que a sincronização leva).
+// - Nomes de colunas em português e snake_case, iguais aos documentos do projeto.
+import { sql } from 'drizzle-orm';
+import {
+  type AnySQLiteColumn,
+  blob,
+  check,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
+
+/** Colunas de controle de toda tabela que sincroniza (plano §5.3). */
+const controle = {
+  id: text().primaryKey(),
+  criado_em: text().notNull(),
+  atualizado_em: text().notNull(),
+  excluido_em: text(),
+};
+
+const booleano = (nome: string) => integer(nome, { mode: 'boolean' });
+
+/** CHECK de 0/1 para colunas booleanas (o SQLite aceitaria qualquer número). */
+const checarBooleano = (tabela: string, coluna: string, permiteNulo = true) =>
+  check(
+    `${tabela}_${coluna}_booleano`,
+    permiteNulo
+      ? sql`${sql.identifier(coluna)} IS NULL OR ${sql.identifier(coluna)} IN (0, 1)`
+      : sql`${sql.identifier(coluna)} IN (0, 1)`,
+  );
+
+const checarLista = (tabela: string, coluna: string, valores: readonly string[]) =>
+  check(
+    `${tabela}_${coluna}_valido`,
+    sql`${sql.identifier(coluna)} IS NULL OR ${sql.identifier(coluna)} IN (${sql.raw(
+      valores.map((v) => `'${v}'`).join(', '),
+    )})`,
+  );
+
+export const STATUS_PACIENTE = ['ativo', 'inativo', 'alta'] as const;
+export const PRESENCA = ['presente', 'falta', 'falta_justificada'] as const;
+export const TIPOS_MODELO_FORMULARIO = ['anamnese', 'historico', 'outro'] as const;
+export const TIPOS_CAMPO = [
+  'texto_curto',
+  'texto_longo',
+  'sim_nao',
+  'sim_nao_detalhe',
+  'escolha_unica',
+  'multipla_escolha',
+  'data',
+  'numero',
+  'escala',
+  'lista_medicamentos',
+  'instrucao',
+] as const;
+
+// ─── Cadastro ────────────────────────────────────────────────────────────────────────────────
+
+export const pacientes = sqliteTable(
+  'pacientes',
+  {
+    ...controle,
+    /** Código humano (`P000123`). Os migrados mantêm o código do app antigo. Não é chave. */
+    codigo: text().notNull(),
+    nome: text().notNull(),
+    nascimento: text(),
+    /** 0 quando a data veio do valor padrão do app antigo (01/01/2000) ou está vazia. */
+    nascimento_confirmado: booleano('nascimento_confirmado').notNull().default(false),
+    sexo: text(),
+    escolaridade: text(),
+    profissao: text(),
+    formacao: text(),
+    nacionalidade: text(),
+    naturalidade: text(),
+    /** Só dígitos. */
+    cpf: text(),
+    email: text(),
+    /** Como foi digitado. */
+    celular: text(),
+    /** Normalizado para WhatsApp (`+5511999999999`), quando possível. */
+    celular_e164: text(),
+    valor_sessao_centavos: integer(),
+    cadastrado_em: text(),
+    status: text({ enum: STATUS_PACIENTE }).notNull().default('ativo'),
+  },
+  (t) => [
+    index('pacientes_codigo').on(t.codigo),
+    index('pacientes_nome').on(t.nome),
+    index('pacientes_cpf').on(t.cpf),
+    checarBooleano('pacientes', 'nascimento_confirmado', false),
+    checarLista('pacientes', 'status', STATUS_PACIENTE),
+  ],
+);
+
+export const contatos_emergencia = sqliteTable(
+  'contatos_emergencia',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    nome: text(),
+    telefone: text(),
+    parentesco: text(),
+  },
+  (t) => [index('contatos_emergencia_paciente').on(t.paciente_id)],
+);
+
+export const profissionais = sqliteTable('profissionais', {
+  ...controle,
+  nome: text(),
+  nascimento: text(),
+  cpf: text(),
+  cnpj: text(),
+  crp: text(),
+  email: text(),
+  telefone: text(),
+  endereco_logradouro: text(),
+  endereco_numero: text(),
+  endereco_cidade: text(),
+  endereco_uf: text(),
+  endereco_cep: text(),
+});
+
+// ─── Atendimento ─────────────────────────────────────────────────────────────────────────────
+
+export const agenda_eventos = sqliteTable(
+  'agenda_eventos',
+  {
+    ...controle,
+    legado_id: integer(),
+    titulo: text(),
+    descricao: text(),
+    /** `AAAA-MM-DD` ou `AAAA-MM-DDTHH:MM` (hora local do consultório). */
+    inicio: text(),
+    duracao_min: integer(),
+    serie_id: text(),
+    regra_recorrencia: text(),
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+  },
+  (t) => [
+    index('agenda_eventos_inicio').on(t.inicio),
+    index('agenda_eventos_paciente').on(t.paciente_id),
+  ],
+);
+
+export const sessoes = sqliteTable(
+  'sessoes',
+  {
+    ...controle,
+    legado_id: integer(),
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    data: text(),
+    /** `HH:MM`. */
+    hora_inicio: text(),
+    duracao_min: integer(),
+    objetivo: text(),
+    evolucao: text(),
+    observacoes: text(),
+    /** Vazio quando ainda não marcado (o app antigo pré-marcava "Faltou"). */
+    presenca: text({ enum: PRESENCA }),
+    paga: booleano('paga'),
+    valor_centavos: integer(),
+    agenda_evento_id: text().references((): AnySQLiteColumn => agenda_eventos.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    index('sessoes_paciente_data').on(t.paciente_id, t.data),
+    index('sessoes_data').on(t.data),
+    checarBooleano('sessoes', 'paga'),
+    checarLista('sessoes', 'presenca', PRESENCA),
+  ],
+);
+
+// ─── Formulários (anamnese, histórico e os que o psicólogo criar; plano §6) ──────────────────
+
+export const modelos_formulario = sqliteTable(
+  'modelos_formulario',
+  {
+    ...controle,
+    nome: text().notNull(),
+    tipo: text({ enum: TIPOS_MODELO_FORMULARIO }).notNull(),
+    versao: integer().notNull().default(1),
+    padrao_psieasy: booleano('padrao_psieasy').notNull().default(false),
+    arquivado_em: text(),
+  },
+  () => [
+    checarBooleano('modelos_formulario', 'padrao_psieasy', false),
+    checarLista('modelos_formulario', 'tipo', TIPOS_MODELO_FORMULARIO),
+  ],
+);
+
+export const secoes_formulario = sqliteTable(
+  'secoes_formulario',
+  {
+    ...controle,
+    modelo_id: text()
+      .notNull()
+      .references(() => modelos_formulario.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    /** Índice fracionário (`a0`, `a1`, `a0V`…): mover um item só muda esse item. */
+    ordem: text().notNull(),
+    arquivado_em: text(),
+  },
+  (t) => [index('secoes_formulario_modelo').on(t.modelo_id, t.ordem)],
+);
+
+export const campos_formulario = sqliteTable(
+  'campos_formulario',
+  {
+    ...controle,
+    modelo_id: text()
+      .notNull()
+      .references(() => modelos_formulario.id, { onDelete: 'cascade' }),
+    secao_id: text().references(() => secoes_formulario.id, { onDelete: 'set null' }),
+    rotulo: text().notNull(),
+    ajuda: text(),
+    tipo: text({ enum: TIPOS_CAMPO }).notNull(),
+    /** JSON: opções de escolha, limites da escala etc. */
+    opcoes: text(),
+    obrigatorio: booleano('obrigatorio').notNull().default(false),
+    ordem: text().notNull(),
+    /** JSON: condição para mostrar o campo (`{"campo": "<id>", "igual": true}`). */
+    mostrar_se: text(),
+    /** Etiqueta mostrada no topo da ficha quando a resposta é "sim" (ex.: 💊). */
+    alerta: text(),
+    sensivel: booleano('sensivel').notNull().default(false),
+    destacar_no_resumo: booleano('destacar_no_resumo').notNull().default(false),
+    /** Nome da coluna do app antigo que originou o campo (liga o dado novo ao antigo para sempre). */
+    chave_legado: text(),
+    arquivado_em: text(),
+  },
+  (t) => [
+    index('campos_formulario_modelo').on(t.modelo_id, t.ordem),
+    index('campos_formulario_chave_legado').on(t.modelo_id, t.chave_legado),
+    checarBooleano('campos_formulario', 'obrigatorio', false),
+    checarBooleano('campos_formulario', 'sensivel', false),
+    checarBooleano('campos_formulario', 'destacar_no_resumo', false),
+    checarLista('campos_formulario', 'tipo', TIPOS_CAMPO),
+  ],
+);
+
+export const respostas_formulario = sqliteTable(
+  'respostas_formulario',
+  {
+    ...controle,
+    modelo_id: text()
+      .notNull()
+      .references(() => modelos_formulario.id),
+    versao_modelo: integer().notNull(),
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `id` da linha no app antigo (UUID na anamnese, número no histórico), em texto. */
+    legado_id: text(),
+    /** Data em que o formulário foi preenchido ou salvo pela última vez (`AAAA-MM-DD`). */
+    preenchido_em: text(),
+  },
+  (t) => [index('respostas_formulario_paciente').on(t.paciente_id, t.modelo_id)],
+);
+
+export const valores_resposta = sqliteTable(
+  'valores_resposta',
+  {
+    ...controle,
+    resposta_id: text()
+      .notNull()
+      .references(() => respostas_formulario.id, { onDelete: 'cascade' }),
+    campo_id: text()
+      .notNull()
+      .references(() => campos_formulario.id),
+    valor_texto: text(),
+    valor_numero: real(),
+    valor_bool: booleano('valor_bool'),
+    valor_data: text(),
+    valor_json: text(),
+  },
+  (t) => [
+    uniqueIndex('valores_resposta_campo').on(t.resposta_id, t.campo_id),
+    checarBooleano('valores_resposta', 'valor_bool'),
+  ],
+);
+
+// ─── Documentos ──────────────────────────────────────────────────────────────────────────────
+
+export const modelos_documento = sqliteTable(
+  'modelos_documento',
+  {
+    ...controle,
+    nome: text().notNull(),
+    tipo: text().notNull(),
+    conteudo: text().notNull(),
+    versao: integer().notNull().default(1),
+    padrao_psieasy: booleano('padrao_psieasy').notNull().default(false),
+    arquivado_em: text(),
+  },
+  () => [checarBooleano('modelos_documento', 'padrao_psieasy', false)],
+);
+
+export const documentos_emitidos = sqliteTable(
+  'documentos_emitidos',
+  {
+    ...controle,
+    legado_id: integer(),
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+    modelo_documento_id: text().references(() => modelos_documento.id),
+    modelo_versao: integer(),
+    /** Tipo do documento (`recibo`, `declaracao`…), também quando não há modelo (importados). */
+    tipo: text().notNull(),
+    numero: text(),
+    emitido_em: text(),
+    /** JSON: foto do conteúdo na hora da emissão, para reimprimir igual. */
+    dados: text().notNull(),
+  },
+  (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
+);
+
+export const arquivos = sqliteTable('arquivos', {
+  ...controle,
+  /** `logo`, `assinatura`, `anexo`. */
+  tipo: text().notNull(),
+  mime: text().notNull(),
+  conteudo: blob({ mode: 'buffer' }).notNull(),
+  /** SHA-256 em hexadecimal. */
+  hash: text().notNull(),
+});
+
+// ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
+
+export const configuracoes = sqliteTable(
+  'configuracoes',
+  {
+    ...controle,
+    chave: text().notNull(),
+    /** JSON. */
+    valor: text().notNull(),
+  },
+  (t) => [uniqueIndex('configuracoes_chave').on(t.chave)],
+);
+
+export const paineis = sqliteTable('paineis', {
+  ...controle,
+  nome: text().notNull(),
+  /** JSON com os widgets e suas posições. */
+  layout: text().notNull(),
+  ordem: text().notNull(),
+});
+
+// ─── Importação do app antigo (plano §9) ─────────────────────────────────────────────────────
+
+export const importacoes_legado = sqliteTable(
+  'importacoes_legado',
+  {
+    ...controle,
+    /** SHA-256 do arquivo `minhaclinica.db` importado. */
+    arquivo_hash: text().notNull(),
+    /** Nome do arquivo escolhido (sem a pasta). */
+    origem: text(),
+    versao_detectada: text(),
+    iniciada_em: text().notNull(),
+    concluida_em: text(),
+    /** JSON: relatório de conferência (só contagens, totais e códigos, nunca conteúdo clínico). */
+    relatorio: text(),
+  },
+  (t) => [index('importacoes_legado_hash').on(t.arquivo_hash)],
+);
+
+/** Cópia bruta de cada linha do banco antigo, como estava. Garante que nada se perde. */
+export const legado_linhas = sqliteTable(
+  'legado_linhas',
+  {
+    ...controle,
+    importacao_id: text()
+      .notNull()
+      .references(() => importacoes_legado.id, { onDelete: 'cascade' }),
+    tabela: text().notNull(),
+    /** Chave primária no banco antigo (ou `rowid`), em texto. */
+    chave_original: text().notNull(),
+    /** JSON com todas as colunas, inclusive as que o app novo não usa. */
+    linha_json: text().notNull(),
+    /** Registro do app novo criado a partir desta linha, quando houver. */
+    registro_tabela: text(),
+    registro_id: text(),
+  },
+  (t) => [
+    uniqueIndex('legado_linhas_origem').on(t.importacao_id, t.tabela, t.chave_original),
+    index('legado_linhas_registro').on(t.registro_id),
+  ],
+);
+
+// ─── Sincronização (Fase 3; tabelas criadas desde já para o schema nascer completo) ──────────
+
+/** Registro de alterações campo a campo (ADR 0004). Local: não tem lápide. */
+export const alteracoes = sqliteTable(
+  'alteracoes',
+  {
+    /** Carimbo HLC, único por alteração. */
+    hlc: text().primaryKey(),
+    tabela: text().notNull(),
+    registro_id: text().notNull(),
+    campo: text().notNull(),
+    /** JSON do novo valor. */
+    valor: text(),
+    /** JSON: carimbos das versões que o autor via (regra do texto clínico). */
+    bases: text().notNull().default('[]'),
+    dispositivo_id: text().notNull(),
+    /** Quando foi enviada à nuvem; vazio = pendente. */
+    enviada_em: text(),
+  },
+  (t) => [
+    index('alteracoes_registro').on(t.tabela, t.registro_id, t.campo),
+    index('alteracoes_pendentes').on(t.enviada_em),
+  ],
+);
+
+export const dispositivos = sqliteTable('dispositivos', {
+  ...controle,
+  nome: text().notNull(),
+  chave_publica: text().notNull(),
+  pareado_em: text().notNull(),
+  revogado_em: text(),
+});
+
+/** Versão do banco: uma linha por migração aplicada. */
+export const schema_migrations = sqliteTable('schema_migrations', {
+  versao: integer().primaryKey(),
+  nome: text().notNull(),
+  aplicada_em: text().notNull(),
+});

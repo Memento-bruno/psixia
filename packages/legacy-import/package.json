@@ -1,0 +1,31 @@
+{
+  "name": "@psieasy/legacy-import",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Migrador do banco do PsiEasy 1.x (minhaclinica.db) para o PsiEasy 2, com relatório de conferência",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "psieasy-migrar": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "verificar": "tsx src/cli.ts --verificar"
+  },
+  "dependencies": {
+    "@psieasy/db": "workspace:*",
+    "fractional-indexing": "3.2.0"
+  },
+  "devDependencies": {
+    "@psieasy/legacy-fixtures": "workspace:*",
+    "@types/node": "^22.20.5",
+    "fast-check": "4.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5",
+    "drizzle-orm": "0.45.4",
+    "tsx": "4.21.0"
+  }
+}
