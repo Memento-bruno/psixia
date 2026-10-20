@@ -44,7 +44,7 @@ As provas 1, 3 e 4 precisam de um endereço HTTPS para abrir no celular.
    - Framework preset: `None`
    - Build command: `pnpm install --frozen-lockfile && pnpm build:provas`
    - Build output directory: `site`
-   - Environment variables: `NODE_VERSION` = `22`
+   - Environment variables: `NODE_VERSION` = `22` e `PNPM_VERSION` = `10.28.0`
 5. **Save and Deploy.** Cada branch ganha um endereço de prévia. O desta fase fica parecido com
    `https://claude-fase-0-provas-tecnicas-0pneuk.psieasy-provas.pages.dev` (o Cloudflare mostra o
    endereço exato em *Deployments*).
