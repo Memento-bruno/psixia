@@ -8,8 +8,8 @@ Todas usam **dados inventados**; nenhum dado real entra no repositório.
 
 | Prova | Onde | No computador (Chromium) | Em aparelho de verdade | ADR |
 |---|---|---|---|---|
-| 1. Banco cifrado no celular | `spikes/sqlite-opfs` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: lista em 6,5 ms, reabriu depois de fechar); ✅ Samsung S26 Ultra (Android); ✅ iPhone 11 (Safari); ⏳ iPhone de novo depois de 2-3 dias sem abrir | [0002](adr/0002-banco-cifrado-no-navegador.md) |
-| 2. Ida e volta pelo Drive e OneDrive | ainda não escrita | ⏳ espera as contas do Google e da Microsoft | ⏳ | — |
+| 1. Banco cifrado no celular | `spikes/sqlite-opfs` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: lista em 6,5 ms, reabriu depois de fechar); ✅ Samsung S26 Ultra (Android); ✅ iPhone 11 (Safari); repetida e aprovada em todos em 2026-10-20. A repetição no iPhone depois de dias sem abrir saiu da Fase 0 a pedido do Bruno; o risco de o Safari apagar os dados fica coberto pelo app instalado na tela inicial e pela cópia cifrada na nuvem | [0002](adr/0002-banco-cifrado-no-navegador.md) |
+| 2. Ida e volta pelo Drive e OneDrive | `spikes/nuvem-drive` | ✅ passou contra o Google e a Microsoft simulados (login, gravar, listar, ler, apagar) | ⏳ espera os IDs de cliente do Google e da Microsoft | — |
 | 3. PDF no celular | `spikes/typst-pdf` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: recibo e declaração certos); ✅ Samsung S26 Ultra; ✅ iPhone 11 | [0003](adr/0003-pdf-com-typst.md) |
 | 4. Destravar com digital ou rosto | `spikes/passkey-prf` | ✅ passou (autenticador simulado) | ✅ Samsung S26 Ultra; ✅ iPhone 11; ✅ Windows Hello | [0005](adr/0005-passkey-com-prf.md) |
 | 5. MSIX e atualização na Store | ainda não escrita | — | ⏳ Bruno: grupo fechado no Partner Center | — |
@@ -21,8 +21,8 @@ Todas usam **dados inventados**; nenhum dado real entra no repositório.
 pnpm install
 pnpm lint          # formatação e lint (Biome)
 pnpm typecheck     # TypeScript
-pnpm test          # testes de unidade e de propriedade (prova 6)
-pnpm test:e2e      # provas 1, 3 e 4 no Chromium, perfis computador e celular
+pnpm test          # testes de unidade e de propriedade (provas 2 e 6)
+pnpm test:e2e      # provas 1, 2, 3 e 4 no Chromium, perfis computador e celular
 pnpm test:site     # monta o site das provas e confere com os cabeçalhos de segurança
 ```
 
@@ -32,7 +32,7 @@ Para abrir uma prova no navegador durante o desenvolvimento: `pnpm --filter ./sp
 
 ### 1. Publicar as páginas de teste (Cloudflare, grátis)
 
-As provas 1, 3 e 4 precisam de um endereço HTTPS para abrir no celular. O Cloudflare hoje cria
+As provas 1 a 4 precisam de um endereço HTTPS para abrir no celular. O Cloudflare hoje cria
 **Workers** (antes eram "Pages"); o repositório já tem o `wrangler.jsonc` que diz ao Cloudflare o que
 publicar: só os arquivos da pasta `site/`, sem código rodando no servidor.
 
@@ -45,6 +45,7 @@ publicar: só os arquivos da pasta `site/`, sem código rodando no servidor.
    - Non-production branch deploy command: `npx wrangler versions upload`
    - Em *Advanced → Build variables*: `NODE_VERSION` = `22` e `PNPM_VERSION` = `10.28.0`
 4. O endereço fica `https://psieasy-provas.<sua-conta>.workers.dev` (aparece no topo do Worker).
+   O do Bruno é <https://psieasy-provas.brunofelixf.workers.dev>.
 
 O primeiro build da `main` só funciona depois que o PR da Fase 0 for juntado: antes disso a `main`
 só tem o README e falha com `No package.json found`. E as prévias de outras branches falham com
@@ -58,8 +59,11 @@ O site só tem dados inventados e pede aos buscadores para não indexar (`noinde
 Em cada aparelho (iPhone, Android e o PC com Windows), abrir o endereço do passo anterior:
 
 - **Prova 1:** tocar em "Etapa 1". Fechar o navegador de verdade (tirar da lista de apps abertos),
-  abrir de novo e tocar em "Etapa 2". Mandar print das duas telas. No iPhone, repetir a Etapa 2
-  depois de 2 ou 3 dias sem abrir.
+  abrir de novo e tocar em "Etapa 2". Mandar print das duas telas.
+- **Prova 2:** depois do passo 3 abaixo. Tocar em "Entrar e testar o Google Drive", entrar com a
+  conta Google e aceitar. A página volta sozinha e mostra o resultado. Fazer o mesmo no outro
+  aparelho e depois tocar de novo no primeiro: tem de aparecer "Leu e decifrou … pacotes de outros
+  aparelhos". Repetir tudo com o OneDrive. No fim, em "Configuração", apagar os pacotes de teste.
 - **Prova 3:** com internet, tocar em "Preparar". Pôr em modo avião, gerar recibo e declaração e
   abrir os PDFs. Mandar print dos tempos e dizer se o PDF abriu certo.
 - **Prova 4:** tocar em "Criar a chave de acesso" (o aparelho pede digital, rosto ou PIN), depois em
@@ -79,8 +83,11 @@ Dizer também o modelo e a versão do sistema de cada aparelho (Ajustes → Sobr
      Bruno e o da psicóloga.
    - Acesso a dados: adicionar só o escopo `.../auth/drive.appdata` (a pasta oculta do app; o app
      não vê os outros arquivos do Drive).
-4. *Clientes → Criar cliente → Aplicativo da Web*, nome `PsiEasy PWA`. Em "Origens JavaScript
-   autorizadas", pôr o endereço do Cloudflare do passo 1 e `http://localhost:5173`.
+4. *Clientes → Criar cliente → Aplicativo da Web*, nome `PsiEasy PWA`.
+   - Em "Origens JavaScript autorizadas": `https://psieasy-provas.brunofelixf.workers.dev` e
+     `http://localhost:5173`.
+   - Em "URIs de redirecionamento autorizados": `https://psieasy-provas.brunofelixf.workers.dev/prova-2/`
+     e `http://localhost:5173/` (com a barra no fim, exatamente assim).
 5. Mandar só o **ID do cliente** (termina em `.apps.googleusercontent.com`). Não precisa mandar a
    chave secreta: o app no navegador não usa.
 
@@ -89,10 +96,19 @@ Dizer também o modelo e a versão do sistema de cada aparelho (Ajustes → Sobr
 1. *Identidade → Aplicativos → Registros de aplicativo → Novo registro*.
 2. Nome `PsiEasy`; tipos de conta: **contas em qualquer diretório organizacional e contas pessoais
    da Microsoft**.
-3. URI de redirecionamento: plataforma **Aplicativo de página única (SPA)**, com o endereço do
-   Cloudflare do passo 1 e também `http://localhost:5173`.
+3. URI de redirecionamento: plataforma **Aplicativo de página única (SPA)**, com
+   `https://psieasy-provas.brunofelixf.workers.dev/prova-2/`. Depois de criar, em *Autenticação*,
+   acrescentar também `http://localhost:5173/`.
 4. *Permissões de API → Adicionar → Microsoft Graph → Permissões delegadas*: `Files.ReadWrite.AppFolder`.
 5. Mandar o **ID do aplicativo (cliente)**.
+
+Para testar antes de o Claude pôr os IDs na página, dá para colá-los em "Configuração", na própria
+prova 2. Os dois IDs são públicos: aparecem no endereço da tela de login. A chave secreta do Google
+não é usada e não deve ser mandada.
+
+Enquanto o app do Google estiver em modo **Teste**, só os e-mails cadastrados como usuários de teste
+conseguem entrar, e o Google mostra o aviso "o Google não verificou este app". Para a prova basta
+tocar em "Continuar". A verificação do Google entra no plano antes da psicóloga usar o app.
 
 Os nomes dos menus mudam com frequência nos dois painéis; se algum não bater, mandar um print que
 o Claude ajusta o passo a passo.
