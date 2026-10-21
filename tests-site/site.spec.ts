@@ -83,6 +83,20 @@ test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para f
   });
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Ana');
+
+  // Recibo em PDF: o compilador Typst (.wasm.gz) roda sob a CSP sem 'unsafe-eval'.
+  const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
+  await nav.getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Dados profissionais/ }).click();
+  await page.getByLabel('Nome como sai nos documentos').fill('Profissional Inventada');
+  await page.getByLabel('CRP').fill('06/000000');
+  await page.getByRole('button', { name: 'Salvar dados' }).click();
+  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+  await nav.getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
+  await page.getByRole('button', { name: 'Recibo' }).click();
+  await expect(page.getByText(/Documento nº \d{4}-0001 pronto/)).toBeVisible({ timeout: 60_000 });
   expect(erros).toEqual([]);
   expect(fora).toEqual([]);
 });

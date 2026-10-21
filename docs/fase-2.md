@@ -12,7 +12,10 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Design system (cores, fontes, componentes, claro e escuro) | `packages/ui` | ✅ primeira versão |
 | App: navegação (Hoje, Pacientes, Financeiro, Mais) e tema | `apps/web` | ✅ |
 | Banco cifrado, migrador na primeira abertura, senha, bloqueio | `packages/crypto`, `apps/web/src/banco`, [ADR 0008](adr/0008-senha-cofre-e-banco-no-app.md) | ✅ |
-| Pacientes, sessões, financeiro do paciente, recibo e declaração, backup cifrado | `apps/web` | ○ |
+| Ficha do paciente, cadastro e edição, sessões, financeiro do paciente (pagar em lote, cobrar no WhatsApp), lixeira | `apps/web` | ✅ |
+| App publicado em `/app/` no site das provas (dados inventados) | `scripts/montar-site-provas.mjs` | ✅ |
+| Recibo e declaração em PDF, offline, numerados e guardados em `documentos_emitidos`; dados profissionais, logo e assinatura | `apps/web/src/documentos`, `apps/web/src/telas/Profissional.tsx` | ✅ |
+| Backup cifrado em arquivo | `apps/web` | ○ |
 
 ## Como rodar
 
@@ -42,3 +45,16 @@ jeito, mapa do legado §9.4):
 - Celular com DDD 55 sem o código do país vira `+55 55…` (o app antigo gerava o link errado).
 - Valores com vírgula ("150,00") e com ponto ("150.50") são lidos do mesmo jeito.
 - Aniversário só aparece com data de nascimento confirmada (nunca mais 67 bolos em 1º de janeiro).
+- Sessão nova começa com presença e pagamento em branco (o antigo começava em "Faltou").
+- Recibo e declaração não usam "inscrito" no masculino fixo, usam a duração real da sessão (não 50
+  minutos fixos), trazem o valor por extenso e não deixam buraco quando falta o CPF.
+
+## PDF sem afrouxar a segurança
+
+O compilador Typst roda no navegador (prova 3). O código de ligação dele cria algumas funções
+minúsculas a partir de texto, o que a CSP do app proíbe (sem `'unsafe-eval'`). Em vez de liberar
+isso para o app inteiro, `documentos/pdf.ts` entrega essas poucas funções prontas e deixa qualquer
+outro texto bloqueado; as fontes são carregadas direto, sem o carregador da biblioteca (que também
+usa `new Function` e tentaria buscar fontes num CDN). O teste do site gera um recibo sob os
+cabeçalhos reais do Cloudflare para garantir isso. O `.wasm` vai compactado (`.wasm.gz`, ~11 MB)
+porque o Cloudflare não aceita arquivos acima de 25 MB.

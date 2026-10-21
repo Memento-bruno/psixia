@@ -1,0 +1,118 @@
+// Texto do recibo e da declaração. Corrige o que o app antigo fazia (mapa do legado §7.3):
+// - nada de "inscrito" no masculino fixo: a frase não depende do gênero de ninguém;
+// - a duração é a da sessão, não 50 minutos fixos;
+// - o recibo traz o valor por extenso e pode juntar várias sessões;
+// - sem CPF cadastrado, a frase não fica com um buraco.
+import { dataBr, formatarCpf, formatarReais, reaisPorExtenso } from '@psieasy/core';
+
+export type Profissional = {
+  nome: string;
+  crp: string;
+  cpf: string | null;
+  cidade: string | null;
+  uf: string | null;
+};
+
+export type SessaoDocumento = {
+  data: string;
+  hora_inicio: string | null;
+  duracao_min: number | null;
+  valor_centavos: number | null;
+};
+
+export type PacienteDocumento = { nome: string; cpf: string | null };
+
+export type TipoDocumento = 'recibo' | 'declaracao';
+
+/** Tudo que o molde do PDF precisa, já pronto. Também é a "foto" guardada em documentos_emitidos. */
+export type DadosDocumento = {
+  tipo: TipoDocumento;
+  titulo: string;
+  texto: string;
+  profissional: { nome: string; crp: string; cpf: string | null };
+  /** "São Paulo, 21 de outubro de 2026". */
+  localData: string;
+};
+
+const MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/** `2026-10-21` → `21 de outubro de 2026`. */
+export function dataPorExtenso(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  if (!a || !m || !d || !MESES[m - 1]) return iso;
+  return `${d === 1 ? '1º' : d} de ${MESES[m - 1]} de ${a}`;
+}
+
+/** `["01/10", "08/10", "15/10"]` → `01/10, 08/10 e 15/10`. */
+function lista(itens: string[]): string {
+  if (itens.length <= 1) return itens.join('');
+  return `${itens.slice(0, -1).join(', ')} e ${itens.at(-1)}`;
+}
+
+const quem = (p: PacienteDocumento) =>
+  p.cpf ? `${p.nome}, CPF nº ${formatarCpf(p.cpf)},` : `${p.nome}`;
+
+const eu = (p: Profissional) => `Eu, ${p.nome}, psicólogo(a), CRP ${p.crp},`;
+
+function localData(p: Profissional, emissao: string): string {
+  const lugar = p.cidade ? `${p.cidade}${p.uf ? `/${p.uf}` : ''}, ` : '';
+  return `${lugar}${dataPorExtenso(emissao)}`;
+}
+
+function base(p: Profissional) {
+  return { nome: p.nome, crp: p.crp, cpf: p.cpf ? formatarCpf(p.cpf) : null };
+}
+
+export function recibo(
+  profissional: Profissional,
+  paciente: PacienteDocumento,
+  sessoes: readonly SessaoDocumento[],
+  emissao: string,
+): DadosDocumento {
+  if (sessoes.length === 0) throw new Error('Escolha ao menos uma sessão.');
+  const total = sessoes.reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
+  const datas = lista(
+    [...sessoes].sort((a, b) => a.data.localeCompare(b.data)).map((s) => dataBr(s.data)),
+  );
+  const referente =
+    sessoes.length === 1
+      ? `referente à sessão de psicoterapia realizada em ${datas}`
+      : `referente às ${sessoes.length} sessões de psicoterapia realizadas em ${datas}`;
+  return {
+    tipo: 'recibo',
+    titulo: 'Recibo',
+    texto: `${eu(profissional)} declaro que recebi de ${quem(paciente)} a quantia de ${formatarReais(total)} (${reaisPorExtenso(total)}), ${referente}.`,
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
+
+export function declaracao(
+  profissional: Profissional,
+  paciente: PacienteDocumento,
+  sessao: SessaoDocumento,
+  emissao: string,
+): DadosDocumento {
+  const hora = sessao.hora_inicio ? `, às ${sessao.hora_inicio.replace(':', 'h')}` : '';
+  const duracao = sessao.duracao_min ? `, com duração de ${sessao.duracao_min} minutos` : '';
+  return {
+    tipo: 'declaracao',
+    titulo: 'Declaração de comparecimento',
+    texto: `${eu(profissional)} declaro, para os devidos fins, que ${quem(paciente)} esteve em atendimento psicológico no dia ${dataBr(sessao.data)}${hora}${duracao}.`,
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}

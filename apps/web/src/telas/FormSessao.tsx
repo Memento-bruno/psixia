@@ -2,14 +2,16 @@
 // nascia como "Faltou" e "Não paga", e esquecer de mudar virava falta e dívida que não existiam.
 import { hojeLocal, lerReais, type Presenca } from '@psieasy/core';
 import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
-import { useNavigate } from '@tanstack/react-router';
-import { Trash2 } from 'lucide-react';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
+import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
+import type { TipoDocumento } from '../documentos/textos';
 import { CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 
 type Pago = 'sim' | 'nao';
@@ -31,6 +33,7 @@ export function TelaSessao({ id, sessaoId }: { id: string; sessaoId?: string }) 
         subtitulo={ficha.codigo}
       />
       <FormSessao ficha={ficha} {...(sessao ? { sessao } : {})} />
+      {sessao && <DocumentosSessao ficha={ficha} sessao={sessao} />}
     </>
   );
 }
@@ -196,5 +199,82 @@ function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCo
         )}
       </div>
     </form>
+  );
+}
+
+/** Recibo (sessão paga) e declaração de comparecimento (paciente presente), em PDF. */
+function DocumentosSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao: SessaoCompleta }) {
+  const [gerando, setGerando] = useState<TipoDocumento>();
+  const [pronto, setPronto] = useState<{ numero: string; arquivo: File }>();
+  const [erro, setErro] = useState<{ texto: string; semProfissional: boolean }>();
+
+  async function emitir(tipo: TipoDocumento) {
+    setGerando(tipo);
+    setErro(undefined);
+    setPronto(undefined);
+    try {
+      setPronto(await emitirDocumento(tipo, ficha, [sessao]));
+    } catch (e) {
+      setErro({ texto: (e as Error).message, semProfissional: e instanceof FaltaProfissional });
+    } finally {
+      setGerando(undefined);
+    }
+  }
+
+  const podeRecibo = sessao.paga === true;
+  const podeDeclaracao = sessao.presenca === 'presente';
+  return (
+    <section
+      aria-label="Documentos"
+      className="flex flex-col gap-3 border-t border-borda px-4 pt-4 pb-6"
+    >
+      <h2 className="m-0 text-sm font-semibold">Documentos</h2>
+      <div className="flex flex-wrap gap-2">
+        <Botao
+          disabled={!podeRecibo || gerando !== undefined}
+          onClick={() => void emitir('recibo')}
+        >
+          <FileText size={16} aria-hidden />
+          {gerando === 'recibo' ? 'Gerando…' : 'Recibo'}
+        </Botao>
+        <Botao
+          disabled={!podeDeclaracao || gerando !== undefined}
+          onClick={() => void emitir('declaracao')}
+        >
+          <FileText size={16} aria-hidden />
+          {gerando === 'declaracao' ? 'Gerando…' : 'Declaração'}
+        </Botao>
+      </div>
+      {(!podeRecibo || !podeDeclaracao) && (
+        <p className="m-0 text-xs text-texto-suave">
+          {!podeRecibo && 'Recibo só de sessão paga. '}
+          {!podeDeclaracao && 'Declaração só com o paciente presente. '}
+          Marque e salve acima.
+        </p>
+      )}
+      {gerando && (
+        <p className="m-0 text-xs text-texto-suave" role="status">
+          Na primeira vez o gerador de PDF leva alguns segundos para carregar.
+        </p>
+      )}
+      {pronto && (
+        <div className="flex flex-wrap items-center gap-2" role="status">
+          <span className="text-sm">Documento nº {pronto.numero} pronto.</span>
+          <Botao variante="primaria" onClick={() => void entregar(pronto.arquivo)}>
+            Abrir o PDF
+          </Botao>
+        </div>
+      )}
+      {erro && (
+        <p className="m-0 text-sm text-perigo" role="alert">
+          {erro.texto}{' '}
+          {erro.semProfissional && (
+            <Link to="/mais/profissional" className="text-primaria">
+              Preencher agora
+            </Link>
+          )}
+        </p>
+      )}
+    </section>
   );
 }

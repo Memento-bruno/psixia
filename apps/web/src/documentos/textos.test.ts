@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { dataPorExtenso, declaracao, type Profissional, recibo } from './textos';
+
+// Pessoas INVENTADAS.
+const PRO: Profissional = {
+  nome: 'Joana Conceição Araújo',
+  crp: '06/123456',
+  cpf: null,
+  cidade: 'São Paulo',
+  uf: 'SP',
+};
+const PAC = { nome: 'Luís Antônio Gonçalves', cpf: '52998224725' };
+const S = { data: '2026-10-14', hora_inicio: '14:00', duracao_min: 45, valor_centavos: 15000 };
+
+describe('recibo e declaração', () => {
+  it('recibo de uma sessão, com valor por extenso e CPF formatado', () => {
+    const r = recibo(PRO, PAC, [S], '2026-10-21');
+    expect(r.texto).toBe(
+      'Eu, Joana Conceição Araújo, psicólogo(a), CRP 06/123456, declaro que recebi de Luís Antônio Gonçalves, CPF nº 529.982.247-25, a quantia de R$ 150,00 (cento e cinquenta reais), referente à sessão de psicoterapia realizada em 14/10/2026.',
+    );
+    expect(r.localData).toBe('São Paulo/SP, 21 de outubro de 2026');
+  });
+
+  it('recibo de várias sessões soma e lista as datas em ordem', () => {
+    const r = recibo(
+      PRO,
+      { ...PAC, cpf: null },
+      [S, { ...S, data: '2026-10-07' }, { ...S, data: '2026-09-30', valor_centavos: 12050 }],
+      '2026-10-21',
+    );
+    expect(r.texto).toContain('recebi de Luís Antônio Gonçalves a quantia de R$ 420,50');
+    expect(r.texto).toContain('(quatrocentos e vinte reais e cinquenta centavos)');
+    expect(r.texto).toContain(
+      'às 3 sessões de psicoterapia realizadas em 30/09/2026, 07/10/2026 e 14/10/2026.',
+    );
+  });
+
+  it('declaração usa a duração e a hora da sessão; sem hora, sem buraco', () => {
+    expect(declaracao(PRO, PAC, S, '2026-10-21').texto).toContain(
+      'esteve em atendimento psicológico no dia 14/10/2026, às 14h00, com duração de 45 minutos.',
+    );
+    const semHora = declaracao(
+      PRO,
+      PAC,
+      { ...S, hora_inicio: null, duracao_min: null },
+      '2026-10-21',
+    );
+    expect(semHora.texto).toMatch(/no dia 14\/10\/2026\.$/);
+  });
+
+  it('data por extenso', () => {
+    expect(dataPorExtenso('2026-03-01')).toBe('1º de março de 2026');
+    expect(recibo({ ...PRO, cidade: null }, PAC, [S], '2026-12-25').localData).toBe(
+      '25 de dezembro de 2026',
+    );
+  });
+});
