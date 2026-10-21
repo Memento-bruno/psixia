@@ -15,6 +15,7 @@ import {
 } from '@tanstack/react-router';
 import { CalendarDays, Ellipsis, Users, Wallet } from 'lucide-react';
 import { useSessao } from './app/sessao';
+import { useTelaLarga } from './app/telaLarga';
 import { TelaCriarSenha, TelaDesbloquear } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -23,7 +24,7 @@ import { TelaSessao } from './telas/FormSessao';
 import { TelaHoje } from './telas/Hoje';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
-import { TelaPacientes } from './telas/Pacientes';
+import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { TelaProfissional } from './telas/Profissional';
 
 const NAVEGACAO = [
@@ -68,6 +69,27 @@ function AppAberto() {
 
 const raiz = createRootRoute({ component: Raiz });
 
+/** No computador, as telas de paciente ficam ao lado da lista (como no app antigo). */
+function ComLista() {
+  const larga = useTelaLarga();
+  if (!larga) return <Outlet />;
+  return (
+    <div className="grid min-h-dvh grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
+      <aside
+        aria-label="Pacientes"
+        className="sticky top-0 h-dvh border-r border-borda bg-superficie-elevada"
+      >
+        <ListaPacientes lateral />
+      </aside>
+      <div className="min-w-0">
+        <Outlet />
+      </div>
+    </div>
+  );
+}
+
+const comLista = createRoute({ getParentRoute: () => raiz, id: 'comLista', component: ComLista });
+
 const rotas = [
   createRoute({
     getParentRoute: () => raiz,
@@ -77,37 +99,41 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/hoje', component: TelaHoje }),
-  createRoute({ getParentRoute: () => raiz, path: '/pacientes', component: TelaPacientes }),
-  createRoute({ getParentRoute: () => raiz, path: '/pacientes/novo', component: TelaNovoPaciente }),
+  createRoute({ getParentRoute: () => comLista, path: '/pacientes', component: TelaPacientes }),
   createRoute({
-    getParentRoute: () => raiz,
+    getParentRoute: () => comLista,
+    path: '/pacientes/novo',
+    component: TelaNovoPaciente,
+  }),
+  createRoute({
+    getParentRoute: () => comLista,
     path: '/pacientes/$id',
     component: function Ficha() {
-      const { id } = useParams({ from: '/pacientes/$id' });
+      const { id } = useParams({ from: '/comLista/pacientes/$id' });
       return <TelaFicha key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => raiz,
+    getParentRoute: () => comLista,
     path: '/pacientes/$id/editar',
     component: function Editar() {
-      const { id } = useParams({ from: '/pacientes/$id/editar' });
+      const { id } = useParams({ from: '/comLista/pacientes/$id/editar' });
       return <TelaEditarPaciente key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => raiz,
+    getParentRoute: () => comLista,
     path: '/pacientes/$id/sessoes/nova',
     component: function NovaSessao() {
-      const { id } = useParams({ from: '/pacientes/$id/sessoes/nova' });
+      const { id } = useParams({ from: '/comLista/pacientes/$id/sessoes/nova' });
       return <TelaSessao key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => raiz,
+    getParentRoute: () => comLista,
     path: '/pacientes/$id/sessoes/$sessao',
     component: function EditarSessao() {
-      const { id, sessao } = useParams({ from: '/pacientes/$id/sessoes/$sessao' });
+      const { id, sessao } = useParams({ from: '/comLista/pacientes/$id/sessoes/$sessao' });
       return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
     },
   }),
@@ -122,7 +148,10 @@ const rotas = [
 ];
 
 export const roteador = createRouter({
-  routeTree: raiz.addChildren(rotas),
+  routeTree: raiz.addChildren([
+    ...rotas.filter((r) => r.options.getParentRoute() !== comLista),
+    comLista.addChildren(rotas.filter((r) => r.options.getParentRoute() === comLista)),
+  ]),
   history: createHashHistory(),
 });
 
