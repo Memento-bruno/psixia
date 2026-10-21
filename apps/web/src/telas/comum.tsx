@@ -1,9 +1,10 @@
 // Peças pequenas repetidas entre as telas de paciente e sessão.
 import type { Presenca, SituacaoFinanceira } from '@psieasy/core';
-import { Etiqueta } from '@psieasy/ui';
+import { Botao, Etiqueta } from '@psieasy/ui';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { quandoRascunho } from '../app/rascunho';
 
 export const NOME_PRESENCA: Record<Presenca, string> = {
   presente: 'Presente',
@@ -84,6 +85,26 @@ export function NaoEncontrado() {
       <Link to="/pacientes" className="text-sm text-primaria">
         Voltar para Pacientes
       </Link>
+    </div>
+  );
+}
+
+/** "Rascunho recuperado", com o botão de descartar. */
+export function AvisoRascunho({
+  rascunho,
+}: {
+  rascunho: { recuperado: string | undefined; descartar: () => Promise<void> };
+}) {
+  if (!rascunho.recuperado) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso"
+    >
+      <span className="flex-1">
+        Rascunho recuperado ({quandoRascunho(rascunho.recuperado)}). Confira e salve.
+      </span>
+      <Botao onClick={() => void rascunho.descartar()}>Descartar rascunho</Botao>
     </div>
   );
 }

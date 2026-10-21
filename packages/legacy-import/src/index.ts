@@ -4,6 +4,7 @@ export { ANAMNESE_PADRAO, HISTORICO_PADRAO, MODELOS_PADRAO } from './formularios
 export {
   type Aviso,
   type ExtrasLegado,
+  garantirModelo,
   hashArquivo,
   importarLegado,
   type OpcoesImportacao,
