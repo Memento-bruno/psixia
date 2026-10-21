@@ -150,7 +150,7 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
   await page.getByRole('link', { name: 'Nova sessão' }).click();
   // Presença e pagamento começam em branco (no app antigo começavam em "Faltou").
-  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await expect(page.locator('form').getByRole('radio', { checked: true })).toHaveCount(0);
   await page.getByLabel('Data').fill('2026-01-05');
   await page.getByLabel('Valor').fill('150');
   await page.getByLabel('Evolução').fill('Texto inventado de teste.');
@@ -198,7 +198,7 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
   await page.getByRole('link', { name: /Mariana Duarte/ }).click();
   await page.getByRole('link', { name: 'Editar cadastro' }).click();
   await page.getByLabel('Profissão').fill('Professora');
-  await page.getByRole('radio', { name: 'Alta' }).click();
+  await page.locator('form').getByRole('radio', { name: 'Alta' }).click();
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByText(/· Alta/)).toBeVisible();
   await page.getByRole('radio', { name: 'Dados' }).click();
@@ -370,7 +370,7 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
 
   // Descartar devolve o formulário ao começo e apaga o rascunho.
   await page.getByLabel('Evolução').fill('Outro texto inventado.');
-  await page.getByRole('link', { name: 'Juliana Castro' }).click();
+  await page.getByRole('link', { name: 'Juliana Castro', exact: true }).click();
   await page.getByRole('link', { name: 'Nova sessão' }).click();
   await expect(page.getByLabel('Evolução')).toHaveValue('Outro texto inventado.');
   await page.getByRole('button', { name: 'Descartar rascunho' }).click();
@@ -426,4 +426,19 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await page.getByRole('radio', { name: 'Sessões' }).click();
   await page.getByRole('radio', { name: 'Anamnese' }).click();
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
+});
+
+test('no computador, a lista fica ao lado da ficha e guarda a busca', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'só no computador');
+  await usarExemplo(page);
+  const lateral = page.getByRole('complementary', { name: 'Pacientes' });
+  await lateral.getByLabel('Buscar paciente').fill('helena');
+  await lateral.getByRole('link', { name: /Helena Martins/ }).click();
+  await expect(page.getByRole('heading', { name: 'Helena Martins', level: 1 })).toBeVisible();
+  await expect(lateral.getByRole('link', { name: /Helena Martins/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await expect(lateral.getByLabel('Buscar paciente')).toHaveValue('helena');
 });

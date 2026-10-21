@@ -1,3 +1,5 @@
+// Lista de pacientes. No celular é uma tela; no computador fica fixa à esquerda, como no app antigo,
+// e a ficha abre ao lado sem perder a busca.
 import {
   buscarPacientes,
   fazAniversario,
@@ -7,11 +9,12 @@ import {
   situacaoFinanceira,
 } from '@psieasy/core';
 import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
-import { Link } from '@tanstack/react-router';
-import { ChevronRight, Plus } from 'lucide-react';
+import { Link, useParams } from '@tanstack/react-router';
+import { ChevronRight, Plus, Users } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
-import type { StatusPaciente } from '../banco/consultas';
+import { useTelaLarga } from '../app/telaLarga';
+import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { ImportarDados, ResultadoImportacao } from './Importar';
 
 type Filtro = StatusPaciente | 'todos';
@@ -29,22 +32,19 @@ const COR_STATUS: Record<StatusPaciente, string> = {
 
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-export function TelaPacientes() {
-  const { pacientes, ultimaImportacao, definirUltimaImportacao } = useSessao();
-  const hoje = hojeLocal();
-  const [termo, setTermo] = useState('');
-  const [filtro, setFiltro] = useState<Filtro>('ativo');
+type LinhaPaciente = PacienteLista & { aReceber: number; aniversario: boolean; info: string };
 
-  const linhas = useMemo(
+function useLinhasPacientes(): LinhaPaciente[] {
+  const { pacientes } = useSessao();
+  const hoje = hojeLocal();
+  return useMemo(
     () =>
       pacientes.map((p) => {
         const resumo = resumoFinanceiro(p.sessoes);
         const deHoje = p.sessoes.find((s) => s.data === hoje);
-        const ultima = p.sessoes
-          .map((s) => s.data)
-          .filter((d): d is string => d !== null && d < hoje)
-          .sort()
-          .at(-1);
+        let ultima: string | undefined;
+        for (const s of p.sessoes)
+          if (s.data !== null && s.data < hoje && (!ultima || s.data > ultima)) ultima = s.data;
         return {
           ...p,
           aReceber: resumo.aReceberCentavos,
@@ -58,6 +58,34 @@ export function TelaPacientes() {
       }),
     [pacientes, hoje],
   );
+}
+
+// A busca e o filtro sobrevivem à troca de tela (abrir uma ficha e voltar não apaga o que foi digitado).
+const lembrado = { termo: '', filtro: 'ativo' as Filtro };
+
+const BOTAO_NOVO =
+  'inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte';
+
+export function TelaPacientes() {
+  const larga = useTelaLarga();
+  return larga ? <InicioPacientes /> : <ListaPacientes />;
+}
+
+/** Busca, filtro e lista. `lateral`: a coluna fixa do computador, mais compacta. */
+export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
+  const { pacientes } = useSessao();
+  const linhas = useLinhasPacientes();
+  const selecionado = (useParams({ strict: false }) as { id?: string }).id;
+  const [termo, setTermoLocal] = useState(lembrado.termo);
+  const [filtro, setFiltroLocal] = useState<Filtro>(lembrado.filtro);
+  const setTermo = (t: string) => {
+    lembrado.termo = t;
+    setTermoLocal(t);
+  };
+  const setFiltro = (f: Filtro) => {
+    lembrado.filtro = f;
+    setFiltroLocal(f);
+  };
 
   const contagem = (s: StatusPaciente) => linhas.filter((p) => p.status === s).length;
   const visiveis = buscarPacientes(
@@ -65,120 +93,186 @@ export function TelaPacientes() {
     termo,
   );
 
-  const sessoesHoje = linhas.flatMap((p) => p.sessoes).filter((s) => s.data === hoje).length;
-  const aReceber = linhas
-    .flatMap((p) => p.sessoes)
-    .filter((s) => situacaoFinanceira(s) === 'a_receber')
-    .reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
+  const busca = (
+    <>
+      <CampoBusca
+        rotulo="Buscar paciente"
+        placeholder={lateral ? 'Nome, CPF ou P000123' : 'Buscar por nome, CPF ou P000123'}
+        value={termo}
+        onChange={(e) => setTermo(e.target.value)}
+      />
+      <Segmentado<Filtro>
+        rotulo="Situação"
+        valor={filtro}
+        aoMudar={setFiltro}
+        opcoes={[
+          { valor: 'ativo', rotulo: 'Ativos', contagem: contagem('ativo') },
+          { valor: 'inativo', rotulo: 'Inativos', contagem: contagem('inativo') },
+          { valor: 'alta', rotulo: 'Alta', contagem: contagem('alta') },
+          { valor: 'todos', rotulo: 'Todos' },
+        ]}
+      />
+    </>
+  );
+
+  const lista =
+    pacientes.length === 0 ? null : visiveis.length === 0 ? (
+      <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhum paciente encontrado.</p>
+    ) : (
+      <ul className="m-0 list-none p-0" aria-label="Lista de pacientes">
+        {visiveis.map((p) => (
+          <LinhaLista key={p.id} p={p} ativo={p.id === selecionado} lateral={lateral} />
+        ))}
+      </ul>
+    );
+
+  if (lateral)
+    return (
+      <div className="flex h-full flex-col">
+        <div className="flex flex-col gap-2 border-b border-borda px-3 pt-4 pb-3">
+          <div className="flex items-center justify-between gap-2">
+            <Link
+              to="/pacientes"
+              className="text-base font-bold tracking-tight text-texto no-underline"
+            >
+              Pacientes
+            </Link>
+            <Link to="/pacientes/novo" className={`${BOTAO_NOVO} h-8 px-2.5`}>
+              <Plus size={14} strokeWidth={2.4} aria-hidden />
+              Novo
+            </Link>
+          </div>
+          {busca}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{lista}</div>
+      </div>
+    );
 
   return (
     <>
       <Cabecalho
         titulo="Pacientes"
         acao={
-          <Link
-            to="/pacientes/novo"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte"
-          >
+          <Link to="/pacientes/novo" className={BOTAO_NOVO}>
             <Plus size={16} strokeWidth={2.4} aria-hidden />
             Novo
           </Link>
         }
       >
-        <CampoBusca
-          rotulo="Buscar paciente"
-          placeholder="Buscar por nome, CPF ou P000123"
-          value={termo}
-          onChange={(e) => setTermo(e.target.value)}
-        />
-        <Segmentado<Filtro>
-          rotulo="Situação"
-          valor={filtro}
-          aoMudar={setFiltro}
-          opcoes={[
-            { valor: 'ativo', rotulo: 'Ativos', contagem: contagem('ativo') },
-            { valor: 'inativo', rotulo: 'Inativos', contagem: contagem('inativo') },
-            { valor: 'alta', rotulo: 'Alta', contagem: contagem('alta') },
-            { valor: 'todos', rotulo: 'Todos' },
-          ]}
-        />
+        {busca}
       </Cabecalho>
-      <FaixaDeNumeros
-        itens={[
-          { rotulo: 'Hoje', valor: `${sessoesHoje} ${sessoesHoje === 1 ? 'sessão' : 'sessões'}` },
-          {
-            rotulo: 'A receber',
-            valor: formatarReais(aReceber),
-            tom: aReceber ? 'perigo' : 'normal',
-          },
-          { rotulo: 'Aniversário', valor: linhas.filter((p) => p.aniversario).length },
-        ]}
-      />
-      {ultimaImportacao && pacientes.length > 0 && (
-        <div className="border-b border-borda px-4 py-3">
-          <ResultadoImportacao
-            resumo={ultimaImportacao}
-            aoFechar={() => definirUltimaImportacao(undefined)}
-          />
+      <NumerosPacientes linhas={linhas} />
+      <AvisoImportacao />
+      {pacientes.length === 0 ? <ImportarDados /> : lista}
+    </>
+  );
+}
+
+function LinhaLista({ p, ativo, lateral }: { p: LinhaPaciente; ativo: boolean; lateral: boolean }) {
+  return (
+    <li className="border-b border-borda-suave">
+      <Link
+        to="/pacientes/$id"
+        params={{ id: p.id }}
+        aria-current={ativo ? 'page' : undefined}
+        className={`flex items-center gap-2.5 text-texto no-underline hover:bg-superficie ${
+          lateral ? 'min-h-10 px-3 py-2' : 'min-h-11 px-4 py-2.5'
+        } ${ativo ? 'bg-superficie shadow-[inset_3px_0_0_var(--color-primaria)]' : ''}`}
+      >
+        <span aria-hidden className={`size-2 shrink-0 rounded-full ${COR_STATUS[p.status]}`} />
+        <div className="flex min-w-0 flex-1 flex-col gap-px">
+          <span className={`truncate font-semibold ${lateral ? 'text-sm' : 'text-[15px]'}`}>
+            {p.nome}
+          </span>
+          <span className="truncate text-xs text-texto-suave tabular-nums">
+            {p.codigo} · {lateral ? '' : `${NOME_STATUS[p.status]} · `}
+            {p.info}
+          </span>
         </div>
-      )}
+        <div className="flex shrink-0 items-center gap-1">
+          {p.aniversario && (
+            <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
+              Aniv.
+            </Etiqueta>
+          )}
+          {p.alertas.medicacao && (
+            <Etiqueta tom="info" titulo="Toma medicação">
+              Med.
+            </Etiqueta>
+          )}
+          {p.alertas.deficiencia && (
+            <Etiqueta tom="info" titulo="Pessoa com deficiência">
+              PcD
+            </Etiqueta>
+          )}
+          {p.alertas.doencaCronica && (
+            <Etiqueta tom="info" titulo="Doença crônica">
+              Crôn.
+            </Etiqueta>
+          )}
+          {p.aReceber > 0 && (
+            <Etiqueta tom="perigo" titulo="Valor a receber">
+              {formatarReais(p.aReceber).replace(',00', '')}
+            </Etiqueta>
+          )}
+        </div>
+        {!lateral && <ChevronRight size={16} aria-hidden className="shrink-0 text-texto-fraco" />}
+      </Link>
+    </li>
+  );
+}
+
+function NumerosPacientes({ linhas }: { linhas: LinhaPaciente[] }) {
+  const hoje = hojeLocal();
+  const sessoesHoje = linhas.flatMap((p) => p.sessoes).filter((s) => s.data === hoje).length;
+  const aReceber = linhas
+    .flatMap((p) => p.sessoes)
+    .filter((s) => situacaoFinanceira(s) === 'a_receber')
+    .reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
+  return (
+    <FaixaDeNumeros
+      itens={[
+        { rotulo: 'Hoje', valor: `${sessoesHoje} ${sessoesHoje === 1 ? 'sessão' : 'sessões'}` },
+        {
+          rotulo: 'A receber',
+          valor: formatarReais(aReceber),
+          tom: aReceber ? 'perigo' : 'normal',
+        },
+        { rotulo: 'Aniversário', valor: linhas.filter((p) => p.aniversario).length },
+      ]}
+    />
+  );
+}
+
+function AvisoImportacao() {
+  const { pacientes, ultimaImportacao, definirUltimaImportacao } = useSessao();
+  if (!ultimaImportacao || pacientes.length === 0) return null;
+  return (
+    <div className="border-b border-borda px-4 py-3">
+      <ResultadoImportacao
+        resumo={ultimaImportacao}
+        aoFechar={() => definirUltimaImportacao(undefined)}
+      />
+    </div>
+  );
+}
+
+/** Computador, sem paciente aberto: a lista está à esquerda; aqui ficam os números do consultório. */
+function InicioPacientes() {
+  const { pacientes } = useSessao();
+  const linhas = useLinhasPacientes();
+  return (
+    <>
+      <Cabecalho titulo="Pacientes" />
+      <NumerosPacientes linhas={linhas} />
+      <AvisoImportacao />
       {pacientes.length === 0 ? (
         <ImportarDados />
-      ) : visiveis.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-texto-suave">
-          Nenhum paciente encontrado.
-        </p>
       ) : (
-        <ul className="m-0 list-none p-0" aria-label="Lista de pacientes">
-          {visiveis.map((p) => (
-            <li key={p.id} className="border-b border-borda-suave">
-              <Link
-                to="/pacientes/$id"
-                params={{ id: p.id }}
-                className="flex min-h-11 items-center gap-2.5 px-4 py-2.5 text-texto no-underline hover:bg-superficie"
-              >
-                <span
-                  aria-hidden
-                  className={`size-2 shrink-0 rounded-full ${COR_STATUS[p.status]}`}
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="truncate text-[15px] font-semibold">{p.nome}</span>
-                  <span className="text-xs text-texto-suave tabular-nums">
-                    {p.codigo} · {NOME_STATUS[p.status]} · {p.info}
-                  </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {p.aniversario && (
-                    <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
-                      Aniv.
-                    </Etiqueta>
-                  )}
-                  {p.alertas.medicacao && (
-                    <Etiqueta tom="info" titulo="Toma medicação">
-                      Med.
-                    </Etiqueta>
-                  )}
-                  {p.alertas.deficiencia && (
-                    <Etiqueta tom="info" titulo="Pessoa com deficiência">
-                      PcD
-                    </Etiqueta>
-                  )}
-                  {p.alertas.doencaCronica && (
-                    <Etiqueta tom="info" titulo="Doença crônica">
-                      Crôn.
-                    </Etiqueta>
-                  )}
-                  {p.aReceber > 0 && (
-                    <Etiqueta tom="perigo" titulo="Valor a receber">
-                      {formatarReais(p.aReceber).replace(',00', '')}
-                    </Etiqueta>
-                  )}
-                </div>
-                <ChevronRight size={16} aria-hidden className="shrink-0 text-texto-fraco" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className="flex flex-col items-center gap-2 px-4 py-16 text-center text-sm text-texto-suave">
+          <Users size={28} aria-hidden className="text-texto-fraco" />
+          Escolha um paciente na lista ao lado, ou busque pelo nome, CPF ou código.
+        </div>
       )}
     </>
   );
