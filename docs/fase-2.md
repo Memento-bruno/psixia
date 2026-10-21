@@ -3,6 +3,9 @@
 A Fase 2 entrega um app que a psicóloga usa num dia inteiro de trabalho, em um aparelho só (PC ou
 celular), ainda sem sincronização. Ela termina quando esse dia acontece de verdade.
 
+**✅ Concluída em 2026-10-21.** O Bruno usou o app com o banco real e confirmou: "Os recursos do
+aplicativo estão funcionando, pode continuar o desenvolvimento". A Fase 3 segue em outra conversa.
+
 ## Situação
 
 | Entrega | Onde | Situação |
@@ -22,6 +25,16 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Financeiro como no app antigo: tabela do paciente com valor, presença e pagamento editados na linha, pagar/recibo/declaração/lixeira de várias sessões; financeiro geral do ano mês a mês e quem deve | `apps/web/src/telas/FinanceiroPaciente.tsx`, `apps/web/src/telas/Financeiro.tsx` | ✅ |
 | Painel (a Home do antigo): 10 números com as contas certas, gráficos do ano (recebido, sessões e presença por mês, um eixo cada) e palavras mais frequentes das evoluções, sem as palavras comuns | `apps/web/src/telas/Painel.tsx`, `apps/web/src/telas/Graficos.tsx`, `apps/web/src/banco/palavras.ts` | ✅ |
 | Configurações do antigo: Mais > Planilhas (exportar pacientes, sessões, anamnese e histórico para o Excel; cadastrar pacientes de uma planilha com o motivo de cada linha recusada), Mais > Palavras ignoradas, dados profissionais completos (CNPJ, nascimento, endereço, CEP) com CNPJ e contato no PDF; sessões do paciente em planilha na aba Dados | `apps/web/src/telas/Planilhas.tsx`, `apps/web/src/banco/exportar.ts`, `apps/web/src/banco/planilhaPacientes.ts`, `apps/web/src/telas/Palavras.tsx` | ✅ |
+| Conferido no tamanho real (750 pacientes, 1.946 sessões inventados), no computador e no celular com processador 4x mais lento: Painel na largura certa, busca sem travar, tudo abaixo de 1 s (a importação desse tamanho leva ~20 s, uma vez) | PR #25 | ✅ |
+
+## O que ficou para depois
+
+- **Faltas são cobradas?** Pergunta ainda sem resposta do Bruno. Hoje `cobrarFalta` vale `true`
+  (falta comum entra em "A receber"; falta justificada nunca). Se a resposta for "não", basta mudar o
+  padrão em `packages/core`.
+- Importar um banco do tamanho do real leva ~20 s; dá para acelerar se incomodar num aparelho novo.
+- Cores da clínica personalizáveis ficaram para a Fase 5 (decisão do plano).
+- Nuvem de palavras por paciente, na ficha, não foi feita.
 
 ## Como rodar
 
