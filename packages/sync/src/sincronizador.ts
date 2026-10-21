@@ -18,6 +18,7 @@ import {
   PacoteInvalido,
   paraBase64,
   prontoCaixa,
+  selar,
 } from '@psieasy/crypto/caixa';
 import { desembrulhar, embrulhar } from '@psieasy/crypto/embrulho';
 import { type Banco, emTransacao, valor } from '@psieasy/db';
@@ -60,6 +61,7 @@ export type CodigoErroSync =
   | 'nuvem_vazia'
   | 'sem_retrato'
   | 'sem_kit'
+  | 'aparelho_invalido'
   | 'desligado';
 
 export class ErroSync extends Error {
@@ -398,6 +400,8 @@ export class Sincronizador {
       await this.buscarChaveSelada(eu, ultimo.info.chave);
       const c = this.chaves();
       gravarLocal(this.banco, 'chaves', { ...c, atual: ultimo.info.chave });
+      // Chave nova porque um aparelho foi desligado: o kit antigo não abre mais o consultório.
+      this.banco.run("DELETE FROM sync_local WHERE chave = 'kit.chave'");
     }
     // Senha ou kit trocados em outro aparelho: guarda o cofre novo (se o selo confere) e avisa.
     if (ultimo.info.ms === lerLocal<number>(this.banco, 'cofre_ms')) return;
@@ -458,11 +462,21 @@ export class Sincronizador {
   async receber(): Promise<{ recebidas: number; recusados: string[]; adiantamentoMs: number }> {
     const eu = this.eu();
     const lidos = { ...(lerLocal<Record<string, number>>(this.banco, 'lidos') ?? {}) };
+    // Um aparelho desligado (perdido ou roubado) não manda mais nada: o que ele ainda gravar na
+    // nuvem com a chave antiga é ignorado.
+    const desligados = new Set(
+      this.banco
+        .all<{ id: string }>('SELECT id FROM dispositivos WHERE revogado_em IS NOT NULL')
+        .map((d) => d.id),
+    );
     const novos = (await this.amb.pasta.listar(PASTA.alteracoes))
       .map((a) => ({ a, info: lerCaminhoPacote(a.caminho) }))
       .filter(
         (x): x is { a: ArquivoRemoto; info: NonNullable<ReturnType<typeof lerCaminhoPacote>> } =>
-          !!x.info && x.info.aparelho !== eu.id && x.info.seq > (lidos[x.info.aparelho] ?? 0),
+          !!x.info &&
+          x.info.aparelho !== eu.id &&
+          !desligados.has(x.info.aparelho) &&
+          x.info.seq > (lidos[x.info.aparelho] ?? 0),
       )
       .sort((x, y) => x.info.seq - y.info.seq);
     const recebidas: Alteracao[] = [];
@@ -534,6 +548,71 @@ export class Sincronizador {
     } finally {
       bytes.fill(0);
     }
+  }
+
+  /**
+   * Desliga um aparelho perdido: cria uma chave nova do consultório, entrega a chave selada a cada
+   * aparelho que continua, grava o cofre novo com a senha e um retrato com a chave nova. O aparelho
+   * desligado fica só com a chave antiga e não lê mais nada do que vier depois. O kit de
+   * recuperação abria a chave antiga: precisa ser refeito.
+   */
+  async desligarAparelho(idAparelho: string, senha: string): Promise<void> {
+    await prontoCaixa();
+    const eu = this.eu();
+    if (idAparelho === eu.id) {
+      throw new ErroSync(
+        'aparelho_invalido',
+        'Para sair, desligue a sincronização neste aparelho.',
+      );
+    }
+    const ficam = this.banco.all<{ id: string; chave_publica: string }>(
+      'SELECT id, chave_publica FROM dispositivos WHERE revogado_em IS NULL AND excluido_em IS NULL',
+    );
+    if (!ficam.some((d) => d.id === idAparelho)) {
+      throw new ErroSync('aparelho_invalido', 'Este aparelho não está no consultório.');
+    }
+    // O que já estava esperando vai ainda com a chave antiga (os outros aparelhos a têm).
+    await this.enviar();
+    const idChave = hexAleatorio(8);
+    const chave = aleatorio(32);
+    for (const d of ficam) {
+      if (d.id === idAparelho || d.id === eu.id) continue;
+      await this.amb.pasta.gravar(
+        caminhoChaveSelada(idChave, d.id),
+        selar(deBase64(d.chave_publica), chave),
+      );
+    }
+    const c = this.chaves();
+    const agora = this.agora();
+    emTransacao(this.banco, () => {
+      gravarLocal(this.banco, 'chaves', {
+        atual: idChave,
+        porId: { ...c.porId, [idChave]: paraBase64(chave) },
+      });
+      this.banco.run("DELETE FROM sync_local WHERE chave IN ('kit.chave', 'cofre_pendente')");
+      this.banco.run('UPDATE dispositivos SET revogado_em = ?, atualizado_em = ? WHERE id = ?', [
+        new Date(agora).toISOString(),
+        new Date(agora).toISOString(),
+        idAparelho,
+      ]);
+    });
+    const ultimo = (await arquivosCofre(this.amb.pasta)).at(-1);
+    const ms = Math.max(agora, (ultimo?.info.ms ?? 0) + 1);
+    await this.gravarCofre(
+      selarCofre(
+        {
+          versao: 1,
+          chave: idChave,
+          criadoEm: new Date(ms).toISOString(),
+          senha: await cofreDaChave(chave, senha, this.amb.argon2),
+          motivo: 'chave',
+          de: eu.id,
+        },
+        chave,
+      ),
+      ms,
+    );
+    await this.enviarRetrato();
   }
 
   pendentes(): number {

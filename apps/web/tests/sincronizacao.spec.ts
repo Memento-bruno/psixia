@@ -227,6 +227,24 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await sincronizarAgora(note.page);
   await sincronizarAgora(pc.page);
   await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
+  await pc.page.getByLabel('Senha nova do PsiEasy').fill(OUTRA);
+  await pc.page.getByRole('button', { name: 'Usar a senha nova' }).click();
+  await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
+    timeout: 20_000,
+  });
+
+  // O notebook se perde: o PC o desliga, e ele não recebe mais nada.
+  await pc.page.getByRole('button', { name: /Desligar Computador Windows/ }).click();
+  await pc.page.getByLabel('Senha do PsiEasy').fill(OUTRA);
+  await pc.page.getByRole('button', { name: 'Desligar Computador Windows' }).click();
+  await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
+  // O kit antigo não abre a chave nova: o app pede um kit novo.
+  await expect(pc.page.getByText(/precisa ser refeito/)).toBeVisible();
+  await note.page.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await expect(note.page.getByText(/desligado da sincronização/)).toBeVisible({ timeout: 20_000 });
+  // O celular pega a chave nova sozinho e continua.
+  await sincronizarAgora(cel.page);
+  await sincronizarAgora(pc.page);
 });
 
 async function editarEvolucaoConferir(page: Page) {

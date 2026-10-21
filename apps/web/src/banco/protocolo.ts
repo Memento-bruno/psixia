@@ -124,6 +124,11 @@ export type Pedidos = {
     resposta: Situacao;
   };
   syncDesligar: { pedido: Record<string, never>; resposta: true };
+  /** Aparelho perdido: chave nova do consultório, sem ele. Pede a senha deste aparelho. */
+  syncDesligarAparelho: {
+    pedido: Nuvem & { aparelho: string; senha: string };
+    resposta: SituacaoSync;
+  };
   conflitos: { pedido: Record<string, never>; resposta: ConflitoTela[] };
   resolverConflito: {
     pedido: { tabela: string; registro: string; campo: string; texto: string | null };
