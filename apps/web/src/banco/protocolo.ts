@@ -1,8 +1,10 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
+import type { Presenca } from '@psieasy/core';
 import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
+import type { ItemLixeira } from './lixeira';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
 import type { DadosSessao } from './sessoes';
@@ -45,6 +47,11 @@ export type Pedidos = {
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  marcarPresenca: { pedido: { ids: string[]; presenca: Presenca | null }; resposta: true };
+  listarLixeira: { pedido: Record<string, never>; resposta: ItemLixeira[] };
+  restaurarDaLixeira: { pedido: { tipo: ItemLixeira['tipo']; id: string }; resposta: true };
+  lerRascunho: { pedido: { nome: string }; resposta: { dados: unknown; salvoEm: string } | null };
+  salvarRascunho: { pedido: { nome: string; dados: unknown }; resposta: true };
   obterProfissional: { pedido: Record<string, never>; resposta: DadosProfissional | null };
   salvarProfissional: { pedido: { dados: DadosProfissional }; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };

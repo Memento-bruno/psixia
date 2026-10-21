@@ -21,6 +21,7 @@ import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaHoje } from './telas/Hoje';
+import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaPacientes } from './telas/Pacientes';
 import { TelaProfissional } from './telas/Profissional';
@@ -117,6 +118,7 @@ const rotas = [
     path: '/mais/profissional',
     component: TelaProfissional,
   }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
 ];
 
 export const roteador = createRouter({

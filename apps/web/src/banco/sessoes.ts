@@ -105,3 +105,21 @@ export function marcarPagas(
     }
   });
 }
+
+/** Marca a presença de várias sessões de uma vez (`null` volta para "a marcar"). */
+export function marcarPresenca(
+  banco: Banco,
+  ids: readonly string[],
+  presenca: Presenca | null,
+  agora = new Date(),
+) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        'UPDATE sessoes SET presenca = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+        [presenca, iso, id],
+      );
+    }
+  });
+}

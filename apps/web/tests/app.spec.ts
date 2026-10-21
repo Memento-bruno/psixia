@@ -320,3 +320,80 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   });
   await outro.close();
 });
+
+test('hoje: marca presença num toque e lista o que ficou sem marcar', async ({ page }) => {
+  await usarExemplo(page);
+  // Uma sessão antiga sem presença, para aparecer em "Presença a marcar".
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await page.getByLabel('Data').fill('2026-01-05');
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('05/01/2026');
+
+  await nav(page).getByRole('link', { name: 'Hoje' }).click();
+  const hoje = page.getByRole('list', { name: 'Sessões de hoje' });
+  await hoje.getByRole('button', { name: 'Ana Beatriz Lopes: presente' }).click();
+  const ana = hoje.getByRole('listitem').filter({ hasText: 'Ana Beatriz Lopes' });
+  await expect(ana).toContainText('Presente');
+  await expect(ana.getByRole('button')).toHaveCount(0);
+
+  const pendentes = page.getByRole('region', { name: 'Presença a marcar' });
+  await expect(pendentes).toContainText('Presença a marcar (1)');
+  await expect(pendentes).toContainText('05/01/2026');
+  await pendentes.getByRole('button', { name: 'Juliana Castro: faltou' }).click();
+  await expect(pendentes).toHaveCount(0);
+});
+
+test('rascunho da evolução volta depois de recarregar e some ao salvar', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await page.getByLabel('Evolução').fill('Texto inventado que não pode se perder.');
+  await page.waitForTimeout(1_500);
+
+  await page.reload();
+  await page.getByLabel('Senha').fill(SENHA);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await expect(page.getByText(/Rascunho recuperado/)).toBeVisible();
+  await expect(page.getByLabel('Evolução')).toHaveValue('Texto inventado que não pode se perder.');
+  await page.getByLabel('Data').fill('2026-01-06');
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('06/01/2026');
+
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await expect(page.getByLabel('Evolução')).toHaveValue('');
+  await page.waitForTimeout(500);
+  await expect(page.getByText(/Rascunho recuperado/)).toHaveCount(0);
+
+  // Descartar devolve o formulário ao começo e apaga o rascunho.
+  await page.getByLabel('Evolução').fill('Outro texto inventado.');
+  await page.getByRole('link', { name: 'Juliana Castro' }).click();
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await expect(page.getByLabel('Evolução')).toHaveValue('Outro texto inventado.');
+  await page.getByRole('button', { name: 'Descartar rascunho' }).click();
+  await expect(page.getByLabel('Evolução')).toHaveValue('');
+  await expect(page.getByText(/Rascunho recuperado/)).toHaveCount(0);
+});
+
+test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  await page.getByRole('radio', { name: 'Dados' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
+  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Lixeira/ }).click();
+  const itens = page.getByRole('list', { name: 'Itens na lixeira' });
+  await expect(itens).toContainText('Carlos Eduardo Nunes');
+  await itens.getByRole('button', { name: 'Restaurar Carlos Eduardo Nunes' }).click();
+  await expect(page.getByText('A lixeira está vazia.')).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  await expect(page.getByRole('list', { name: 'Sessões' }).getByRole('link')).toHaveCount(3);
+});

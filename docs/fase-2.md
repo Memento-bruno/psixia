@@ -16,6 +16,7 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | App publicado em `/app/` no site das provas (dados inventados) | `scripts/montar-site-provas.mjs` | ✅ |
 | Recibo e declaração em PDF, offline, numerados e guardados em `documentos_emitidos`; dados profissionais, logo e assinatura | `apps/web/src/documentos`, `apps/web/src/telas/Profissional.tsx` | ✅ |
 | Backup cifrado em arquivo (`.psieasy`): fazer, restaurar por cima e restaurar num aparelho novo | `packages/crypto/src/backup.ts`, `apps/web/src/telas/Backup.tsx` | ✅ |
+| Dia de trabalho: Hoje com presença num toque e lista do que ficou sem marcar; rascunho da sessão guardado no banco cifrado enquanto digita; Mais > Lixeira com Restaurar | `apps/web/src/telas/Hoje.tsx`, `apps/web/src/banco/rascunhos.ts`, `apps/web/src/telas/Lixeira.tsx` | ✅ |
 
 ## Como rodar
 
