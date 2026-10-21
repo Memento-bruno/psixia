@@ -13,6 +13,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0006](0006-banco-novo-e-migrador.md) | Banco do PsiEasy 2 (Drizzle, migrações numeradas) e migrador do banco antigo com relatório de conferência | Aceita com bancos inventados; falta o banco real |
 | [0007](0007-visual-clinico-e-design-system.md) | Visual "Clínico" com claro e escuro, tokens no Tailwind v4, ícones Lucide, navegação embaixo no celular e lateral no computador | Aceita (escolha do Bruno em 2026-10-21) |
 | [0008](0008-senha-cofre-e-banco-no-app.md) | Senha com Argon2id embrulhando a chave aleatória do banco (envelope), cofre separado, banco cifrado no OPFS dentro de um Web Worker, bloqueio após 10 min | Aceita |
+| [0009](0009-motor-da-sincronizacao.md) | Sincronização: gatilhos do SQLite capturam cada campo, chave do consultório embrulhada pela senha, arquivos gravados uma vez na nuvem, aparelho novo começa pelo retrato | Aceita |
 
 ## Modelo
 

@@ -1,0 +1,49 @@
+// O que sincroniza e como. Toda tabela com dados do consultório entra; o registro de alterações,
+// a fila e o estado do próprio aparelho (sync_local) nunca entram.
+
+export type RegraTabela = {
+  /**
+   * Colunas que identificam a linha em todos os aparelhos, quando não é o `id`. Ex.: duas pessoas
+   * podem criar a mesma configuração offline, cada uma com um `id` diferente: o que vale é a `chave`.
+   */
+  chave?: readonly string[];
+  /**
+   * Texto clínico: num conflito, as duas versões ficam e a tela avisa (nunca "o último vence").
+   */
+  clinicas?: readonly string[];
+  /** Condição (SQL sobre `NEW`) para NÃO sincronizar a linha: coisas que são só deste aparelho. */
+  local?: string;
+};
+
+export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
+  pacientes: {},
+  contatos_emergencia: {},
+  profissionais: {},
+  agenda_eventos: {},
+  sessoes: { clinicas: ['objetivo', 'evolucao', 'observacoes'] },
+  modelos_formulario: {},
+  secoes_formulario: {},
+  campos_formulario: {},
+  respostas_formulario: {},
+  valores_resposta: { chave: ['resposta_id', 'campo_id'], clinicas: ['valor_texto'] },
+  modelos_documento: {},
+  documentos_emitidos: {},
+  arquivos: {},
+  configuracoes: {
+    chave: ['chave'],
+    // Rascunhos e a data do último backup são deste aparelho.
+    local: "NEW.chave LIKE 'rascunho:%' OR NEW.chave LIKE 'backup.%' OR NEW.chave LIKE 'sync.%'",
+  },
+  paineis: {},
+  importacoes_legado: {},
+  legado_linhas: {},
+  dispositivos: {},
+};
+
+export const ehClinica = (tabela: string, campo: string) =>
+  TABELAS_SYNC[tabela]?.clinicas?.includes(campo) ?? false;
+
+/** Pares tabela/campo de texto clínico. */
+export const CAMPOS_CLINICOS: readonly { tabela: string; campo: string }[] = Object.entries(
+  TABELAS_SYNC,
+).flatMap(([tabela, r]) => (r.clinicas ?? []).map((campo) => ({ tabela, campo })));

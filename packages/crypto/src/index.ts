@@ -87,6 +87,20 @@ function conferirSenha(senha: string): void {
   }
 }
 
+/**
+ * Cofre para uma chave que já existe (a chave da sincronização, que vem de outro aparelho ou da
+ * nuvem). A chave não é apagada: quem chama decide.
+ */
+export async function cofreDaChave(
+  chave: Uint8Array,
+  senha: string,
+  p: ParametrosArgon2 = ARGON2_PADRAO,
+): Promise<Cofre> {
+  await sodium.ready;
+  conferirSenha(senha);
+  return embrulhar(chave, senha, p);
+}
+
 /** Cofre novo com uma chave dos dados aleatória. Devolve os dois: guarde o cofre, use a chave. */
 export async function criarCofre(
   senha: string,

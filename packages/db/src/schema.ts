@@ -419,12 +419,37 @@ export const alteracoes = sqliteTable(
     dispositivo_id: text().notNull(),
     /** Quando foi enviada à nuvem; vazio = pendente. */
     enviada_em: text(),
+    /** 1 quando uma alteração posterior do mesmo campo foi escrita por quem via esta. */
+    substituida: booleano('substituida').notNull().default(false),
   },
   (t) => [
     index('alteracoes_registro').on(t.tabela, t.registro_id, t.campo),
-    index('alteracoes_pendentes').on(t.enviada_em),
+    index('alteracoes_pendentes').on(t.dispositivo_id, t.enviada_em),
+    checarBooleano('alteracoes', 'substituida', false),
   ],
 );
+
+/**
+ * Fila do que mudou e ainda não ganhou carimbo. Os gatilhos do SQLite (`@psieasy/sync`) gravam aqui
+ * a cada INSERT ou UPDATE; o app carimba a fila logo depois e a esvazia em `alteracoes`.
+ */
+export const alteracoes_fila = sqliteTable('alteracoes_fila', {
+  seq: integer().primaryKey({ autoIncrement: true }),
+  tabela: text().notNull(),
+  registro_id: text().notNull(),
+  campo: text().notNull(),
+  /** JSON do novo valor. */
+  valor: text(),
+});
+
+/**
+ * Estado da sincronização que é só DESTE aparelho (identidade, chaves, até onde já leu da nuvem).
+ * Nunca vai para a nuvem: é apagado do retrato antes de enviar.
+ */
+export const sync_local = sqliteTable('sync_local', {
+  chave: text().primaryKey(),
+  valor: text().notNull(),
+});
 
 export const dispositivos = sqliteTable('dispositivos', {
   ...controle,
