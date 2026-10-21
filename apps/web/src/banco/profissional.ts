@@ -13,6 +13,12 @@ export type DadosProfissional = {
   email: string | null;
   cidade: string | null;
   uf: string | null;
+  cnpj: string | null;
+  /** `AAAA-MM-DD`. */
+  nascimento: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  cep: string | null;
 };
 
 export type TipoImagem = 'logo' | 'assinatura';
@@ -23,7 +29,9 @@ const limpo = (s: string | null) => (s?.trim() ? s.trim() : null);
 /** O primeiro profissional cadastrado (o app é de uma pessoa só; a clínica chega na Fase 6). */
 export function obterProfissional(banco: Banco): DadosProfissional | null {
   const p = banco.all<Record<string, string | null>>(
-    `SELECT nome, crp, cpf, telefone, email, endereco_cidade AS cidade, endereco_uf AS uf
+    `SELECT nome, crp, cpf, telefone, email, endereco_cidade AS cidade, endereco_uf AS uf, cnpj,
+            nascimento, endereco_logradouro AS logradouro, endereco_numero AS numero,
+            endereco_cep AS cep
        FROM profissionais WHERE excluido_em IS NULL ORDER BY criado_em LIMIT 1`,
   )[0];
   if (!p) return null;
@@ -35,6 +43,11 @@ export function obterProfissional(banco: Banco): DadosProfissional | null {
     email: p.email ?? null,
     cidade: p.cidade ?? null,
     uf: p.uf ?? null,
+    cnpj: p.cnpj ?? null,
+    nascimento: p.nascimento ?? null,
+    logradouro: p.logradouro ?? null,
+    numero: p.numero ?? null,
+    cep: p.cep ?? null,
   };
 }
 
@@ -46,6 +59,10 @@ export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = n
   if (!nome) erros.nome = 'Digite seu nome como vai sair nos documentos.';
   if (!crp) erros.crp = 'Digite o número do CRP. Ex.: 06/123456';
   if (cpf && !cpfValido(cpf)) erros.cpf = 'CPF inválido: confira os números.';
+  const cnpj = limpo(d.cnpj);
+  if (cnpj && digitos(cnpj).length !== 14) erros.cnpj = 'CNPJ tem 14 números.';
+  const cep = limpo(d.cep);
+  if (cep && digitos(cep).length !== 8) erros.cep = 'CEP tem 8 números.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   const iso = agora.toISOString();
   const valores = [
@@ -56,6 +73,11 @@ export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = n
     limpo(d.email),
     limpo(d.cidade),
     limpo(d.uf)?.toUpperCase() ?? null,
+    cnpj ? digitos(cnpj) : null,
+    limpo(d.nascimento),
+    limpo(d.logradouro),
+    limpo(d.numero),
+    cep ? digitos(cep) : null,
   ];
   const id = valor<string>(
     banco,
@@ -64,11 +86,13 @@ export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = n
   if (id) {
     banco.run(
       `UPDATE profissionais SET nome = ?, crp = ?, cpf = ?, telefone = ?, email = ?,
-         endereco_cidade = ?, endereco_uf = ?, atualizado_em = ? WHERE id = ?`,
+         endereco_cidade = ?, endereco_uf = ?, cnpj = ?, nascimento = ?,
+         endereco_logradouro = ?, endereco_numero = ?, endereco_cep = ?, atualizado_em = ?
+       WHERE id = ?`,
       [...valores, iso, id],
     );
   } else {
-    const [n, c, cp, tel, em, cid, uf] = valores;
+    const [n, c, cp, tel, em, cid, uf, cnpjD, nasc, logr, num, cepD] = valores;
     inserir(banco, schema.profissionais, {
       id: uuidv7(),
       criado_em: iso,
@@ -80,6 +104,11 @@ export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = n
       email: em,
       endereco_cidade: cid,
       endereco_uf: uf,
+      cnpj: cnpjD,
+      nascimento: nasc,
+      endereco_logradouro: logr,
+      endereco_numero: num,
+      endereco_cep: cepD,
     });
   }
 }

@@ -10,7 +10,20 @@ import { CabecalhoInterno, Carregando } from './comum';
 
 type Campos = Record<keyof DadosProfissional, string>;
 
-const vazio: Campos = { nome: '', crp: '', cpf: '', telefone: '', email: '', cidade: '', uf: '' };
+const vazio: Campos = {
+  nome: '',
+  crp: '',
+  cpf: '',
+  telefone: '',
+  email: '',
+  cidade: '',
+  uf: '',
+  cnpj: '',
+  nascimento: '',
+  logradouro: '',
+  numero: '',
+  cep: '',
+};
 
 export function TelaProfissional() {
   const navegar = useNavigate();
@@ -19,21 +32,11 @@ export function TelaProfissional() {
   const [gravando, setGravando] = useState(false);
 
   useEffect(() => {
-    pedir('obterProfissional', {}).then((p) =>
-      setC(
-        p
-          ? {
-              nome: p.nome,
-              crp: p.crp,
-              cpf: p.cpf ? formatarCpf(p.cpf) : '',
-              telefone: p.telefone ?? '',
-              email: p.email ?? '',
-              cidade: p.cidade ?? '',
-              uf: p.uf ?? '',
-            }
-          : vazio,
-      ),
-    );
+    pedir('obterProfissional', {}).then((p) => {
+      if (!p) return setC(vazio);
+      const texto = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v ?? ''])) as Campos;
+      setC({ ...texto, cpf: p.cpf ? formatarCpf(p.cpf) : '' });
+    });
   }, []);
 
   if (!c) return <Carregando />;
@@ -47,15 +50,9 @@ export function TelaProfissional() {
     setGravando(true);
     try {
       await pedir('salvarProfissional', {
-        dados: {
-          nome: c.nome,
-          crp: c.crp,
-          cpf: nulo(c.cpf),
-          telefone: nulo(c.telefone),
-          email: nulo(c.email),
-          cidade: nulo(c.cidade),
-          uf: nulo(c.uf),
-        },
+        dados: Object.fromEntries(
+          Object.entries(c).map(([k, v]) => [k, k === 'nome' || k === 'crp' ? v : nulo(v)]),
+        ) as DadosProfissional,
       });
       await navegar({ to: '/mais' });
     } catch (erro) {
@@ -96,8 +93,30 @@ export function TelaProfissional() {
             erro={erros.cpf}
             ajuda="Alguns planos de saúde pedem no recibo."
           />
+          <CampoTexto
+            rotulo="CNPJ (opcional)"
+            inputMode="numeric"
+            value={c.cnpj}
+            onChange={mudar('cnpj')}
+            erro={erros.cnpj}
+          />
+          <CampoTexto
+            rotulo="Data de nascimento"
+            type="date"
+            value={c.nascimento}
+            onChange={mudar('nascimento')}
+          />
+          <CampoTexto rotulo="Endereço" value={c.logradouro} onChange={mudar('logradouro')} />
+          <CampoTexto rotulo="Número" value={c.numero} onChange={mudar('numero')} />
           <CampoTexto rotulo="Cidade" value={c.cidade} onChange={mudar('cidade')} />
           <CampoTexto rotulo="UF" value={c.uf} onChange={mudar('uf')} maxLength={2} />
+          <CampoTexto
+            rotulo="CEP"
+            inputMode="numeric"
+            value={c.cep}
+            onChange={mudar('cep')}
+            erro={erros.cep}
+          />
           <CampoTexto
             rotulo="Telefone"
             type="tel"
@@ -106,6 +125,9 @@ export function TelaProfissional() {
           />
           <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
         </div>
+        <p className="m-0 text-xs text-texto-suave">
+          Endereço, telefone e e-mail saem numa linha no pé do recibo e da declaração.
+        </p>
         <Botao type="submit" variante="primaria" disabled={gravando}>
           Salvar dados
         </Botao>

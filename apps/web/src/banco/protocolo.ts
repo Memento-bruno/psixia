@@ -4,9 +4,11 @@
 import type { Presenca } from '@psieasy/core';
 import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
+import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, TipoFormulario, ValorCampo } from './formularios';
 import type { ItemLixeira } from './lixeira';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
+import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
 import type { DadosSessao } from './sessoes';
 
@@ -63,6 +65,11 @@ export type Pedidos = {
   };
   palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
+  exportarPlanilha: {
+    pedido: { tipo: TipoPlanilha; filtro: FiltroPlanilha };
+    resposta: { nome: string; csv: string; linhas: number };
+  };
+  importarPlanilhaPacientes: { pedido: { texto: string }; resposta: ResultadoPlanilha };
   marcarPresenca: { pedido: { ids: string[]; presenca: Presenca | null }; resposta: true };
   listarLixeira: { pedido: Record<string, never>; resposta: ItemLixeira[] };
   restaurarDaLixeira: { pedido: { tipo: ItemLixeira['tipo']; id: string }; resposta: true };

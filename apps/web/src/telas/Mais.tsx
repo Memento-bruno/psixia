@@ -48,6 +48,30 @@ export function TelaMais() {
         </span>
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
+      <Link
+        to="/mais/planilhas"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Planilhas</span>
+          <span className="text-xs text-texto-suave">
+            Exportar para o Excel e cadastrar pacientes de uma planilha
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
+      <Link
+        to="/mais/palavras"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Palavras ignoradas</span>
+          <span className="text-xs text-texto-suave">
+            As que não contam nas palavras mais frequentes do painel
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
       <section className="flex flex-col gap-2 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Aparência</h2>
         <Segmentado<Tema>

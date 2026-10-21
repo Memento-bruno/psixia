@@ -467,3 +467,40 @@ test('painel: números do consultório e gráficos do ano', async ({ page }) => 
   await expect(page.getByRole('img', { name: /Recebido por mês/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /Presença por mês/ })).toBeVisible();
 });
+
+test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async ({ page }) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Planilhas/ }).click();
+  const baixando = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Sessões' }).click();
+  const arquivo = await baixando;
+  expect(arquivo.suggestedFilename()).toBe('PsiEasy sessoes.csv');
+  await expect(page.getByText(/Sessões: \d+ linhas\./)).toBeVisible();
+
+  await page.getByLabel('Escolher a planilha de pacientes').setInputFiles({
+    name: 'pacientes.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'nome;data_nascimento;cpf;email;celular;valor\nPessoa Inventada Planilha;25/12/1990;;;;150,00\nSem Data;31/02/1990;;;;\n',
+    ),
+  });
+  await expect(page.getByText('1 paciente cadastrado.')).toBeVisible();
+  await expect(page.getByText(/Linha 3 \(Sem Data\): Data de nascimento inválida/)).toBeVisible();
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Pessoa Inventada Planilha',
+  );
+});
+
+test('palavras ignoradas: adiciona e remove', async ({ page }) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Palavras ignoradas/ }).click();
+  await page.getByLabel('Ignorar a palavra').fill('Terapia, semana');
+  await page.getByRole('button', { name: 'Adicionar' }).click();
+  const lista = page.getByRole('list', { name: 'Palavras ignoradas' });
+  await expect(lista.getByRole('listitem')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Voltar a contar "terapia"' }).click();
+  await expect(lista.getByRole('listitem')).toHaveText(['semana']);
+});

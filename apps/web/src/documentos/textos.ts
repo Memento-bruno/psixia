@@ -11,6 +11,12 @@ export type Profissional = {
   cpf: string | null;
   cidade: string | null;
   uf: string | null;
+  cnpj?: string | null;
+  telefone?: string | null;
+  email?: string | null;
+  logradouro?: string | null;
+  numero?: string | null;
+  cep?: string | null;
 };
 
 export type SessaoDocumento = {
@@ -29,7 +35,14 @@ export type DadosDocumento = {
   tipo: TipoDocumento;
   titulo: string;
   texto: string;
-  profissional: { nome: string; crp: string; cpf: string | null };
+  profissional: {
+    nome: string;
+    crp: string;
+    cpf: string | null;
+    cnpj?: string | null;
+    /** Endereço, telefone e e-mail numa linha, no pé da folha. */
+    contato?: string | null;
+  };
   /** "São Paulo, 21 de outubro de 2026". */
   localData: string;
 };
@@ -72,8 +85,24 @@ function localData(p: Profissional, emissao: string): string {
   return `${lugar}${dataPorExtenso(emissao)}`;
 }
 
+const formatarCnpj = (c: string) =>
+  c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+const formatarCep = (c: string) => c.replace(/^(\d{5})(\d{3})$/, '$1-$2');
+
 function base(p: Profissional) {
-  return { nome: p.nome, crp: p.crp, cpf: p.cpf ? formatarCpf(p.cpf) : null };
+  const endereco = [
+    [p.logradouro, p.numero].filter(Boolean).join(', '),
+    [p.cidade, p.uf].filter(Boolean).join('/'),
+    p.cep ? `CEP ${formatarCep(p.cep)}` : null,
+  ].filter(Boolean);
+  const contato = [endereco.join(' · '), p.telefone, p.email].filter(Boolean).join(' · ');
+  return {
+    nome: p.nome,
+    crp: p.crp,
+    cpf: p.cpf ? formatarCpf(p.cpf) : null,
+    cnpj: p.cnpj ? formatarCnpj(p.cnpj) : null,
+    contato: contato || null,
+  };
 }
 
 export function recibo(

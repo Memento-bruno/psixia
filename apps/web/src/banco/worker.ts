@@ -31,6 +31,7 @@ import {
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
+import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import {
@@ -41,6 +42,7 @@ import {
   obterPaciente,
 } from './pacientes';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
   obterImagens,
   obterProfissional,
@@ -425,6 +427,8 @@ const tratadores: {
     salvarPalavrasIgnoradas(aberto(), palavras);
     return true;
   },
+  exportarPlanilha: async ({ tipo, filtro }) => exportarPlanilha(aberto(), tipo, filtro),
+  importarPlanilhaPacientes: async ({ texto }) => importarPlanilhaPacientes(aberto(), texto),
   marcarPresenca: async ({ ids, presenca }) => {
     marcarPresenca(aberto(), ids, presenca);
     return true;

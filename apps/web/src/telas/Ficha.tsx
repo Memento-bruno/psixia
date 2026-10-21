@@ -13,7 +13,7 @@ import {
 } from '@psieasy/core';
 import { Botao, Etiqueta, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Download, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
@@ -28,6 +28,7 @@ import {
   NOME_PRESENCA,
 } from './comum';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
+import { baixarPlanilha } from './Planilhas';
 import { FormularioClinico } from './Prontuario';
 
 type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'dados';
@@ -297,7 +298,11 @@ function AbaDados({ ficha }: { ficha: FichaPaciente }) {
           </div>
         ))}
       </dl>
-      <div className="px-4 py-4">
+      <div className="flex flex-wrap gap-2 px-4 py-4">
+        <Botao onClick={() => void baixarPlanilha('sessoes', { pacienteId: ficha.id })}>
+          <Download size={16} aria-hidden />
+          Sessões em planilha
+        </Botao>
         <Botao variante="perigo" onClick={() => void mandarParaLixeira()}>
           <Trash2 size={16} aria-hidden />
           Mandar para a lixeira
