@@ -17,6 +17,16 @@ teste automático quanto no uso real.
 | Atalho do QR para parear | | Fica para depois: entrar pela conta da nuvem com a senha já pareia, e ler um QR exigiria a câmera e um leitor que o iPhone não tem no navegador |
 | Teste real: PC e celular editando sem internet | Bruno e a psicóloga | A fazer |
 
+## Volume (2026-10-21)
+
+Banco antigo inventado com 750 pacientes e cerca de 2.500 sessões, importado no app:
+
+| Passo | Tempo |
+|---|---|
+| Ligar a sincronização no PC (senha, retrato de ~2 MB cifrado e enviado) | 5,9 s, uma vez |
+| Celular (Pixel 7 simulado, processador 4x mais lento) entra no consultório | 9,2 s, uma vez |
+| Rodada normal de sincronização, celular e PC | 0,2 s |
+
 ## Como rodar
 
 ```bash
