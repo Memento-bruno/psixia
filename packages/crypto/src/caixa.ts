@@ -86,3 +86,20 @@ export const paraBase64 = (b: Uint8Array) =>
   sodium.to_base64(b, sodium.base64_variants.URLSAFE_NO_PADDING);
 export const deBase64 = (s: string) =>
   sodium.from_base64(s, sodium.base64_variants.URLSAFE_NO_PADDING);
+
+/**
+ * Selo (BLAKE2b com chave) de um texto que vai aberto para a nuvem, como o cofre: quem não tem a
+ * chave não consegue trocar o texto por outro sem que o selo deixe de conferir.
+ */
+export function selo(chave: Uint8Array, contexto: string, texto: string): string {
+  const k = sodium.crypto_generichash(32, sodium.from_string(contexto), chave);
+  const s = sodium.crypto_generichash(32, sodium.from_string(texto), k);
+  sodium.memzero(k);
+  return paraBase64(s);
+}
+
+export function seloConfere(chave: Uint8Array, contexto: string, texto: string, s: string) {
+  const esperado = sodium.from_string(selo(chave, contexto, texto));
+  const recebido = sodium.from_string(s);
+  return esperado.length === recebido.length && sodium.memcmp(esperado, recebido);
+}

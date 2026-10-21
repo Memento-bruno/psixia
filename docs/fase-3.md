@@ -11,7 +11,7 @@ teste automático quanto no uso real.
 | Motor da sincronização: captura por gatilhos, registro campo a campo com HLC, texto clínico com as duas versões num conflito, pacotes e retratos cifrados, aparelho novo pelo retrato | `packages/sync`, [ADR 0009](adr/0009-motor-da-sincronizacao.md) | ✅ com nuvem simulada |
 | Simulação de 2 e 3 aparelhos offline; pacote adulterado ou trocado de lugar recusado | `packages/sync/tests` | ✅ |
 | No app: Mais › Sincronização (ligar, situação, aparelhos, sincronizar agora, desligar), login do Google/Microsoft numa janela (`/app/entrar/`), sincronização a cada minuto e ao voltar a internet, tela de textos em conflito, aparelho novo entra pelo consultório na primeira tela | `apps/web/src/telas/Sincronizacao.tsx`, `apps/web/src/app/sincronia.tsx`, `apps/web/src/nuvem/conta.ts` | ✅ testado com nuvem simulada (PC + celular); falta o endereço `/app/entrar/` cadastrado no Google e na Microsoft |
-| Kit de recuperação (24 palavras e QR em PDF), troca de senha em todos os aparelhos | | A fazer |
+| Kit de recuperação (24 palavras e QR em PDF, obrigatório ao criar a senha), "Esqueci a senha" na tela de bloqueio, Mais › Segurança (kit e troca de senha), senha nova chegando aos outros aparelhos, aparelho novo entrando pelo kit | `packages/crypto/src/kit.ts`, `apps/web/src/telas/Kit.tsx`, [ADR 0010](adr/0010-kit-de-recuperacao-e-senha-do-consultorio.md) | ✅ testado com nuvem simulada |
 | Digital, rosto ou Windows Hello | | A fazer |
 | Desligar um aparelho perdido (chave nova) e atalho do QR para parear | | A fazer |
 | Teste real: PC e celular editando sem internet | Bruno e a psicóloga | A fazer |

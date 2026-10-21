@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { fazerKit } from './kit-apoio';
 
 const SENHA = 'uma senha de teste';
 
@@ -8,6 +9,7 @@ async function criarSenha(page: Page) {
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByLabel('Repita a senha').fill(SENHA);
   await page.getByRole('button', { name: 'Criar e entrar' }).click();
+  await fazerKit(page);
   await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible({
     timeout: 20_000,
   });
@@ -52,13 +54,13 @@ test('bloquear, senha errada e senha certa; os dados continuam lá depois de rec
   await page.getByRole('button', { name: 'Bloquear' }).click();
   await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
 
-  await page.getByLabel('Senha').fill('senha errada!');
+  await page.getByLabel('Senha', { exact: true }).fill('senha errada!');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByText('Senha errada. Tente de novo.')).toBeVisible({ timeout: 20_000 });
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
-  await page.getByLabel('Senha').fill(SENHA);
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
@@ -330,7 +332,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   );
   // E a senha continua a mesma depois de recarregar.
   await novo.reload();
-  await novo.getByLabel('Senha').fill(SENHA);
+  await novo.getByLabel('Senha', { exact: true }).fill(SENHA);
   await novo.getByRole('button', { name: 'Entrar' }).click();
   await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Carlos', {
     timeout: 20_000,
@@ -369,7 +371,7 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   await page.waitForTimeout(1_500);
 
   await page.reload();
-  await page.getByLabel('Senha').fill(SENHA);
+  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });

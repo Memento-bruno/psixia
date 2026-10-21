@@ -30,6 +30,16 @@ export type Cofre = {
   /** Nonce + chave dos dados cifrada, em base64. */
   chaveEmbrulhada: string;
   criadoEm: string;
+  /**
+   * Kit de recuperação (Fase 3). `via: 'dados'`: o kit embrulha a chave dos dados deste aparelho.
+   * `via: 'consultorio'`: embrulha a chave do consultório (igual em todos os aparelhos), que por
+   * sua vez abre `consultorio` abaixo.
+   */
+  kit?: { via: 'dados' | 'consultorio'; chaveEmbrulhada: string; criadoEm: string };
+  /** A chave dos dados embrulhada pela chave do consultório (aparelho que sincroniza). */
+  consultorio?: string;
+  /** Desbloqueio por digital, rosto ou Windows Hello (passkey com PRF). */
+  passkeys?: { id: string; sal: string; chaveEmbrulhada: string; criadoEm: string }[];
 };
 
 export class SenhaErrada extends Error {
@@ -136,7 +146,7 @@ export async function abrirCofre(cofre: Cofre, senha: string): Promise<Uint8Arra
   }
 }
 
-/** Troca a senha: reembrulha a mesma chave dos dados. O banco não muda. */
+/** Troca a senha: reembrulha a mesma chave dos dados. O banco não muda; kit e digital continuam. */
 export async function trocarSenha(
   cofre: Cofre,
   senhaAtual: string,
@@ -146,10 +156,25 @@ export async function trocarSenha(
   conferirSenha(senhaNova);
   const chave = await abrirCofre(cofre, senhaAtual);
   try {
-    return embrulhar(chave, senhaNova, p);
+    return { ...cofre, ...embrulhar(chave, senhaNova, p) };
   } finally {
     sodium.memzero(chave);
   }
+}
+
+/**
+ * Nova senha para uma chave dos dados que já está aberta (esqueceu a senha e abriu pelo kit, ou a
+ * senha foi trocada em outro aparelho). Kit e digital do cofre continuam.
+ */
+export async function novaSenhaParaChave(
+  cofre: Cofre,
+  chaveDados: Uint8Array,
+  senhaNova: string,
+  p: ParametrosArgon2 = ARGON2_PADRAO,
+): Promise<Cofre> {
+  await sodium.ready;
+  conferirSenha(senhaNova);
+  return { ...cofre, ...embrulhar(chaveDados, senhaNova, p) };
 }
 
 /** Chave em hexadecimal, como o `PRAGMA hexkey` do SQLite3MC espera. */

@@ -9,7 +9,13 @@
 // Pacotes e retratos vão comprimidos (gzip) e cifrados com XChaCha20-Poly1305; o caminho do arquivo
 // é o dado associado, então trocar um arquivo de lugar ou mexer em um byte faz a abertura falhar.
 import type { Cofre } from '@psieasy/crypto';
-import { cifrarCaixa, decifrarCaixa, PacoteInvalido } from '@psieasy/crypto/caixa';
+import {
+  cifrarCaixa,
+  decifrarCaixa,
+  PacoteInvalido,
+  selo,
+  seloConfere,
+} from '@psieasy/crypto/caixa';
 import type { Carimbo } from './hlc';
 import type { Alteracao } from './registro';
 
@@ -48,13 +54,51 @@ export function lerCaminhoRetrato(c: string) {
   return m ? { chave: m[1] as string, hlc: m[2] as string } : null;
 }
 
-/** O que fica em v1/cofres: a chave da sincronização embrulhada pela senha (Argon2id). */
+/**
+ * O que fica em v1/cofres: a chave da sincronização embrulhada pela senha (Argon2id) e, se o kit de
+ * recuperação já foi feito, pelo kit. Cada troca de senha ou de kit grava um cofre novo; vale o
+ * mais recente.
+ */
 export type ArquivoCofre = {
   versao: 1;
   chave: string;
   criadoEm: string;
   senha: Cofre;
+  /** A chave da sincronização embrulhada pela chave do kit (base64). */
+  kit?: string;
+  motivo?: 'criacao' | 'senha' | 'kit';
+  /** O aparelho que gravou este cofre. */
+  de?: string;
+  /**
+   * Selo com a chave da sincronização: o cofre fica aberto na nuvem, e quem mexer na pasta não pode
+   * trocar a senha ou o kit por outros que os aparelhos aceitariam.
+   */
+  selo?: string;
 };
+
+const CONTEXTO_SELO = 'psieasy.cofre.selo.v1';
+
+/** JSON com as chaves em ordem: o mesmo cofre dá sempre o mesmo texto para o selo. */
+function canonico(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonico).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const pares = Object.entries(v as Record<string, unknown>)
+      .filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${pares.map(([k, x]) => `${JSON.stringify(k)}:${canonico(x)}`).join(',')}}`;
+  }
+  return JSON.stringify(v);
+}
+
+const semSelo = ({ selo: _, ...resto }: ArquivoCofre) => canonico(resto);
+
+export function selarCofre(arquivo: ArquivoCofre, chave: Uint8Array): ArquivoCofre {
+  return { ...arquivo, selo: selo(chave, CONTEXTO_SELO, semSelo(arquivo)) };
+}
+
+export function cofreAutentico(arquivo: ArquivoCofre, chave: Uint8Array): boolean {
+  return !!arquivo.selo && seloConfere(chave, CONTEXTO_SELO, semSelo(arquivo), arquivo.selo);
+}
 
 async function passar(dados: Uint8Array, t: CompressionStream | DecompressionStream) {
   const fluxo = new Blob([dados as Uint8Array<ArrayBuffer>]).stream().pipeThrough(t);

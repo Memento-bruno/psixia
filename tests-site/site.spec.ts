@@ -1,6 +1,7 @@
 // Confere o site montado (pnpm build:provas) com os cabeçalhos de segurança do Cloudflare.
 
 import { expect, test } from '@playwright/test';
+import { fazerKit } from '../apps/web/tests/kit-apoio';
 import { NuvemFalsa, TOKEN_VALIDO } from '../apps/web/tests/nuvem-falsa';
 
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
@@ -80,6 +81,7 @@ test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para f
   await page.getByLabel('Senha', { exact: true }).fill('senha do teste do site');
   await page.getByLabel('Repita a senha').fill('senha do teste do site');
   await page.getByRole('button', { name: 'Criar e entrar' }).click();
+  await fazerKit(page);
   await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
@@ -141,6 +143,7 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   await page.getByLabel('Senha', { exact: true }).fill('senha do teste do site');
   await page.getByLabel('Repita a senha').fill('senha do teste do site');
   await page.getByRole('button', { name: 'Criar e entrar' }).click();
+  await fazerKit(page);
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 30_000 });
   const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
   await nav.getByRole('link', { name: 'Mais' }).click();

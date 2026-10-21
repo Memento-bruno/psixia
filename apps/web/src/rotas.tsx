@@ -22,6 +22,7 @@ import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaHoje } from './telas/Hoje';
+import { AvisosSeguranca, TelaSeguranca } from './telas/Kit';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
@@ -67,6 +68,7 @@ function AppAberto() {
         ),
       }))}
     >
+      <AvisosSeguranca />
       <Outlet />
     </Shell>
   );
@@ -145,6 +147,7 @@ const rotas = [
   createRoute({ getParentRoute: () => raiz, path: '/painel', component: () => <Painel /> }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
   createRoute({ getParentRoute: () => raiz, path: '/mais', component: TelaMais }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/seguranca', component: TelaSeguranca }),
   createRoute({
     getParentRoute: () => raiz,
     path: '/mais/profissional',

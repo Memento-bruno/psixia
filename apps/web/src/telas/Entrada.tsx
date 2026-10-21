@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import { RestaurarBackup } from './Backup';
+import { FazerKit, RecuperarComKit } from './Kit';
 import { EntrarPelaNuvem } from './Sincronizacao';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
@@ -28,6 +29,7 @@ export function TelaCriarSenha() {
   const [confirmar, setConfirmar] = useState('');
   const [erro, setErro] = useState<string>();
   const [criando, setCriando] = useState(false);
+  const [kit, setKit] = useState(false);
 
   const curta = [...senha].length < SENHA_MINIMA;
   const diferente = confirmar !== '' && confirmar !== senha;
@@ -38,13 +40,24 @@ export function TelaCriarSenha() {
     setCriando(true);
     setErro(undefined);
     try {
-      definirSituacao(await pedir('criar', { senha }));
+      await pedir('criar', { senha });
       // Pede ao navegador para não apagar os dados quando faltar espaço.
       void navigator.storage?.persist?.();
+      // Antes de entrar, o kit de recuperação: sem ele, uma senha esquecida perde os dados.
+      setKit(true);
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : String(falha));
       setCriando(false);
     }
+  }
+
+  if (kit) {
+    return (
+      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-10">
+        <h1 className="m-0 text-[22px] font-bold tracking-tight">Kit de recuperação</h1>
+        <FazerKit aoTerminar={() => definirSituacao('aberto')} />
+      </main>
+    );
   }
 
   return (
@@ -138,6 +151,17 @@ export function TelaDesbloquear() {
           {abrindo ? 'Abrindo…' : 'Entrar'}
         </Botao>
       </form>
+      <details className="border-t border-borda pt-4">
+        <summary className="cursor-pointer text-center text-sm text-primaria">
+          Esqueci a senha
+        </summary>
+        <div className="flex flex-col gap-3 pt-4">
+          <p className="m-0 text-sm text-texto-suave">
+            Digite as palavras do kit de recuperação e escolha uma senha nova.
+          </p>
+          <RecuperarComKit aoAbrir={definirSituacao} />
+        </div>
+      </details>
     </Moldura>
   );
 }

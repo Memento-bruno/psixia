@@ -106,13 +106,19 @@ export function TelaMais() {
           Automático segue o tema do celular ou do computador.
         </p>
       </section>
-      <section className="border-b border-borda">
-        <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Segurança</h2>
-        <p className="m-0 px-4 pt-1 pb-4 text-xs text-texto-suave">
-          Os dados ficam cifrados neste aparelho. O app se bloqueia sozinho depois de{' '}
-          {BLOQUEIO_MINUTOS} minutos sem uso.
-        </p>
-      </section>
+      <Link
+        to="/mais/seguranca"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Segurança</span>
+          <span className="text-xs text-texto-suave">
+            Kit de recuperação e troca de senha. O app se bloqueia sozinho depois de{' '}
+            {BLOQUEIO_MINUTOS} minutos sem uso.
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Backup</h2>
         <FazerBackup />
