@@ -44,6 +44,9 @@ export async function irParaLogin(provedor: Provedor, clientId: string): Promise
     url.searchParams.set('code_challenge', desafio);
     url.searchParams.set('code_challenge_method', 'S256');
   }
+  // Sempre mostra a lista de contas: no celular a Microsoft entrava sozinha com uma conta de
+  // trabalho antiga que estava salva no aparelho.
+  url.searchParams.set('prompt', 'select_account');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('redirect_uri', enderecoDeVolta());
   url.searchParams.set('state', estado);

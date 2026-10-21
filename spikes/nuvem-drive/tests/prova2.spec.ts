@@ -24,6 +24,7 @@ async function simularNuvens(page: Page) {
     const u = new URL(req.url());
     if (u.pathname.endsWith('/authorize')) {
       expect(u.searchParams.get('code_challenge_method')).toBe('S256');
+      expect(u.searchParams.get('prompt')).toBe('select_account');
       const volta = `${u.searchParams.get('redirect_uri')}?code=codigo-de-teste&state=${u.searchParams.get('state')}`;
       return route.fulfill({ status: 302, headers: { Location: volta } });
     }
