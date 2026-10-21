@@ -57,7 +57,8 @@ export function contarPalavras(
       if (!t) continue;
       for (const m of t.toLocaleLowerCase('pt-BR').matchAll(/[\p{L}\p{N}]+/gu)) {
         const p = m[0];
-        if (p.length <= 2 || /^\d+$/.test(p) || COMUNS.has(p) || fora.has(p)) continue;
+        if (p.length <= 2 || p.length > 30 || /\d/.test(p) || COMUNS.has(p) || fora.has(p))
+          continue;
         vistas.add(p);
       }
     }

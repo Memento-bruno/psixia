@@ -21,4 +21,9 @@ describe('palavras mais frequentes', () => {
     const r = contarPalavras([['Trabalho e família'], ['Trabalho']], ['TRABALHO ']);
     expect(r).toEqual([{ palavra: 'família', sessoes: 1 }]);
   });
+
+  it('deixa de fora "palavras" enormes, como um link colado, que estourariam a tela', () => {
+    const r = contarPalavras([[`Sono ${'x'.repeat(40)}`]], []);
+    expect(r).toEqual([{ palavra: 'sono', sessoes: 1 }]);
+  });
 });

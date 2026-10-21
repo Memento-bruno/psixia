@@ -11,7 +11,7 @@ import {
 import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
@@ -89,9 +89,16 @@ export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
   };
 
   const contagem = (s: StatusPaciente) => linhas.filter((p) => p.status === s).length;
-  const visiveis = buscarPacientes(
-    filtro === 'todos' ? linhas : linhas.filter((p) => p.status === filtro),
-    termo,
+  // Com 750 pacientes, refazer a lista a cada letra trava o celular: o campo responde na hora e a
+  // lista acompanha logo depois.
+  const termoAdiado = useDeferredValue(termo);
+  const visiveis = useMemo(
+    () =>
+      buscarPacientes(
+        filtro === 'todos' ? linhas : linhas.filter((p) => p.status === filtro),
+        termoAdiado,
+      ),
+    [linhas, filtro, termoAdiado],
   );
 
   const busca = (
@@ -169,9 +176,18 @@ export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
   );
 }
 
-function LinhaLista({ p, ativo, lateral }: { p: LinhaPaciente; ativo: boolean; lateral: boolean }) {
+const LinhaLista = memo(function LinhaLista({
+  p,
+  ativo,
+  lateral,
+}: {
+  p: LinhaPaciente;
+  ativo: boolean;
+  lateral: boolean;
+}) {
   return (
-    <li className="border-b border-borda-suave">
+    // content-visibility: o navegador só desenha as linhas que estão na tela.
+    <li className="border-b border-borda-suave [contain-intrinsic-size:auto_56px] [content-visibility:auto]">
       <Link
         to="/pacientes/$id"
         params={{ id: p.id }}
@@ -221,7 +237,7 @@ function LinhaLista({ p, ativo, lateral }: { p: LinhaPaciente; ativo: boolean; l
       </Link>
     </li>
   );
-}
+});
 
 function NumerosPacientes({ linhas }: { linhas: LinhaPaciente[] }) {
   const hoje = hojeLocal();
