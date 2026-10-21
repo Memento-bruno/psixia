@@ -66,7 +66,7 @@ export type ArquivoCofre = {
   senha: Cofre;
   /** A chave da sincronização embrulhada pela chave do kit (base64). */
   kit?: string;
-  motivo?: 'criacao' | 'senha' | 'kit';
+  motivo?: 'criacao' | 'senha' | 'kit' | 'chave';
   /** O aparelho que gravou este cofre. */
   de?: string;
   /**

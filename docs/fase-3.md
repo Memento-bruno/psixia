@@ -13,7 +13,8 @@ teste automático quanto no uso real.
 | No app: Mais › Sincronização (ligar, situação, aparelhos, sincronizar agora, desligar), login do Google/Microsoft numa janela (`/app/entrar/`), sincronização a cada minuto e ao voltar a internet, tela de textos em conflito, aparelho novo entra pelo consultório na primeira tela | `apps/web/src/telas/Sincronizacao.tsx`, `apps/web/src/app/sincronia.tsx`, `apps/web/src/nuvem/conta.ts` | ✅ testado com nuvem simulada (PC + celular); falta o endereço `/app/entrar/` cadastrado no Google e na Microsoft |
 | Kit de recuperação (24 palavras e QR em PDF, obrigatório ao criar a senha), "Esqueci a senha" na tela de bloqueio, Mais › Segurança (kit e troca de senha), senha nova chegando aos outros aparelhos, aparelho novo entrando pelo kit | `packages/crypto/src/kit.ts`, `apps/web/src/telas/Kit.tsx`, [ADR 0010](adr/0010-kit-de-recuperacao-e-senha-do-consultorio.md) | ✅ testado com nuvem simulada |
 | Digital, rosto ou Windows Hello: ligar em Mais › Segurança, botão na tela de bloqueio; aparelho sem PRF fica só com a senha | `apps/web/src/app/passkey.ts`, `apps/web/src/telas/Biometria.tsx`, [ADR 0005](adr/0005-passkey-com-prf.md) | ✅ com autenticador virtual (PC e celular) |
-| Desligar um aparelho perdido (chave nova) e atalho do QR para parear | | A fazer |
+| Desligar um aparelho perdido: chave nova do consultório selada para quem fica, cofre e retrato novos, o que o perdido mandar depois é ignorado, kit precisa ser refeito | `Sincronizador.desligarAparelho`, `packages/sync/tests/desligar.test.ts`, Mais › Sincronização | ✅ testado com nuvem simulada |
+| Atalho do QR para parear | | Fica para depois: entrar pela conta da nuvem com a senha já pareia, e ler um QR exigiria a câmera e um leitor que o iPhone não tem no navegador |
 | Teste real: PC e celular editando sem internet | Bruno e a psicóloga | A fazer |
 
 ## Como rodar

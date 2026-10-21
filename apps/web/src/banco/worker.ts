@@ -826,6 +826,19 @@ const tratadores: {
     }
     return 'aberto';
   },
+  syncDesligarAparelho: async ({ provedor, token, aparelho, senha }) => {
+    const b = aberto();
+    const cofre = lerCofre();
+    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    try {
+      esquecer(await abrirCofre(cofre, senha));
+    } catch (erro) {
+      if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
+      throw erro;
+    }
+    await sincronizador(pastaDaNuvem(provedor, token)).desligarAparelho(aparelho, senha);
+    return situacaoSync(b);
+  },
   syncDesligar: async () => {
     esquecerSincronizacao(aberto());
     return true;

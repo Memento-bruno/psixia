@@ -445,6 +445,78 @@ function TextoRodada({ rodada }: { rodada: EstadoRodada }) {
   }
 }
 
+/** Aparelho perdido ou roubado: deixa de receber o que vier daqui em diante. */
+function DesligarAparelho({
+  aparelho,
+  aoDesligar,
+}: {
+  aparelho: { id: string; nome: string };
+  aoDesligar: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string>();
+
+  async function desligar(e: FormEvent) {
+    e.preventDefault();
+    setOcupado(true);
+    setErro(undefined);
+    try {
+      const acesso = await acessoValido();
+      if (!acesso) throw new Error('Entre de novo na nuvem (botão acima) e tente outra vez.');
+      await pedir('syncDesligarAparelho', {
+        provedor: acesso.provedor,
+        token: acesso.token,
+        aparelho: aparelho.id,
+        senha,
+      });
+      aoDesligar();
+    } catch (falha) {
+      setErro(mensagemErro(falha));
+      setOcupado(false);
+    }
+  }
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        className="mt-1 w-fit text-sm text-perigo"
+        onClick={() => setAberto(true)}
+      >
+        Desligar {aparelho.nome} (perdido ou roubado)
+      </button>
+    );
+  }
+  return (
+    <form onSubmit={(e) => void desligar(e)} className="mt-2 flex flex-col gap-3">
+      <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+        {aparelho.nome} deixa de receber os dados daqui em diante, e o que ele ainda mandar é
+        ignorado. Os outros aparelhos recebem uma chave nova sozinhos. Depois, faça um kit de
+        recuperação novo: o atual deixa de valer na nuvem.
+      </p>
+      <CampoTexto
+        rotulo="Senha do PsiEasy"
+        type="password"
+        autoComplete="current-password"
+        value={senha}
+        onChange={(e) => setSenha(e.target.value)}
+        erro={erro}
+        required
+      />
+      <div className="flex flex-wrap gap-2">
+        <Botao type="button" onClick={() => setAberto(false)}>
+          Cancelar
+        </Botao>
+        <Botao type="submit" variante="perigo" disabled={!senha || ocupado}>
+          {ocupado ? 'Desligando…' : `Desligar ${aparelho.nome}`}
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
 export function TelaSincronizacao() {
   const { situacao, rodada, rodar, atualizar } = useSincronia();
   const [desligando, setDesligando] = useState(false);
@@ -558,6 +630,9 @@ export function TelaSincronizacao() {
                       ? `Desligado em ${quando(a.desligadoEm)}`
                       : `Entrou em ${quando(a.pareadoEm)}`}
                   </span>
+                  {!a.esteAparelho && !a.desligadoEm && (
+                    <DesligarAparelho aparelho={a} aoDesligar={() => void rodar()} />
+                  )}
                 </li>
               ))}
             </ul>
