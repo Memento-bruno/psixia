@@ -98,6 +98,8 @@ test('OneDrive: entra com PKCE, grava e lê de volta', async ({ page }) => {
 
 test('sem o ID do cliente, a página explica o que falta', async ({ page }) => {
   await page.goto('/');
+  await page.locator('summary').click();
+  await page.getByLabel('ID do cliente do Google').fill('');
   await page.getByRole('button', { name: 'Entrar e testar o Google Drive' }).click();
   await expect(page.locator('.falha')).toContainText(
     'Cole primeiro o ID do cliente do Google Drive',
