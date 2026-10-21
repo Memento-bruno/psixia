@@ -38,6 +38,8 @@ export type Cofre = {
   kit?: { via: 'dados' | 'consultorio'; chaveEmbrulhada: string; criadoEm: string };
   /** A chave dos dados embrulhada pela chave do consultório (aparelho que sincroniza). */
   consultorio?: string;
+  /** Cópia da chave dos dados selada para a chave mestra do suporte (ver mestra.ts). */
+  mestra?: { id: string; selada: string };
   /** Desbloqueio por digital, rosto ou Windows Hello (passkey com PRF). */
   passkeys?: { id: string; sal: string; chaveEmbrulhada: string; criadoEm: string }[];
 };

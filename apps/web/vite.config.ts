@@ -66,7 +66,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // A página /entrar/ recebe a volta do login do Google e da Microsoft (nuvem/conta.ts).
-      input: { app: 'index.html', entrar: 'entrar/index.html' },
+      // /mestra/ é a ferramenta do suporte para a chave mestra (src/mestra/), sem nada do app.
+      input: { app: 'index.html', entrar: 'entrar/index.html', mestra: 'mestra/index.html' },
     },
   },
   test: { include: ['src/**/*.test.ts'] },
