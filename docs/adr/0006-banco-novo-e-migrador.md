@@ -89,7 +89,8 @@ Regras que não estavam no plano:
 - "Refazer importação" apaga de verdade o que a importação anterior criou. Hoje não há problema
   (nada sincroniza ainda); a partir da Fase 3, refazer depois de sincronizar vai precisar de
   lápides em vez de apagar, e a tela vai ter de avisar que o que foi editado depois se perde.
-- O SQLite3MC ainda vem do pacote npm `@aztec/sqlite3mc-wasm` (ADR 0002). Trocar pelo zip oficial
-  com SHA-256 fixado fica para um PR próprio desta fase.
-- Falta: rodar o verificador no banco real (Bruno) e abrir os zips 1.0.1 a 1.0.5 para trocar a
-  variação "antigo" pelos schemas de verdade.
+- O SQLite3MC do verificador vem do zip oficial com SHA-256 fixado (`packages/sqlite3mc`, ADR
+  0002). Um teste roda o verificador com esse motor no Node e confere que o relatório sai igual ao
+  do `node:sqlite` nas 6 variações de banco antigo.
+- O verificador rodou no banco real do Bruno em 2026-10-20: conferência 100% OK. Falta abrir os
+  zips 1.0.1 a 1.0.5 para trocar a variação "antigo" pelos schemas de verdade.

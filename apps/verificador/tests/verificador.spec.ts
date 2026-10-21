@@ -27,6 +27,8 @@ test('confere um banco 1.0.6.0 inventado sem mandar nada para fora', async ({ pa
   await expect(page.locator('#verificacoes tbody tr')).toHaveCount(56);
   await expect(page.locator('tr[data-id="quantidade.sessoes"] td').nth(2)).not.toHaveText('0');
   await expect(page.locator('#resumo')).toContainText('1.0.6.0');
+  // Motor oficial do zip conferido (packages/sqlite3mc), não outro.
+  await expect(page.locator('#resumo')).toContainText('SQLite 3.54.0, SQLite3MC 2.6.1');
   await expect(page.locator('#avisos')).toContainText('Nascimento 01/01/2000');
 
   // Nada de nome ou texto clínico na tela.
