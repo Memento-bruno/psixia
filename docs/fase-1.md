@@ -19,7 +19,7 @@ Decisões e porquês: [ADR 0006](adr/0006-banco-novo-e-migrador.md).
 | 2.000 bancos aleatórios a cada push; teste das 99 colunas | `packages/legacy-import/tests` | ✅ |
 | Página do verificador (navegador, sem rede) e verificador de linha de comando | `apps/verificador`, `psieasy-migrar` | ✅ no Chromium |
 | SQLite3MC baixado do zip oficial com SHA-256 fixado (ADR 0002) | `packages/sqlite3mc` | ✅ 2.6.1 (SQLite 3.54.0) |
-| Bancos das versões antigas | `docs/fase-1.md` §Versões antigas | ✅ mesmo schema desde a 0.0.1 |
+| Bancos das versões antigas | `docs/fase-1.md` §Versões antigas | ✅ 0.0.1 e 0.1.0 iguais à 1.0.6.0; colunas a mais ou a menos de qualquer versão são guardadas e relatadas |
 | **Verificador no banco real** | PC do Bruno | ✅ 2026-10-20: conferência OK, nada se perdeu |
 
 ## O que depende do Bruno
@@ -31,18 +31,26 @@ Decisões e porquês: [ADR 0006](adr/0006-banco-novo-e-migrador.md).
 
 ## Versões antigas
 
-Em 2026-10-21 os zips de `E:\VSC` foram lidos no PC do Bruno, só para leitura. Os de 0.0.1 e
-0.1.0 (BETA), os mais antigos, cabem na cópia e trazem o código-fonte. O `conexao.py`, que cria
-as tabelas, é **idêntico byte a byte** ao da 1.0.6.0, e as tabelas `anamnese` e
-`profissional_cadastrado`, criadas por outras telas, têm as mesmas colunas. Os comandos que
-gravam no banco (`INSERT` e `UPDATE`) usam as mesmas colunas; a 1.0.6.0 só acrescenta um `INSERT`
-em `pacientes` com colunas que já existiam. Como o primeiro e o último código são iguais, as 1.0.1,
-1.0.2 e 1.0.5 no meio também usam o mesmo schema. Os zips delas passam de 400 MB e não foram
-copiados. Não existem zips 1.0.3 e 1.0.4.
+Em 2026-10-21 os zips de `E:\VSC` foram lidos no PC do Bruno, só para leitura.
 
-Conclusão: todo `minhaclinica.db` de usuário tem o schema da 1.0.6.0. A variação "antigo" dos
-bancos inventados, com colunas faltando, continua nos testes como proteção para bancos editados à
-mão, mas não corresponde a nenhuma versão publicada.
+- **Conferido:** as versões 0.0.1 e 0.1.0 (BETA), as mais antigas, criam as tabelas com um
+  `conexao.py` **idêntico byte a byte** ao da 1.0.6.0. As tabelas `anamnese` e
+  `profissional_cadastrado`, criadas por outras telas, têm as mesmas colunas, e os `INSERT` e
+  `UPDATE` usam as mesmas colunas. Nenhuma das três versões tem `ALTER TABLE`.
+- **Não conferido:** as 1.0.1, 1.0.2 e 1.0.5 ficam no meio. Os zips delas passam de 400 MB e não
+  foram copiados. Não existem zips 1.0.3 e 1.0.4. O mais provável é que tenham o mesmo schema,
+  mas uma delas pode ter criado uma coluna que depois sumiu do código. Como as tabelas usam
+  `CREATE TABLE IF NOT EXISTS`, essa coluna continuaria hoje no banco de quem instalou aquela versão.
+
+Por isso o migrador não depende do schema exato:
+
+- **Coluna a mais:** é guardada com o valor em `legado_linhas` e listada no relatório como
+  "diferente da 1.0.6.0". Há um teste com `ALTER TABLE`.
+- **Coluna a menos:** o campo fica vazio, sem erro.
+- **Tabela a mais:** é guardada inteira.
+
+As variações "antigo" (colunas faltando) e "colunas-extras" entram nos 2.000 bancos aleatórios a
+cada push.
 
 ## Como rodar
 
