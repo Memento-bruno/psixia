@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: 'tests',
   timeout: 60_000,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:4177' },
+  // Como nos aparelhos da clínica: datas e horas no formato brasileiro.
+  use: { baseURL: 'http://localhost:4177', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' },
   webServer: {
     command:
       'node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4177 --strictPort',

@@ -24,7 +24,15 @@ import {
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
+import {
+  arquivarPaciente,
+  criarPaciente,
+  ErroValidacao,
+  editarPaciente,
+  obterPaciente,
+} from './pacientes';
 import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
+import { arquivarSessoes, criarSessao, editarSessao, marcarPagas } from './sessoes';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
@@ -170,6 +178,29 @@ const tratadores: {
     return true;
   },
   listarPacientes: async () => listarPacientes(aberto()),
+  obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
+  criarPaciente: async ({ dados }) => criarPaciente(aberto(), dados),
+  editarPaciente: async ({ id, dados }) => {
+    editarPaciente(aberto(), id, dados);
+    return true;
+  },
+  arquivarPaciente: async ({ id }) => {
+    arquivarPaciente(aberto(), id);
+    return true;
+  },
+  criarSessao: async ({ pacienteId, dados }) => criarSessao(aberto(), pacienteId, dados),
+  editarSessao: async ({ id, dados }) => {
+    editarSessao(aberto(), id, dados);
+    return true;
+  },
+  arquivarSessoes: async ({ ids }) => {
+    arquivarSessoes(aberto(), ids);
+    return true;
+  },
+  marcarPagas: async ({ ids, paga }) => {
+    marcarPagas(aberto(), ids, paga);
+    return true;
+  },
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
@@ -180,9 +211,14 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
     retorno = { id, ok: true, resultado: await fn(dados) };
   } catch (erro) {
-    const codigo =
-      erro instanceof ErroApp || erro instanceof ErroImportacao ? erro.codigo : 'erro_inesperado';
-    retorno = { id, ok: false, codigo, mensagem: String((erro as Error)?.message ?? erro) };
+    const mensagem = String((erro as Error)?.message ?? erro);
+    if (erro instanceof ErroValidacao) {
+      retorno = { id, ok: false, codigo: 'invalido', mensagem, campos: erro.erros };
+    } else {
+      const codigo =
+        erro instanceof ErroApp || erro instanceof ErroImportacao ? erro.codigo : 'erro_inesperado';
+      retorno = { id, ok: false, codigo, mensagem };
+    }
   }
   self.postMessage(retorno);
 };

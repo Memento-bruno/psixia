@@ -1,0 +1,149 @@
+import { aplicarMigracoes, type Banco } from '@psieasy/db';
+import { abrirBancoNode } from '@psieasy/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psieasy/legacy-import';
+import { describe, expect, it } from 'vitest';
+import { PACIENTES_EXEMPLO } from '../dados/exemplo';
+import { gravarExemplo, listarPacientes } from './consultas';
+import {
+  arquivarPaciente,
+  criarPaciente,
+  type DadosPaciente,
+  ErroValidacao,
+  editarPaciente,
+  obterPaciente,
+  proximoCodigo,
+} from './pacientes';
+import {
+  arquivarSessoes,
+  criarSessao,
+  type DadosSessao,
+  editarSessao,
+  marcarPagas,
+} from './sessoes';
+
+function novo(): Banco {
+  const b = abrirBancoNode();
+  aplicarMigracoes(b);
+  return b;
+}
+
+// Pessoa INVENTADA; o CPF é um número de teste com dígitos verificadores válidos.
+const DADOS: DadosPaciente = {
+  nome: '  Renata Teste Sobral ',
+  nascimento: '1990-05-12',
+  sexo: 'Feminino',
+  escolaridade: null,
+  formacao: null,
+  profissao: 'Arquiteta',
+  nacionalidade: null,
+  naturalidade: null,
+  cpf: '529.982.247-25',
+  email: 'renata@exemplo.com',
+  celular: '(11) 98888-7777',
+  valor_sessao_centavos: 15000,
+  status: 'ativo',
+  contato_nome: 'Paulo Teste',
+  contato_telefone: '(11) 97777-6666',
+};
+
+const SESSAO: DadosSessao = {
+  data: '2026-10-21',
+  hora_inicio: '14:00',
+  duracao_min: 50,
+  presenca: null,
+  paga: null,
+  valor_centavos: 15000,
+  objetivo: null,
+  evolucao: 'Sessão inventada para teste.',
+  observacoes: '   ',
+};
+
+describe('cadastro de pacientes', () => {
+  it('cria com o próximo código e lê a ficha completa', () => {
+    const b = novo();
+    gravarExemplo(b, PACIENTES_EXEMPLO);
+    const codigo = proximoCodigo(b);
+    const id = criarPaciente(b, DADOS, new Date('2026-10-21T12:00:00Z'));
+    const f = obterPaciente(b, id);
+    expect(f?.codigo).toBe(codigo);
+    expect(f?.nome).toBe('Renata Teste Sobral');
+    expect(f?.cpf).toBe('52998224725');
+    expect(f?.celular_e164).toBe('+5511988887777');
+    expect(f?.nascimento_confirmado).toBe(true);
+    expect(f?.cadastrado_em).toBe('2026-10-21');
+    expect(f?.contato_nome).toBe('Paulo Teste');
+    expect(f?.sessoes).toEqual([]);
+  });
+
+  it('recusa dados inválidos, campo por campo', () => {
+    const b = novo();
+    try {
+      criarPaciente(b, { ...DADOS, nome: ' ', cpf: '111.111.111-11', email: 'x@' });
+      expect.unreachable();
+    } catch (e) {
+      expect(e).toBeInstanceOf(ErroValidacao);
+      expect(Object.keys((e as ErroValidacao).erros).sort()).toEqual(['cpf', 'email', 'nome']);
+    }
+    expect(listarPacientes(b)).toEqual([]);
+  });
+
+  it('edita, inclusive o contato de emergência, e manda para a lixeira', () => {
+    const b = novo();
+    const id = criarPaciente(b, { ...DADOS, contato_nome: null, contato_telefone: null });
+    editarPaciente(b, id, { ...DADOS, status: 'alta', contato_nome: 'Outro Contato' });
+    const f = obterPaciente(b, id);
+    expect(f?.status).toBe('alta');
+    expect(f?.contato_nome).toBe('Outro Contato');
+    editarPaciente(b, id, { ...DADOS, contato_nome: 'Mais Um' });
+    expect(b.all('SELECT 1 FROM contatos_emergencia')).toHaveLength(1);
+
+    arquivarPaciente(b, id);
+    expect(obterPaciente(b, id)).toBeNull();
+    expect(listarPacientes(b)).toEqual([]);
+    // Nada é apagado de verdade.
+    expect(b.all('SELECT 1 FROM pacientes')).toHaveLength(1);
+  });
+
+  it('mostra a anamnese e o histórico importados do app antigo INVENTADO', () => {
+    const legado = abrirBancoNode();
+    escreverBancoLegado(legado, bancoLegadoPadrao('v1.0.6.0', 10), 'v1.0.6.0');
+    const b = novo();
+    importarLegado(legado, b, { arquivoHash: hashArquivo(new Uint8Array([2])) });
+    const comProntuario = listarPacientes(b)
+      .map((p) => obterPaciente(b, p.id))
+      .find((f) => (f?.prontuario.length ?? 0) > 0);
+    expect(comProntuario).toBeDefined();
+    expect(comProntuario?.prontuario.every((i) => i.valor !== '')).toBe(true);
+  });
+});
+
+describe('sessões', () => {
+  it('cria sem presença nem pagamento marcados, edita e marca paga em lote', () => {
+    const b = novo();
+    const p = criarPaciente(b, DADOS);
+    const s1 = criarSessao(b, p, SESSAO);
+    const s2 = criarSessao(b, p, { ...SESSAO, data: '2026-10-14' });
+    let f = obterPaciente(b, p);
+    expect(f?.sessoes.map((s) => s.data)).toEqual(['2026-10-21', '2026-10-14']);
+    expect(f?.sessoes[0]).toMatchObject({ presenca: null, paga: null, observacoes: null });
+
+    editarSessao(b, s1, { ...SESSAO, presenca: 'presente' });
+    marcarPagas(b, [s1, s2], true);
+    f = obterPaciente(b, p);
+    expect(f?.sessoes.map((s) => [s.presenca, s.paga])).toEqual([
+      ['presente', true],
+      [null, true],
+    ]);
+
+    arquivarSessoes(b, [s2]);
+    expect(obterPaciente(b, p)?.sessoes.map((s) => s.id)).toEqual([s1]);
+  });
+
+  it('recusa data e hora inválidas', () => {
+    const b = novo();
+    const p = criarPaciente(b, DADOS);
+    expect(() => criarSessao(b, p, { ...SESSAO, data: '21/10/2026' })).toThrow('data');
+    expect(() => criarSessao(b, p, { ...SESSAO, hora_inicio: '25:00' })).toThrow('Hora');
+  });
+});

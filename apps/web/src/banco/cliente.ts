@@ -5,6 +5,8 @@ export class ErroBanco extends Error {
   constructor(
     readonly codigo: string,
     mensagem: string,
+    /** Erros por campo, quando o formulário tem dados inválidos. */
+    readonly campos: Record<string, string> = {},
   ) {
     super(mensagem);
     this.name = 'ErroBanco';
@@ -21,7 +23,7 @@ worker.onmessage = (ev: MessageEvent<Retorno>) => {
   if (!p) return;
   pendentes.delete(r.id);
   if (r.ok) p.ok(r.resultado);
-  else p.erro(new ErroBanco(r.codigo, r.mensagem));
+  else p.erro(new ErroBanco(r.codigo, r.mensagem, r.campos));
 };
 
 export function pedir<T extends TipoPedido>(

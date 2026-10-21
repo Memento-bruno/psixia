@@ -1,6 +1,8 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 import type { PacienteExemplo, PacienteLista } from './consultas';
+import type { DadosPaciente, FichaPaciente } from './pacientes';
+import type { DadosSessao } from './sessoes';
 
 export type Situacao = 'novo' | 'bloqueado' | 'aberto';
 
@@ -23,6 +25,14 @@ export type Pedidos = {
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   listarPacientes: { pedido: Record<string, never>; resposta: PacienteLista[] };
+  obterPaciente: { pedido: { id: string }; resposta: FichaPaciente | null };
+  criarPaciente: { pedido: { dados: DadosPaciente }; resposta: string };
+  editarPaciente: { pedido: { id: string; dados: DadosPaciente }; resposta: true };
+  arquivarPaciente: { pedido: { id: string }; resposta: true };
+  criarSessao: { pedido: { pacienteId: string; dados: DadosSessao }; resposta: string };
+  editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
+  arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
+  marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
 };
 
 export type TipoPedido = keyof Pedidos;
@@ -33,4 +43,11 @@ export type Mensagem = {
 
 export type Retorno =
   | { id: number; ok: true; resultado: unknown }
-  | { id: number; ok: false; codigo: string; mensagem: string };
+  | {
+      id: number;
+      ok: false;
+      codigo: string;
+      mensagem: string;
+      /** Erros por campo, quando o formulário tem dados inválidos. */
+      campos?: Record<string, string>;
+    };

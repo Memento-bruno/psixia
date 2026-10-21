@@ -3,7 +3,8 @@ export type OpcaoSegmentada<T extends string> = { valor: T; rotulo: string; cont
 export type SegmentadoProps<T extends string> = {
   rotulo: string;
   opcoes: readonly OpcaoSegmentada<T>[];
-  valor: T;
+  /** `null`: nenhuma opção escolhida ainda. */
+  valor: T | null;
   aoMudar: (valor: T) => void;
 };
 
