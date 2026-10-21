@@ -1,0 +1,172 @@
+// Dados do profissional (vão no recibo e na declaração), logo e assinatura, e o registro de cada
+// documento emitido, com a "foto" do texto para reimprimir igual.
+import { cpfValido, digitos } from '@psieasy/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
+import type { DadosDocumento } from '../documentos/textos';
+import { ErroValidacao } from './pacientes';
+
+export type DadosProfissional = {
+  nome: string;
+  crp: string;
+  cpf: string | null;
+  telefone: string | null;
+  email: string | null;
+  cidade: string | null;
+  uf: string | null;
+};
+
+export type TipoImagem = 'logo' | 'assinatura';
+export type Imagem = { mime: string; bytes: Uint8Array };
+
+const limpo = (s: string | null) => (s?.trim() ? s.trim() : null);
+
+/** O primeiro profissional cadastrado (o app é de uma pessoa só; a clínica chega na Fase 6). */
+export function obterProfissional(banco: Banco): DadosProfissional | null {
+  const p = banco.all<Record<string, string | null>>(
+    `SELECT nome, crp, cpf, telefone, email, endereco_cidade AS cidade, endereco_uf AS uf
+       FROM profissionais WHERE excluido_em IS NULL ORDER BY criado_em LIMIT 1`,
+  )[0];
+  if (!p) return null;
+  return {
+    nome: p.nome ?? '',
+    crp: p.crp ?? '',
+    cpf: p.cpf ?? null,
+    telefone: p.telefone ?? null,
+    email: p.email ?? null,
+    cidade: p.cidade ?? null,
+    uf: p.uf ?? null,
+  };
+}
+
+export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = new Date()): void {
+  const erros: Record<string, string> = {};
+  const nome = limpo(d.nome);
+  const crp = limpo(d.crp);
+  const cpf = limpo(d.cpf);
+  if (!nome) erros.nome = 'Digite seu nome como vai sair nos documentos.';
+  if (!crp) erros.crp = 'Digite o número do CRP. Ex.: 06/123456';
+  if (cpf && !cpfValido(cpf)) erros.cpf = 'CPF inválido: confira os números.';
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
+  const iso = agora.toISOString();
+  const valores = [
+    nome,
+    crp,
+    cpf ? digitos(cpf) : null,
+    limpo(d.telefone),
+    limpo(d.email),
+    limpo(d.cidade),
+    limpo(d.uf)?.toUpperCase() ?? null,
+  ];
+  const id = valor<string>(
+    banco,
+    'SELECT id FROM profissionais WHERE excluido_em IS NULL ORDER BY criado_em LIMIT 1',
+  );
+  if (id) {
+    banco.run(
+      `UPDATE profissionais SET nome = ?, crp = ?, cpf = ?, telefone = ?, email = ?,
+         endereco_cidade = ?, endereco_uf = ?, atualizado_em = ? WHERE id = ?`,
+      [...valores, iso, id],
+    );
+  } else {
+    const [n, c, cp, tel, em, cid, uf] = valores;
+    inserir(banco, schema.profissionais, {
+      id: uuidv7(),
+      criado_em: iso,
+      atualizado_em: iso,
+      nome: n,
+      crp: c,
+      cpf: cp,
+      telefone: tel,
+      email: em,
+      endereco_cidade: cid,
+      endereco_uf: uf,
+    });
+  }
+}
+
+/** Logo e assinatura em uso (a mais recente de cada tipo; o app antigo também guardava uma só). */
+export function obterImagens(banco: Banco): Partial<Record<TipoImagem, Imagem>> {
+  const r: Partial<Record<TipoImagem, Imagem>> = {};
+  for (const tipo of ['logo', 'assinatura'] as const) {
+    const a = banco.all<{ mime: string; conteudo: Uint8Array }>(
+      `SELECT mime, conteudo FROM arquivos WHERE tipo = ? AND excluido_em IS NULL
+        ORDER BY criado_em DESC LIMIT 1`,
+      [tipo],
+    )[0];
+    if (a) r[tipo] = { mime: a.mime, bytes: new Uint8Array(a.conteudo) };
+  }
+  return r;
+}
+
+const TIPOS_ACEITOS = ['image/png', 'image/jpeg'];
+
+async function sha256(bytes: Uint8Array): Promise<string> {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource));
+  return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Troca a logo ou a assinatura. A anterior vai para a lixeira, não some. */
+export async function salvarImagem(
+  banco: Banco,
+  tipo: TipoImagem,
+  imagem: Imagem,
+  agora = new Date(),
+): Promise<void> {
+  if (!TIPOS_ACEITOS.includes(imagem.mime)) throw new Error('Use uma imagem PNG ou JPG.');
+  if (imagem.bytes.byteLength > 2 * 1024 * 1024)
+    throw new Error('Imagem grande demais (máx. 2 MB).');
+  const hash = await sha256(imagem.bytes);
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    removerImagem(banco, tipo, agora);
+    inserir(banco, schema.arquivos, {
+      id: uuidv7(),
+      criado_em: iso,
+      atualizado_em: iso,
+      tipo,
+      mime: imagem.mime,
+      conteudo: imagem.bytes as never,
+      hash,
+    });
+  });
+}
+
+export function removerImagem(banco: Banco, tipo: TipoImagem, agora = new Date()): void {
+  const iso = agora.toISOString();
+  banco.run(
+    'UPDATE arquivos SET excluido_em = ?, atualizado_em = ? WHERE tipo = ? AND excluido_em IS NULL',
+    [iso, iso, tipo],
+  );
+}
+
+/** Guarda o documento emitido e devolve o número, `2026-0001`, sequencial no ano. */
+export function registrarDocumento(
+  banco: Banco,
+  pacienteId: string,
+  dados: DadosDocumento,
+  agora = new Date(),
+): string {
+  const iso = agora.toISOString();
+  const ano = iso.slice(0, 4);
+  let numero = '';
+  emTransacao(banco, () => {
+    const ultimo = valor<string>(
+      banco,
+      `SELECT max(numero) FROM documentos_emitidos WHERE tipo = ? AND numero LIKE ?`,
+      [dados.tipo, `${ano}-%`],
+    );
+    const seq = ultimo ? Number(ultimo.slice(5)) + 1 : 1;
+    numero = `${ano}-${String(seq).padStart(4, '0')}`;
+    inserir(banco, schema.documentos_emitidos, {
+      id: uuidv7(),
+      criado_em: iso,
+      atualizado_em: iso,
+      paciente_id: pacienteId,
+      tipo: dados.tipo,
+      numero,
+      emitido_em: iso,
+      dados: JSON.stringify(dados),
+    });
+  });
+  return numero;
+}

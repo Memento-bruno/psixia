@@ -43,7 +43,7 @@ export type FichaPaciente = DadosPaciente & {
 };
 
 export class ErroValidacao extends Error {
-  constructor(readonly erros: Partial<Record<keyof DadosPaciente, string>>) {
+  constructor(readonly erros: Record<string, string>) {
     super(Object.values(erros).join(' '));
     this.name = 'ErroValidacao';
   }
@@ -56,7 +56,7 @@ const limpo = (s: string | null) => {
 
 /** Confere e normaliza. CPF e celular vazios são aceitos; preenchidos, precisam estar certos. */
 export function validarPaciente(d: DadosPaciente): DadosPaciente {
-  const erros: Partial<Record<keyof DadosPaciente, string>> = {};
+  const erros: Record<string, string> = {};
   const nome = limpo(d.nome);
   if (!nome) erros.nome = 'Digite o nome.';
   const cpf = limpo(d.cpf);

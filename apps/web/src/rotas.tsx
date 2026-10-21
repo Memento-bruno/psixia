@@ -23,6 +23,7 @@ import { TelaSessao } from './telas/FormSessao';
 import { TelaHoje } from './telas/Hoje';
 import { TelaMais } from './telas/Mais';
 import { TelaPacientes } from './telas/Pacientes';
+import { TelaProfissional } from './telas/Profissional';
 
 const NAVEGACAO = [
   { para: '/hoje', rotulo: 'Hoje', icone: CalendarDays },
@@ -111,6 +112,11 @@ const rotas = [
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
   createRoute({ getParentRoute: () => raiz, path: '/mais', component: TelaMais }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/mais/profissional',
+    component: TelaProfissional,
+  }),
 ];
 
 export const roteador = createRouter({

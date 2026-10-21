@@ -1,5 +1,6 @@
 import { aplicarTema, Botao, Cabecalho, lerTema, Segmentado, type Tema } from '@psieasy/ui';
-import { Lock } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { ImportarDados } from './Importar';
@@ -22,6 +23,18 @@ export function TelaMais() {
           </Botao>
         }
       />
+      <Link
+        to="/mais/profissional"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Dados profissionais</span>
+          <span className="text-xs text-texto-suave">
+            Nome, CRP, logo e assinatura dos documentos
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
       <section className="flex flex-col gap-2 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Aparência</h2>
         <Segmentado<Tema>

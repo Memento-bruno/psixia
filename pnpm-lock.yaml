@@ -60,6 +60,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@myriaddreamin/typst-ts-web-compiler':
+        specifier: 0.7.0
+        version: 0.7.0
+      '@myriaddreamin/typst.ts':
+        specifier: 0.7.0
+        version: 0.7.0(@myriaddreamin/typst-ts-web-compiler@0.7.0)
       '@psieasy/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -91,6 +97,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@expo-google-fonts/inter':
+        specifier: 0.4.2
+        version: 0.4.2
       '@playwright/test':
         specifier: 1.56.1
         version: 1.56.1

@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -27,10 +28,30 @@ const cspNoBuild: Plugin = {
     ),
 };
 
+// O compilador do Typst (PDFs) tem ~28 MB e o Cloudflare não aceita arquivos acima de 25 MB.
+// No build, o .wasm vira .wasm.gz (~11 MB), que o app descompacta no navegador (documentos/pdf.ts).
+const wasmCompactado: Plugin = {
+  name: 'psieasy-wasm-gz',
+  apply: 'build',
+  generateBundle(_opcoes, bundle) {
+    for (const [chave, item] of Object.entries(bundle)) {
+      if (item.type !== 'asset' || !item.fileName.startsWith('assets/typst_ts_web_compiler'))
+        continue;
+      this.emitFile({
+        type: 'asset',
+        fileName: `${item.fileName}.gz`,
+        source: gzipSync(item.source, { level: 9 }),
+      });
+      delete bundle[chave];
+    }
+  },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), cspNoBuild],
-  optimizeDeps: { exclude: ['@psieasy/sqlite3mc'] },
+  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado],
+  optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
+  assetsInclude: ['**/*.ttf'],
   worker: { format: 'es' },
   test: { include: ['src/**/*.test.ts'] },
 });

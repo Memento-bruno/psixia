@@ -212,3 +212,45 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
     'Mariana Duarte',
   );
 });
+
+test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera', async ({
+  page,
+}) => {
+  const deFora: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost:4177') && !r.url().startsWith('blob:'))
+      deFora.push(r.url());
+  });
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  // A sessão mais antiga do Carlos está paga e com presença.
+  await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
+  await page.getByRole('button', { name: 'Recibo' }).click();
+  await expect(page.getByRole('alert')).toContainText('Preencha seu nome e CRP');
+  await page.getByRole('link', { name: 'Preencher agora' }).click();
+
+  await page.getByLabel('Nome como sai nos documentos').fill('Joana Inventada Araújo');
+  await page.getByLabel('CRP').fill('06/123456');
+  await page.getByLabel('Cidade').fill('São Paulo');
+  await page.getByLabel('UF').fill('SP');
+  await page.getByRole('button', { name: 'Salvar dados' }).click();
+  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+
+  await page.goBack();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Recibo' }).click();
+  await expect(page.getByText('Documento nº 2026-0001 pronto.')).toBeVisible({ timeout: 60_000 });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Abrir o PDF' }).click();
+  const arquivo = await download;
+  expect(arquivo.suggestedFilename()).toBe('Recibo 2026-0001 P000087.pdf');
+  const bytes = await (await arquivo.createReadStream()).toArray();
+  const pdf = Buffer.concat(bytes);
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.length).toBeGreaterThan(5_000);
+
+  // Declaração da mesma sessão tem numeração própria.
+  await page.getByRole('button', { name: 'Declaração' }).click();
+  await expect(page.getByText('Documento nº 2026-0001 pronto.')).toBeVisible({ timeout: 30_000 });
+  expect(deFora).toEqual([]);
+});

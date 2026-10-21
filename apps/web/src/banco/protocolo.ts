@@ -1,7 +1,10 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
+
+import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
+import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
 import type { DadosSessao } from './sessoes';
 
 export type Situacao = 'novo' | 'bloqueado' | 'aberto';
@@ -33,6 +36,12 @@ export type Pedidos = {
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  obterProfissional: { pedido: Record<string, never>; resposta: DadosProfissional | null };
+  salvarProfissional: { pedido: { dados: DadosProfissional }; resposta: true };
+  obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
+  salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
+  removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
+  registrarDocumento: { pedido: { pacienteId: string; dados: DadosDocumento }; resposta: string };
 };
 
 export type TipoPedido = keyof Pedidos;

@@ -31,6 +31,14 @@ import {
   editarPaciente,
   obterPaciente,
 } from './pacientes';
+import {
+  obterImagens,
+  obterProfissional,
+  registrarDocumento,
+  removerImagem,
+  salvarImagem,
+  salvarProfissional,
+} from './profissional';
 import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
 import { arquivarSessoes, criarSessao, editarSessao, marcarPagas } from './sessoes';
 
@@ -201,6 +209,22 @@ const tratadores: {
     marcarPagas(aberto(), ids, paga);
     return true;
   },
+  obterProfissional: async () => obterProfissional(aberto()),
+  salvarProfissional: async ({ dados }) => {
+    salvarProfissional(aberto(), dados);
+    return true;
+  },
+  obterImagens: async () => obterImagens(aberto()),
+  salvarImagem: async ({ tipo, imagem }) => {
+    await salvarImagem(aberto(), tipo, imagem);
+    return true;
+  },
+  removerImagem: async ({ tipo }) => {
+    removerImagem(aberto(), tipo);
+    return true;
+  },
+  registrarDocumento: async ({ pacienteId, dados }) =>
+    registrarDocumento(aberto(), pacienteId, dados),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
