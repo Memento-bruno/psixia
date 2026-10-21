@@ -46,5 +46,9 @@
   #d.profissional.nome \
   CRP #d.profissional.crp
   #if d.profissional.cpf != none [ \ CPF #d.profissional.cpf ]
+  #if d.profissional.at("cnpj", default: none) != none [ \ CNPJ #d.profissional.cnpj ]
 ]
 #v(1.2cm)
+#if d.profissional.at("contato", default: none) != none {
+  place(bottom + center, dy: 1.2cm, text(size: 9pt, fill: rgb("#555a66"), d.profissional.contato))
+}

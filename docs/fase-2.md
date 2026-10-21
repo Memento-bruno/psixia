@@ -21,6 +21,7 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Computador: lista de pacientes fixa à esquerda (busca e filtro guardados) e a ficha ao lado, como no app antigo | `apps/web/src/rotas.tsx`, `apps/web/src/telas/Pacientes.tsx` | ✅ |
 | Financeiro como no app antigo: tabela do paciente com valor, presença e pagamento editados na linha, pagar/recibo/declaração/lixeira de várias sessões; financeiro geral do ano mês a mês e quem deve | `apps/web/src/telas/FinanceiroPaciente.tsx`, `apps/web/src/telas/Financeiro.tsx` | ✅ |
 | Painel (a Home do antigo): 10 números com as contas certas, gráficos do ano (recebido, sessões e presença por mês, um eixo cada) e palavras mais frequentes das evoluções, sem as palavras comuns | `apps/web/src/telas/Painel.tsx`, `apps/web/src/telas/Graficos.tsx`, `apps/web/src/banco/palavras.ts` | ✅ |
+| Configurações do antigo: Mais > Planilhas (exportar pacientes, sessões, anamnese e histórico para o Excel; cadastrar pacientes de uma planilha com o motivo de cada linha recusada), Mais > Palavras ignoradas, dados profissionais completos (CNPJ, nascimento, endereço, CEP) com CNPJ e contato no PDF; sessões do paciente em planilha na aba Dados | `apps/web/src/telas/Planilhas.tsx`, `apps/web/src/banco/exportar.ts`, `apps/web/src/banco/planilhaPacientes.ts`, `apps/web/src/telas/Palavras.tsx` | ✅ |
 
 ## Como rodar
 

@@ -28,9 +28,32 @@ const PRO: DadosProfissional = {
   email: null,
   cidade: 'São Paulo',
   uf: 'sp',
+  cnpj: null,
+  nascimento: null,
+  logradouro: null,
+  numero: null,
+  cep: null,
 };
 
 describe('dados profissionais e documentos', () => {
+  it('guarda CNPJ e CEP só com números e recusa os incompletos', () => {
+    const b = novo();
+    salvarProfissional(b, {
+      ...PRO,
+      cnpj: '12.345.678/0001-95',
+      cep: '01310-100',
+      logradouro: 'Rua Inventada',
+      numero: '100',
+    });
+    expect(obterProfissional(b)).toMatchObject({
+      cnpj: '12345678000195',
+      cep: '01310100',
+      logradouro: 'Rua Inventada',
+    });
+    expect(() => salvarProfissional(b, { ...PRO, cnpj: '123' })).toThrow('CNPJ');
+    expect(() => salvarProfissional(b, { ...PRO, cep: '0131' })).toThrow('CEP');
+  });
+
   it('salva, lê e atualiza o mesmo registro', () => {
     const b = novo();
     expect(obterProfissional(b)).toBeNull();
@@ -39,6 +62,11 @@ describe('dados profissionais e documentos', () => {
       nome: 'Joana Conceição Araújo',
       cpf: '52998224725',
       uf: 'SP',
+      cnpj: null,
+      nascimento: null,
+      logradouro: null,
+      numero: null,
+      cep: null,
     });
     salvarProfissional(b, { ...PRO, crp: '06/999999' });
     expect(obterProfissional(b)?.crp).toBe('06/999999');

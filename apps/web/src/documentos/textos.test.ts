@@ -60,6 +60,26 @@ describe('recibo e declaração', () => {
     );
   });
 
+  it('CNPJ e contato (endereço, telefone, e-mail) vão para o pé do documento', () => {
+    const r = recibo(
+      {
+        ...PRO,
+        cnpj: '12345678000195',
+        logradouro: 'Rua Inventada',
+        numero: '100',
+        cep: '01310100',
+        telefone: '(11) 98888-7777',
+      },
+      PAC,
+      [S],
+      '2026-10-21',
+    );
+    expect(r.profissional.cnpj).toBe('12.345.678/0001-95');
+    expect(r.profissional.contato).toBe(
+      'Rua Inventada, 100 · São Paulo/SP · CEP 01310-100 · (11) 98888-7777',
+    );
+  });
+
   it('data por extenso', () => {
     expect(dataPorExtenso('2026-03-01')).toBe('1º de março de 2026');
     expect(recibo({ ...PRO, cidade: null }, PAC, [S], '2026-12-25').localData).toBe(

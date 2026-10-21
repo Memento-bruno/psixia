@@ -26,6 +26,8 @@ import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
+import { TelaPalavras } from './telas/Palavras';
+import { TelaPlanilhas } from './telas/Planilhas';
 import { TelaProfissional } from './telas/Profissional';
 
 const NAVEGACAO = [
@@ -148,6 +150,8 @@ const rotas = [
     component: TelaProfissional,
   }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/planilhas', component: TelaPlanilhas }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/palavras', component: TelaPalavras }),
 ];
 
 export const roteador = createRouter({
