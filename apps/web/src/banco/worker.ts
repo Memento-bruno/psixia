@@ -4,6 +4,7 @@
 // Dois arquivos no OPFS, pelo VFS "opfs-sahpool" do SQLite:
 // - psieasy.db: o banco, cifrado com ChaCha20-Poly1305 pelo SQLite3MC (ADR 0002);
 // - cofre.db: só o cofre de chaves (sal, parâmetros e a chave dos dados embrulhada pela senha).
+import { hojeLocal } from '@psieasy/core';
 import {
   abrirCofre,
   type Cofre,
@@ -30,6 +31,7 @@ import {
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
+import { obterFormulario, salvarFormulario } from './formularios';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import {
   arquivarPaciente,
@@ -398,6 +400,11 @@ const tratadores: {
   },
   marcarPagas: async ({ ids, paga }) => {
     marcarPagas(aberto(), ids, paga);
+    return true;
+  },
+  obterFormulario: async ({ pacienteId, tipo }) => obterFormulario(aberto(), pacienteId, tipo),
+  salvarFormulario: async ({ pacienteId, tipo, valores }) => {
+    salvarFormulario(aberto(), pacienteId, tipo, valores, new Date(), hojeLocal());
     return true;
   },
   marcarPresenca: async ({ ids, presenca }) => {

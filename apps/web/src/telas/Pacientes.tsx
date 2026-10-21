@@ -158,6 +158,16 @@ export function TelaPacientes() {
                       Med.
                     </Etiqueta>
                   )}
+                  {p.alertas.deficiencia && (
+                    <Etiqueta tom="info" titulo="Pessoa com deficiência">
+                      PcD
+                    </Etiqueta>
+                  )}
+                  {p.alertas.doencaCronica && (
+                    <Etiqueta tom="info" titulo="Doença crônica">
+                      Crôn.
+                    </Etiqueta>
+                  )}
                   {p.aReceber > 0 && (
                     <Etiqueta tom="perigo" titulo="Valor a receber">
                       {formatarReais(p.aReceber).replace(',00', '')}

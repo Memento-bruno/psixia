@@ -496,7 +496,7 @@ interface ModeloCriado {
 }
 
 /** Cria o modelo padrão na primeira importação; nas seguintes, reaproveita o mesmo. */
-function garantirModelo(banco: Banco, modelo: ModeloPadrao, agora: string): ModeloCriado {
+export function garantirModelo(banco: Banco, modelo: ModeloPadrao, agora: string): ModeloCriado {
   const chaveConfig = CHAVE_MODELO(modelo.chave);
   const salvo = valor<string>(
     banco,

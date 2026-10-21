@@ -1,7 +1,5 @@
 import { aplicarMigracoes, type Banco } from '@psieasy/db';
 import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@psieasy/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';
@@ -103,18 +101,6 @@ describe('cadastro de pacientes', () => {
     expect(listarPacientes(b)).toEqual([]);
     // Nada é apagado de verdade.
     expect(b.all('SELECT 1 FROM pacientes')).toHaveLength(1);
-  });
-
-  it('mostra a anamnese e o histórico importados do app antigo INVENTADO', () => {
-    const legado = abrirBancoNode();
-    escreverBancoLegado(legado, bancoLegadoPadrao('v1.0.6.0', 10), 'v1.0.6.0');
-    const b = novo();
-    importarLegado(legado, b, { arquivoHash: hashArquivo(new Uint8Array([2])) });
-    const comProntuario = listarPacientes(b)
-      .map((p) => obterPaciente(b, p.id))
-      .find((f) => (f?.prontuario.length ?? 0) > 0);
-    expect(comProntuario).toBeDefined();
-    expect(comProntuario?.prontuario.every((i) => i.valor !== '')).toBe(true);
   });
 });
 

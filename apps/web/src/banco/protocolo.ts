@@ -4,6 +4,7 @@
 import type { Presenca } from '@psieasy/core';
 import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
+import type { Formulario, TipoFormulario, ValorCampo } from './formularios';
 import type { ItemLixeira } from './lixeira';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
@@ -47,6 +48,14 @@ export type Pedidos = {
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  obterFormulario: {
+    pedido: { pacienteId: string; tipo: TipoFormulario };
+    resposta: Formulario;
+  };
+  salvarFormulario: {
+    pedido: { pacienteId: string; tipo: TipoFormulario; valores: Record<string, ValorCampo> };
+    resposta: true;
+  };
   marcarPresenca: { pedido: { ids: string[]; presenca: Presenca | null }; resposta: true };
   listarLixeira: { pedido: Record<string, never>; resposta: ItemLixeira[] };
   restaurarDaLixeira: { pedido: { tipo: ItemLixeira['tipo']; id: string }; resposta: true };

@@ -1,6 +1,7 @@
-// Ficha do paciente: sessões, financeiro, dados do cadastro e o prontuário que veio do app antigo.
+// Ficha do paciente: resumo no topo, sessões, financeiro, anamnese, histórico e dados do cadastro.
 import {
   dataBr,
+  fazAniversario,
   formatarCpf,
   formatarReais,
   hojeLocal,
@@ -11,7 +12,7 @@ import {
   sessoesACobrar,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
+import { Botao, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -27,8 +28,9 @@ import {
   NaoEncontrado,
   NOME_PRESENCA,
 } from './comum';
+import { FormularioClinico } from './Prontuario';
 
-type Aba = 'sessoes' | 'financeiro' | 'dados' | 'prontuario';
+type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'dados';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 
@@ -40,6 +42,7 @@ export function TelaFicha({ id }: { id: string }) {
 
   const anos =
     ficha.nascimento && ficha.nascimento_confirmado ? idade(ficha.nascimento, hojeLocal()) : null;
+  const cobranca = mensagemCobranca(ficha.nome, ficha.sessoes);
   return (
     <>
       <CabecalhoInterno
@@ -59,11 +62,12 @@ export function TelaFicha({ id }: { id: string }) {
           </Link>
         }
       >
-        <div className="flex gap-2">
+        <ResumoFicha ficha={ficha} />
+        <div className="flex flex-wrap gap-2">
           <Link
             to="/pacientes/$id/sessoes/nova"
             params={{ id }}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte sm:flex-none"
           >
             <Plus size={16} strokeWidth={2.4} aria-hidden />
             Nova sessão
@@ -79,6 +83,17 @@ export function TelaFicha({ id }: { id: string }) {
               WhatsApp
             </a>
           )}
+          {ficha.celular_e164 && cobranca && (
+            <a
+              href={linkWhatsApp(ficha.celular_e164, cobranca)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-perigo-fundo px-3.5 text-sm font-medium text-perigo no-underline"
+            >
+              <MessageCircle size={16} aria-hidden />
+              Cobrar
+            </a>
+          )}
         </div>
         <Segmentado<Aba>
           rotulo="Parte da ficha"
@@ -87,16 +102,109 @@ export function TelaFicha({ id }: { id: string }) {
           opcoes={[
             { valor: 'sessoes', rotulo: 'Sessões', contagem: ficha.sessoes.length },
             { valor: 'financeiro', rotulo: 'Financeiro' },
+            { valor: 'anamnese', rotulo: 'Anamnese' },
+            { valor: 'historico', rotulo: 'Histórico' },
             { valor: 'dados', rotulo: 'Dados' },
-            { valor: 'prontuario', rotulo: 'Prontuário' },
           ]}
         />
       </CabecalhoInterno>
       {aba === 'sessoes' && <AbaSessoes ficha={ficha} />}
       {aba === 'financeiro' && <AbaFinanceiro ficha={ficha} recarregar={recarregar} />}
+      {aba === 'anamnese' && (
+        <FormularioClinico pacienteId={id} tipo="anamnese" aoSalvar={() => void recarregar()} />
+      )}
+      {aba === 'historico' && <FormularioClinico pacienteId={id} tipo="historico" />}
       {aba === 'dados' && <AbaDados ficha={ficha} />}
-      {aba === 'prontuario' && <AbaProntuario ficha={ficha} />}
     </>
+  );
+}
+
+/**
+ * O topo da ficha, como no app antigo: situação, alertas, dados de contato e datas, e o registro da
+ * última sessão (ou o plano terapêutico), para relembrar o caso antes de atender.
+ */
+function ResumoFicha({ ficha }: { ficha: FichaPaciente }) {
+  const { pacientes } = useSessao();
+  const [mostrarPlano, setMostrarPlano] = useState(false);
+  const daLista = pacientes.find((p) => p.id === ficha.id);
+  const hoje = hojeLocal();
+  const comData = ficha.sessoes.filter((s) => s.data !== null && s.data <= hoje);
+  const ultima = comData[0];
+  const primeira = comData.at(-1);
+  const ultimoRegistro = ficha.sessoes.find((s) => s.evolucao?.trim());
+  const aReceber = resumoFinanceiro(ficha.sessoes).aReceberCentavos;
+  const aniversario =
+    ficha.nascimento_confirmado && ficha.nascimento && fazAniversario(ficha.nascimento, hoje);
+
+  const dados: [string, string | null][] = [
+    ['Celular', ficha.celular],
+    ['Profissão', ficha.profissao],
+    [
+      'Valor da sessão',
+      ficha.valor_sessao_centavos === null ? null : formatarReais(ficha.valor_sessao_centavos),
+    ],
+    ['Primeira sessão', primeira?.data ? dataBr(primeira.data) : null],
+    ['Última sessão', ultima?.data ? dataBr(ultima.data) : null],
+    ['Cadastro', ficha.cadastrado_em ? dataBr(ficha.cadastrado_em) : null],
+  ];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap gap-1.5">
+        {aReceber > 0 ? (
+          <Etiqueta tom="perigo" titulo="Tem sessão a receber">
+            Inadimplente · {formatarReais(aReceber)}
+          </Etiqueta>
+        ) : (
+          <Etiqueta tom="sucesso">Em dia</Etiqueta>
+        )}
+        {aniversario && (
+          <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
+            🎂 Aniversário
+          </Etiqueta>
+        )}
+        {daLista?.alertas.medicacao && <Etiqueta tom="info">💊 Toma medicação</Etiqueta>}
+        {daLista?.alertas.deficiencia && <Etiqueta tom="info">♿ Pessoa com deficiência</Etiqueta>}
+        {daLista?.alertas.doencaCronica && <Etiqueta tom="info">❤️‍🩹 Doença crônica</Etiqueta>}
+      </div>
+      <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 xl:grid-cols-6">
+        {dados.map(([rotulo, valor]) => (
+          <div key={rotulo} className="min-w-0">
+            <dt className="text-[11px] text-texto-suave">{rotulo}</dt>
+            <dd className="m-0 truncate text-sm tabular-nums">
+              {valor ?? <span className="text-texto-fraco">–</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {(ultimoRegistro || ficha.planoTerapeutico) && (
+        <section
+          aria-label={mostrarPlano ? 'Plano terapêutico' : 'Registro da última sessão'}
+          className="rounded-ui border border-borda bg-superficie p-3"
+        >
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="m-0 text-xs font-semibold text-texto-suave">
+              {mostrarPlano
+                ? 'Plano terapêutico'
+                : `Registro da última sessão${ultimoRegistro?.data ? ` · ${dataBr(ultimoRegistro.data)}` : ''}`}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setMostrarPlano((v) => !v)}
+              className="text-xs font-medium text-primaria"
+            >
+              {mostrarPlano ? 'Ver última sessão' : 'Ver plano terapêutico'}
+            </button>
+          </div>
+          <p className="m-0 line-clamp-6 text-sm whitespace-pre-wrap">
+            {mostrarPlano
+              ? (ficha.planoTerapeutico ??
+                'Nenhum plano terapêutico registrado. Escreva na Anamnese.')
+              : (ultimoRegistro?.evolucao ?? 'Nenhuma sessão com evolução escrita.')}
+          </p>
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -308,42 +416,5 @@ function AbaDados({ ficha }: { ficha: FichaPaciente }) {
         </Botao>
       </div>
     </>
-  );
-}
-
-function AbaProntuario({ ficha }: { ficha: FichaPaciente }) {
-  if (ficha.prontuario.length === 0)
-    return (
-      <p className="px-4 py-8 text-center text-sm text-texto-suave">
-        Sem anamnese nem histórico. Os formulários chegam numa próxima etapa.
-      </p>
-    );
-  const grupos = new Map<string, typeof ficha.prontuario>();
-  for (const item of ficha.prontuario) {
-    const chave = item.secao ? `${item.modelo} · ${item.secao}` : item.modelo;
-    grupos.set(chave, [...(grupos.get(chave) ?? []), item]);
-  }
-  return (
-    <div className="flex flex-col gap-4 px-4 py-4">
-      <p className="m-0 text-xs text-texto-suave">
-        Veio do PsiEasy antigo. Por enquanto só para leitura.
-      </p>
-      {[...grupos].map(([titulo, itens]) => (
-        <section key={titulo} className="flex flex-col gap-1">
-          <h2 className="m-0 text-sm font-semibold">{titulo}</h2>
-          <dl className="m-0">
-            {itens.map((i) => (
-              <div
-                key={`${i.rotulo}-${i.preenchidoEm}`}
-                className="border-b border-borda-suave py-2"
-              >
-                <dt className="text-xs text-texto-suave">{i.rotulo}</dt>
-                <dd className="m-0 text-sm whitespace-pre-wrap">{i.valor}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
   );
 }

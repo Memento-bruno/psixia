@@ -4,15 +4,16 @@ import { hojeLocal, lerReais, type Presenca } from '@psieasy/core';
 import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { FileText, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useFicha } from '../app/ficha';
+import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
-import { CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
+import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 
 type Pago = 'sim' | 'nao';
 
@@ -28,18 +29,6 @@ type Campos = {
   objetivo: string;
   observacoes: string;
 };
-
-/** Espera entre a última tecla e a gravação do rascunho. */
-const ESPERA_RASCUNHO_MS = 600;
-
-/** Hora local de um instante ISO, com a data quando não é hoje. */
-function quando(iso: string): string {
-  const d = new Date(iso);
-  const hora = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString()
-    ? `hoje às ${hora}`
-    : `${d.toLocaleDateString('pt-BR')} às ${hora}`;
-}
 
 const reais = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','));
 
@@ -92,9 +81,6 @@ function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCo
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
 
-  // Rascunho: o que está digitado vai para o banco cifrado a cada pausa, e volta se o app fechar ou
-  // se bloquear antes de salvar. Some quando a sessão é salva ou o rascunho é descartado.
-  const nomeRascunho = sessao ? `sessao:${sessao.id}` : `nova:${ficha.id}`;
   const campos: Campos = {
     data,
     hora,
@@ -106,66 +92,21 @@ function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCo
     objetivo,
     observacoes,
   };
-  const inicial = useRef(campos);
-  const pendente = useRef<Campos | null>(null);
-  const encerrado = useRef(false);
-  const [rascunhoLido, setRascunhoLido] = useState(false);
-  const [recuperado, setRecuperado] = useState<string>();
-
-  function preencher(c: Campos) {
-    setData(c.data);
-    setHora(c.hora);
-    setDuracao(c.duracao);
-    setPresenca(c.presenca);
-    setPaga(c.paga);
-    setValor(c.valor);
-    setEvolucao(c.evolucao);
-    setObjetivo(c.objetivo);
-    setObservacoes(c.observacoes);
-  }
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: lê o rascunho só ao abrir o formulário.
-  useEffect(() => {
-    pedir('lerRascunho', { nome: nomeRascunho })
-      .then((r) => {
-        if (r) {
-          preencher({ ...inicial.current, ...(r.dados as Partial<Campos>) });
-          setRecuperado(r.salvoEm);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setRascunhoLido(true));
-  }, [nomeRascunho]);
-
-  const assinatura = JSON.stringify(campos);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `assinatura` resume todos os campos.
-  useEffect(() => {
-    if (!rascunhoLido || encerrado.current) return;
-    const igual = assinatura === JSON.stringify(inicial.current);
-    pendente.current = igual ? null : campos;
-    const t = setTimeout(() => {
-      pendente.current = null;
-      if (encerrado.current) return;
-      pedir('salvarRascunho', { nome: nomeRascunho, dados: igual ? null : campos }).catch(() => {});
-    }, ESPERA_RASCUNHO_MS);
-    return () => clearTimeout(t);
-  }, [assinatura, rascunhoLido, nomeRascunho]);
-
-  // Saiu da tela (voltar, trocar de aba) antes da pausa: grava na hora o que faltava.
-  useEffect(
-    () => () => {
-      if (pendente.current && !encerrado.current)
-        pedir('salvarRascunho', { nome: nomeRascunho, dados: pendente.current }).catch(() => {});
+  const rascunho = useRascunho(
+    sessao ? `sessao:${sessao.id}` : `nova:${ficha.id}`,
+    campos,
+    (c: Campos) => {
+      setData(c.data);
+      setHora(c.hora);
+      setDuracao(c.duracao);
+      setPresenca(c.presenca);
+      setPaga(c.paga);
+      setValor(c.valor);
+      setEvolucao(c.evolucao);
+      setObjetivo(c.objetivo);
+      setObservacoes(c.observacoes);
     },
-    [nomeRascunho],
   );
-
-  async function descartarRascunho() {
-    preencher(inicial.current);
-    setRecuperado(undefined);
-    pendente.current = null;
-    await pedir('salvarRascunho', { nome: nomeRascunho, dados: null });
-  }
 
   const voltar = () => navegar({ to: '/pacientes/$id', params: { id: ficha.id } });
 
@@ -195,9 +136,7 @@ function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCo
     try {
       if (sessao) await pedir('editarSessao', { id: sessao.id, dados });
       else await pedir('criarSessao', { pacienteId: ficha.id, dados });
-      encerrado.current = true;
-      pendente.current = null;
-      await pedir('salvarRascunho', { nome: nomeRascunho, dados: null });
+      await rascunho.salvo();
       await app.recarregar();
       await voltar();
     } finally {
@@ -214,17 +153,7 @@ function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCo
 
   return (
     <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
-      {recuperado && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso"
-        >
-          <span className="flex-1">
-            Rascunho recuperado ({quando(recuperado)}). Confira e salve.
-          </span>
-          <Botao onClick={() => void descartarRascunho()}>Descartar rascunho</Botao>
-        </div>
-      )}
+      <AvisoRascunho rascunho={rascunho} />
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)] gap-3">
         <CampoTexto
           rotulo="Data"

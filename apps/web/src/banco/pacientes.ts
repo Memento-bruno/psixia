@@ -2,6 +2,7 @@
 import { cpfValido, digitos, emailValido, normalizarCelular } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
 import type { StatusPaciente } from './consultas';
+import { planoTerapeutico } from './formularios';
 import type { SessaoCompleta } from './sessoes';
 
 export type DadosPaciente = {
@@ -22,15 +23,6 @@ export type DadosPaciente = {
   contato_telefone: string | null;
 };
 
-export type ItemProntuario = {
-  modelo: string;
-  tipo: string;
-  secao: string | null;
-  rotulo: string;
-  valor: string;
-  preenchidoEm: string | null;
-};
-
 export type FichaPaciente = DadosPaciente & {
   id: string;
   codigo: string;
@@ -39,7 +31,8 @@ export type FichaPaciente = DadosPaciente & {
   cadastrado_em: string | null;
   celular_e164: string | null;
   sessoes: SessaoCompleta[];
-  prontuario: ItemProntuario[];
+  /** Da anamnese, mostrado no topo da ficha. */
+  planoTerapeutico: string | null;
 };
 
 export class ErroValidacao extends Error {
@@ -259,51 +252,6 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
     contato_nome: contato?.nome ?? null,
     contato_telefone: contato?.telefone ?? null,
     sessoes,
-    prontuario: lerProntuario(banco, id),
+    planoTerapeutico: planoTerapeutico(banco, id),
   };
-}
-
-/** Anamnese e histórico (importados do app antigo), só para leitura até a Fase 4. */
-function lerProntuario(banco: Banco, pacienteId: string): ItemProntuario[] {
-  const linhas = banco.all<{
-    modelo: string;
-    tipo: string;
-    secao: string | null;
-    rotulo: string;
-    tipo_campo: string;
-    valor_texto: string | null;
-    valor_numero: number | null;
-    valor_bool: number | null;
-    valor_data: string | null;
-    preenchido_em: string | null;
-  }>(
-    `SELECT m.nome AS modelo, m.tipo, s.titulo AS secao, c.rotulo, c.tipo AS tipo_campo,
-            v.valor_texto, v.valor_numero, v.valor_bool, v.valor_data, r.preenchido_em
-       FROM respostas_formulario r
-       JOIN modelos_formulario m ON m.id = r.modelo_id
-       JOIN valores_resposta v ON v.resposta_id = r.id AND v.excluido_em IS NULL
-       JOIN campos_formulario c ON c.id = v.campo_id
-       LEFT JOIN secoes_formulario s ON s.id = c.secao_id
-      WHERE r.paciente_id = ? AND r.excluido_em IS NULL
-      ORDER BY m.tipo, r.preenchido_em, s.ordem, c.ordem`,
-    [pacienteId],
-  );
-  const itens: ItemProntuario[] = [];
-  for (const l of linhas) {
-    let v: string | null = null;
-    if (l.valor_bool !== null) v = Number(l.valor_bool) === 1 ? 'Sim' : 'Não';
-    if (l.valor_texto) v = v ? `${v}. ${l.valor_texto}` : l.valor_texto;
-    if (v === null && l.valor_numero !== null) v = String(l.valor_numero);
-    if (v === null && l.valor_data) v = l.valor_data;
-    if (v === null) continue;
-    itens.push({
-      modelo: l.modelo,
-      tipo: l.tipo,
-      secao: l.secao,
-      rotulo: l.rotulo,
-      valor: v,
-      preenchidoEm: l.preenchido_em,
-    });
-  }
-  return itens;
 }
