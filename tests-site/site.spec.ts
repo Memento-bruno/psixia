@@ -9,7 +9,7 @@ test('as quatro provas do site funcionam no site publicado, com CSP e isolamento
   page.on('pageerror', (e) => erros.push(e.message));
 
   await page.goto('/');
-  await expect(page.getByRole('link')).toHaveCount(5);
+  await expect(page.getByRole('link')).toHaveCount(6);
 
   await page.goto('/prova-1/');
   await page.waitForFunction(() => 'prova1' in window);
@@ -60,4 +60,29 @@ test('o verificador do banco funciona no site publicado, sem mandar nada para fo
   await expect(page.locator('#veredito')).toContainText('Tudo confere', { timeout: 60_000 });
   expect(fora).toEqual([]);
   expect(erros).toEqual([]);
+});
+
+test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para fora', async ({
+  page,
+  baseURL,
+}) => {
+  const fora: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith(baseURL ?? '')) fora.push(r.url());
+  });
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  page.on('pageerror', (e) => erros.push(e.message));
+  await page.goto('/app/');
+  // Com os cabeçalhos do Cloudflare (CSP também no worker): cria a senha, abre o banco cifrado.
+  await page.getByLabel('Senha', { exact: true }).fill('senha do teste do site');
+  await page.getByLabel('Repita a senha').fill('senha do teste do site');
+  await page.getByRole('button', { name: 'Criar e entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Ana');
+  expect(erros).toEqual([]);
+  expect(fora).toEqual([]);
 });
