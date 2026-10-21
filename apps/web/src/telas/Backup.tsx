@@ -7,6 +7,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Situacao } from '../banco/protocolo';
 import { entregar } from '../documentos/emitir';
+import { RecuperarPeloSuporte } from './Suporte';
 
 const DIAS_PARA_LEMBRAR = 7;
 
@@ -84,7 +85,11 @@ export function RestaurarBackup({
   substitui: boolean;
   aoRestaurar: (s: Situacao) => void;
 }) {
-  const [arquivo, setArquivo] = useState<{ bytes: ArrayBuffer; criadoEm: string }>();
+  const [arquivo, setArquivo] = useState<{
+    bytes: ArrayBuffer;
+    criadoEm: string;
+    suporte: boolean;
+  }>();
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string>();
   const [restaurando, setRestaurando] = useState(false);
@@ -96,35 +101,46 @@ export function RestaurarBackup({
     if (!f) return;
     const bytes = await f.arrayBuffer();
     try {
-      const { criadoEm } = await pedir('lerBackup', { bytes: bytes.slice(0) });
-      setArquivo({ bytes, criadoEm });
+      setArquivo({ bytes, ...(await pedir('lerBackup', { bytes: bytes.slice(0) })) });
     } catch (e) {
       setErro((e as Error).message);
     }
   }
 
+  function confirmou(criadoEm: string) {
+    return (
+      !substitui ||
+      window.confirm(
+        `Trocar TODOS os dados deste aparelho pelos do backup de ${quando(criadoEm)}? O que foi feito depois dele se perde.`,
+      )
+    );
+  }
+
+  /** `suporte`: sem a senha, com o arquivo e a senha provisória do suporte. */
+  async function enviar(senhaUsada: string, suporte?: { texto: string; nova: string }) {
+    if (!arquivo) return;
+    // Copia: o worker fica com os bytes, e a tela pode tentar de novo se a senha estiver errada.
+    const bytes = arquivo.bytes.slice(0);
+    const situacao = await pedir(
+      'restaurarBackup',
+      { bytes, senha: senhaUsada, ...(suporte && { suporte }) },
+      [bytes],
+    );
+    setRestaurado(true);
+    setArquivo(undefined);
+    setSenha('');
+    setRestaurando(false);
+    aoRestaurar(situacao);
+    void navigator.storage?.persist?.();
+  }
+
   async function restaurar(e: FormEvent) {
     e.preventDefault();
-    if (!arquivo) return;
-    if (
-      substitui &&
-      !window.confirm(
-        `Trocar TODOS os dados deste aparelho pelos do backup de ${quando(arquivo.criadoEm)}? O que foi feito depois dele se perde.`,
-      )
-    )
-      return;
+    if (!arquivo || !confirmou(arquivo.criadoEm)) return;
     setRestaurando(true);
     setErro(undefined);
     try {
-      // Copia: o worker fica com os bytes, e a tela pode tentar de novo se a senha estiver errada.
-      const bytes = arquivo.bytes.slice(0);
-      const situacao = await pedir('restaurarBackup', { bytes, senha }, [bytes]);
-      setRestaurado(true);
-      setArquivo(undefined);
-      setSenha('');
-      setRestaurando(false);
-      aoRestaurar(situacao);
-      void navigator.storage?.persist?.();
+      await enviar(senha);
     } catch (falha) {
       setErro(
         falha instanceof ErroBanco && falha.codigo === 'senha_errada'
@@ -136,7 +152,7 @@ export function RestaurarBackup({
   }
 
   return (
-    <form onSubmit={(e) => void restaurar(e)} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <label className="inline-flex h-10 w-fit cursor-pointer items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium hover:bg-borda">
         <Upload size={16} aria-hidden />
         Escolher o arquivo do backup
@@ -151,21 +167,42 @@ export function RestaurarBackup({
       {arquivo && (
         <>
           <p className="m-0 text-sm">Backup de {quando(arquivo.criadoEm)}.</p>
-          <CampoTexto
-            rotulo="Senha de quando o backup foi feito"
-            type="password"
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-          />
-          <Botao
-            type="submit"
-            variante={substitui ? 'perigo' : 'primaria'}
-            disabled={!senha || restaurando}
-            className="w-fit"
-          >
-            {restaurando ? 'Restaurando…' : 'Restaurar este backup'}
-          </Botao>
+          <form onSubmit={(e) => void restaurar(e)} className="flex flex-col gap-3">
+            <CampoTexto
+              rotulo="Senha de quando o backup foi feito"
+              type="password"
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+            <Botao
+              type="submit"
+              variante={substitui ? 'perigo' : 'primaria'}
+              disabled={!senha || restaurando}
+              className="w-fit"
+            >
+              {restaurando ? 'Restaurando…' : 'Restaurar este backup'}
+            </Botao>
+          </form>
+          {arquivo.suporte && (
+            <details className="border-t border-borda pt-3">
+              <summary className="cursor-pointer text-sm text-primaria">
+                Não sei a senha deste backup: pedir ao suporte
+              </summary>
+              <div className="pt-3">
+                <RecuperarPeloSuporte
+                  botao="Restaurar com o arquivo do suporte"
+                  fazerPedido={() =>
+                    pedir('pedidoDeRecuperacao', { bytes: arquivo.bytes.slice(0) })
+                  }
+                  aoEnviar={async (texto, provisoria, nova) => {
+                    if (!confirmou(arquivo.criadoEm)) return;
+                    await enviar(provisoria, { texto, nova });
+                  }}
+                />
+              </div>
+            </details>
+          )}
         </>
       )}
       {restaurado && (
@@ -178,6 +215,6 @@ export function RestaurarBackup({
           {erro}
         </p>
       )}
-    </form>
+    </div>
   );
 }

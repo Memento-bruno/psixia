@@ -9,6 +9,7 @@ import { RestaurarBackup } from './Backup';
 import { EntrarComBiometria } from './Biometria';
 import { FazerKit, RecuperarComKit } from './Kit';
 import { EntrarPelaNuvem } from './Sincronizacao';
+import { RecuperarPeloSuporte, useMestra } from './Suporte';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -31,6 +32,7 @@ export function TelaCriarSenha() {
   const [erro, setErro] = useState<string>();
   const [criando, setCriando] = useState(false);
   const [kit, setKit] = useState(false);
+  const mestra = useMestra().situacao;
 
   const curta = [...senha].length < SENHA_MINIMA;
   const diferente = confirmar !== '' && confirmar !== senha;
@@ -86,7 +88,9 @@ export function TelaCriarSenha() {
           required
         />
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
-          Ninguém consegue recuperar esta senha, nem o suporte do PsiEasy. Anote num lugar seguro.
+          {mestra?.disponivel
+            ? 'Anote a senha num lugar seguro. Se perder a senha e o kit de recuperação, o suporte do PsiEasy consegue destravar os dados a seu pedido (dá para desligar isso em Mais › Segurança).'
+            : 'Ninguém consegue recuperar esta senha, nem o suporte do PsiEasy. Anote num lugar seguro.'}
         </p>
         <Botao type="submit" variante="primaria" disabled={curta || senha !== confirmar || criando}>
           {criando ? 'Criando…' : 'Criar e entrar'}
@@ -117,6 +121,8 @@ export function TelaDesbloquear() {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string>();
   const [abrindo, setAbrindo] = useState(false);
+  const mestra = useMestra().situacao;
+  const [suporteAberto, setSuporteAberto] = useState(false);
 
   async function abrir(e: FormEvent) {
     e.preventDefault();
@@ -162,6 +168,28 @@ export function TelaDesbloquear() {
             Digite as palavras do kit de recuperação e escolha uma senha nova.
           </p>
           <RecuperarComKit aoAbrir={definirSituacao} />
+          {mestra?.copia && (
+            <details
+              className="border-t border-borda pt-4"
+              onToggle={(e) => setSuporteAberto(e.currentTarget.open)}
+            >
+              <summary className="cursor-pointer text-sm text-primaria">
+                Perdi também o kit: pedir ao suporte
+              </summary>
+              {/* Só montado aberto: os campos de senha nova não se confundem com os do kit. */}
+              {suporteAberto && (
+                <div className="pt-4">
+                  <RecuperarPeloSuporte
+                    botao="Abrir com o arquivo do suporte"
+                    fazerPedido={() => pedir('pedidoDeRecuperacao', {})}
+                    aoEnviar={async (texto, senha, nova) =>
+                      definirSituacao(await pedir('destravarComArquivo', { texto, senha, nova }))
+                    }
+                  />
+                </div>
+              )}
+            </details>
+          )}
         </div>
       </details>
     </Moldura>

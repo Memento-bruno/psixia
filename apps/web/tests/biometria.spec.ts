@@ -61,7 +61,7 @@ test('liga a digital, bloqueia e abre sem a senha; desligada, volta a pedir a se
 
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('link', { name: /Segurança/ }).click();
-  await page.getByRole('button', { name: 'Desligar' }).click();
+  await page.getByRole('button', { name: 'Desligar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ligar neste aparelho' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
