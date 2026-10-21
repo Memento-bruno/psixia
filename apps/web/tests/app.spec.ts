@@ -221,6 +221,8 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
 
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
+  // No computador a lista fica sempre à mostra: espera a ficha fechar de verdade.
+  await expect(page).toHaveURL(/#\/pacientes$/);
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
   await page.getByRole('radio', { name: /Todos/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).not.toContainText(
@@ -399,6 +401,8 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
   await page.getByRole('radio', { name: 'Dados' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
+  // No computador a lista fica sempre à mostra: espera a ficha fechar de verdade.
+  await expect(page).toHaveURL(/#\/pacientes$/);
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 
   await nav(page).getByRole('link', { name: 'Mais' }).click();

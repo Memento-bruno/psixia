@@ -20,16 +20,35 @@ import {
   lerCabecalhoBackup,
   montarBackup,
 } from '@psieasy/crypto/backup';
-import { aplicarMigracoes, type Banco, uuidv7, valor } from '@psieasy/db';
+import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
 import {
+  ANAMNESE_PADRAO,
   conferirCabecalho,
   ErroImportacao,
   formatarRelatorio,
+  garantirModelo,
+  HISTORICO_PADRAO,
   hashArquivo,
   importarLegado,
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
+import {
+  baixarConsultorio,
+  carimbar,
+  configurarAparelhoNovo,
+  ErroSync,
+  esquecerSincronizacao,
+  GoogleDrive,
+  identidadeDoAparelho,
+  instalarCaptura,
+  NuvemSemAcesso,
+  OneDrive,
+  type PastaRemota,
+  resolverConflito,
+  Sincronizador,
+  semCaptura,
+} from '@psieasy/sync';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -61,6 +80,7 @@ import {
   marcarPagas,
   marcarPresenca,
 } from './sessoes';
+import { conflitosComContexto, situacaoSync } from './sincronia';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
@@ -156,6 +176,7 @@ function abrirBancoCifrado(chave: Uint8Array, preparar?: (db: BancoBruto) => voi
   bruto = db;
   const b = adaptarBancoWasm(db);
   aplicarMigracoes(b);
+  instalarCaptura(b);
   return b;
 }
 
@@ -250,6 +271,53 @@ function preencherComBackup(destino: BancoBruto, bytes: Uint8Array): void {
   }
 }
 
+/**
+ * O banco inteiro, sem cifra e sem o estado deste aparelho (identidade, chaves, até onde leu da
+ * nuvem), para o retrato que vai cifrado à nuvem.
+ */
+function exportarRetrato(): Uint8Array {
+  if (!bruto) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+  const { capi, wasm } = sqlite3;
+  const plano = capi.sqlite3_js_db_export(bruto);
+  const db = new sqlite3.oo1.DB(':memory:', 'c');
+  try {
+    const ponteiro = wasm.allocFromTypedArray(plano);
+    const rc = capi.sqlite3_deserialize(
+      db,
+      'main',
+      ponteiro,
+      plano.byteLength,
+      plano.byteLength,
+      capi.SQLITE_DESERIALIZE_FREEONCLOSE | capi.SQLITE_DESERIALIZE_RESIZEABLE,
+    );
+    if (rc !== 0) throw new Error(`sqlite3_deserialize falhou com código ${rc}`);
+    db.exec('DELETE FROM sync_local; DELETE FROM alteracoes_fila');
+    return capi.sqlite3_js_db_export(db);
+  } finally {
+    db.close();
+    plano.fill(0);
+  }
+}
+
+function pastaDaNuvem(provedor: 'google' | 'microsoft', token: string): PastaRemota {
+  return provedor === 'google' ? new GoogleDrive(token) : new OneDrive(token);
+}
+
+function sincronizador(pasta: PastaRemota): Sincronizador {
+  return new Sincronizador({ banco: aberto(), pasta, exportarRetrato });
+}
+
+/** Uma rodada por vez, mesmo que a tela peça de novo enquanto a anterior não terminou. */
+let rodadaEmAndamento: ReturnType<Sincronizador['sincronizar']> | null = null;
+
+/** Depois de cada pedido: o que mudou ganha carimbo (ou some, se este aparelho não sincroniza). */
+function carimbarDepois(): void {
+  if (!banco) return;
+  const eu = identidadeDoAparelho(banco);
+  if (eu) carimbar(banco, eu.id);
+  else banco.run('DELETE FROM alteracoes_fila');
+}
+
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
@@ -302,10 +370,13 @@ const tratadores: {
     conferirCabecalho(dados);
     const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
     try {
-      const r = importarLegado(origem, destino, {
-        arquivoHash: hashArquivo(dados),
-        nomeArquivo: nome,
-      });
+      // O que vem do app antigo chega aos outros aparelhos pelo retrato, não campo a campo.
+      const r = semCaptura(destino, () =>
+        importarLegado(origem, destino, {
+          arquivoHash: hashArquivo(dados),
+          nomeArquivo: nome,
+        }),
+      );
       const criados = r.relatorio.registrosCriados;
       return {
         ok: r.relatorio.conferencia.ok,
@@ -319,7 +390,7 @@ const tratadores: {
     }
   },
   gravarExemplo: async ({ pacientes }) => {
-    gravarExemplo(aberto(), pacientes);
+    semCaptura(aberto(), () => gravarExemplo(aberto(), pacientes));
     return true;
   },
   listarPacientes: async () => listarPacientes(aberto()),
@@ -383,6 +454,8 @@ const tratadores: {
       if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
       banco = abrirBancoCifrado(chaveDados.slice(), (db) => preencherComBackup(db, bytesBanco));
       gravarCofre(cofre);
+      // O backup é uma foto antiga: este aparelho sai da sincronização e entra de novo se quiser.
+      esquecerSincronizacao(banco);
       return 'aberto';
     } finally {
       bytesBanco.fill(0);
@@ -459,6 +532,82 @@ const tratadores: {
   },
   registrarDocumento: async ({ pacienteId, dados }) =>
     registrarDocumento(aberto(), pacienteId, dados),
+  syncSituacao: async () => situacaoSync(aberto()),
+  syncNuvemTemConsultorio: async ({ provedor, token }) =>
+    (await pastaDaNuvem(provedor, token).listar('v1/cofres/')).length > 0,
+  syncCriar: async ({ provedor, token, senha, nome }) => {
+    const b = aberto();
+    const cofre = lerCofre();
+    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    // A senha do consultório na nuvem é a mesma deste aparelho: confere antes.
+    try {
+      esquecer(await abrirCofre(cofre, senha));
+    } catch (erro) {
+      if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
+      throw erro;
+    }
+    // Os formulários padrão vão no retrato, para todos os aparelhos usarem os mesmos.
+    const agora = new Date().toISOString();
+    emTransacao(b, () => {
+      garantirModelo(b, ANAMNESE_PADRAO, agora);
+      garantirModelo(b, HISTORICO_PADRAO, agora);
+    });
+    await sincronizador(pastaDaNuvem(provedor, token)).criarConsultorio(senha, nome);
+    return situacaoSync(b);
+  },
+  syncRodar: async ({ provedor, token }) => {
+    rodadaEmAndamento ??= sincronizador(pastaDaNuvem(provedor, token))
+      .sincronizar()
+      .finally(() => {
+        rodadaEmAndamento = null;
+      });
+    return rodadaEmAndamento;
+  },
+  syncEntrar: async ({ provedor, token, senha, nome }) => {
+    const pasta = pastaDaNuvem(provedor, token);
+    let entrada: Awaited<ReturnType<typeof baixarConsultorio>>;
+    try {
+      entrada = await baixarConsultorio(pasta, senha);
+    } catch (erro) {
+      if (erro instanceof SenhaErrada) {
+        throw new ErroApp(
+          'senha_errada',
+          'Senha errada: use a senha do PsiEasy do outro aparelho.',
+        );
+      }
+      throw erro;
+    }
+    try {
+      // Os dados deste aparelho (se havia) são trocados pelos do consultório.
+      fecharBanco();
+      await pool.wipeFiles();
+      const { cofre, chaveDados } = await criarCofre(senha);
+      banco = abrirBancoCifrado(chaveDados, (db) => preencherComBackup(db, entrada.banco));
+      gravarCofre(cofre);
+      configurarAparelhoNovo(banco, entrada, nome);
+    } finally {
+      entrada.banco.fill(0);
+      esquecer(entrada.chave);
+    }
+    try {
+      await sincronizador(pasta).sincronizar();
+    } catch {
+      // Já entrou; a próxima rodada tenta de novo.
+    }
+    return 'aberto';
+  },
+  syncDesligar: async () => {
+    esquecerSincronizacao(aberto());
+    return true;
+  },
+  conflitos: async () => conflitosComContexto(aberto()),
+  resolverConflito: async ({ tabela, registro, campo, texto }) => {
+    const b = aberto();
+    const eu = identidadeDoAparelho(b);
+    if (!eu) throw new ErroApp('nao_configurado', 'A sincronização não está ligada.');
+    resolverConflito(b, eu.id, { tabela, registro, campo }, texto);
+    return true;
+  },
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
@@ -467,7 +616,9 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
   try {
     await pronto;
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
-    retorno = { id, ok: true, resultado: await fn(dados) };
+    const resultado = await fn(dados);
+    carimbarDepois();
+    retorno = { id, ok: true, resultado };
   } catch (erro) {
     const mensagem = String((erro as Error)?.message ?? erro);
     if (erro instanceof BackupInvalido) {
@@ -476,7 +627,11 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
       retorno = { id, ok: false, codigo: 'invalido', mensagem, campos: erro.erros };
     } else {
       const codigo =
-        erro instanceof ErroApp || erro instanceof ErroImportacao ? erro.codigo : 'erro_inesperado';
+        erro instanceof ErroApp || erro instanceof ErroImportacao || erro instanceof ErroSync
+          ? erro.codigo
+          : erro instanceof NuvemSemAcesso
+            ? 'nuvem_sem_acesso'
+            : 'erro_inesperado';
       retorno = { id, ok: false, codigo, mensagem };
     }
   }

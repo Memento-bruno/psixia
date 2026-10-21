@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ProvedorSessao } from './app/sessao';
+import { ProvedorSincronia } from './app/sincronia';
 import { roteador } from './rotas';
 import './estilo.css';
 
@@ -13,7 +14,9 @@ if (!raiz) throw new Error('elemento #app não encontrado');
 createRoot(raiz).render(
   <StrictMode>
     <ProvedorSessao>
-      <RouterProvider router={roteador} />
+      <ProvedorSincronia>
+        <RouterProvider router={roteador} />
+      </ProvedorSincronia>
     </ProvedorSessao>
   </StrictMode>,
 );

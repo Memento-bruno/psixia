@@ -73,7 +73,8 @@ ${itens}
 // A prova 3 precisa de 'unsafe-eval': o código gerado do compilador Typst cria funções a partir
 // de texto (new Function). Por isso a CSP vai por pasta, e só a prova 3 recebe a versão relaxada.
 // A prova 2 conversa com o Google e a Microsoft. O OneDrive entrega os arquivos por endereços de
-// download que mudam de domínio, por isso só ela libera conexões HTTPS em geral.
+// download que mudam de domínio, por isso só ela libera conexões HTTPS em geral. O app (/app/) libera
+// só os endereços do Google Drive, do OneDrive e do login da Microsoft (sincronização da Fase 3).
 const csp = (extra, conexoes = '') =>
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
 const regra = (caminho, politica) => `${caminho}
@@ -94,6 +95,6 @@ ${regra('/prova-2/*', csp('', ' https:'))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
-${regra('/app/*', csp(''))}`,
+${regra('/app/*', csp('', ' https://www.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://*.livefilestore.com'))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);

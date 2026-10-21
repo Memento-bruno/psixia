@@ -3,11 +3,13 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
+import { useSincronia } from '../app/sincronia';
 import { FazerBackup, RestaurarBackup } from './Backup';
 import { ImportarDados } from './Importar';
 
 export function TelaMais() {
   const { bloquear, definirSituacao, recarregar } = useSessao();
+  const sync = useSincronia();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
     aplicarTema(t);
@@ -24,6 +26,22 @@ export function TelaMais() {
           </Botao>
         }
       />
+      <Link
+        to="/mais/sincronizacao"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Sincronização</span>
+          <span className="text-xs text-texto-suave">
+            {sync.situacao?.ligada
+              ? sync.situacao.conflitos > 0
+                ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+                : 'Ligada: computador e celular com os mesmos dados'
+              : 'Usar os mesmos dados no computador e no celular'}
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
       <Link
         to="/mais/profissional"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"

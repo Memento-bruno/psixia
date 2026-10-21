@@ -20,6 +20,7 @@
     "@psieasy/db": "workspace:*",
     "@psieasy/legacy-import": "workspace:*",
     "@psieasy/sqlite3mc": "workspace:*",
+    "@psieasy/sync": "workspace:*",
     "@psieasy/ui": "workspace:*",
     "@tanstack/react-router": "1.170.45",
     "lucide-react": "1.60.0",

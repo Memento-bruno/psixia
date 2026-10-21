@@ -2,6 +2,7 @@
 // worker; a tela nunca a vê.
 
 import type { Presenca } from '@psieasy/core';
+import type { Resumo } from '@psieasy/sync';
 import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
@@ -11,6 +12,10 @@ import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
 import type { DadosSessao } from './sessoes';
+import type { ConflitoTela, SituacaoSync } from './sincronia';
+
+export type Provedor = 'google' | 'microsoft';
+type Nuvem = { provedor: Provedor; token: string };
 
 export type Situacao = 'novo' | 'bloqueado' | 'aberto';
 
@@ -81,6 +86,19 @@ export type Pedidos = {
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
   registrarDocumento: { pedido: { pacienteId: string; dados: DadosDocumento }; resposta: string };
+  syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
+  syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
+  /** Primeiro aparelho: cria o consultório na nuvem com a senha deste aparelho. */
+  syncCriar: { pedido: Nuvem & { senha: string; nome: string }; resposta: SituacaoSync };
+  syncRodar: { pedido: Nuvem; resposta: Resumo };
+  /** Aparelho novo (ou que troca os dados dele pelos da nuvem): entra no consultório. */
+  syncEntrar: { pedido: Nuvem & { senha: string; nome: string }; resposta: Situacao };
+  syncDesligar: { pedido: Record<string, never>; resposta: true };
+  conflitos: { pedido: Record<string, never>; resposta: ConflitoTela[] };
+  resolverConflito: {
+    pedido: { tabela: string; registro: string; campo: string; texto: string | null };
+    resposta: true;
+  };
 };
 
 export type TipoPedido = keyof Pedidos;
