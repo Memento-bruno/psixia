@@ -5,6 +5,7 @@ import { Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
+import { RestaurarBackup } from './Backup';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -76,6 +77,14 @@ export function TelaCriarSenha() {
           {criando ? 'Criando…' : 'Criar e entrar'}
         </Botao>
       </form>
+      <details className="border-t border-borda pt-4">
+        <summary className="cursor-pointer text-center text-sm text-primaria">
+          Já usa o PsiEasy 2? Restaure um backup
+        </summary>
+        <div className="pt-4">
+          <RestaurarBackup substitui={false} aoRestaurar={definirSituacao} />
+        </div>
+      </details>
     </Moldura>
   );
 }

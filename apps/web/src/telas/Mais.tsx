@@ -3,10 +3,11 @@ import { Link } from '@tanstack/react-router';
 import { ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
+import { FazerBackup, RestaurarBackup } from './Backup';
 import { ImportarDados } from './Importar';
 
 export function TelaMais() {
-  const { bloquear } = useSessao();
+  const { bloquear, definirSituacao, recarregar } = useSessao();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
     aplicarTema(t);
@@ -57,6 +58,22 @@ export function TelaMais() {
           Os dados ficam cifrados neste aparelho. O app se bloqueia sozinho depois de{' '}
           {BLOQUEIO_MINUTOS} minutos sem uso.
         </p>
+      </section>
+      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
+        <h2 className="m-0 text-sm font-semibold">Backup</h2>
+        <FazerBackup />
+        <details className="mt-1">
+          <summary className="cursor-pointer text-sm text-primaria">Restaurar um backup</summary>
+          <div className="pt-3">
+            <RestaurarBackup
+              substitui
+              aoRestaurar={(s) => {
+                definirSituacao(s);
+                void recarregar();
+              }}
+            />
+          </div>
+        </details>
       </section>
       <section>
         <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Dados do PsiEasy antigo</h2>
