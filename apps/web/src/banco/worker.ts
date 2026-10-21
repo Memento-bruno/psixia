@@ -40,6 +40,7 @@ import {
   editarPaciente,
   obterPaciente,
 } from './pacientes';
+import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import {
   obterImagens,
   obterProfissional,
@@ -416,6 +417,12 @@ const tratadores: {
   obterFormulario: async ({ pacienteId, tipo }) => obterFormulario(aberto(), pacienteId, tipo),
   salvarFormulario: async ({ pacienteId, tipo, valores }) => {
     salvarFormulario(aberto(), pacienteId, tipo, valores, new Date(), hojeLocal());
+    return true;
+  },
+  palavrasFrequentes: async (filtro) => palavrasFrequentes(aberto(), filtro),
+  palavrasIgnoradas: async () => palavrasIgnoradas(aberto()),
+  salvarPalavrasIgnoradas: async ({ palavras }) => {
+    salvarPalavrasIgnoradas(aberto(), palavras);
     return true;
   },
   marcarPresenca: async ({ ids, presenca }) => {

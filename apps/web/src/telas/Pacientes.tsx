@@ -10,12 +10,13 @@ import {
 } from '@psieasy/core';
 import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, Plus, Users } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { ImportarDados, ResultadoImportacao } from './Importar';
+import { Painel } from './Painel';
 
 type Filtro = StatusPaciente | 'todos';
 
@@ -257,23 +258,22 @@ function AvisoImportacao() {
   );
 }
 
-/** Computador, sem paciente aberto: a lista está à esquerda; aqui ficam os números do consultório. */
+/** Computador, sem paciente aberto: a lista está à esquerda; aqui fica o painel do consultório. */
 function InicioPacientes() {
   const { pacientes } = useSessao();
   const linhas = useLinhasPacientes();
+  if (pacientes.length === 0)
+    return (
+      <>
+        <Cabecalho titulo="Pacientes" />
+        <NumerosPacientes linhas={linhas} />
+        <ImportarDados />
+      </>
+    );
   return (
     <>
-      <Cabecalho titulo="Pacientes" />
-      <NumerosPacientes linhas={linhas} />
       <AvisoImportacao />
-      {pacientes.length === 0 ? (
-        <ImportarDados />
-      ) : (
-        <div className="flex flex-col items-center gap-2 px-4 py-16 text-center text-sm text-texto-suave">
-          <Users size={28} aria-hidden className="text-texto-fraco" />
-          Escolha um paciente na lista ao lado, ou busque pelo nome, CPF ou código.
-        </div>
-      )}
+      <Painel titulo="Consultório" />
     </>
   );
 }

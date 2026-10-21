@@ -13,7 +13,7 @@ import {
   useParams,
   useRouterState,
 } from '@tanstack/react-router';
-import { CalendarDays, Ellipsis, Users, Wallet } from 'lucide-react';
+import { CalendarDays, ChartColumn, Ellipsis, Users, Wallet } from 'lucide-react';
 import { useSessao } from './app/sessao';
 import { useTelaLarga } from './app/telaLarga';
 import { TelaCriarSenha, TelaDesbloquear } from './telas/Entrada';
@@ -25,11 +25,13 @@ import { TelaHoje } from './telas/Hoje';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
+import { Painel } from './telas/Painel';
 import { TelaProfissional } from './telas/Profissional';
 
 const NAVEGACAO = [
   { para: '/hoje', rotulo: 'Hoje', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
+  { para: '/painel', rotulo: 'Painel', icone: ChartColumn },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
   { para: '/mais', rotulo: 'Mais', icone: Ellipsis },
 ] as const;
@@ -137,6 +139,7 @@ const rotas = [
       return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
     },
   }),
+  createRoute({ getParentRoute: () => raiz, path: '/painel', component: () => <Painel /> }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
   createRoute({ getParentRoute: () => raiz, path: '/mais', component: TelaMais }),
   createRoute({
