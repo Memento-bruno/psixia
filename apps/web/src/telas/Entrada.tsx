@@ -1,0 +1,125 @@
+// Primeira abertura (criar a senha) e abertura com senha. Nada do banco aparece antes daqui.
+import { SENHA_MINIMA } from '@psieasy/crypto/regras';
+import { Botao, CampoTexto } from '@psieasy/ui';
+import { Lock } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { useSessao } from '../app/sessao';
+import { ErroBanco, pedir } from '../banco/cliente';
+
+function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="flex size-12 items-center justify-center rounded-ui bg-superficie text-primaria">
+          <Lock size={22} aria-hidden />
+        </span>
+        <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
+      </div>
+      {children}
+    </main>
+  );
+}
+
+export function TelaCriarSenha() {
+  const { definirSituacao } = useSessao();
+  const [senha, setSenha] = useState('');
+  const [confirmar, setConfirmar] = useState('');
+  const [erro, setErro] = useState<string>();
+  const [criando, setCriando] = useState(false);
+
+  const curta = [...senha].length < SENHA_MINIMA;
+  const diferente = confirmar !== '' && confirmar !== senha;
+
+  async function criar(e: FormEvent) {
+    e.preventDefault();
+    if (curta || senha !== confirmar) return;
+    setCriando(true);
+    setErro(undefined);
+    try {
+      definirSituacao(await pedir('criar', { senha }));
+      // Pede ao navegador para não apagar os dados quando faltar espaço.
+      void navigator.storage?.persist?.();
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : String(falha));
+      setCriando(false);
+    }
+  }
+
+  return (
+    <Moldura titulo="Crie a senha do PsiEasy">
+      <p className="m-0 text-center text-sm text-texto-suave">
+        Os dados ficam só neste aparelho, cifrados com esta senha.
+      </p>
+      <form onSubmit={criar} className="flex flex-col gap-4">
+        <CampoTexto
+          rotulo="Senha"
+          type="password"
+          autoComplete="new-password"
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          ajuda={`Pelo menos ${SENHA_MINIMA} caracteres. Uma frase curta é fácil de lembrar.`}
+          required
+        />
+        <CampoTexto
+          rotulo="Repita a senha"
+          type="password"
+          autoComplete="new-password"
+          value={confirmar}
+          onChange={(e) => setConfirmar(e.target.value)}
+          erro={diferente ? 'As senhas não são iguais.' : erro}
+          required
+        />
+        <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
+          Ninguém consegue recuperar esta senha, nem o suporte do PsiEasy. Anote num lugar seguro.
+        </p>
+        <Botao type="submit" variante="primaria" disabled={curta || senha !== confirmar || criando}>
+          {criando ? 'Criando…' : 'Criar e entrar'}
+        </Botao>
+      </form>
+    </Moldura>
+  );
+}
+
+export function TelaDesbloquear() {
+  const { definirSituacao } = useSessao();
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string>();
+  const [abrindo, setAbrindo] = useState(false);
+
+  async function abrir(e: FormEvent) {
+    e.preventDefault();
+    setAbrindo(true);
+    setErro(undefined);
+    try {
+      definirSituacao(await pedir('desbloquear', { senha }));
+    } catch (falha) {
+      setErro(
+        falha instanceof ErroBanco && falha.codigo === 'senha_errada'
+          ? 'Senha errada. Tente de novo.'
+          : String((falha as Error).message),
+      );
+      setSenha('');
+      setAbrindo(false);
+    }
+  }
+
+  return (
+    <Moldura titulo="PsiEasy bloqueado">
+      <form onSubmit={abrir} className="flex flex-col gap-4">
+        <CampoTexto
+          rotulo="Senha"
+          type="password"
+          autoComplete="current-password"
+          autoFocus
+          value={senha}
+          onChange={(e) => setSenha(e.target.value)}
+          erro={erro}
+          required
+        />
+        <Botao type="submit" variante="primaria" disabled={senha === '' || abrindo}>
+          {abrindo ? 'Abrindo…' : 'Entrar'}
+        </Botao>
+      </form>
+    </Moldura>
+  );
+}

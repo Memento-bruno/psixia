@@ -13,6 +13,8 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { CalendarDays, Ellipsis, Users, Wallet } from 'lucide-react';
+import { useSessao } from './app/sessao';
+import { TelaCriarSenha, TelaDesbloquear } from './telas/Entrada';
 import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaHoje } from './telas/Hoje';
 import { TelaMais } from './telas/Mais';
@@ -26,6 +28,14 @@ const NAVEGACAO = [
 ] as const;
 
 function Raiz() {
+  const { situacao } = useSessao();
+  if (situacao === 'carregando') return null;
+  if (situacao === 'novo') return <TelaCriarSenha />;
+  if (situacao === 'bloqueado') return <TelaDesbloquear />;
+  return <AppAberto />;
+}
+
+function AppAberto() {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   return (
     <Shell

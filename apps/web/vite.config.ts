@@ -1,6 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin } from 'vitest/config';
 
 // Política de segurança do conteúdo: o app só carrega o que vem dele mesmo e não manda nada para
 // fora. A sincronização (Fase 3) vai abrir só os endereços do Google e da Microsoft. Só no build,
@@ -30,4 +30,7 @@ const cspNoBuild: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss(), cspNoBuild],
+  optimizeDeps: { exclude: ['@psieasy/sqlite3mc'] },
+  worker: { format: 'es' },
+  test: { include: ['src/**/*.test.ts'] },
 });

@@ -63,6 +63,18 @@ importers:
       '@psieasy/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@psieasy/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
+      '@psieasy/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@psieasy/legacy-import':
+        specifier: workspace:*
+        version: link:../../packages/legacy-import
+      '@psieasy/sqlite3mc':
+        specifier: workspace:*
+        version: link:../../packages/sqlite3mc
       '@psieasy/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -82,6 +94,12 @@ importers:
       '@playwright/test':
         specifier: 1.56.1
         version: 1.56.1
+      '@psieasy/legacy-fixtures':
+        specifier: workspace:*
+        version: link:../../packages/legacy-fixtures
+      '@sqlite.org/sqlite-wasm':
+        specifier: 3.50.4-build1
+        version: 3.50.4-build1
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0))
@@ -100,12 +118,18 @@ importers:
       tailwindcss:
         specifier: 4.3.3
         version: 4.3.3
+      tsx:
+        specifier: 4.21.0
+        version: 4.21.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2
       vite:
         specifier: 8.3.4
         version: 8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0)
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0))
 
   packages/core:
     devDependencies:
@@ -115,6 +139,25 @@ importers:
       fast-check:
         specifier: 4.10.2
         version: 4.10.2
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.0.5
+        version: 5.0.5(@types/node@22.20.5)(vite@8.3.4(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.21.0))
+
+  packages/crypto:
+    dependencies:
+      libsodium-wrappers-sumo:
+        specifier: 0.8.4
+        version: 0.8.4
+    devDependencies:
+      '@types/libsodium-wrappers-sumo':
+        specifier: 0.8.2
+        version: 0.8.2
+      '@types/node':
+        specifier: ^22.20.5
+        version: 22.20.5
       typescript:
         specifier: 7.0.2
         version: 7.0.2

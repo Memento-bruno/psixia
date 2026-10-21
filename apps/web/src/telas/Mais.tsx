@@ -1,7 +1,11 @@
-import { aplicarTema, Cabecalho, lerTema, Segmentado, type Tema } from '@psieasy/ui';
+import { aplicarTema, Botao, Cabecalho, lerTema, Segmentado, type Tema } from '@psieasy/ui';
+import { Lock } from 'lucide-react';
 import { useState } from 'react';
+import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
+import { ImportarDados } from './Importar';
 
 export function TelaMais() {
+  const { bloquear } = useSessao();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
     aplicarTema(t);
@@ -9,8 +13,16 @@ export function TelaMais() {
   };
   return (
     <>
-      <Cabecalho titulo="Mais" />
-      <section className="flex flex-col gap-2 px-4 py-4">
+      <Cabecalho
+        titulo="Mais"
+        acao={
+          <Botao onClick={() => void bloquear()}>
+            <Lock size={16} aria-hidden />
+            Bloquear
+          </Botao>
+        }
+      />
+      <section className="flex flex-col gap-2 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Aparência</h2>
         <Segmentado<Tema>
           rotulo="Tema"
@@ -25,6 +37,17 @@ export function TelaMais() {
         <p className="m-0 text-xs text-texto-suave">
           Automático segue o tema do celular ou do computador.
         </p>
+      </section>
+      <section className="border-b border-borda">
+        <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Segurança</h2>
+        <p className="m-0 px-4 pt-1 pb-4 text-xs text-texto-suave">
+          Os dados ficam cifrados neste aparelho. O app se bloqueia sozinho depois de{' '}
+          {BLOQUEIO_MINUTOS} minutos sem uso.
+        </p>
+      </section>
+      <section>
+        <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Dados do PsiEasy antigo</h2>
+        <ImportarDados mostrarExemplo={false} />
       </section>
     </>
   );
