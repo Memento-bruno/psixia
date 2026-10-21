@@ -162,7 +162,7 @@ export function NuvemPalavras({
           <li
             key={p.palavra}
             title={`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}
-            className="leading-tight"
+            className="max-w-full leading-tight [overflow-wrap:anywhere]"
             style={{
               fontSize: `${0.8 + t * 1.1}rem`,
               fontWeight: t > 0.6 ? 700 : t > 0.25 ? 600 : 400,

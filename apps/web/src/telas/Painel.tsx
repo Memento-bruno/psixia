@@ -95,7 +95,11 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         <Numero rotulo="Sessões (todas)" valor={todas.length} />
         <Numero
           rotulo="Presença (todas)"
-          valor={geral.presenca === null ? '–' : `${Math.round(geral.presenca * 1000) / 10}%`}
+          valor={
+            geral.presenca === null
+              ? '–'
+              : `${(Math.round(geral.presenca * 1000) / 10).toLocaleString('pt-BR')}%`
+          }
         />
         <Numero rotulo="Recebido no mês" valor={formatarReais(doMes.recebidoCentavos)} />
         <Numero rotulo="Recebido no ano" valor={formatarReais(doAnoAtual.recebidoCentavos)} />
@@ -114,7 +118,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       </section>
       <section
         aria-label={`Gráficos de ${ano}`}
-        className="grid gap-6 px-4 pt-6 pb-4 md:grid-cols-2 xl:grid-cols-3"
+        className="grid grid-cols-1 gap-6 px-4 pt-6 pb-4 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0"
       >
         <ColunasMensais
           titulo={`Recebido por mês em ${ano}`}
