@@ -117,3 +117,98 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   // Lucas: falta justificada nunca é cobrada
   await expect(page.getByRole('listitem').filter({ hasText: 'Lucas' })).toHaveCount(0);
 });
+
+test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: 'Novo' }).click();
+  await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
+  await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+  await page.getByLabel('CPF').fill('111.111.111-11');
+  await page.getByLabel('Valor da sessão').fill('180');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByText('CPF inválido')).toBeVisible();
+
+  await page.getByLabel('CPF').fill('');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
+  // Próximo código depois do maior dos exemplos.
+  await expect(page.getByText(/^P000152 · Ativo/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
+    'href',
+    'https://wa.me/5511988887777',
+  );
+
+  await page.getByRole('link', { name: 'Pacientes' }).first().click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Teresa Inventada Silva',
+  );
+});
+
+test('registra sessão sem presença marcada e depois marca presente e paga', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  // Presença e pagamento começam em branco (no app antigo começavam em "Faltou").
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.getByLabel('Data').fill('2026-01-05');
+  await page.getByLabel('Valor').fill('150');
+  await page.getByLabel('Evolução').fill('Texto inventado de teste.');
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+
+  const sessoes = page.getByRole('list', { name: 'Sessões' });
+  const nova = sessoes.getByRole('link').filter({ hasText: '05/01/2026' });
+  await expect(nova).toContainText('Presença não marcada');
+  await expect(nova).toContainText('A marcar');
+
+  await nova.click();
+  await page.getByRole('radio', { name: 'Presente' }).click();
+  await page.getByRole('radio', { name: 'Paga', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar sessão' }).click();
+  await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toContainText('Paga');
+
+  await sessoes.getByRole('link').filter({ hasText: '05/01/2026' }).click();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Lixeira' }).click();
+  await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toHaveCount(0);
+});
+
+test('financeiro do paciente: marca as sessões pagas de uma vez', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  await page.getByRole('radio', { name: 'Financeiro' }).click();
+  await expect(page.getByText('R$ 300,00')).toBeVisible();
+  const pendentes = page.getByRole('list', { name: 'Sessões a receber' }).getByRole('checkbox');
+  await expect(pendentes).toHaveCount(2);
+  await pendentes.nth(0).check();
+  await pendentes.nth(1).check();
+  await page.getByRole('button', { name: /Marcar 2 como pagas · R\$ 300,00/ }).click();
+  await expect(page.getByText('Nada a receber.')).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(
+    page.getByRole('list', { name: 'Lista de pacientes' }).getByRole('listitem').filter({
+      hasText: 'Carlos',
+    }),
+  ).not.toContainText('R$');
+});
+
+test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Mariana Duarte/ }).click();
+  await page.getByRole('link', { name: 'Editar cadastro' }).click();
+  await page.getByLabel('Profissão').fill('Professora');
+  await page.getByRole('radio', { name: 'Alta' }).click();
+  await page.getByRole('button', { name: 'Salvar alterações' }).click();
+  await expect(page.getByText(/· Alta/)).toBeVisible();
+  await page.getByRole('radio', { name: 'Dados' }).click();
+  await expect(page.getByText('Professora')).toBeVisible();
+
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
+  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: /Todos/ }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).not.toContainText(
+    'Mariana Duarte',
+  );
+});

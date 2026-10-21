@@ -10,12 +10,16 @@ import {
   Link,
   Outlet,
   redirect,
+  useParams,
   useRouterState,
 } from '@tanstack/react-router';
 import { CalendarDays, Ellipsis, Users, Wallet } from 'lucide-react';
 import { useSessao } from './app/sessao';
 import { TelaCriarSenha, TelaDesbloquear } from './telas/Entrada';
+import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
+import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
+import { TelaSessao } from './telas/FormSessao';
 import { TelaHoje } from './telas/Hoje';
 import { TelaMais } from './telas/Mais';
 import { TelaPacientes } from './telas/Pacientes';
@@ -72,6 +76,39 @@ const rotas = [
   }),
   createRoute({ getParentRoute: () => raiz, path: '/hoje', component: TelaHoje }),
   createRoute({ getParentRoute: () => raiz, path: '/pacientes', component: TelaPacientes }),
+  createRoute({ getParentRoute: () => raiz, path: '/pacientes/novo', component: TelaNovoPaciente }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id',
+    component: function Ficha() {
+      const { id } = useParams({ from: '/pacientes/$id' });
+      return <TelaFicha key={id} id={id} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id/editar',
+    component: function Editar() {
+      const { id } = useParams({ from: '/pacientes/$id/editar' });
+      return <TelaEditarPaciente key={id} id={id} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id/sessoes/nova',
+    component: function NovaSessao() {
+      const { id } = useParams({ from: '/pacientes/$id/sessoes/nova' });
+      return <TelaSessao key={id} id={id} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id/sessoes/$sessao',
+    component: function EditarSessao() {
+      const { id, sessao } = useParams({ from: '/pacientes/$id/sessoes/$sessao' });
+      return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
+    },
+  }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
   createRoute({ getParentRoute: () => raiz, path: '/mais', component: TelaMais }),
 ];

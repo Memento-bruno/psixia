@@ -1,0 +1,107 @@
+// Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
+import type { Presenca } from '@psieasy/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psieasy/db';
+
+export type DadosSessao = {
+  data: string;
+  /** `HH:MM`. */
+  hora_inicio: string | null;
+  duracao_min: number | null;
+  /** Vazio até a psicóloga marcar (o app antigo começava em "Faltou"). */
+  presenca: Presenca | null;
+  paga: boolean | null;
+  valor_centavos: number | null;
+  objetivo: string | null;
+  evolucao: string | null;
+  observacoes: string | null;
+};
+
+export type SessaoCompleta = Omit<DadosSessao, 'data'> & {
+  id: string;
+  paciente_id: string;
+  /** Pode faltar em sessões vindas do app antigo com data ilegível. */
+  data: string | null;
+};
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+function conferir(d: DadosSessao): DadosSessao {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data)) throw new Error('Escolha a data da sessão.');
+  if (d.hora_inicio && !HORA.test(d.hora_inicio)) throw new Error('Hora inválida.');
+  if (d.valor_centavos !== null && d.valor_centavos < 0) throw new Error('Valor inválido.');
+  const t = (s: string | null) => (s?.trim() ? s : null);
+  return { ...d, objetivo: t(d.objetivo), evolucao: t(d.evolucao), observacoes: t(d.observacoes) };
+}
+
+export function criarSessao(
+  banco: Banco,
+  pacienteId: string,
+  dados: DadosSessao,
+  agora = new Date(),
+) {
+  const d = conferir(dados);
+  const iso = agora.toISOString();
+  const id = uuidv7();
+  inserir(banco, schema.sessoes, {
+    id,
+    criado_em: iso,
+    atualizado_em: iso,
+    paciente_id: pacienteId,
+    ...d,
+  });
+  return id;
+}
+
+export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora = new Date()) {
+  const d = conferir(dados);
+  banco.run(
+    `UPDATE sessoes SET data = ?, hora_inicio = ?, duracao_min = ?, presenca = ?, paga = ?,
+       valor_centavos = ?, objetivo = ?, evolucao = ?, observacoes = ?, atualizado_em = ?
+     WHERE id = ? AND excluido_em IS NULL`,
+    [
+      d.data,
+      d.hora_inicio,
+      d.duracao_min,
+      d.presenca,
+      d.paga === null ? null : d.paga ? 1 : 0,
+      d.valor_centavos,
+      d.objetivo,
+      d.evolucao,
+      d.observacoes,
+      agora.toISOString(),
+      id,
+    ],
+  );
+}
+
+/** Lixeira: a sessão some das telas e das contas, mas não é apagada. */
+export function arquivarSessoes(banco: Banco, ids: readonly string[], agora = new Date()) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run('UPDATE sessoes SET excluido_em = ?, atualizado_em = ? WHERE id = ?', [
+        iso,
+        iso,
+        id,
+      ]);
+    }
+  });
+}
+
+/** Marca várias sessões como pagas (ou não pagas) de uma vez. */
+export function marcarPagas(
+  banco: Banco,
+  ids: readonly string[],
+  paga: boolean,
+  agora = new Date(),
+) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        'UPDATE sessoes SET paga = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+        [paga ? 1 : 0, iso, id],
+      );
+    }
+  });
+}

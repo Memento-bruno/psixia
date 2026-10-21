@@ -1,0 +1,89 @@
+// Peças pequenas repetidas entre as telas de paciente e sessão.
+import type { Presenca, SituacaoFinanceira } from '@psieasy/core';
+import { Etiqueta } from '@psieasy/ui';
+import { Link, type LinkProps } from '@tanstack/react-router';
+import { ChevronLeft } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+export const NOME_PRESENCA: Record<Presenca, string> = {
+  presente: 'Presente',
+  falta: 'Faltou',
+  falta_justificada: 'Falta justificada',
+};
+
+const SITUACAO: Record<
+  SituacaoFinanceira,
+  { texto: string; tom: 'sucesso' | 'perigo' | 'neutro' | 'aviso' }
+> = {
+  recebido: { texto: 'Paga', tom: 'sucesso' },
+  a_receber: { texto: 'A receber', tom: 'perigo' },
+  nao_cobrada: { texto: 'Não cobrada', tom: 'neutro' },
+  a_marcar: { texto: 'A marcar', tom: 'aviso' },
+};
+
+export function EtiquetaSituacao({ situacao }: { situacao: SituacaoFinanceira }) {
+  const s = SITUACAO[situacao];
+  return <Etiqueta tom={s.tom}>{s.texto}</Etiqueta>;
+}
+
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+
+/** `2026-10-21` → `qua 21/10/2026`. */
+export function dataComDia(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  if (!a || !m || !d) return iso;
+  const dia = DIAS[new Date(a, m - 1, d).getDay()];
+  return `${dia} ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+}
+
+/** Cabeçalho das telas internas: voltar, título e ações. */
+export function CabecalhoInterno({
+  voltar,
+  titulo,
+  subtitulo,
+  acao,
+  children,
+}: {
+  voltar: { rotulo: string; link: LinkProps };
+  titulo: string;
+  subtitulo?: ReactNode;
+  acao?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="flex flex-col gap-3 border-b border-borda px-4 pt-3 pb-3">
+      <Link
+        {...voltar.link}
+        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria no-underline hover:bg-superficie"
+      >
+        <ChevronLeft size={18} aria-hidden />
+        {voltar.rotulo}
+      </Link>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
+          {subtitulo && <p className="m-0 text-xs text-texto-suave tabular-nums">{subtitulo}</p>}
+        </div>
+        {acao && <div className="flex shrink-0 gap-2">{acao}</div>}
+      </div>
+      {children}
+    </header>
+  );
+}
+
+export function Carregando() {
+  return <p className="px-4 py-8 text-center text-sm text-texto-suave">Carregando…</p>;
+}
+
+export function NaoEncontrado() {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <p className="m-0 text-sm text-texto-suave">
+        Paciente não encontrado. Pode estar na lixeira.
+      </p>
+      <Link to="/pacientes" className="text-sm text-primaria">
+        Voltar para Pacientes
+      </Link>
+    </div>
+  );
+}

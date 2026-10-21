@@ -6,8 +6,9 @@ import {
   resumoFinanceiro,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
-import { Plus } from 'lucide-react';
+import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
+import { Link } from '@tanstack/react-router';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import type { StatusPaciente } from '../banco/consultas';
@@ -75,10 +76,13 @@ export function TelaPacientes() {
       <Cabecalho
         titulo="Pacientes"
         acao={
-          <Botao variante="primaria" disabled title="Chega no próximo passo">
+          <Link
+            to="/pacientes/novo"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte"
+          >
             <Plus size={16} strokeWidth={2.4} aria-hidden />
             Novo
-          </Botao>
+          </Link>
         }
       >
         <CampoBusca
@@ -127,37 +131,41 @@ export function TelaPacientes() {
       ) : (
         <ul className="m-0 list-none p-0" aria-label="Lista de pacientes">
           {visiveis.map((p) => (
-            <li
-              key={p.id}
-              className="flex min-h-11 items-center gap-2.5 border-b border-borda-suave px-4 py-2.5"
-            >
-              <span
-                aria-hidden
-                className={`size-2 shrink-0 rounded-full ${COR_STATUS[p.status]}`}
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-px">
-                <span className="truncate text-[15px] font-semibold">{p.nome}</span>
-                <span className="text-xs text-texto-suave tabular-nums">
-                  {p.codigo} · {NOME_STATUS[p.status]} · {p.info}
-                </span>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                {p.aniversario && (
-                  <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
-                    Aniv.
-                  </Etiqueta>
-                )}
-                {p.alertas.medicacao && (
-                  <Etiqueta tom="info" titulo="Toma medicação">
-                    Med.
-                  </Etiqueta>
-                )}
-                {p.aReceber > 0 && (
-                  <Etiqueta tom="perigo" titulo="Valor a receber">
-                    {formatarReais(p.aReceber).replace(',00', '')}
-                  </Etiqueta>
-                )}
-              </div>
+            <li key={p.id} className="border-b border-borda-suave">
+              <Link
+                to="/pacientes/$id"
+                params={{ id: p.id }}
+                className="flex min-h-11 items-center gap-2.5 px-4 py-2.5 text-texto no-underline hover:bg-superficie"
+              >
+                <span
+                  aria-hidden
+                  className={`size-2 shrink-0 rounded-full ${COR_STATUS[p.status]}`}
+                />
+                <div className="flex min-w-0 flex-1 flex-col gap-px">
+                  <span className="truncate text-[15px] font-semibold">{p.nome}</span>
+                  <span className="text-xs text-texto-suave tabular-nums">
+                    {p.codigo} · {NOME_STATUS[p.status]} · {p.info}
+                  </span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1">
+                  {p.aniversario && (
+                    <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
+                      Aniv.
+                    </Etiqueta>
+                  )}
+                  {p.alertas.medicacao && (
+                    <Etiqueta tom="info" titulo="Toma medicação">
+                      Med.
+                    </Etiqueta>
+                  )}
+                  {p.aReceber > 0 && (
+                    <Etiqueta tom="perigo" titulo="Valor a receber">
+                      {formatarReais(p.aReceber).replace(',00', '')}
+                    </Etiqueta>
+                  )}
+                </div>
+                <ChevronRight size={16} aria-hidden className="shrink-0 text-texto-fraco" />
+              </Link>
             </li>
           ))}
         </ul>
