@@ -184,6 +184,28 @@ describe('regras da importação', () => {
     expect(JSON.parse(linha.linha_json)).toMatchObject({ hora: '07h-08h', valor: '150,00' });
   });
 
+  it('versão desconhecida: coluna a mais (ALTER TABLE) chega guardada e entra no relatório', () => {
+    // Simula uma versão publicada que tivesse acrescentado colunas e depois deixado de usá-las.
+    const origem = legado(um());
+    origem.exec('ALTER TABLE pacientes ADD COLUMN convenio TEXT');
+    origem.exec('ALTER TABLE sessoes ADD COLUMN sala INTEGER');
+    origem.exec("UPDATE pacientes SET convenio = 'Plano Inventado'");
+    origem.exec('UPDATE sessoes SET sala = 3');
+    const { relatorio, destino } = importar(origem);
+    expect(relatorio.conferencia.ok).toBe(true);
+    expect(relatorio.versaoDetectada).toBe('diferente da 1.0.6.0');
+    expect(relatorio.inspecao.colunasExtras).toEqual({
+      pacientes: ['convenio'],
+      sessoes: ['sala'],
+    });
+    const json = (tabela: string) =>
+      JSON.parse(
+        String(valor(destino, 'SELECT linha_json FROM legado_linhas WHERE tabela = ?', [tabela])),
+      );
+    expect(json('pacientes')).toMatchObject({ convenio: 'Plano Inventado' });
+    expect(json('sessoes')).toMatchObject({ sala: 3 });
+  });
+
   it('cria os modelos padrão com 23 + 14 perguntas, alertas e campo sensível', () => {
     const { destino } = importar(legado(um()));
     expect(

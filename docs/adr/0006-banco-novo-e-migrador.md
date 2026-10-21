@@ -68,8 +68,9 @@ Regras que não estavam no plano:
 **Provas (`packages/legacy-fixtures` e testes)**
 
 - Gerador de bancos antigos **inventados** com todos os formatos do mapa do banco, em 6 variações:
-  1.0.6.0, sem as tabelas criadas sob demanda, "antigo" (colunas mais novas faltando, palpite até
-  abrir os zips 1.0.1 a 1.0.5), colunas e tabela a mais, códigos numéricos e datas ISO.
+  1.0.6.0, sem as tabelas criadas sob demanda, "antigo" (colunas faltando; as versões 0.0.1 e 0.1.0
+  têm o mesmo schema da 1.0.6.0, e a variação protege contra versões não conferidas e bancos
+  editados à mão), colunas e tabela a mais, códigos numéricos e datas ISO.
 - Teste de propriedade com **2.000 bancos aleatórios** a cada push: toda linha guardada, mesmo
   número de sessões e mesma soma por paciente (conferida por uma terceira fonte, os próprios dados
   gerados), chaves estrangeiras íntegras e segunda importação sem duplicar.
@@ -92,5 +93,7 @@ Regras que não estavam no plano:
 - O SQLite3MC do verificador vem do zip oficial com SHA-256 fixado (`packages/sqlite3mc`, ADR
   0002). Um teste roda o verificador com esse motor no Node e confere que o relatório sai igual ao
   do `node:sqlite` nas 6 variações de banco antigo.
-- O verificador rodou no banco real do Bruno em 2026-10-20: conferência 100% OK. Falta abrir os
-  zips 1.0.1 a 1.0.5 para trocar a variação "antigo" pelos schemas de verdade.
+- O verificador rodou no banco real do Bruno em 2026-10-20: conferência 100% OK. Os zips antigos foram
+  lidos em 2026-10-21: 0.0.1 e 0.1.0 têm o schema da 1.0.6.0; 1.0.1, 1.0.2 e 1.0.5
+  não puderam ser lidas, e por isso um teste confere que colunas a mais (`ALTER TABLE`) são
+  guardadas e relatadas (`docs/fase-1.md`, Versões antigas).

@@ -161,6 +161,8 @@ export const VARIANTES: readonly Variante[] = [
   'datas-iso',
 ];
 
+// As versões 0.0.1, 0.1.0 e 1.0.6.0 têm todas as colunas (docs/fase-1.md); esta variação protege
+// contra as versões que não deu para conferir e contra bancos editados à mão.
 const FALTANDO_NO_ANTIGO: Partial<Record<Tabela, string[]>> = {
   pacientes: ['formacao', 'nome_contato_emergencia', 'status'],
   sessoes: ['observacoes', 'presenca'],
