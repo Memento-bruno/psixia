@@ -30,6 +30,7 @@ import {
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
+import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import {
   arquivarPaciente,
   criarPaciente,
@@ -46,7 +47,8 @@ import {
   salvarProfissional,
 } from './profissional';
 import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
-import { arquivarSessoes, criarSessao, editarSessao, marcarPagas } from './sessoes';
+import { lerRascunho, salvarRascunho } from './rascunhos';
+import { arquivarSessoes, criarSessao, editarSessao, marcarPagas, marcarPresenca } from './sessoes';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
@@ -396,6 +398,20 @@ const tratadores: {
   },
   marcarPagas: async ({ ids, paga }) => {
     marcarPagas(aberto(), ids, paga);
+    return true;
+  },
+  marcarPresenca: async ({ ids, presenca }) => {
+    marcarPresenca(aberto(), ids, presenca);
+    return true;
+  },
+  listarLixeira: async () => listarLixeira(aberto()),
+  restaurarDaLixeira: async (item) => {
+    restaurarDaLixeira(aberto(), item);
+    return true;
+  },
+  lerRascunho: async ({ nome }) => lerRascunho(aberto(), nome),
+  salvarRascunho: async ({ nome, dados }) => {
+    salvarRascunho(aberto(), nome, dados);
     return true;
   },
   obterProfissional: async () => obterProfissional(aberto()),
