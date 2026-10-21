@@ -1,0 +1,20 @@
+{
+  "name": "@psieasy/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Regras de negócio do PsiEasy 2 em TypeScript puro: dinheiro, financeiro, busca, alertas, cobrança e validações",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "fast-check": "4.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

@@ -1,6 +1,7 @@
 // Regras de conversão do banco antigo (plano §9.3). Funções puras: recebem o valor como veio do
 // SQLite e devolvem o valor do PsiEasy 2, ou `null` com um motivo quando não dá para interpretar.
 // O valor original nunca se perde: a linha inteira fica em `legado_linhas`.
+import { cpfValido, digitos, normalizarCelular } from '@psieasy/core';
 import type { ValorSql } from '@psieasy/db';
 
 export type Conversao<T> = { valor: T | null; aviso?: string };
@@ -195,18 +196,8 @@ export function status(v: ValorSql | undefined): Conversao<'ativo' | 'inativo' |
   return { valor: 'ativo', aviso: 'status_desconhecido' };
 }
 
-export const digitos = (s: string) => s.replace(/\D/g, '');
-
-export function cpfValido(d: string): boolean {
-  if (!/^\d{11}$/.test(d) || /^(\d)\1{10}$/.test(d)) return false;
-  const dv = (n: number) => {
-    let soma = 0;
-    for (let i = 0; i < n; i++) soma += Number(d[i]) * (n + 1 - i);
-    const r = (soma * 10) % 11;
-    return r === 10 ? 0 : r;
-  };
-  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
-}
+// CPF e celular seguem as mesmas regras do cadastro do app (`@psieasy/core`).
+export { cpfValido, digitos };
 
 /** CPF só com dígitos. Fora do padrão é importado assim mesmo, com aviso. */
 export function cpf(v: ValorSql | undefined): Conversao<string> {
@@ -221,14 +212,6 @@ export function cpf(v: ValorSql | undefined): Conversao<string> {
 export function celularE164(v: ValorSql | undefined): Conversao<string> {
   const s = texto(v);
   if (s === null) return VAZIO;
-  const d = digitos(s);
-  if (s.trim().startsWith('+')) {
-    return d.length >= 8 && d.length <= 15 ? ok(`+${d}`) : falha('celular_nao_normalizado');
-  }
-  const semZero = d.replace(/^0+/, '');
-  if (semZero.length === 10 || semZero.length === 11) return ok(`+55${semZero}`);
-  if (semZero.startsWith('55') && (semZero.length === 12 || semZero.length === 13)) {
-    return ok(`+${semZero}`);
-  }
-  return falha('celular_nao_normalizado');
+  const e164 = normalizarCelular(s);
+  return e164 ? ok(e164) : falha('celular_nao_normalizado');
 }
