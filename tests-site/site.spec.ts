@@ -1,5 +1,7 @@
 // Confere o site montado (pnpm build:provas) com os cabeçalhos de segurança do Cloudflare.
+
 import { expect, test } from '@playwright/test';
+import { NuvemFalsa, TOKEN_VALIDO } from '../apps/web/tests/nuvem-falsa';
 
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
   page,
@@ -99,4 +101,60 @@ test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para f
   await expect(page.getByText(/Documento nº \d{4}-0001 pronto/)).toBeVisible({ timeout: 60_000 });
   expect(erros).toEqual([]);
   expect(fora).toEqual([]);
+});
+
+test('sincronização no site publicado: login numa janela, Drive sob a CSP e o isolamento', async ({
+  page,
+  context,
+}) => {
+  const nuvem = new NuvemFalsa();
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': '*',
+    'Access-Control-Allow-Methods': '*',
+  };
+  await context.route('https://accounts.google.com/**', (route) => {
+    const u = new URL(route.request().url());
+    expect(u.searchParams.get('redirect_uri')).toMatch(/\/app\/entrar\/$/);
+    const volta = `${u.searchParams.get('redirect_uri')}#access_token=${TOKEN_VALIDO}&expires_in=3599&state=${u.searchParams.get('state')}`;
+    return route.fulfill({ status: 302, headers: { Location: volta } });
+  });
+  await context.route('https://www.googleapis.com/**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const r = nuvem.atender({
+      metodo: req.method(),
+      url: req.url(),
+      cabecalhos: await req.allHeaders(),
+      corpo: new Uint8Array(req.postDataBuffer() ?? []),
+    });
+    return route.fulfill({
+      status: r.status,
+      headers: { ...cors, ...(r.tipo ? { 'Content-Type': r.tipo } : {}) },
+      ...(r.corpo === undefined ? {} : { body: Buffer.from(r.corpo) }),
+    });
+  });
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  page.on('pageerror', (e) => erros.push(e.message));
+  await page.goto('/app/');
+  await page.getByLabel('Senha', { exact: true }).fill('senha do teste do site');
+  await page.getByLabel('Repita a senha').fill('senha do teste do site');
+  await page.getByRole('button', { name: 'Criar e entrar' }).click();
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 30_000 });
+  const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
+  await nav.getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Sincronização/ }).click();
+  const janela = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Google Drive' }).click();
+  await (await janela).waitForEvent('close');
+  await page.getByLabel('Senha do PsiEasy').fill('senha do teste do site');
+  await page.getByRole('button', { name: 'Ligar a sincronização' }).click();
+  await expect(page.getByText(/\(este aparelho\)/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await expect(page.getByRole('status').filter({ hasText: /Sincronizado/ })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/retratos/'))).toBe(true);
+  expect(erros).toEqual([]);
 });

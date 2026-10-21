@@ -3,16 +3,26 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
 
-// Política de segurança do conteúdo: o app só carrega o que vem dele mesmo e não manda nada para
-// fora. A sincronização (Fase 3) vai abrir só os endereços do Google e da Microsoft. Só no build,
-// porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
+// Política de segurança do conteúdo: o app só carrega o que vem dele mesmo. Conexões para fora, só
+// as da sincronização (Fase 3): a API do Google Drive, a do OneDrive, o login da Microsoft (troca do
+// código pelo acesso) e os endereços de download do OneDrive. Tudo o que vai por elas já sai cifrado.
+// Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
+export const CONEXOES_NUVEM = [
+  'https://www.googleapis.com',
+  'https://graph.microsoft.com',
+  'https://login.microsoftonline.com',
+  'https://*.1drv.com',
+  'https://*.sharepoint.com',
+  'https://*.microsoftpersonalcontent.com',
+  'https://*.livefilestore.com',
+];
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self' ${CONEXOES_NUVEM.join(' ')}`,
   "worker-src 'self'",
   "form-action 'none'",
   "base-uri 'none'",
@@ -53,5 +63,11 @@ export default defineConfig({
   optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
   worker: { format: 'es' },
+  build: {
+    rollupOptions: {
+      // A página /entrar/ recebe a volta do login do Google e da Microsoft (nuvem/conta.ts).
+      input: { app: 'index.html', entrar: 'entrar/index.html' },
+    },
+  },
   test: { include: ['src/**/*.test.ts'] },
 });

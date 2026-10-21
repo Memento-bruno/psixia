@@ -81,6 +81,9 @@ importers:
       '@psieasy/sqlite3mc':
         specifier: workspace:*
         version: link:../../packages/sqlite3mc
+      '@psieasy/sync':
+        specifier: workspace:*
+        version: link:../../packages/sync
       '@psieasy/ui':
         specifier: workspace:*
         version: link:../../packages/ui

@@ -10,7 +10,7 @@ teste automático quanto no uso real.
 |---|---|---|
 | Motor da sincronização: captura por gatilhos, registro campo a campo com HLC, texto clínico com as duas versões num conflito, pacotes e retratos cifrados, aparelho novo pelo retrato | `packages/sync`, [ADR 0009](adr/0009-motor-da-sincronizacao.md) | ✅ com nuvem simulada |
 | Simulação de 2 e 3 aparelhos offline; pacote adulterado ou trocado de lugar recusado | `packages/sync/tests` | ✅ |
-| No app: entrar na conta Google/Microsoft, tela da sincronização, tela de conflitos, aparelho novo entra no consultório | `apps/web` | Em andamento |
+| No app: Mais › Sincronização (ligar, situação, aparelhos, sincronizar agora, desligar), login do Google/Microsoft numa janela (`/app/entrar/`), sincronização a cada minuto e ao voltar a internet, tela de textos em conflito, aparelho novo entra pelo consultório na primeira tela | `apps/web/src/telas/Sincronizacao.tsx`, `apps/web/src/app/sincronia.tsx`, `apps/web/src/nuvem/conta.ts` | ✅ testado com nuvem simulada (PC + celular); falta o endereço `/app/entrar/` cadastrado no Google e na Microsoft |
 | Kit de recuperação (24 palavras e QR em PDF), troca de senha em todos os aparelhos | | A fazer |
 | Digital, rosto ou Windows Hello | | A fazer |
 | Desligar um aparelho perdido (chave nova) e atalho do QR para parear | | A fazer |
@@ -21,3 +21,15 @@ teste automático quanto no uso real.
 ```bash
 pnpm --filter @psieasy/sync test   # inclui 100 cenários aleatórios com três aparelhos
 ```
+
+## Login da nuvem
+
+O login abre numa janela (o app não recarrega e não pede a senha de novo). A janela volta para
+`/app/entrar/`, troca o código pelo acesso (Microsoft) e devolve o acesso à aba do app por um
+`BroadcastChannel` (o isolamento COOP do site impede usar `window.opener`). Onde a janela não abre
+(app instalado no iPhone), há "Entrar nesta janela": a página vai ao login e volta, e o app pede a
+senha do PsiEasy de novo. O acesso vale cerca de 1 hora (Microsoft renova sozinho por 24 horas) e
+fica só na aba. Quando vence, a tela da sincronização mostra "Entrar de novo".
+
+O endereço `https://psieasy-provas.brunofelixf.workers.dev/app/entrar/` precisa estar cadastrado no
+cliente OAuth do Google e no registro do Entra (aplicativo de página única).

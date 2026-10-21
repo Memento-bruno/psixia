@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import { RestaurarBackup } from './Backup';
+import { EntrarPelaNuvem } from './Sincronizacao';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
@@ -77,6 +78,14 @@ export function TelaCriarSenha() {
           {criando ? 'Criando…' : 'Criar e entrar'}
         </Botao>
       </form>
+      <details className="border-t border-borda pt-4">
+        <summary className="cursor-pointer text-center text-sm text-primaria">
+          Já uso o PsiEasy em outro aparelho
+        </summary>
+        <div className="pt-4">
+          <EntrarPelaNuvem aoEntrar={definirSituacao} />
+        </div>
+      </details>
       <details className="border-t border-borda pt-4">
         <summary className="cursor-pointer text-center text-sm text-primaria">
           Já usa o PsiEasy 2? Restaure um backup

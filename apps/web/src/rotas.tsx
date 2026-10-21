@@ -29,6 +29,7 @@ import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { TelaProfissional } from './telas/Profissional';
+import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
 const NAVEGACAO = [
   { para: '/hoje', rotulo: 'Hoje', icone: CalendarDays },
@@ -152,6 +153,12 @@ const rotas = [
   createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/planilhas', component: TelaPlanilhas }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/palavras', component: TelaPalavras }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/mais/sincronizacao',
+    component: TelaSincronizacao,
+  }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/conflitos', component: TelaConflitos }),
 ];
 
 export const roteador = createRouter({
