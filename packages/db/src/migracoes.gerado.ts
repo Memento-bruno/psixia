@@ -45,5 +45,17 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE TABLE `valores_resposta` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`resposta_id` text NOT NULL,\n\t`campo_id` text NOT NULL,\n\t`valor_texto` text,\n\t`valor_numero` real,\n\t`valor_bool` integer,\n\t`valor_data` text,\n\t`valor_json` text,\n\tFOREIGN KEY (`resposta_id`) REFERENCES `respostas_formulario`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`campo_id`) REFERENCES `campos_formulario`(`id`) ON UPDATE no action ON DELETE no action,\n\tCONSTRAINT \"valores_resposta_valor_bool_booleano\" CHECK(\"valor_bool\" IS NULL OR \"valor_bool\" IN (0, 1))\n);",
       "CREATE UNIQUE INDEX `valores_resposta_campo` ON `valores_resposta` (`resposta_id`,`campo_id`);"
     ]
+  },
+  {
+    "versao": 2,
+    "nome": "0001_sincronizacao",
+    "comandos": [
+      "CREATE TABLE `alteracoes_fila` (\n\t`seq` integer PRIMARY KEY AUTOINCREMENT NOT NULL,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`campo` text NOT NULL,\n\t`valor` text\n);",
+      "CREATE TABLE `sync_local` (\n\t`chave` text PRIMARY KEY NOT NULL,\n\t`valor` text NOT NULL\n);",
+      "-- A tabela alteracoes nunca foi usada antes da Fase 3 (está vazia em todo banco): recriar é seguro.\nDROP TABLE `alteracoes`;",
+      "CREATE TABLE `alteracoes` (\n\t`hlc` text PRIMARY KEY NOT NULL,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`campo` text NOT NULL,\n\t`valor` text,\n\t`bases` text DEFAULT '[]' NOT NULL,\n\t`dispositivo_id` text NOT NULL,\n\t`enviada_em` text,\n\t`substituida` integer DEFAULT false NOT NULL,\n\tCONSTRAINT \"alteracoes_substituida_booleano\" CHECK(\"substituida\" IN (0, 1))\n);",
+      "CREATE INDEX `alteracoes_registro` ON `alteracoes` (`tabela`,`registro_id`,`campo`);",
+      "CREATE INDEX `alteracoes_pendentes` ON `alteracoes` (`dispositivo_id`,`enviada_em`);"
+    ]
   }
 ];

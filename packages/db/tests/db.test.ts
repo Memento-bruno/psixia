@@ -20,7 +20,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -54,7 +54,7 @@ describe('migrações', () => {
   it('toda tabela que sincroniza tem id, criado_em, atualizado_em e excluido_em', () => {
     const banco = abrirBancoNode();
     aplicarMigracoes(banco);
-    const locais = new Set(['alteracoes', 'schema_migrations']);
+    const locais = new Set(['alteracoes', 'alteracoes_fila', 'sync_local', 'schema_migrations']);
     const tabelas = banco
       .all<{ name: string }>(
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
