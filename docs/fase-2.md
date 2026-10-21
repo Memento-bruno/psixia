@@ -10,8 +10,8 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Direção visual escolhida com o Bruno e a psicóloga | canvas "PsiEasy 2: direções visuais", [ADR 0007](adr/0007-visual-clinico-e-design-system.md) | ✅ Clínico, claro e escuro (2026-10-21) |
 | Regras de negócio num pacote só: dinheiro, por extenso, datas, busca, CPF, celular, Recebido / A receber / Inadimplente, cobrança | `packages/core` | ✅ |
 | Design system (cores, fontes, componentes, claro e escuro) | `packages/ui` | ✅ primeira versão |
-| App: navegação (Hoje, Pacientes, Financeiro, Mais) e tema, com dados de exemplo | `apps/web` | ✅ |
-| Banco cifrado, migrador na primeira abertura, senha, bloqueio | `apps/web` | ○ |
+| App: navegação (Hoje, Pacientes, Financeiro, Mais) e tema | `apps/web` | ✅ |
+| Banco cifrado, migrador na primeira abertura, senha, bloqueio | `packages/crypto`, `apps/web/src/banco`, [ADR 0008](adr/0008-senha-cofre-e-banco-no-app.md) | ✅ |
 | Pacientes, sessões, financeiro do paciente, recibo e declaração, backup cifrado | `apps/web` | ○ |
 
 ## Como rodar

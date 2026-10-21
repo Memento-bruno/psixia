@@ -2,14 +2,16 @@ import {
   buscarPacientes,
   fazAniversario,
   formatarReais,
+  hojeLocal,
   resumoFinanceiro,
   situacaoFinanceira,
 } from '@psieasy/core';
 import { Botao, Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { hoje, PACIENTES_EXEMPLO, type StatusPaciente } from '../dados/exemplo';
-import { AvisoExemplo } from './AvisoExemplo';
+import { useSessao } from '../app/sessao';
+import type { StatusPaciente } from '../banco/consultas';
+import { ImportarDados, ResultadoImportacao } from './Importar';
 
 type Filtro = StatusPaciente | 'todos';
 
@@ -27,17 +29,19 @@ const COR_STATUS: Record<StatusPaciente, string> = {
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 export function TelaPacientes() {
+  const { pacientes, ultimaImportacao, definirUltimaImportacao } = useSessao();
+  const hoje = hojeLocal();
   const [termo, setTermo] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('ativo');
 
   const linhas = useMemo(
     () =>
-      PACIENTES_EXEMPLO.map((p) => {
+      pacientes.map((p) => {
         const resumo = resumoFinanceiro(p.sessoes);
         const deHoje = p.sessoes.find((s) => s.data === hoje);
         const ultima = p.sessoes
-          .filter((s) => s.data < hoje)
           .map((s) => s.data)
+          .filter((d): d is string => d !== null && d < hoje)
           .sort()
           .at(-1);
         return {
@@ -51,7 +55,7 @@ export function TelaPacientes() {
               : 'sem sessões',
         };
       }),
-    [],
+    [pacientes, hoje],
   );
 
   const contagem = (s: StatusPaciente) => linhas.filter((p) => p.status === s).length;
@@ -106,8 +110,17 @@ export function TelaPacientes() {
           { rotulo: 'Aniversário', valor: linhas.filter((p) => p.aniversario).length },
         ]}
       />
-      <AvisoExemplo />
-      {visiveis.length === 0 ? (
+      {ultimaImportacao && pacientes.length > 0 && (
+        <div className="border-b border-borda px-4 py-3">
+          <ResultadoImportacao
+            resumo={ultimaImportacao}
+            aoFechar={() => definirUltimaImportacao(undefined)}
+          />
+        </div>
+      )}
+      {pacientes.length === 0 ? (
+        <ImportarDados />
+      ) : visiveis.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-texto-suave">
           Nenhum paciente encontrado.
         </p>
@@ -134,7 +147,7 @@ export function TelaPacientes() {
                     Aniv.
                   </Etiqueta>
                 )}
-                {p.tomaMedicacao && (
+                {p.alertas.medicacao && (
                   <Etiqueta tom="info" titulo="Toma medicação">
                     Med.
                   </Etiqueta>

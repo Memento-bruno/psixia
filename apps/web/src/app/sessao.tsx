@@ -1,0 +1,84 @@
+// Estado do app aberto: situação do banco (novo, bloqueado, aberto), pacientes carregados e o
+// bloqueio automático por inatividade.
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { pedir } from '../banco/cliente';
+import type { PacienteLista } from '../banco/consultas';
+import type { ResumoImportacao, Situacao } from '../banco/protocolo';
+
+/** Sem tocar na tela por este tempo, o app se fecha e pede a senha de novo. */
+export const BLOQUEIO_MINUTOS = 10;
+
+type Sessao = {
+  situacao: Situacao | 'carregando';
+  pacientes: PacienteLista[];
+  definirSituacao: (s: Situacao) => void;
+  recarregar: () => Promise<void>;
+  bloquear: () => Promise<void>;
+  /** Resultado da última importação, mostrado até o usuário fechar o aviso. */
+  ultimaImportacao: ResumoImportacao | undefined;
+  definirUltimaImportacao: (r: ResumoImportacao | undefined) => void;
+};
+
+const Contexto = createContext<Sessao | null>(null);
+
+export function useSessao(): Sessao {
+  const s = useContext(Contexto);
+  if (!s) throw new Error('useSessao fora do ProvedorSessao');
+  return s;
+}
+
+export function ProvedorSessao({ children }: { children: ReactNode }) {
+  const [situacao, setSituacao] = useState<Situacao | 'carregando'>('carregando');
+  const [pacientes, setPacientes] = useState<PacienteLista[]>([]);
+  const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
+
+  const recarregar = useCallback(async () => {
+    setPacientes(await pedir('listarPacientes', {}));
+  }, []);
+
+  const bloquear = useCallback(async () => {
+    setSituacao(await pedir('bloquear', {}));
+    setPacientes([]);
+  }, []);
+
+  useEffect(() => {
+    pedir('situacao', {}).then(setSituacao);
+  }, []);
+
+  useEffect(() => {
+    if (situacao === 'aberto') void recarregar();
+  }, [situacao, recarregar]);
+
+  // Bloqueio por inatividade: qualquer toque, tecla ou rolagem reinicia a contagem.
+  useEffect(() => {
+    if (situacao !== 'aberto') return;
+    let timer = 0;
+    const reiniciar = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(() => void bloquear(), BLOQUEIO_MINUTOS * 60_000);
+    };
+    const eventos = ['pointerdown', 'keydown', 'scroll', 'visibilitychange'] as const;
+    for (const e of eventos) window.addEventListener(e, reiniciar, { passive: true });
+    reiniciar();
+    return () => {
+      clearTimeout(timer);
+      for (const e of eventos) window.removeEventListener(e, reiniciar);
+    };
+  }, [situacao, bloquear]);
+
+  return (
+    <Contexto.Provider
+      value={{
+        situacao,
+        pacientes,
+        definirSituacao: setSituacao,
+        recarregar,
+        bloquear,
+        ultimaImportacao,
+        definirUltimaImportacao,
+      }}
+    >
+      {children}
+    </Contexto.Provider>
+  );
+}

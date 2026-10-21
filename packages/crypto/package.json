@@ -1,0 +1,24 @@
+{
+  "name": "@psieasy/crypto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cofre de chaves do PsiEasy 2: a senha (Argon2id) embrulha a chave aleatória que cifra o banco",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./regras": "./src/regras.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "libsodium-wrappers-sumo": "0.8.4"
+  },
+  "devDependencies": {
+    "@types/libsodium-wrappers-sumo": "0.8.2",
+    "@types/node": "^22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

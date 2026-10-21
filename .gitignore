@@ -12,3 +12,4 @@ playwright-report/
 spikes/**/out/
 site/
 apps/verificador/bancos-teste/
+apps/web/bancos-teste/

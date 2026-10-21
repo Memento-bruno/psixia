@@ -1,11 +1,12 @@
 import { formatarReais, resumoFinanceiro } from '@psieasy/core';
 import { Cabecalho, FaixaDeNumeros } from '@psieasy/ui';
-import { PACIENTES_EXEMPLO } from '../dados/exemplo';
-import { AvisoExemplo } from './AvisoExemplo';
+import { useSessao } from '../app/sessao';
 
 export function TelaFinanceiro() {
-  const geral = resumoFinanceiro(PACIENTES_EXEMPLO.flatMap((p) => p.sessoes));
-  const devendo = PACIENTES_EXEMPLO.map((p) => ({ p, r: resumoFinanceiro(p.sessoes) }))
+  const { pacientes } = useSessao();
+  const geral = resumoFinanceiro(pacientes.flatMap((p) => p.sessoes));
+  const devendo = pacientes
+    .map((p) => ({ p, r: resumoFinanceiro(p.sessoes) }))
     .filter(({ r }) => r.aReceberCentavos > 0)
     .sort((a, b) => b.r.aReceberCentavos - a.r.aReceberCentavos);
 
@@ -22,7 +23,6 @@ export function TelaFinanceiro() {
           },
         ]}
       />
-      <AvisoExemplo />
       <h2 className="m-0 px-4 pt-4 pb-2 text-sm font-semibold text-texto-suave">
         Pacientes com valor a receber
       </h2>
