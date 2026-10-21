@@ -20,6 +20,7 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Ficha como no app antigo: topo com situação, alertas (💊 ♿ ❤️‍🩹 🎂), celular, datas, registro da última sessão e plano terapêutico; anamnese e histórico médico/psicológico editáveis, com rascunho | `apps/web/src/telas/Ficha.tsx`, `apps/web/src/telas/Prontuario.tsx`, `apps/web/src/banco/formularios.ts` | ✅ |
 | Computador: lista de pacientes fixa à esquerda (busca e filtro guardados) e a ficha ao lado, como no app antigo | `apps/web/src/rotas.tsx`, `apps/web/src/telas/Pacientes.tsx` | ✅ |
 | Financeiro como no app antigo: tabela do paciente com valor, presença e pagamento editados na linha, pagar/recibo/declaração/lixeira de várias sessões; financeiro geral do ano mês a mês e quem deve | `apps/web/src/telas/FinanceiroPaciente.tsx`, `apps/web/src/telas/Financeiro.tsx` | ✅ |
+| Painel (a Home do antigo): 10 números com as contas certas, gráficos do ano (recebido, sessões e presença por mês, um eixo cada) e palavras mais frequentes das evoluções, sem as palavras comuns | `apps/web/src/telas/Painel.tsx`, `apps/web/src/telas/Graficos.tsx`, `apps/web/src/banco/palavras.ts` | ✅ |
 
 ## Como rodar
 

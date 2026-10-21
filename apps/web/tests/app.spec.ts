@@ -221,7 +221,7 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
 
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
-  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
   await page.getByRole('radio', { name: /Todos/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).not.toContainText(
     'Mariana Duarte',
@@ -399,7 +399,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
   await page.getByRole('radio', { name: 'Dados' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
-  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('link', { name: /Lixeira/ }).click();
@@ -456,4 +456,14 @@ test('no computador, a lista fica ao lado da ficha e guarda a busca', async ({ p
   );
   await page.getByRole('link', { name: 'Nova sessão' }).click();
   await expect(lateral.getByLabel('Buscar paciente')).toHaveValue('helena');
+});
+
+test('painel: números do consultório e gráficos do ano', async ({ page }) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  const numeros = page.getByRole('region', { name: 'Números do consultório' });
+  await expect(numeros).toContainText('Pacientes10');
+  await expect(numeros).toContainText('R$ 450,00');
+  await expect(page.getByRole('img', { name: /Recebido por mês/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Presença por mês/ })).toBeVisible();
 });

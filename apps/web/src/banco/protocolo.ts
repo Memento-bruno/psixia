@@ -57,6 +57,12 @@ export type Pedidos = {
     pedido: { pacienteId: string; tipo: TipoFormulario; valores: Record<string, ValorCampo> };
     resposta: true;
   };
+  palavrasFrequentes: {
+    pedido: { ano?: string; pacienteId?: string };
+    resposta: { palavra: string; sessoes: number }[];
+  };
+  palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
+  salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   marcarPresenca: { pedido: { ids: string[]; presenca: Presenca | null }; resposta: true };
   listarLixeira: { pedido: Record<string, never>; resposta: ItemLixeira[] };
   restaurarDaLixeira: { pedido: { tipo: ItemLixeira['tipo']; id: string }; resposta: true };
