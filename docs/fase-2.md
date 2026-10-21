@@ -1,0 +1,36 @@
+# Fase 2: núcleo local
+
+A Fase 2 entrega um app que a psicóloga usa num dia inteiro de trabalho, em um aparelho só (PC ou
+celular), ainda sem sincronização. Ela termina quando esse dia acontece de verdade.
+
+## Situação
+
+| Entrega | Onde | Situação |
+|---|---|---|
+| Direção visual escolhida com o Bruno e a psicóloga | canvas "PsiEasy 2: direções visuais" | ⏳ 3 propostas, esperando a escolha |
+| Regras de negócio num pacote só: dinheiro, por extenso, datas, busca, CPF, celular, Recebido / A receber / Inadimplente, cobrança | `packages/core` | ✅ |
+| Design system (cores, fontes, componentes, claro e escuro) | `packages/ui` | ⏳ depois da escolha visual |
+| App: navegação, banco cifrado, migrador na primeira abertura, senha, bloqueio | `apps/web` | ○ |
+| Pacientes, sessões, financeiro do paciente, recibo e declaração, backup cifrado | `apps/web` | ○ |
+
+## Regras de dinheiro (`packages/core/src/financeiro.ts`)
+
+Uma definição só, usada em toda tela e todo relatório (no app antigo cada tela fazia a conta de um
+jeito, mapa do legado §9.4):
+
+| Sessão | Situação |
+|---|---|
+| Paga (qualquer presença) | **Recebido** |
+| Presente, não paga | **A receber** |
+| Falta, não paga | **A receber** se a clínica cobra falta (padrão, porque 159 de 160 faltas do banco real estão pagas); senão, não cobrada |
+| Falta justificada, não paga | Não cobrada |
+| Presença ainda não marcada | A marcar (não é dívida) |
+
+**Inadimplente** = paciente com pelo menos uma sessão "a receber".
+
+## O que o app antigo errava e aqui já está certo
+
+- Buscar "P000123" acha o paciente (problema 54), e "jose" acha "José".
+- Celular com DDD 55 sem o código do país vira `+55 55…` (o app antigo gerava o link errado).
+- Valores com vírgula ("150,00") e com ponto ("150.50") são lidos do mesmo jeito.
+- Aniversário só aparece com data de nascimento confirmada (nunca mais 67 bolos em 1º de janeiro).

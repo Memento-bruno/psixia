@@ -16,6 +16,7 @@
     "verificar": "tsx src/cli.ts --verificar"
   },
   "dependencies": {
+    "@psieasy/core": "workspace:*",
     "@psieasy/db": "workspace:*",
     "fractional-indexing": "3.2.0"
   },
