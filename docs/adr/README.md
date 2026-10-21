@@ -14,6 +14,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0007](0007-visual-clinico-e-design-system.md) | Visual "Clínico" com claro e escuro, tokens no Tailwind v4, ícones Lucide, navegação embaixo no celular e lateral no computador | Aceita (escolha do Bruno em 2026-10-21) |
 | [0008](0008-senha-cofre-e-banco-no-app.md) | Senha com Argon2id embrulhando a chave aleatória do banco (envelope), cofre separado, banco cifrado no OPFS dentro de um Web Worker, bloqueio após 10 min | Aceita |
 | [0009](0009-motor-da-sincronizacao.md) | Sincronização: gatilhos do SQLite capturam cada campo, chave do consultório embrulhada pela senha, arquivos gravados uma vez na nuvem, aparelho novo começa pelo retrato | Aceita |
+| [0010](0010-kit-de-recuperacao-e-senha-do-consultorio.md) | Kit de recuperação de 24 palavras (BIP39) que abre o aparelho e a nuvem; senha e kit trocados viram um cofre novo selado na nuvem e chegam aos outros aparelhos | Aceita |
 
 ## Modelo
 

@@ -19,6 +19,13 @@ type Nuvem = { provedor: Provedor; token: string };
 
 export type Situacao = 'novo' | 'bloqueado' | 'aberto';
 
+export type Seguranca = {
+  kitCriadoEm: string | null;
+  /** Falso quando a sincronização foi ligada depois do kit e ele precisa ser refeito. */
+  kitValeNaNuvem: boolean;
+  senhaTrocada: boolean;
+};
+
 export type ResumoImportacao = {
   ok: boolean;
   pacientes: number;
@@ -34,6 +41,14 @@ export type Pedidos = {
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };
   trocarSenha: { pedido: { atual: string; nova: string }; resposta: true };
+  seguranca: { pedido: Record<string, never>; resposta: Seguranca };
+  /** As 24 palavras de um kit novo. Só vale depois de `confirmarKit`. */
+  novoKit: { pedido: Record<string, never>; resposta: string[] };
+  confirmarKit: { pedido: Record<string, never>; resposta: true };
+  /** Esqueceu a senha: abre pelo kit e define uma senha nova. */
+  recuperarComKit: { pedido: { palavras: string; nova: string }; resposta: Situacao };
+  /** A senha foi trocada em outro aparelho: este passa a usar a mesma. */
+  adotarSenha: { pedido: { senha: string }; resposta: true };
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
@@ -91,8 +106,14 @@ export type Pedidos = {
   /** Primeiro aparelho: cria o consultório na nuvem com a senha deste aparelho. */
   syncCriar: { pedido: Nuvem & { senha: string; nome: string }; resposta: SituacaoSync };
   syncRodar: { pedido: Nuvem; resposta: Resumo };
-  /** Aparelho novo (ou que troca os dados dele pelos da nuvem): entra no consultório. */
-  syncEntrar: { pedido: Nuvem & { senha: string; nome: string }; resposta: Situacao };
+  /**
+   * Aparelho novo (ou que troca os dados dele pelos da nuvem): entra no consultório. Com `palavras`,
+   * entra pelo kit (senha esquecida) e `senha` vira a senha nova do consultório.
+   */
+  syncEntrar: {
+    pedido: Nuvem & { senha: string; palavras?: string; nome: string };
+    resposta: Situacao;
+  };
   syncDesligar: { pedido: Record<string, never>; resposta: true };
   conflitos: { pedido: Record<string, never>; resposta: ConflitoTela[] };
   resolverConflito: {

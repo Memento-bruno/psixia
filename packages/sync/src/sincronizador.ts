@@ -9,7 +9,7 @@
 // aplicar numa transação. Um aparelho novo começa pelo retrato mais recente (o banco inteiro) e lê só
 // os pacotes posteriores.
 
-import { abrirCofre, cofreDaChave, type ParametrosArgon2 } from '@psieasy/crypto';
+import { abrirCofre, type Cofre, cofreDaChave, type ParametrosArgon2 } from '@psieasy/crypto';
 import {
   abrirSelado,
   aleatorio,
@@ -19,6 +19,7 @@ import {
   paraBase64,
   prontoCaixa,
 } from '@psieasy/crypto/caixa';
+import { desembrulhar, embrulhar } from '@psieasy/crypto/embrulho';
 import { type Banco, emTransacao, valor } from '@psieasy/db';
 import { lerCarimbo } from './hlc';
 import type { ArquivoRemoto, PastaRemota } from './nuvem';
@@ -30,6 +31,7 @@ import {
   caminhoCofre,
   caminhoPacote,
   caminhoRetrato,
+  cofreAutentico,
   lerCaminhoCofre,
   lerCaminhoPacote,
   lerCaminhoRetrato,
@@ -39,6 +41,7 @@ import {
   montarRetrato,
   PASTA,
   selarArquivo,
+  selarCofre,
 } from './pacote';
 import {
   type Alteracao,
@@ -56,6 +59,7 @@ export type CodigoErroSync =
   | 'nuvem_ja_tem_consultorio'
   | 'nuvem_vazia'
   | 'sem_retrato'
+  | 'sem_kit'
   | 'desligado';
 
 export class ErroSync extends Error {
@@ -70,6 +74,11 @@ export class ErroSync extends Error {
 
 export type Identidade = { id: string; nome: string; publica: string; privada: string };
 type Chaves = { atual: string; porId: Record<string, string> };
+/** Troca de senha ou kit feita aqui e ainda não gravada na nuvem (vai na próxima rodada). */
+type CofrePendente = { chave: string; senha?: Cofre | undefined; kit?: string | undefined };
+
+/** Estado deste aparelho que sobrevive a desligar a sincronização. */
+const LOCAIS_PERMANENTES = "('captura.pausada', 'kit.chave')";
 
 /** Um retrato novo quando o último tem mais que isso (o aparelho novo lê menos pacotes). */
 const IDADE_RETRATO_MS = 3 * 24 * 60 * 60 * 1000;
@@ -95,9 +104,58 @@ export const identidadeDoAparelho = (banco: Banco) => lerLocal<Identidade>(banco
 /** Esquece tudo da sincronização neste aparelho (ao restaurar um backup, por exemplo). */
 export function esquecerSincronizacao(banco: Banco): void {
   emTransacao(banco, () => {
-    banco.run("DELETE FROM sync_local WHERE chave <> 'captura.pausada'");
+    banco.run(`DELETE FROM sync_local WHERE chave NOT IN ${LOCAIS_PERMANENTES}`);
     banco.run('DELETE FROM alteracoes_fila');
   });
+}
+
+/** A chave da sincronização em uso, ou null se este aparelho não sincroniza. */
+export function chaveDaSincronizacao(banco: Banco): Uint8Array | null {
+  const c = lerLocal<Chaves>(banco, 'chaves');
+  const b64 = c?.porId[c.atual];
+  return b64 ? deBase64(b64) : null;
+}
+
+/**
+ * A chave do kit de recuperação fica dentro do banco cifrado (quem abre o banco já tem as chaves que
+ * o kit abriria), para o kit valer também na nuvem quando a sincronização for ligada depois.
+ */
+export function guardarChaveDoKit(banco: Banco, chave: Uint8Array): void {
+  gravarLocal(banco, 'kit.chave', paraBase64(chave));
+}
+
+export function chaveDoKitGuardada(banco: Banco): Uint8Array | null {
+  const b64 = lerLocal<string>(banco, 'kit.chave');
+  return b64 ? deBase64(b64) : null;
+}
+
+/** O cofre da nuvem mais recente que este aparelho já conferiu (selo válido). */
+export const cofreConhecido = (banco: Banco) => lerLocal<ArquivoCofre>(banco, 'cofre_nuvem');
+
+/** A senha foi trocada em outro aparelho e este ainda abre com a antiga. */
+export const senhaTrocadaEmOutroAparelho = (banco: Banco) =>
+  lerLocal<number>(banco, 'senha_trocada') !== null;
+
+/** Este aparelho passou a usar a mesma senha da nuvem. */
+export function senhaAlinhada(banco: Banco): void {
+  banco.run("DELETE FROM sync_local WHERE chave = 'senha_trocada'");
+}
+
+/**
+ * Senha nova (já embrulhando a chave da sincronização) ou kit novo para gravar na nuvem na próxima
+ * rodada. Se já havia um pedido, os dois se juntam.
+ */
+export function pedirCofreNovo(banco: Banco, novo: { senha?: Cofre; kit?: string }): void {
+  const c = lerLocal<Chaves>(banco, 'chaves');
+  if (!c) return;
+  const antes = lerLocal<CofrePendente>(banco, 'cofre_pendente');
+  const mesmo = antes?.chave === c.atual ? antes : null;
+  gravarLocal(banco, 'cofre_pendente', {
+    chave: c.atual,
+    senha: novo.senha ?? mesmo?.senha,
+    kit: novo.kit ?? mesmo?.kit,
+  } satisfies CofrePendente);
+  if (novo.senha) senhaAlinhada(banco);
 }
 
 function registrarAparelho(banco: Banco, eu: Identidade, agora: string) {
@@ -143,6 +201,8 @@ export type Resumo = {
   /** Um aparelho com o relógio muito adiantado (mais de um dia) mandou alterações. */
   relogioAdiantado: boolean;
   retratoEnviado: boolean;
+  /** A senha foi trocada em outro aparelho: este precisa da senha nova. */
+  senhaTrocada: boolean;
 };
 
 export type AmbienteSync = {
@@ -215,16 +275,20 @@ export class Sincronizador {
       registrarAparelho(this.banco, eu, agora);
     });
     carimbar(this.banco, eu.id, this.agora);
-    const cofre: ArquivoCofre = {
-      versao: 1,
-      chave: idChave,
-      criadoEm: agora,
-      senha: await cofreDaChave(chave, senha, this.amb.argon2),
-    };
-    await this.amb.pasta.gravar(
-      caminhoCofre(idChave, this.agora()),
-      new TextEncoder().encode(JSON.stringify(cofre)),
+    const kit = chaveDoKitGuardada(this.banco);
+    const cofre = selarCofre(
+      {
+        versao: 1,
+        chave: idChave,
+        criadoEm: agora,
+        senha: await cofreDaChave(chave, senha, this.amb.argon2),
+        ...(kit ? { kit: await embrulhar(chave, kit) } : {}),
+        motivo: 'criacao',
+        de: eu.id,
+      },
+      chave,
     );
+    await this.gravarCofre(cofre, this.agora());
     // Ninguém mais está na nuvem: tudo o que este aparelho já registrou vai dentro do retrato.
     marcarEnviadas(this.banco, eu.id, ultimoCarimbo(this.banco) ?? '', agora);
     await this.enviarRetrato();
@@ -241,6 +305,7 @@ export class Sincronizador {
   private async rodada(): Promise<Resumo> {
     await prontoCaixa();
     const eu = this.eu();
+    await this.publicarCofre(eu);
     await this.conferirChaveAtual(eu);
     const enviadas = await this.enviar();
     const r = await this.receber();
@@ -257,7 +322,66 @@ export class Sincronizador {
       relogioAdiantado: r.adiantamentoMs > 24 * 60 * 60 * 1000,
       conflitos: listarConflitos(this.banco).length,
       retratoEnviado,
+      senhaTrocada: senhaTrocadaEmOutroAparelho(this.banco),
     };
+  }
+
+  private async gravarCofre(cofre: ArquivoCofre, ms: number): Promise<void> {
+    await this.amb.pasta.gravar(
+      caminhoCofre(cofre.chave, ms),
+      new TextEncoder().encode(JSON.stringify(cofre)),
+    );
+    gravarLocal(this.banco, 'cofre_nuvem', cofre);
+    gravarLocal(this.banco, 'cofre_ms', ms);
+  }
+
+  /** O cofre da nuvem, se o selo confere com a chave que este aparelho tem. */
+  private async lerCofreConferido(a: ArquivoRemoto, idChave: string) {
+    const chave = this.chave(idChave);
+    if (!chave) return null;
+    try {
+      const cofre = JSON.parse(
+        new TextDecoder().decode(await this.amb.pasta.ler(a)),
+      ) as ArquivoCofre;
+      return cofre.chave === idChave && cofreAutentico(cofre, chave) ? cofre : null;
+    } catch (erro) {
+      if (erro instanceof SyntaxError) return null;
+      throw erro;
+    }
+  }
+
+  /** Grava na nuvem a senha ou o kit trocados aqui, mantendo do cofre atual o que não mudou. */
+  private async publicarCofre(eu: Identidade): Promise<void> {
+    const pedido = lerLocal<CofrePendente>(this.banco, 'cofre_pendente');
+    if (!pedido) return;
+    const { atual } = this.chaves();
+    const apagar = () => this.banco.run("DELETE FROM sync_local WHERE chave = 'cofre_pendente'");
+    if (pedido.chave !== atual) return apagar();
+    const ultimo = (await arquivosCofre(this.amb.pasta))
+      .filter((x) => x.info.chave === atual)
+      .at(-1);
+    const base =
+      (ultimo && (await this.lerCofreConferido(ultimo.a, atual))) ??
+      cofreConhecido(this.banco) ??
+      null;
+    const senha = pedido.senha ?? base?.senha;
+    if (!senha) return;
+    const kit = pedido.kit ?? base?.kit;
+    const ms = Math.max(this.agora(), (ultimo?.info.ms ?? 0) + 1);
+    const cofre = selarCofre(
+      {
+        versao: 1,
+        chave: atual,
+        criadoEm: new Date(ms).toISOString(),
+        senha,
+        ...(kit ? { kit } : {}),
+        motivo: pedido.senha ? 'senha' : 'kit',
+        de: eu.id,
+      },
+      this.chave(atual) as Uint8Array,
+    );
+    await this.gravarCofre(cofre, ms);
+    apagar();
   }
 
   /** Se a chave da nuvem mudou (um aparelho foi desligado), pega a nova selada para este aparelho. */
@@ -269,10 +393,21 @@ export class Sincronizador {
     );
     if (desligado) throw new ErroSync('desligado', 'Este aparelho foi desligado da sincronização.');
     const ultimo = (await arquivosCofre(this.amb.pasta)).at(-1);
-    if (!ultimo || this.chave(ultimo.info.chave)) return;
-    await this.buscarChaveSelada(eu, ultimo.info.chave);
-    const c = this.chaves();
-    gravarLocal(this.banco, 'chaves', { ...c, atual: ultimo.info.chave });
+    if (!ultimo) return;
+    if (!this.chave(ultimo.info.chave)) {
+      await this.buscarChaveSelada(eu, ultimo.info.chave);
+      const c = this.chaves();
+      gravarLocal(this.banco, 'chaves', { ...c, atual: ultimo.info.chave });
+    }
+    // Senha ou kit trocados em outro aparelho: guarda o cofre novo (se o selo confere) e avisa.
+    if (ultimo.info.ms === lerLocal<number>(this.banco, 'cofre_ms')) return;
+    const cofre = await this.lerCofreConferido(ultimo.a, ultimo.info.chave);
+    if (!cofre) return;
+    gravarLocal(this.banco, 'cofre_nuvem', cofre);
+    gravarLocal(this.banco, 'cofre_ms', ultimo.info.ms);
+    if (cofre.motivo === 'senha' && cofre.de !== eu.id) {
+      gravarLocal(this.banco, 'senha_trocada', ultimo.info.ms);
+    }
   }
 
   private async buscarChaveSelada(eu: Identidade, id: string): Promise<Uint8Array> {
@@ -418,21 +553,39 @@ export class Sincronizador {
 export type Entrada = {
   idChave: string;
   chave: Uint8Array;
+  cofre: ArquivoCofre;
+  cofreMs: number;
   cabecalho: CabecalhoRetrato;
   /** O banco do retrato, sem cifra: vai direto para o banco cifrado do aparelho novo. */
   banco: Uint8Array;
 };
 
 /**
- * Aparelho novo: abre o cofre da nuvem com a senha e baixa o retrato mais recente.
- * Senha errada: `SenhaErrada` (de @psieasy/crypto).
+ * Aparelho novo: abre o cofre da nuvem com a senha (ou com a chave do kit, quando a senha se perdeu)
+ * e baixa o retrato mais recente. Senha errada: `SenhaErrada` (de @psieasy/crypto); kit errado:
+ * `EmbrulhoErrado` (de @psieasy/crypto/embrulho).
  */
-export async function baixarConsultorio(pasta: PastaRemota, senha: string): Promise<Entrada> {
+export async function baixarConsultorio(
+  pasta: PastaRemota,
+  acesso: { senha: string } | { kit: Uint8Array },
+): Promise<Entrada> {
   await prontoCaixa();
-  const cofre = await cofreDaNuvem(pasta);
-  if (!cofre)
+  const doCofre = (await arquivosCofre(pasta)).at(-1);
+  if (!doCofre)
     throw new ErroSync('nuvem_vazia', 'Esta conta ainda não tem um consultório do PsiEasy.');
-  const chave = await abrirCofre(cofre.senha, senha);
+  const cofre = JSON.parse(new TextDecoder().decode(await pasta.ler(doCofre.a))) as ArquivoCofre;
+  let chave: Uint8Array;
+  if ('senha' in acesso) {
+    chave = await abrirCofre(cofre.senha, acesso.senha);
+  } else {
+    if (!cofre.kit) {
+      throw new ErroSync(
+        'sem_kit',
+        'O kit de recuperação ainda não foi feito para este consultório. Entre com a senha.',
+      );
+    }
+    chave = await desembrulhar(cofre.kit, acesso.kit);
+  }
   const retratos = (await pasta.listar(`${PASTA.retratos}${cofre.chave}/`)).filter((a) =>
     lerCaminhoRetrato(a.caminho),
   );
@@ -441,7 +594,7 @@ export async function baixarConsultorio(pasta: PastaRemota, senha: string): Prom
   const { cabecalho, banco } = lerRetrato(
     await abrirArquivo(chave, ultimo.caminho, await pasta.ler(ultimo)),
   );
-  return { idChave: cofre.chave, chave, cabecalho, banco };
+  return { idChave: cofre.chave, chave, cofre, cofreMs: doCofre.info.ms, cabecalho, banco };
 }
 
 /**
@@ -450,14 +603,15 @@ export async function baixarConsultorio(pasta: PastaRemota, senha: string): Prom
  */
 export function configurarAparelhoNovo(
   banco: Banco,
-  entrada: Pick<Entrada, 'idChave' | 'chave' | 'cabecalho'>,
+  entrada: Pick<Entrada, 'idChave' | 'chave' | 'cabecalho'> &
+    Partial<Pick<Entrada, 'cofre' | 'cofreMs'>>,
   nomeAparelho: string,
   agora: () => number = Date.now,
 ): Identidade {
   const eu = novaIdentidade(nomeAparelho);
   const iso = new Date(agora()).toISOString();
   emTransacao(banco, () => {
-    banco.run("DELETE FROM sync_local WHERE chave <> 'captura.pausada'");
+    banco.run(`DELETE FROM sync_local WHERE chave NOT IN ${LOCAIS_PERMANENTES}`);
     banco.run('DELETE FROM alteracoes_fila');
     banco.run('UPDATE alteracoes SET enviada_em = ? WHERE enviada_em IS NULL', [iso]);
     gravarLocal(banco, 'identidade', eu);
@@ -467,6 +621,10 @@ export function configurarAparelhoNovo(
     });
     gravarLocal(banco, 'enviados', 0);
     gravarLocal(banco, 'lidos', entrada.cabecalho.cursores);
+    if (entrada.cofre && entrada.cofreMs && cofreAutentico(entrada.cofre, entrada.chave)) {
+      gravarLocal(banco, 'cofre_nuvem', entrada.cofre);
+      gravarLocal(banco, 'cofre_ms', entrada.cofreMs);
+    }
     registrarAparelho(banco, eu, iso);
   });
   carimbar(banco, eu.id, agora);

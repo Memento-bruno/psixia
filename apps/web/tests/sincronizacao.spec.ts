@@ -8,6 +8,7 @@ import {
   type Page,
   test,
 } from '@playwright/test';
+import { fazerKit } from './kit-apoio';
 import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
 const SENHA = 'uma senha de teste';
@@ -107,6 +108,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await pc.page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await pc.page.getByLabel('Repita a senha').fill(SENHA);
   await pc.page.getByRole('button', { name: 'Criar e entrar' }).click();
+  const kit = await fazerKit(pc.page);
   await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 20_000 });
   await nav(pc.page).getByRole('link', { name: 'Mais' }).click();
   await pc.page.getByRole('link', { name: /Sincronização/ }).click();
@@ -176,6 +178,55 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await sincronizarAgora(cel.page);
   await expect(cel.page.getByRole('link', { name: /em dois aparelhos/ })).toHaveCount(0);
   await editarEvolucaoConferir(cel.page);
+
+  // O PC troca a senha: a nuvem passa a abrir só com a nova, e o celular é avisado uma vez.
+  const NOVA = 'senha nova do consultório';
+  await nav(pc.page).getByRole('link', { name: 'Mais' }).click();
+  await pc.page.getByRole('link', { name: /Segurança/ }).click();
+  await pc.page.getByLabel('Senha atual').fill(SENHA);
+  await pc.page.getByLabel('Senha nova', { exact: true }).fill(NOVA);
+  await pc.page.getByLabel('Repita a senha nova').fill(NOVA);
+  await pc.page.getByRole('button', { name: 'Trocar a senha' }).click();
+  await expect(pc.page.getByText(/Senha trocada/)).toBeVisible({ timeout: 20_000 });
+  await sincronizarAgora(pc.page);
+  await sincronizarAgora(cel.page);
+  await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
+  await cel.page.getByLabel('Senha nova do PsiEasy').fill(SENHA);
+  await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
+  await expect(cel.page.getByText(/não é a senha nova/)).toBeVisible({ timeout: 20_000 });
+  await cel.page.getByLabel('Senha nova do PsiEasy').fill(NOVA);
+  await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
+  await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
+    timeout: 20_000,
+  });
+  await nav(cel.page).getByRole('link', { name: 'Mais' }).click();
+  await cel.page.getByRole('button', { name: 'Bloquear' }).click();
+  await cel.page.getByLabel('Senha', { exact: true }).fill(NOVA);
+  await cel.page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(cel.page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // Um notebook novo, com a senha esquecida: entra pelo kit e define a senha do consultório.
+  const OUTRA = 'senha escolhida no notebook';
+  const note = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
+  await note.page.goto('/');
+  await note.page.getByText('Já uso o PsiEasy em outro aparelho').click();
+  await entrarNoGoogle(note.page);
+  await note.page.getByRole('button', { name: 'Esqueci a senha: entrar com o kit' }).click();
+  await note.page.getByLabel('As 24 palavras do kit').fill(kit.join(' '));
+  await note.page.getByLabel('Senha nova', { exact: true }).fill(OUTRA);
+  await note.page.getByLabel('Repita a senha nova').fill(OUTRA);
+  await note.page.getByRole('button', { name: 'Entrar com o kit' }).click();
+  await expect(note.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Juliana Castro',
+    { timeout: 30_000 },
+  );
+  // O kit veio da nuvem: nada de aviso de kit faltando.
+  await expect(note.page.getByText(/Falta o kit/)).toHaveCount(0);
+  await sincronizarAgora(note.page);
+  await sincronizarAgora(pc.page);
+  await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
 });
 
 async function editarEvolucaoConferir(page: Page) {

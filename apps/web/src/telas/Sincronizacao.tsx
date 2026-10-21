@@ -20,6 +20,7 @@ import {
   provedorLembrado,
 } from '../nuvem/conta';
 import { CabecalhoInterno, Carregando } from './comum';
+import { FormKitESenha } from './Kit';
 
 /** `2026-10-21T17:30:00Z` → `21/10/2026 às 14:30` (no relógio do aparelho). */
 export function quando(iso: string): string {
@@ -128,9 +129,9 @@ function FormEntrar({
   const [confirmado, setConfirmado] = useState(!substitui);
   const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState<string>();
+  const [peloKit, setPeloKit] = useState(false);
 
-  async function entrar(e: FormEvent) {
-    e.preventDefault();
+  async function entrarCom(senhaUsada: string, palavras?: string) {
     setEntrando(true);
     setErro(undefined);
     try {
@@ -138,7 +139,8 @@ function FormEntrar({
         await pedir('syncEntrar', {
           provedor: acesso.provedor,
           token: acesso.token,
-          senha,
+          senha: senhaUsada,
+          ...(palavras ? { palavras } : {}),
           nome: nome.trim() || nomePadraoDoAparelho(),
         }),
       );
@@ -149,8 +151,50 @@ function FormEntrar({
     }
   }
 
+  function entrar(e: FormEvent) {
+    e.preventDefault();
+    void entrarCom(senha);
+  }
+
+  const campoNome = (
+    <CampoTexto
+      rotulo="Nome deste aparelho"
+      value={nome}
+      onChange={(e) => setNome(e.target.value)}
+      ajuda="Aparece na lista de aparelhos do consultório."
+    />
+  );
+
+  if (peloKit) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p className="m-0 text-sm text-texto-suave">
+          Esqueceu a senha? Com o kit de recuperação, este aparelho entra no consultório e a senha
+          nova passa a valer em todos os aparelhos.
+        </p>
+        {campoNome}
+        <FormKitESenha
+          botao="Entrar com o kit"
+          ocupado={entrando || !confirmado}
+          erro={erro}
+          aoEnviar={(palavras, nova) => void entrarCom(nova, palavras)}
+        />
+        <button
+          type="button"
+          className="w-fit text-sm text-primaria"
+          onClick={() => {
+            setErro(undefined);
+            setPeloKit(false);
+          }}
+        >
+          Entrar com a senha
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <form onSubmit={(e) => void entrar(e)} className="flex flex-col gap-4">
+    <form onSubmit={entrar} className="flex flex-col gap-4">
       {substitui && (
         <label className="flex gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
           <input
@@ -174,12 +218,7 @@ function FormEntrar({
         erro={erro}
         required
       />
-      <CampoTexto
-        rotulo="Nome deste aparelho"
-        value={nome}
-        onChange={(e) => setNome(e.target.value)}
-        ajuda="Aparece na lista de aparelhos do consultório."
-      />
+      {campoNome}
       <Botao
         type="submit"
         variante={substitui ? 'perigo' : 'primaria'}
@@ -188,6 +227,16 @@ function FormEntrar({
       >
         {entrando ? 'Baixando os dados…' : 'Entrar no consultório'}
       </Botao>
+      <button
+        type="button"
+        className="w-fit text-sm text-primaria"
+        onClick={() => {
+          setErro(undefined);
+          setPeloKit(true);
+        }}
+      >
+        Esqueci a senha: entrar com o kit
+      </button>
     </form>
   );
 }

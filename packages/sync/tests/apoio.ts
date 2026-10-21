@@ -66,7 +66,7 @@ export async function entrar(
   senha: string,
   relogio = { ms: Date.now() },
 ): Promise<Aparelho> {
-  const e = await baixarConsultorio(nuvem, senha);
+  const e = await baixarConsultorio(nuvem, { senha });
   const arquivo = join(pasta, `aparelho-${++n}.db`);
   writeFileSync(arquivo, e.banco);
   const a = montar(nome, abrirBancoNode(arquivo), nuvem, relogio);
