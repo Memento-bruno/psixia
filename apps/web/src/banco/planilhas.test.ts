@@ -46,7 +46,9 @@ describe('planilhas', () => {
     const f = obterFormulario(b, ana.id, 'anamnese');
     const campo = f.secoes[0]?.campos[0];
     if (!campo) throw new Error('sem campo');
-    salvarFormulario(b, ana.id, 'anamnese', { [campo.id]: { texto: 'Plano; inventado', sim: null } });
+    salvarFormulario(b, ana.id, 'anamnese', {
+      [campo.id]: { texto: 'Plano; inventado', sim: null },
+    });
     const a = exportarPlanilha(b, 'anamnese');
     expect(a.linhas).toBe(1);
     expect(a.csv).toContain('Plano para as sessões de terapia');
