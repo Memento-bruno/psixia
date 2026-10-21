@@ -10,6 +10,7 @@ import { useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Seguranca, Situacao } from '../banco/protocolo';
+import { SecaoBiometria } from './Biometria';
 import { CabecalhoInterno, Carregando } from './comum';
 
 const normalizar = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -405,6 +406,7 @@ export function TelaSeguranca() {
           </>
         )}
       </section>
+      <SecaoBiometria />
       <section className="flex flex-col gap-3 px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Trocar a senha</h2>
         <p className="m-0 text-xs text-texto-suave">

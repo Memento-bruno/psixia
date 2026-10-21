@@ -37,3 +37,12 @@ export async function desembrulhar(embrulho: string, com: Uint8Array): Promise<U
     throw new EmbrulhoErrado();
   }
 }
+
+/**
+ * Chave que embrulha a chave dos dados a partir do segredo PRF da passkey (digital, rosto ou
+ * Windows Hello). O autenticador só devolve o segredo depois de reconhecer o dono.
+ */
+export async function chaveDaPasskey(prf: Uint8Array): Promise<Uint8Array> {
+  await sodium.ready;
+  return sodium.crypto_generichash(32, prf, sodium.from_string('psieasy.passkey.v1'));
+}

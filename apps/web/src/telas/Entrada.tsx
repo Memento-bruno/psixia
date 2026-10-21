@@ -6,6 +6,7 @@ import { type FormEvent, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import { RestaurarBackup } from './Backup';
+import { EntrarComBiometria } from './Biometria';
 import { FazerKit, RecuperarComKit } from './Kit';
 import { EntrarPelaNuvem } from './Sincronizacao';
 
@@ -136,6 +137,7 @@ export function TelaDesbloquear() {
 
   return (
     <Moldura titulo="PsiEasy bloqueado">
+      <EntrarComBiometria aoAbrir={definirSituacao} />
       <form onSubmit={abrir} className="flex flex-col gap-4">
         <CampoTexto
           rotulo="Senha"
