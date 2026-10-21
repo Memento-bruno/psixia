@@ -50,7 +50,14 @@ import {
 } from './profissional';
 import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
 import { lerRascunho, salvarRascunho } from './rascunhos';
-import { arquivarSessoes, criarSessao, editarSessao, marcarPagas, marcarPresenca } from './sessoes';
+import {
+  arquivarSessoes,
+  criarSessao,
+  definirValor,
+  editarSessao,
+  marcarPagas,
+  marcarPresenca,
+} from './sessoes';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
@@ -396,6 +403,10 @@ const tratadores: {
   },
   arquivarSessoes: async ({ ids }) => {
     arquivarSessoes(aberto(), ids);
+    return true;
+  },
+  definirValor: async ({ ids, centavos }) => {
+    definirValor(aberto(), ids, centavos);
     return true;
   },
   marcarPagas: async ({ ids, paga }) => {

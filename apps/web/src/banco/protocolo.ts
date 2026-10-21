@@ -48,6 +48,7 @@ export type Pedidos = {
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };
   obterFormulario: {
     pedido: { pacienteId: string; tipo: TipoFormulario };
     resposta: Formulario;

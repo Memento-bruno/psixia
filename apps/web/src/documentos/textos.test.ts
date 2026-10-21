@@ -48,6 +48,18 @@ describe('recibo e declaração', () => {
     expect(semHora.texto).toMatch(/no dia 14\/10\/2026\.$/);
   });
 
+  it('declaração de várias sessões lista os dias em ordem', () => {
+    const d = declaracao(
+      PRO,
+      PAC,
+      [S, { ...S, data: '2026-09-30' }, { ...S, data: '2026-10-07' }],
+      '2026-10-21',
+    );
+    expect(d.texto).toContain(
+      'esteve em atendimento psicológico nos dias 30/09/2026, 07/10/2026 e 14/10/2026, em 3 sessões.',
+    );
+  });
+
   it('data por extenso', () => {
     expect(dataPorExtenso('2026-03-01')).toBe('1º de março de 2026');
     expect(recibo({ ...PRO, cidade: null }, PAC, [S], '2026-12-25').localData).toBe(
