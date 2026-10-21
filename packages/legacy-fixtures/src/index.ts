@@ -161,6 +161,8 @@ export const VARIANTES: readonly Variante[] = [
   'datas-iso',
 ];
 
+// Nenhuma versão publicada é assim (o schema é o mesmo desde a 0.0.1, docs/fase-1.md): é proteção
+// para bancos editados à mão ou de versões de teste.
 const FALTANDO_NO_ANTIGO: Partial<Record<Tabela, string[]>> = {
   pacientes: ['formacao', 'nome_contato_emergencia', 'status'],
   sessoes: ['observacoes', 'presenca'],

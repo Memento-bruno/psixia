@@ -19,16 +19,30 @@ Decisões e porquês: [ADR 0006](adr/0006-banco-novo-e-migrador.md).
 | 2.000 bancos aleatórios a cada push; teste das 99 colunas | `packages/legacy-import/tests` | ✅ |
 | Página do verificador (navegador, sem rede) e verificador de linha de comando | `apps/verificador`, `psieasy-migrar` | ✅ no Chromium |
 | SQLite3MC baixado do zip oficial com SHA-256 fixado (ADR 0002) | `packages/sqlite3mc` | ✅ 2.6.1 (SQLite 3.54.0) |
-| Bancos das versões 1.0.1 a 1.0.5 | — | ⏳ precisa abrir os zips no PC do Bruno |
+| Bancos das versões antigas | `docs/fase-1.md` §Versões antigas | ✅ mesmo schema desde a 0.0.1 |
 | **Verificador no banco real** | PC do Bruno | ✅ 2026-10-20: conferência OK, nada se perdeu |
 
 ## O que depende do Bruno
 
 1. ~~Rodar o verificador no `minhaclinica.db` real~~: feito em 2026-10-20, conferência 100% OK
    (749 pacientes, 1.995 sessões, 140 anamneses, 67 históricos, totais em reais iguais).
-2. **Deixar o PC conectado ao Claude uma vez** para abrir os zips 1.0.1 a 1.0.5 em `E:\VSC` e ver
-   como eram os bancos antigos.
+2. ~~Deixar o PC conectado para abrir os zips antigos~~: feito em 2026-10-21 (veja abaixo).
 3. Ativar a proteção da branch `main` no GitHub (nada entra sem testes verdes e sem aprovação).
+
+## Versões antigas
+
+Em 2026-10-21 os zips de `E:\VSC` foram lidos no PC do Bruno, só para leitura. Os de 0.0.1 e
+0.1.0 (BETA), os mais antigos, cabem na cópia e trazem o código-fonte. O `conexao.py`, que cria
+as tabelas, é **idêntico byte a byte** ao da 1.0.6.0, e as tabelas `anamnese` e
+`profissional_cadastrado`, criadas por outras telas, têm as mesmas colunas. Os comandos que
+gravam no banco (`INSERT` e `UPDATE`) usam as mesmas colunas; a 1.0.6.0 só acrescenta um `INSERT`
+em `pacientes` com colunas que já existiam. Como o primeiro e o último código são iguais, as 1.0.1,
+1.0.2 e 1.0.5 no meio também usam o mesmo schema. Os zips delas passam de 400 MB e não foram
+copiados. Não existem zips 1.0.3 e 1.0.4.
+
+Conclusão: todo `minhaclinica.db` de usuário tem o schema da 1.0.6.0. A variação "antigo" dos
+bancos inventados, com colunas faltando, continua nos testes como proteção para bancos editados à
+mão, mas não corresponde a nenhuma versão publicada.
 
 ## Como rodar
 
