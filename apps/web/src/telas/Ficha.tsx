@@ -9,10 +9,9 @@ import {
   linkWhatsApp,
   mensagemCobranca,
   resumoFinanceiro,
-  sessoesACobrar,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
+import { Botao, Etiqueta, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -28,6 +27,7 @@ import {
   NaoEncontrado,
   NOME_PRESENCA,
 } from './comum';
+import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { FormularioClinico } from './Prontuario';
 
 type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'dados';
@@ -109,7 +109,7 @@ export function TelaFicha({ id }: { id: string }) {
         />
       </CabecalhoInterno>
       {aba === 'sessoes' && <AbaSessoes ficha={ficha} />}
-      {aba === 'financeiro' && <AbaFinanceiro ficha={ficha} recarregar={recarregar} />}
+      {aba === 'financeiro' && <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />}
       {aba === 'anamnese' && (
         <FormularioClinico pacienteId={id} tipo="anamnese" aoSalvar={() => void recarregar()} />
       )}
@@ -242,118 +242,6 @@ function AbaSessoes({ ficha }: { ficha: FichaPaciente }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function AbaFinanceiro({
-  ficha,
-  recarregar,
-}: {
-  ficha: FichaPaciente;
-  recarregar: () => Promise<void>;
-}) {
-  const sessao = useSessao();
-  const resumo = resumoFinanceiro(ficha.sessoes);
-  const pendentes = sessoesACobrar(ficha.sessoes);
-  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
-  const [gravando, setGravando] = useState(false);
-  const mensagem = mensagemCobranca(ficha.nome, ficha.sessoes);
-  const totalMarcado = pendentes
-    .filter((s) => marcadas.has(s.id))
-    .reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
-
-  const alternar = (id: string) =>
-    setMarcadas((m) => {
-      const n = new Set(m);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-
-  async function pagar() {
-    setGravando(true);
-    try {
-      await pedir('marcarPagas', { ids: [...marcadas], paga: true });
-      setMarcadas(new Set());
-      await Promise.all([recarregar(), sessao.recarregar()]);
-    } finally {
-      setGravando(false);
-    }
-  }
-
-  return (
-    <>
-      <FaixaDeNumeros
-        itens={[
-          { rotulo: 'Recebido', valor: formatarReais(resumo.recebidoCentavos) },
-          {
-            rotulo: 'A receber',
-            valor: formatarReais(resumo.aReceberCentavos),
-            tom: resumo.aReceberCentavos ? 'perigo' : 'normal',
-          },
-          {
-            rotulo: 'Presença',
-            valor: resumo.presenca === null ? '–' : `${Math.round(resumo.presenca * 100)}%`,
-          },
-        ]}
-      />
-      {pendentes.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-texto-suave">Nada a receber.</p>
-      ) : (
-        <>
-          <ul className="m-0 list-none p-0" aria-label="Sessões a receber">
-            {pendentes.map((s) => (
-              <li key={s.id} className="border-b border-borda-suave">
-                <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2.5">
-                  <input
-                    type="checkbox"
-                    className="size-5 accent-primaria"
-                    checked={marcadas.has(s.id)}
-                    onChange={() => alternar(s.id)}
-                  />
-                  <span className="flex-1 text-[15px] tabular-nums">
-                    {s.data ? dataComDia(s.data) : 'Sem data'}
-                    {s.presenca === 'falta' && (
-                      <span className="text-xs text-texto-suave"> · faltou</span>
-                    )}
-                  </span>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {formatarReais(s.valor_centavos ?? 0)}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap gap-2 px-4 py-4">
-            <Botao
-              variante="primaria"
-              disabled={marcadas.size === 0 || gravando}
-              onClick={() => void pagar()}
-            >
-              {marcadas.size === 0
-                ? 'Marque as sessões pagas'
-                : `Marcar ${marcadas.size} como ${marcadas.size === 1 ? 'paga' : 'pagas'} · ${formatarReais(totalMarcado)}`}
-            </Botao>
-            {ficha.celular_e164 && mensagem && (
-              <a
-                href={linkWhatsApp(ficha.celular_e164, mensagem)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium text-texto no-underline hover:bg-borda"
-              >
-                <MessageCircle size={16} aria-hidden />
-                Cobrar no WhatsApp
-              </a>
-            )}
-          </div>
-          {!ficha.celular_e164 && (
-            <p className="m-0 px-4 pb-4 text-xs text-texto-suave">
-              Cadastre o celular para mandar a cobrança pelo WhatsApp.
-            </p>
-          )}
-        </>
-      )}
-    </>
   );
 }
 

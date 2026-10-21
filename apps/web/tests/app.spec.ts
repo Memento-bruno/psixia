@@ -116,6 +116,10 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: 'Carlos' })).toContainText('R$ 300,00');
   // Lucas: falta justificada nunca é cobrada
   await expect(page.getByRole('listitem').filter({ hasText: 'Lucas' })).toHaveCount(0);
+  // Mês a mês do ano: 12 meses e o total.
+  const meses = page.getByRole('region', { name: /Mês a mês/ }).getByRole('row');
+  await expect(meses).toHaveCount(14);
+  await expect(meses.last()).toContainText('Total');
 });
 
 test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ page }) => {
@@ -173,17 +177,28 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toHaveCount(0);
 });
 
-test('financeiro do paciente: marca as sessões pagas de uma vez', async ({ page }) => {
+test('financeiro do paciente: tabela com pagar em lote, valor e presença na linha', async ({
+  page,
+}) => {
   await usarExemplo(page);
   await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
   await page.getByRole('radio', { name: 'Financeiro' }).click();
-  await expect(page.locator('main').getByText('R$ 300,00', { exact: true })).toHaveCount(1);
-  const pendentes = page.getByRole('list', { name: 'Sessões a receber' }).getByRole('checkbox');
-  await expect(pendentes).toHaveCount(2);
-  await pendentes.nth(0).check();
-  await pendentes.nth(1).check();
-  await page.getByRole('button', { name: /Marcar 2 como pagas · R\$ 300,00/ }).click();
+  const tabela = page.getByRole('table', { name: 'Sessões do financeiro' });
+  await expect(tabela.getByRole('row')).toHaveCount(3);
+  await tabela.getByLabel('Marcar todas').check();
+  await expect(page.getByText('2 sessões · R$ 300,00')).toBeVisible();
+  await page.getByRole('button', { name: 'Marcar pagas' }).click();
   await expect(page.getByText('Nada a receber.')).toBeVisible();
+
+  await page.getByRole('radio', { name: 'Todas' }).click();
+  await expect(tabela.getByRole('row')).toHaveCount(4);
+  const valor = tabela.getByLabel(/Valor de .*14\/10\/2026/);
+  await valor.fill('200');
+  await valor.press('Enter');
+  await expect(page.getByText('R$ 500,00', { exact: true })).toBeVisible();
+
+  await tabela.getByLabel(/Presença de .*14\/10\/2026/).selectOption('falta_justificada');
+  await expect(tabela.getByLabel(/Presença de .*14\/10\/2026/)).toHaveValue('falta_justificada');
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await expect(

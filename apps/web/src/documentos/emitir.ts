@@ -26,7 +26,7 @@ export async function emitirDocumento(
   const dados =
     tipo === 'recibo'
       ? recibo(profissional, paciente, comData, hoje)
-      : declaracao(profissional, paciente, comData[0] as SessaoCompleta & { data: string }, hoje);
+      : declaracao(profissional, paciente, comData, hoje);
 
   const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
   const pdf = await gerarPdf(dados, imagens);

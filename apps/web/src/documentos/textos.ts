@@ -103,15 +103,26 @@ export function recibo(
 export function declaracao(
   profissional: Profissional,
   paciente: PacienteDocumento,
-  sessao: SessaoDocumento,
+  sessoes: SessaoDocumento | readonly SessaoDocumento[],
   emissao: string,
 ): DadosDocumento {
-  const hora = sessao.hora_inicio ? `, às ${sessao.hora_inicio.replace(':', 'h')}` : '';
-  const duracao = sessao.duracao_min ? `, com duração de ${sessao.duracao_min} minutos` : '';
+  const todas = [...(Array.isArray(sessoes) ? sessoes : [sessoes])].sort((a, b) =>
+    a.data.localeCompare(b.data),
+  ) as SessaoDocumento[];
+  const [sessao] = todas;
+  if (!sessao) throw new Error('Escolha ao menos uma sessão.');
+  let quando: string;
+  if (todas.length === 1) {
+    const hora = sessao.hora_inicio ? `, às ${sessao.hora_inicio.replace(':', 'h')}` : '';
+    const duracao = sessao.duracao_min ? `, com duração de ${sessao.duracao_min} minutos` : '';
+    quando = `no dia ${dataBr(sessao.data)}${hora}${duracao}`;
+  } else {
+    quando = `nos dias ${lista(todas.map((s) => dataBr(s.data)))}, em ${todas.length} sessões`;
+  }
   return {
     tipo: 'declaracao',
     titulo: 'Declaração de comparecimento',
-    texto: `${eu(profissional)} declaro, para os devidos fins, que ${quem(paciente)} esteve em atendimento psicológico no dia ${dataBr(sessao.data)}${hora}${duracao}.`,
+    texto: `${eu(profissional)} declaro, para os devidos fins, que ${quem(paciente)} esteve em atendimento psicológico ${quando}.`,
     profissional: base(profissional),
     localData: localData(profissional, emissao),
   };

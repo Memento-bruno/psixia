@@ -1,6 +1,7 @@
 // Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
 import type { Presenca } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psieasy/db';
+import { ErroValidacao } from './pacientes';
 
 export type DadosSessao = {
   data: string;
@@ -119,6 +120,26 @@ export function marcarPresenca(
       banco.run(
         'UPDATE sessoes SET presenca = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
         [presenca, iso, id],
+      );
+    }
+  });
+}
+
+/** Valor de uma ou mais sessões (o financeiro do paciente edita na própria linha). */
+export function definirValor(
+  banco: Banco,
+  ids: readonly string[],
+  centavos: number | null,
+  agora = new Date(),
+) {
+  if (centavos !== null && (!Number.isInteger(centavos) || centavos < 0))
+    throw new ErroValidacao({ valor_centavos: 'Valor inválido.' });
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        'UPDATE sessoes SET valor_centavos = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+        [centavos, iso, id],
       );
     }
   });

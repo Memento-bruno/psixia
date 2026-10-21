@@ -19,6 +19,7 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Dia de trabalho: Hoje com presença num toque e lista do que ficou sem marcar; rascunho da sessão guardado no banco cifrado enquanto digita; Mais > Lixeira com Restaurar | `apps/web/src/telas/Hoje.tsx`, `apps/web/src/banco/rascunhos.ts`, `apps/web/src/telas/Lixeira.tsx` | ✅ |
 | Ficha como no app antigo: topo com situação, alertas (💊 ♿ ❤️‍🩹 🎂), celular, datas, registro da última sessão e plano terapêutico; anamnese e histórico médico/psicológico editáveis, com rascunho | `apps/web/src/telas/Ficha.tsx`, `apps/web/src/telas/Prontuario.tsx`, `apps/web/src/banco/formularios.ts` | ✅ |
 | Computador: lista de pacientes fixa à esquerda (busca e filtro guardados) e a ficha ao lado, como no app antigo | `apps/web/src/rotas.tsx`, `apps/web/src/telas/Pacientes.tsx` | ✅ |
+| Financeiro como no app antigo: tabela do paciente com valor, presença e pagamento editados na linha, pagar/recibo/declaração/lixeira de várias sessões; financeiro geral do ano mês a mês e quem deve | `apps/web/src/telas/FinanceiroPaciente.tsx`, `apps/web/src/telas/Financeiro.tsx` | ✅ |
 
 ## Como rodar
 
