@@ -254,3 +254,69 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
   await expect(page.getByText('Documento nº 2026-0001 pronto.')).toBeVisible({ timeout: 30_000 });
   expect(deFora).toEqual([]);
 });
+
+test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', async ({
+  page,
+  browser,
+}, info) => {
+  test.setTimeout(120_000);
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await expect(page.getByText('Nenhum backup feito ainda.')).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Fazer backup agora' }).click();
+  const arquivo = await download;
+  expect(arquivo.suggestedFilename()).toMatch(/^PsiEasy backup .+\.psieasy$/);
+  const caminho = info.outputPath('backup.psieasy');
+  await arquivo.saveAs(caminho);
+  await expect(page.getByText(/Último backup: /)).toBeVisible();
+  // Nada legível no arquivo: nem nomes de pacientes.
+  const { readFileSync } = await import('node:fs');
+  expect(readFileSync(caminho).toString('latin1')).not.toContain('Carlos');
+
+  // Depois do backup, um paciente novo...
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: 'Novo' }).click();
+  await page.getByLabel('Nome completo').fill('Feito Depois Do Backup');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
+
+  // ...some ao restaurar o backup por cima.
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await page.getByText('Restaurar um backup').click();
+  await page.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
+  await page.getByLabel('Senha de quando o backup foi feito').fill('senha errada!!');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Restaurar este backup' }).click();
+  await expect(page.getByRole('alert')).toContainText('Senha errada', { timeout: 20_000 });
+  await page.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Restaurar este backup' }).click();
+  await expect(page.getByText('Backup restaurado.')).toBeVisible({ timeout: 20_000 });
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  const lista = page.getByRole('list', { name: 'Lista de pacientes' });
+  await expect(lista).toContainText('Carlos Eduardo Nunes', { timeout: 20_000 });
+  await page.getByRole('radio', { name: /Todos/ }).click();
+  await expect(lista).not.toContainText('Feito Depois Do Backup');
+
+  // Aparelho novo (outro navegador, sem nada salvo): restaura na primeira tela.
+  const outro = await browser.newContext({ baseURL: 'http://localhost:4177', locale: 'pt-BR' });
+  const novo = await outro.newPage();
+  await novo.goto('/');
+  await novo.getByText('Já usa o PsiEasy 2? Restaure um backup').click();
+  await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
+  await novo.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
+  await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
+  await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Carlos Eduardo Nunes',
+    { timeout: 20_000 },
+  );
+  // E a senha continua a mesma depois de recarregar.
+  await novo.reload();
+  await novo.getByLabel('Senha').fill(SENHA);
+  await novo.getByRole('button', { name: 'Entrar' }).click();
+  await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Carlos', {
+    timeout: 20_000,
+  });
+  await outro.close();
+});

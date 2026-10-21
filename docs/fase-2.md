@@ -15,7 +15,7 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 | Ficha do paciente, cadastro e edição, sessões, financeiro do paciente (pagar em lote, cobrar no WhatsApp), lixeira | `apps/web` | ✅ |
 | App publicado em `/app/` no site das provas (dados inventados) | `scripts/montar-site-provas.mjs` | ✅ |
 | Recibo e declaração em PDF, offline, numerados e guardados em `documentos_emitidos`; dados profissionais, logo e assinatura | `apps/web/src/documentos`, `apps/web/src/telas/Profissional.tsx` | ✅ |
-| Backup cifrado em arquivo | `apps/web` | ○ |
+| Backup cifrado em arquivo (`.psieasy`): fazer, restaurar por cima e restaurar num aparelho novo | `packages/crypto/src/backup.ts`, `apps/web/src/telas/Backup.tsx` | ✅ |
 
 ## Como rodar
 
@@ -48,6 +48,19 @@ jeito, mapa do legado §9.4):
 - Sessão nova começa com presença e pagamento em branco (o antigo começava em "Faltou").
 - Recibo e declaração não usam "inscrito" no masculino fixo, usam a duração real da sessão (não 50
   minutos fixos), trazem o valor por extenso e não deixam buraco quando falta o CPF.
+
+## Backup
+
+O arquivo `.psieasy` leva o banco inteiro cifrado com a chave dos dados (XChaCha20-Poly1305) e o
+cofre que embrulha essa chave com a senha. Sem a senha ele é inútil; com a senha de quando foi
+feito, abre em qualquer aparelho (a primeira tela oferece "Restaure um backup"). O cabeçalho
+(versão, data, cofre) entra como dado associado: qualquer byte alterado faz o backup recusar abrir.
+
+A restauração primeiro confere o banco do backup e ensaia a cópia num arquivo à parte; só depois
+troca o banco do aparelho. A cópia anexa o banco do backup sem cifra na mesma conexão e recria
+tabelas, linhas, índices e a versão do esquema numa transação (a API de backup do SQLite recusa
+copiar entre um banco cifrado e outro sem cifra). O app lembra a data do último backup e avisa
+depois de 7 dias.
 
 ## PDF sem afrouxar a segurança
 

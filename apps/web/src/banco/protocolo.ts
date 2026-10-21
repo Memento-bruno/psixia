@@ -28,6 +28,15 @@ export type Pedidos = {
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   listarPacientes: { pedido: Record<string, never>; resposta: PacienteLista[] };
+  exportarBackup: {
+    pedido: Record<string, never>;
+    resposta: { bytes: ArrayBuffer; criadoEm: string };
+  };
+  ultimoBackup: { pedido: Record<string, never>; resposta: string | null };
+  /** Só o cabeçalho: a data do backup, para mostrar antes de pedir a senha. */
+  lerBackup: { pedido: { bytes: ArrayBuffer }; resposta: { criadoEm: string } };
+  /** Troca TUDO o que está no aparelho pelo backup. Funciona também sem banco (aparelho novo). */
+  restaurarBackup: { pedido: { bytes: ArrayBuffer; senha: string }; resposta: Situacao };
   obterPaciente: { pedido: { id: string }; resposta: FichaPaciente | null };
   criarPaciente: { pedido: { dados: DadosPaciente }; resposta: string };
   editarPaciente: { pedido: { id: string; dados: DadosPaciente }; resposta: true };
