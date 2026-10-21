@@ -7,11 +7,19 @@ celular), ainda sem sincronização. Ela termina quando esse dia acontece de ver
 
 | Entrega | Onde | Situação |
 |---|---|---|
-| Direção visual escolhida com o Bruno e a psicóloga | canvas "PsiEasy 2: direções visuais" | ⏳ 3 propostas, esperando a escolha |
+| Direção visual escolhida com o Bruno e a psicóloga | canvas "PsiEasy 2: direções visuais", [ADR 0007](adr/0007-visual-clinico-e-design-system.md) | ✅ Clínico, claro e escuro (2026-10-21) |
 | Regras de negócio num pacote só: dinheiro, por extenso, datas, busca, CPF, celular, Recebido / A receber / Inadimplente, cobrança | `packages/core` | ✅ |
-| Design system (cores, fontes, componentes, claro e escuro) | `packages/ui` | ⏳ depois da escolha visual |
-| App: navegação, banco cifrado, migrador na primeira abertura, senha, bloqueio | `apps/web` | ○ |
+| Design system (cores, fontes, componentes, claro e escuro) | `packages/ui` | ✅ primeira versão |
+| App: navegação (Hoje, Pacientes, Financeiro, Mais) e tema, com dados de exemplo | `apps/web` | ✅ |
+| Banco cifrado, migrador na primeira abertura, senha, bloqueio | `apps/web` | ○ |
 | Pacientes, sessões, financeiro do paciente, recibo e declaração, backup cifrado | `apps/web` | ○ |
+
+## Como rodar
+
+```bash
+pnpm --filter @psieasy/web dev       # abre o app em http://localhost:5173
+pnpm --filter @psieasy/web test:e2e  # testes de tela no computador e no celular
+```
 
 ## Regras de dinheiro (`packages/core/src/financeiro.ts`)
 
