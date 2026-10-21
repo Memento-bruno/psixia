@@ -22,7 +22,7 @@ import {
   lerCabecalhoBackup,
   montarBackup,
 } from '@psieasy/crypto/backup';
-import { desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
+import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
 import { chaveDoKit, KitInvalido, novoKit } from '@psieasy/crypto/kit';
 import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
@@ -444,6 +444,49 @@ const tratadores: {
     }
     await levarSenhaParaNuvem(nova);
     return true;
+  },
+  passkeys: async () =>
+    (lerCofre()?.passkeys ?? []).map(({ id, sal, criadoEm }) => ({ id, sal, criadoEm })),
+  ligarPasskey: async ({ id, sal, prf }) => {
+    aberto();
+    const cofre = lerCofre();
+    if (!cofre || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+    const chave = await chaveDaPasskey(new Uint8Array(prf));
+    const chaveEmbrulhada = await embrulhar(chaveAberta, chave);
+    esquecer(chave);
+    // Uma passkey por aparelho: a nova substitui a anterior.
+    gravarCofre({
+      ...cofre,
+      passkeys: [{ id, sal, chaveEmbrulhada, criadoEm: new Date().toISOString() }],
+    });
+    return true;
+  },
+  desligarPasskey: async () => {
+    aberto();
+    const cofre = lerCofre();
+    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    const { passkeys: _, ...resto } = cofre;
+    gravarCofre(resto);
+    return true;
+  },
+  desbloquearComPasskey: async ({ id, prf }) => {
+    const cofre = lerCofre();
+    const passkey = cofre?.passkeys?.find((p) => p.id === id);
+    if (!passkey) {
+      throw new ErroApp('passkey_desconhecida', 'Esta digital não está ligada neste aparelho.');
+    }
+    const chave = await chaveDaPasskey(new Uint8Array(prf));
+    try {
+      banco ??= abrirBancoCifrado(await desembrulhar(passkey.chaveEmbrulhada, chave));
+    } catch (erro) {
+      if (erro instanceof EmbrulhoErrado) {
+        throw new ErroApp('passkey_errada', 'Não deu para abrir com a digital. Use a senha.');
+      }
+      throw erro;
+    } finally {
+      esquecer(chave);
+    }
+    return 'aberto';
   },
   seguranca: async () => {
     const b = aberto();

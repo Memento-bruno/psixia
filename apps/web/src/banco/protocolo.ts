@@ -47,6 +47,15 @@ export type Pedidos = {
   confirmarKit: { pedido: Record<string, never>; resposta: true };
   /** Esqueceu a senha: abre pelo kit e define uma senha nova. */
   recuperarComKit: { pedido: { palavras: string; nova: string }; resposta: Situacao };
+  /** Passkeys ligadas neste aparelho (sem segredo nenhum): servem à tela de bloqueio. */
+  passkeys: {
+    pedido: Record<string, never>;
+    resposta: { id: string; sal: string; criadoEm: string }[];
+  };
+  /** `prf`: o segredo que a passkey devolveu depois da digital/rosto. */
+  ligarPasskey: { pedido: { id: string; sal: string; prf: ArrayBuffer }; resposta: true };
+  desligarPasskey: { pedido: Record<string, never>; resposta: true };
+  desbloquearComPasskey: { pedido: { id: string; prf: ArrayBuffer }; resposta: Situacao };
   /** A senha foi trocada em outro aparelho: este passa a usar a mesma. */
   adotarSenha: { pedido: { senha: string }; resposta: true };
   vazio: { pedido: Record<string, never>; resposta: boolean };

@@ -31,3 +31,13 @@ com a digital, o rosto ou o Windows Hello, sem enfraquecer a cifra.
   a passkey e destravaram o cofre. Outros aparelhos podem não ter PRF; o app detecta e oferece só a senha.
 - Passkey sincronizada pela conta Google/Apple: se a conta for invadida, a passkey vai junto, mas a
   digital/rosto do aparelho continua exigida. Na Fase 3, avaliar passkey só do aparelho.
+
+## No app (Fase 3)
+
+- Mais › Segurança liga a digital neste aparelho; a tela de bloqueio ganha o botão. Uma passkey por
+  aparelho, criada com `authenticatorAttachment: 'platform'` e um sal PRF aleatório guardado no
+  cofre local. O embrulho usa XChaCha20 (libsodium, como os demais) com a chave
+  BLAKE2b(segredo PRF, `psieasy.passkey.v1`), no worker; a tela só repassa o segredo.
+- O embrulho mora só no cofre deste aparelho: uma passkey sincronizada pela conta Google/Apple não
+  abre os dados de outro aparelho. Trocar a senha mantém a digital.
+- Testes: `apps/web/tests/biometria.spec.ts` (com e sem PRF, PC e celular).
