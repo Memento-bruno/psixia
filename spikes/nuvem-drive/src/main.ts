@@ -39,9 +39,12 @@ const guardar = (k: string, v: string) => {
 
 // Os IDs de cliente são públicos (aparecem no endereço de login). Os do Bruno já vêm na página;
 // um ID colado em "Configuração" tem preferência.
+const ID_GOOGLE = '488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com';
 const ID_MICROSOFT = '977b9d38-27c7-4a94-95bf-40ed054935f4';
 campos.google.value =
-  ler('prova2-id-google') || (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) || '';
+  ler('prova2-id-google') ||
+  (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ||
+  ID_GOOGLE;
 campos.microsoft.value =
   ler('prova2-id-microsoft') ||
   (import.meta.env.VITE_MS_CLIENT_ID as string | undefined) ||

@@ -9,7 +9,7 @@ Todas usam **dados inventados**; nenhum dado real entra no repositório.
 | Prova | Onde | No computador (Chromium) | Em aparelho de verdade | ADR |
 |---|---|---|---|---|
 | 1. Banco cifrado no celular | `spikes/sqlite-opfs` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: lista em 6,5 ms, reabriu depois de fechar); ✅ Samsung S26 Ultra (Android); ✅ iPhone 11 (Safari); repetida e aprovada em todos em 2026-10-20. A repetição no iPhone depois de dias sem abrir saiu da Fase 0 a pedido do Bruno; o risco de o Safari apagar os dados fica coberto pelo app instalado na tela inicial e pela cópia cifrada na nuvem | [0002](adr/0002-banco-cifrado-no-navegador.md) |
-| 2. Ida e volta pelo Drive e OneDrive | `spikes/nuvem-drive` | ✅ passou contra o Google e a Microsoft simulados (login, gravar, listar, ler, apagar) | ✅ OneDrive no Chrome do PC (Bruno, 2026-10-20: 10 pacotes ida e volta, gravar ~1,1 s e ler ~0,3 s por pacote); ✅ OneDrive no Samsung S26 Ultra (2026-10-21), com o PC e o celular gravando na mesma pasta; Google Drive fica para a fase da sincronização (mesmo desenho, falta só o cliente no Google Cloud) | — |
+| 2. Ida e volta pelo Drive e OneDrive | `spikes/nuvem-drive` | ✅ passou contra o Google e a Microsoft simulados (login, gravar, listar, ler, apagar) | ✅ OneDrive no Chrome do PC (Bruno, 2026-10-20: 10 pacotes ida e volta, gravar ~1,1 s e ler ~0,3 s por pacote); ✅ OneDrive no Samsung S26 Ultra (2026-10-21), com o PC e o celular gravando na mesma pasta; ✅ Google Drive no PC (2026-10-21; ID do cliente `488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com`, já gravado na página) | — |
 | 3. PDF no celular | `spikes/typst-pdf` | ✅ passou | ✅ Chrome no Windows (Bruno, 2026-10-20: recibo e declaração certos); ✅ Samsung S26 Ultra; ✅ iPhone 11 | [0003](adr/0003-pdf-com-typst.md) |
 | 4. Destravar com digital ou rosto | `spikes/passkey-prf` | ✅ passou (autenticador simulado) | ✅ Samsung S26 Ultra; ✅ iPhone 11; ✅ Windows Hello | [0005](adr/0005-passkey-com-prf.md) |
 | 5. MSIX e atualização na Store | ainda não escrita | — | ⏳ Bruno: grupo fechado no Partner Center | — |
@@ -109,6 +109,10 @@ confirmar, não cobra); sem isso o portal dá AADSTS50020. Depois, em <https://p
 Para testar antes de o Claude pôr os IDs na página, dá para colá-los em "Configuração", na própria
 prova 2. Os dois IDs são públicos: aparecem no endereço da tela de login. A chave secreta do Google
 não é usada e não deve ser mandada.
+
+Atenção: o "ID do cliente" começa com números. O valor que começa com `GOCSPX` é a chave secreta,
+que o app não usa e que não deve ser colada nem mandada a ninguém (com ela o Google responde
+`401 invalid_client`).
 
 Enquanto o app do Google estiver em modo **Teste**, só os e-mails cadastrados como usuários de teste
 conseguem entrar, e o Google mostra o aviso "o Google não verificou este app". Para a prova basta
