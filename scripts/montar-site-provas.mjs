@@ -28,6 +28,11 @@ const PROVAS = [
     origem: 'apps/verificador/dist',
     titulo: 'Verificador do banco do PsiEasy atual (Fase 1)',
   },
+  {
+    pasta: 'app',
+    origem: 'apps/web/dist',
+    titulo: 'PsiEasy 2: o app em construção (Fase 2, dados inventados)',
+  },
 ];
 
 rmSync('site', { recursive: true, force: true });
@@ -88,6 +93,7 @@ ${regra('/prova-1/*', csp(''))}
 ${regra('/prova-2/*', csp('', ' https:'))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
-${regra('/verificador/*', csp(''))}`,
+${regra('/verificador/*', csp(''))}
+${regra('/app/*', csp(''))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);
