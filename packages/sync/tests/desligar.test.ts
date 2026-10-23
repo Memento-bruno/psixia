@@ -2,7 +2,14 @@
 import { prontoCaixa } from '@psieasy/crypto/caixa';
 import { novoKit } from '@psieasy/crypto/kit';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { baixarConsultorio, cofreDaNuvem, guardarChaveDoKit } from '../src';
+import {
+  baixarConsultorio,
+  chaveDaSincronizacao,
+  cofreDaNuvem,
+  formatarCarimbo,
+  guardarChaveDoKit,
+} from '../src';
+import { caminhoPacote, montarPacote, selarArquivo } from '../src/pacote';
 import {
   aparelhoVazio,
   criarPaciente,
@@ -58,6 +65,55 @@ describe('desligar um aparelho perdido', () => {
     await expect(baixarConsultorio(nuvem, { kit: kit.chave })).rejects.toMatchObject({
       codigo: 'sem_kit',
     });
+  });
+
+  it('o desligado não consegue gravar em nome de outro aparelho com a chave antiga', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    const paciente = criarPaciente(pc, 'Paciente Sintético');
+    await pc.sync.criarConsultorio(SENHA, 'PC');
+    const celular = await entrar('Celular', nuvem, SENHA);
+    const notebook = await entrar('Notebook', nuvem, SENHA);
+    await sincronizarTodos([pc, celular, notebook]);
+    const id = (nome: string) =>
+      pc.banco.all<{ id: string }>('SELECT id FROM dispositivos WHERE nome = ?', [nome])[0]
+        ?.id as string;
+    const chaveAntiga = chaveDaSincronizacao(celular.banco) as Uint8Array;
+    const idChaveAntiga = (
+      JSON.parse(
+        celular.banco.all<{ valor: string }>(
+          "SELECT valor FROM sync_local WHERE chave = 'chaves'",
+        )[0]?.valor as string,
+      ) as { atual: string }
+    ).atual;
+
+    // O notebook manda uma alteração que o PC ainda não leu quando desliga o celular.
+    editar(notebook, 'pacientes', paciente, 'profissao', 'Engenheira');
+    await notebook.sync.enviar();
+    await pc.sync.desligarAparelho(id('Celular'), SENHA);
+
+    // Quem pegou o celular grava, com a chave antiga, um pacote como se fosse o notebook.
+    const caminho = caminhoPacote(id('Notebook'), 999, idChaveAntiga);
+    const forjado = montarPacote(id('Notebook'), 999, [
+      {
+        hlc: formatarCarimbo(Date.now() + 60_000, 0, id('Notebook')),
+        tabela: 'pacientes',
+        registro: paciente,
+        campo: 'nome',
+        valor: JSON.stringify('Forjado'),
+        bases: [],
+        aparelho: id('Notebook'),
+      },
+    ]);
+    await nuvem.gravar(caminho, await selarArquivo(chaveAntiga, caminho, forjado));
+
+    await sincronizarTodos([pc, notebook]);
+    await sincronizarTodos([pc, notebook]);
+    // O forjado não entra em lugar nenhum; a alteração de verdade do notebook chega ao PC.
+    expect(ler(pc, 'pacientes', paciente)?.nome).toBe('Paciente Sintético');
+    expect(ler(notebook, 'pacientes', paciente)?.nome).toBe('Paciente Sintético');
+    expect(ler(pc, 'pacientes', paciente)?.profissao).toBe('Engenheira');
+    expect(foto(notebook)).toEqual(foto(pc));
   });
 
   it('não desliga a si mesmo nem um aparelho que não existe', async () => {

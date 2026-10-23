@@ -24,6 +24,20 @@ export type ParametrosArgon2 = {
  */
 export const ARGON2_PADRAO: ParametrosArgon2 = { ops: 3, mem: 64 * 1024 * 1024 };
 
+/**
+ * Limites para os parâmetros que vêm de um cofre (o da nuvem pode ter sido mexido): memória demais
+ * derruba o navegador antes de a senha ser conferida. Os testes usam 1 passada e 8 MiB.
+ */
+const LIMITES = { ops: [1, 10], mem: [8 * 1024 * 1024, 256 * 1024 * 1024] } as const;
+
+const parametrosAceitos = (p: ParametrosArgon2) =>
+  Number.isInteger(p.ops) &&
+  Number.isInteger(p.mem) &&
+  p.ops >= LIMITES.ops[0] &&
+  p.ops <= LIMITES.ops[1] &&
+  p.mem >= LIMITES.mem[0] &&
+  p.mem <= LIMITES.mem[1];
+
 export type Cofre = {
   versao: 1;
   kdf: { alg: 'argon2id13'; ops: number; mem: number; sal: string };
@@ -128,6 +142,7 @@ export async function abrirCofre(cofre: Cofre, senha: string): Promise<Uint8Arra
   if (cofre.versao !== 1 || cofre.kdf.alg !== 'argon2id13') {
     throw new Error('Cofre de uma versão que este app não conhece');
   }
+  if (!parametrosAceitos(cofre.kdf)) throw new Error('Cofre com parâmetros fora do esperado');
   const kek = chaveDaSenha(senha, deB64(cofre.kdf.sal), cofre.kdf);
   const junto = deB64(cofre.chaveEmbrulhada);
   const n = sodium.crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;

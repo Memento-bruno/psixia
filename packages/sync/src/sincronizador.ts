@@ -103,6 +103,18 @@ function gravarLocal(banco: Banco, chave: string, v: unknown): void {
 
 export const identidadeDoAparelho = (banco: Banco) => lerLocal<Identidade>(banco, 'identidade');
 
+/**
+ * A chave do consultório mudou (um aparelho foi desligado). Daqui em diante este aparelho só aceita
+ * pacotes da chave nova: o desligado ainda tem a antiga e poderia gravar com ela em nome de outro.
+ * Para nada se perder, cada aparelho, ao trocar de chave, manda de novo com a chave nova tudo o que
+ * já tinha mandado (quem já tinha recebido ignora as repetidas), e volta a ler a nuvem do começo,
+ * só na chave nova.
+ */
+function trocouDeChave(banco: Banco, aparelho: string): void {
+  banco.run('UPDATE alteracoes SET enviada_em = NULL WHERE dispositivo_id = ?', [aparelho]);
+  gravarLocal(banco, 'lidos', {});
+}
+
 /** Esquece tudo da sincronização neste aparelho (ao restaurar um backup, por exemplo). */
 export function esquecerSincronizacao(banco: Banco): void {
   emTransacao(banco, () => {
@@ -399,9 +411,12 @@ export class Sincronizador {
     if (!this.chave(ultimo.info.chave)) {
       await this.buscarChaveSelada(eu, ultimo.info.chave);
       const c = this.chaves();
-      gravarLocal(this.banco, 'chaves', { ...c, atual: ultimo.info.chave });
-      // Chave nova porque um aparelho foi desligado: o kit antigo não abre mais o consultório.
-      this.banco.run("DELETE FROM sync_local WHERE chave = 'kit.chave'");
+      emTransacao(this.banco, () => {
+        gravarLocal(this.banco, 'chaves', { ...c, atual: ultimo.info.chave });
+        // Chave nova porque um aparelho foi desligado: o kit antigo não abre mais o consultório.
+        this.banco.run("DELETE FROM sync_local WHERE chave = 'kit.chave'");
+        trocouDeChave(this.banco, eu.id);
+      });
     }
     // Senha ou kit trocados em outro aparelho: guarda o cofre novo (se o selo confere) e avisa.
     if (ultimo.info.ms === lerLocal<number>(this.banco, 'cofre_ms')) return;
@@ -462,6 +477,11 @@ export class Sincronizador {
   async receber(): Promise<{ recebidas: number; recusados: string[]; adiantamentoMs: number }> {
     const eu = this.eu();
     const lidos = { ...(lerLocal<Record<string, number>>(this.banco, 'lidos') ?? {}) };
+    // Só a chave em uso: o que vier com uma chave já trocada pode ser do aparelho desligado (quem
+    // mandou de verdade manda de novo com a chave nova, veja `trocouDeChave`). Pacotes de uma chave
+    // mais nova que esta aparecem na próxima rodada, depois de `conferirChaveAtual`.
+    const { atual } = this.chaves();
+    const chave = this.chave(atual) as Uint8Array;
     // Um aparelho desligado (perdido ou roubado) não manda mais nada: o que ele ainda gravar na
     // nuvem com a chave antiga é ignorado.
     const desligados = new Set(
@@ -476,6 +496,7 @@ export class Sincronizador {
           !!x.info &&
           x.info.aparelho !== eu.id &&
           !desligados.has(x.info.aparelho) &&
+          x.info.chave === atual &&
           x.info.seq > (lidos[x.info.aparelho] ?? 0),
       )
       .sort((x, y) => x.info.seq - y.info.seq);
@@ -487,7 +508,6 @@ export class Sincronizador {
       if (parados.has(info.aparelho) || vistos.has(a.caminho)) continue;
       vistos.add(a.caminho);
       try {
-        const chave = this.chave(info.chave) ?? (await this.buscarChaveSelada(eu, info.chave));
         const claro = await abrirArquivo(chave, a.caminho, await this.amb.pasta.ler(a));
         recebidas.push(...lerPacote(claro, info));
         lidos[info.aparelho] = info.seq;
@@ -590,6 +610,7 @@ export class Sincronizador {
         porId: { ...c.porId, [idChave]: paraBase64(chave) },
       });
       this.banco.run("DELETE FROM sync_local WHERE chave IN ('kit.chave', 'cofre_pendente')");
+      trocouDeChave(this.banco, eu.id);
       this.banco.run('UPDATE dispositivos SET revogado_em = ?, atualizado_em = ? WHERE id = ?', [
         new Date(agora).toISOString(),
         new Date(agora).toISOString(),

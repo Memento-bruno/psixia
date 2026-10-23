@@ -1,7 +1,7 @@
 // Kit de recuperação, troca de senha e "esqueci a senha" (Fase 3). O kit são 24 palavras que abrem
 // os dados quando a senha se perde; o app só aceita o kit depois de a pessoa conferir 3 palavras.
 import { dataBr } from '@psieasy/core';
-import { SENHA_MINIMA } from '@psieasy/crypto/regras';
+import { fraquezaDaSenha, SENHA_MINIMA } from '@psieasy/crypto/regras';
 import { Botao, CampoArea, CampoTexto } from '@psieasy/ui';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { KeyRound, TriangleAlert } from 'lucide-react';
@@ -199,7 +199,8 @@ function CamposSenhaNova({
         autoComplete="new-password"
         value={senha}
         onChange={(e) => setSenha(e.target.value)}
-        ajuda={`Pelo menos ${SENHA_MINIMA} caracteres.`}
+        ajuda={`Pelo menos ${SENHA_MINIMA} caracteres. Uma frase curta é fácil de lembrar.`}
+        erro={avisoDaSenha(senha)}
         required
       />
       <CampoTexto
@@ -215,8 +216,12 @@ function CamposSenhaNova({
   );
 }
 
+/** O porquê de a senha ser fraca, só depois de ela ter o tamanho mínimo (antes, a ajuda basta). */
+export const avisoDaSenha = (senha: string) =>
+  [...senha].length >= SENHA_MINIMA ? (fraquezaDaSenha(senha) ?? undefined) : undefined;
+
 const senhaNovaOk = (senha: string, confirmar: string) =>
-  [...senha].length >= SENHA_MINIMA && senha === confirmar;
+  fraquezaDaSenha(senha) === null && senha === confirmar;
 
 /** As 24 palavras e uma senha nova. Serve à tela de bloqueio e à entrada pela nuvem. */
 export function FormKitESenha({
