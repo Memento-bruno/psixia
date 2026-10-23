@@ -110,7 +110,7 @@ export type Pedidos = {
     resposta: true;
   };
   palavrasFrequentes: {
-    pedido: { ano?: string; pacienteId?: string };
+    pedido: { ano?: string; mes?: string; pacienteId?: string };
     resposta: { palavra: string; sessoes: number }[];
   };
   palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
@@ -127,6 +127,8 @@ export type Pedidos = {
   salvarRascunho: { pedido: { nome: string; dados: unknown }; resposta: true };
   obterProfissional: { pedido: Record<string, never>; resposta: DadosProfissional | null };
   salvarProfissional: { pedido: { dados: DadosProfissional }; resposta: true };
+  obterArrumacao: { pedido: Record<string, never>; resposta: unknown };
+  salvarArrumacao: { pedido: { arrumacao: unknown }; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };

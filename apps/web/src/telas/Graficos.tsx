@@ -2,22 +2,6 @@
 // gráfico: o app antigo misturava sessões e reais em dois eixos, o que engana a leitura.
 import { useState } from 'react';
 
-const MESES_CURTOS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-const MESES = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-];
-
 const L = 360;
 const A = 150;
 const ESQ = 44;
@@ -33,25 +17,34 @@ function escala(maximo: number): number[] {
   return [0, passo, passo * 2, passo * 3].filter((v, i) => i === 0 || v - passo < maximo);
 }
 
-/** Colunas por mês, de uma medida só. `formatar` escreve o valor (eixo e dica). */
-export function ColunasMensais({
+export type PontoColuna = {
+  /** Na base da coluna ("J", "2025"). */
+  curto: string;
+  /** Na dica e para o leitor de tela ("janeiro de 2026"). */
+  longo: string;
+  valor: number | null;
+  destaque?: boolean;
+};
+
+/** Colunas de uma medida só (meses de um ano, ou anos). `formatar` escreve o valor. */
+export function Colunas({
   titulo,
-  valores,
+  pontos,
   formatar,
   formatarEixo = formatar,
-  destaque,
 }: {
   titulo: string;
-  valores: readonly (number | null)[];
+  pontos: readonly PontoColuna[];
   formatar: (v: number) => string;
   formatarEixo?: (v: number) => string;
-  /** Mês (0–11) em destaque, normalmente o atual. */
-  destaque?: number;
 }) {
+  const valores = pontos.map((p) => p.valor);
+  const n = Math.max(1, pontos.length);
+  const algumDestaque = pontos.some((p) => p.destaque);
   const [foco, setFoco] = useState<number>();
   const marcas = escala(Math.max(0, ...valores.map((v) => v ?? 0)));
   const topo = marcas.at(-1) || 1;
-  const largura = (L - ESQ) / 12;
+  const largura = (L - ESQ) / n;
   const barra = Math.min(24, largura - 6);
   const y = (v: number) => BASE - (v / topo) * (BASE - TOPO);
   const focado = foco === undefined ? undefined : valores[foco];
@@ -62,7 +55,7 @@ export function ColunasMensais({
         <span className="text-sm font-semibold">{titulo}</span>
         <span className="text-xs text-texto-suave tabular-nums" aria-live="polite">
           {foco !== undefined
-            ? `${MESES[foco]}: ${focado === null || focado === undefined ? 'sem dados' : formatar(focado)}`
+            ? `${pontos[foco]?.longo}: ${focado === null || focado === undefined ? 'sem dados' : formatar(focado)}`
             : ' '}
         </span>
       </figcaption>
@@ -70,8 +63,8 @@ export function ColunasMensais({
         viewBox={`0 0 ${L} ${A}`}
         className="h-auto w-full"
         role="img"
-        aria-label={`${titulo}: ${valores
-          .map((v, i) => `${MESES[i]} ${v === null ? 'sem dados' : formatar(v)}`)
+        aria-label={`${titulo}: ${pontos
+          .map((p) => `${p.longo} ${p.valor === null ? 'sem dados' : formatar(p.valor)}`)
           .join(', ')}`}
         onMouseLeave={() => setFoco(undefined)}
       >
@@ -90,7 +83,9 @@ export function ColunasMensais({
             </text>
           </g>
         ))}
-        {valores.map((v, i) => {
+        {pontos.map((p, i) => {
+          const v = p.valor;
+          const destaque = !!p.destaque;
           const cx = ESQ + largura * i + largura / 2;
           const h = v ? Math.max(BASE - y(v), 2) : 0;
           const r = Math.min(4, h);
@@ -98,7 +93,7 @@ export function ColunasMensais({
           return (
             // biome-ignore lint/a11y/noStaticElementInteractions: a dica também está no aria-label do gráfico.
             <g
-              key={MESES[i]}
+              key={p.longo}
               onMouseEnter={() => setFoco(i)}
               onClick={() => setFoco(i)}
               style={{ cursor: 'default' }}
@@ -116,7 +111,7 @@ export function ColunasMensais({
                   fill="var(--primaria)"
                   opacity={
                     foco === undefined || foco === i
-                      ? i === destaque || destaque === undefined
+                      ? destaque || !algumDestaque
                         ? 1
                         : 0.75
                       : 0.35
@@ -127,11 +122,11 @@ export function ColunasMensais({
                 x={cx}
                 y={A - 5}
                 textAnchor="middle"
-                fontSize={10}
-                fontWeight={i === destaque ? 700 : 400}
-                fill={i === destaque ? 'var(--texto)' : 'var(--texto-suave)'}
+                fontSize={n > 12 ? 8 : 10}
+                fontWeight={destaque ? 700 : 400}
+                fill={destaque ? 'var(--texto)' : 'var(--texto-suave)'}
               >
-                {MESES_CURTOS[i]}
+                {n > 12 ? p.curto.slice(-2) : p.curto}
               </text>
             </g>
           );

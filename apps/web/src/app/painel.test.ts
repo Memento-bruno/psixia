@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import {
+  ARRUMACAO_PADRAO,
+  devedoresPainel,
+  moverWidget,
+  normalizarArrumacao,
+  numerosPainel,
+  seriePainel,
+} from './painel';
+
+let n = 0;
+const sessao = (data: string | null, extra: Partial<SessaoResumo> = {}): SessaoResumo => ({
+  id: `s${n++}`,
+  data,
+  hora_inicio: null,
+  presenca: 'presente',
+  paga: true,
+  valor_centavos: 15000,
+  ...extra,
+});
+const paciente = (id: string, sessoes: SessaoResumo[], status = 'ativo'): PacienteLista => ({
+  id,
+  codigo: `P${id}`,
+  nome: `Paciente ${id}`,
+  cpf: null,
+  status: status as PacienteLista['status'],
+  nascimento: null,
+  alertas: [],
+  sessoes,
+});
+
+// Pacientes INVENTADOS.
+const PACIENTES = [
+  paciente('1', [
+    sessao('2025-12-10'),
+    sessao('2026-03-02'),
+    sessao('2026-03-09', { paga: false }),
+    sessao('2026-04-01', { presenca: 'falta', paga: false }),
+  ]),
+  paciente('2', [sessao('2026-03-05', { valor_centavos: 20000 }), sessao(null)], 'inativo'),
+];
+
+describe('números do painel', () => {
+  it('ano, mês e paciente valem juntos para todos os números', () => {
+    const tudo = numerosPainel(PACIENTES, { ano: null, mes: null, pacienteId: null });
+    expect(tudo.sessoes).toBe(6);
+    expect(tudo.pacientes).toBe(2);
+    expect(tudo.ativos).toBe(1);
+
+    const marco = numerosPainel(PACIENTES, { ano: '2026', mes: '03', pacienteId: null });
+    expect(marco.sessoes).toBe(3);
+    expect(marco.recebidoCentavos).toBe(35000);
+    expect(marco.aReceberCentavos).toBe(15000);
+    expect(marco.atendidos).toBe(2);
+
+    const um = numerosPainel(PACIENTES, { ano: '2026', mes: null, pacienteId: '1' });
+    expect(um.sessoes).toBe(3);
+    expect(um.aReceberCentavos).toBe(30000); // a falta é cobrada (padrão)
+    expect(um.presenca).toBeCloseTo(2 / 3);
+    expect(um.pacientes).toBe(1);
+  });
+
+  it('o card e o gráfico do mesmo período dão o mesmo número', () => {
+    const f = { ano: '2026', mes: null, pacienteId: null };
+    const serie = seriePainel(PACIENTES, f, '2026-10-23');
+    const n = numerosPainel(PACIENTES, f);
+    expect(serie).toHaveLength(12);
+    expect(serie.reduce((t, p) => t + p.recebidoCentavos, 0)).toBe(n.recebidoCentavos);
+    expect(serie.reduce((t, p) => t + p.sessoes, 0)).toBe(n.sessoes);
+    expect(serie[9]?.destaque).toBe(true);
+    expect(seriePainel(PACIENTES, { ...f, mes: '03' }, '2026-10-23')[2]?.destaque).toBe(true);
+  });
+
+  it('sem ano, o gráfico mostra um ponto por ano', () => {
+    const serie = seriePainel(PACIENTES, { ano: null, mes: null, pacienteId: null }, '2026-10-23');
+    expect(serie.map((p) => [p.curto, p.sessoes])).toEqual([
+      ['2025', 1],
+      ['2026', 4],
+    ]);
+  });
+
+  it('quem está devendo, do maior valor para o menor', () => {
+    expect(devedoresPainel(PACIENTES, { ano: '2026', mes: null, pacienteId: null })).toEqual([
+      { id: '1', nome: 'Paciente 1', codigo: 'P1', centavos: 30000, sessoes: 2 },
+    ]);
+  });
+});
+
+describe('arrumação do painel', () => {
+  it('ignora o que não existe e acrescenta widget novo no fim', () => {
+    const a = normalizarArrumacao([
+      { id: 'nuvem', visivel: false },
+      { id: 'nao-existe' },
+      { id: 'nuvem' },
+    ]);
+    expect(a[0]).toEqual({ id: 'nuvem', visivel: false });
+    expect(a).toHaveLength(ARRUMACAO_PADRAO.length);
+    expect(normalizarArrumacao('lixo')).toEqual(ARRUMACAO_PADRAO);
+  });
+
+  it('move antes de outro ou para o fim', () => {
+    const a = moverWidget(ARRUMACAO_PADRAO, 'nuvem', 'pacientes');
+    expect(a[0]?.id).toBe('nuvem');
+    expect(moverWidget(a, 'nuvem', null).at(-1)?.id).toBe('nuvem');
+  });
+});

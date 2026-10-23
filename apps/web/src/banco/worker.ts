@@ -74,6 +74,7 @@ import {
   editarPaciente,
   obterPaciente,
 } from './pacientes';
+import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
@@ -787,6 +788,11 @@ const tratadores: {
   obterProfissional: async () => obterProfissional(aberto()),
   salvarProfissional: async ({ dados }) => {
     salvarProfissional(aberto(), dados);
+    return true;
+  },
+  obterArrumacao: async () => obterArrumacao(aberto()),
+  salvarArrumacao: async ({ arrumacao }) => {
+    salvarArrumacao(aberto(), arrumacao);
     return true;
   },
   obterIdentidade: async () => obterIdentidade(aberto()),
