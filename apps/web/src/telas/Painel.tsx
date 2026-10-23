@@ -732,6 +732,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 pontos={pontos}
                 formatar={(v) => porcento(v)}
                 formatarEixo={(v) => `${Math.round(v * 100)}%`}
+                teto={1}
                 rotuloComparado={String(Number(filtro.ano) - 1)}
                 {...escolherNoGrafico}
               />

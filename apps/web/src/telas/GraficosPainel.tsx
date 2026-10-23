@@ -43,9 +43,9 @@ const TOPO = 12;
 const BASE = A - 28;
 
 /** Números redondos para o eixo (0, 4 mil, 8 mil…). */
-function marcas(minimo: number, maximo: number): number[] {
+function marcas(minimo: number, maximo: number, divisoes = 4): number[] {
   if (maximo <= minimo) return [minimo];
-  const bruto = (maximo - minimo) / 4;
+  const bruto = (maximo - minimo) / divisoes;
   const ordem = 10 ** Math.floor(Math.log10(bruto));
   const passo = [1, 2, 2.5, 5, 10].map((m) => m * ordem).find((p) => p >= bruto) ?? bruto;
   const ini = Math.floor(minimo / passo) * passo;
@@ -116,6 +116,7 @@ export function GraficoMensal({
   formatar,
   formatarEixo = formatar,
   piso,
+  teto,
   rotuloComparado,
   aoEscolher,
   formatarRotulo,
@@ -127,6 +128,8 @@ export function GraficoMensal({
   formatarEixo?: (v: number) => string;
   /** Linha: o eixo começa aqui (ex.: presença a partir de 50%); barras sempre em 0. */
   piso?: number;
+  /** Linha: o eixo nunca passa daqui (presença: 100%). */
+  teto?: number;
   rotuloComparado?: string;
   /** Tocar num mês também escolhe esse mês no filtro. */
   aoEscolher?: (i: number) => void;
@@ -146,9 +149,22 @@ export function GraficoMensal({
     .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
   const maximo = Math.max(0, ...todos);
   const minimoDados = todos.length ? Math.min(...todos) : 0;
-  const base = tipo === 'barras' ? 0 : Math.min(piso ?? minimoDados, minimoDados);
-  // Folga no alto para o rótulo de dados da barra mais alta caber.
-  const eixo = marcas(tipo === 'barras' ? 0 : base * 0.97, (maximo || 1) * 1.12);
+  let eixo: number[];
+  if (tipo === 'barras') {
+    // Barras sempre do zero, com folga no alto para o rótulo da barra mais alta.
+    eixo = marcas(0, (maximo || 1) * 1.12);
+  } else {
+    // Linhas: o eixo abraça os dados (pedido do Bruno: antes sobrava espaço e as linhas ficavam
+    // espremidas embaixo), com um respiro em cima para os rótulos; nunca abaixo de zero nem
+    // acima do teto (presença não passa de 100%).
+    const folga = Math.max((maximo - minimoDados) * 0.15, Math.abs(maximo) * 0.02, 1e-6);
+    let baixo = minimoDados - folga;
+    if (piso !== undefined) baixo = Math.min(baixo, piso);
+    if (minimoDados >= 0) baixo = Math.max(0, baixo);
+    let alto = maximo + folga * 1.5;
+    if (teto !== undefined) alto = Math.min(alto, teto);
+    eixo = marcas(baixo, alto, 6).filter((m) => teto === undefined || m <= teto + 1e-9);
+  }
   const lo = eixo[0] ?? 0;
   const hi = eixo.at(-1) || 1;
   const y = (v: number) => BASE - ((v - lo) / (hi - lo || 1)) * (BASE - TOPO);
@@ -334,6 +350,7 @@ export function GraficoMensal({
                     y={y(q.v) - 4}
                     largura={largura}
                     texto={rotulo(q.v)}
+                    abaixo={y(q.v) < TOPO + 14}
                   />
                 ))}
               </>
@@ -411,6 +428,7 @@ export function GraficoMensal({
                   y={y(q.v) - 4}
                   largura={largura}
                   texto={rotulo(q.v)}
+                  abaixo={y(q.v) < TOPO + 14}
                   cor="var(--primaria-forte)"
                 />
               ))}
@@ -461,21 +479,26 @@ function RotuloDeDados({
   largura,
   texto,
   cor = 'var(--texto-suave)',
+  abaixo = false,
 }: {
   x: number;
   y: number;
   largura: number;
   texto: string;
   cor?: string;
+  /** Sem espaço em cima (ponto colado no topo, como presença de 100%): escreve embaixo. */
+  abaixo?: boolean;
 }) {
   const deitado = texto.length * 6 + 4 <= largura;
+  // `y` chega 4 px acima do ponto; embaixo, desce o bastante para não cobrir o ponto.
+  const yy = abaixo ? y + (deitado ? 26 : 14) : y - 4;
   return (
     <text
       x={x}
-      y={y - 4}
-      textAnchor={deitado ? 'middle' : 'start'}
+      y={yy}
+      textAnchor={deitado ? 'middle' : abaixo ? 'end' : 'start'}
       dominantBaseline={deitado ? 'auto' : 'central'}
-      transform={deitado ? undefined : `rotate(-90 ${x} ${y - 4})`}
+      transform={deitado ? undefined : `rotate(-90 ${x} ${yy})`}
       fontSize={deitado ? 11 : 10}
       fontWeight={600}
       fill={cor}
