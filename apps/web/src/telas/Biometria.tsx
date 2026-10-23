@@ -107,7 +107,7 @@ export function SecaoBiometria() {
       ) : tem ? (
         <>
           <p className="m-0 text-sm text-texto-suave">
-            Abre o PsiEasy sem digitar a senha, só neste aparelho. A senha continua valendo.
+            Abre o Psixia sem digitar a senha, só neste aparelho. A senha continua valendo.
           </p>
           <Botao className="w-fit" onClick={() => void ligar()} disabled={ocupado}>
             <Fingerprint size={16} aria-hidden />

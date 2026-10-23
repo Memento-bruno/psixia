@@ -36,7 +36,7 @@ async function baixarPdf(palavras: string[]) {
   const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'Kit de recuperacao do PsiEasy.pdf';
+  a.download = 'Kit de recuperacao do Psixia.pdf';
   document.body.append(a);
   a.click();
   a.remove();
@@ -328,7 +328,7 @@ function TrocarSenha({ sincroniza }: { sincroniza: boolean }) {
       <CamposSenhaNova {...{ senha, confirmar, setSenha, setConfirmar }} />
       {sincroniza && (
         <p className="m-0 text-xs text-texto-suave">
-          A senha nova vale para todos os aparelhos do consultório. Nos outros, o PsiEasy pede a
+          A senha nova vale para todos os aparelhos do consultório. Nos outros, o Psixia pede a
           senha nova uma vez, depois da próxima sincronização.
         </p>
       )}
@@ -440,7 +440,7 @@ function AdotarSenha({ aoTerminar }: { aoTerminar: () => void }) {
       className="flex flex-wrap items-end gap-2"
     >
       <CampoTexto
-        rotulo="Senha nova do PsiEasy"
+        rotulo="Senha nova do Psixia"
         type="password"
         autoComplete="current-password"
         value={senha}
@@ -483,7 +483,7 @@ export function AvisosSeguranca() {
         className="flex flex-col gap-2 border-b border-borda bg-aviso-fundo px-4 py-3 text-sm"
       >
         <p className="m-0 flex gap-2 text-aviso">
-          <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />A senha do PsiEasy foi
+          <TriangleAlert size={16} aria-hidden className="mt-0.5 shrink-0" />A senha do Psixia foi
           trocada em outro aparelho. Digite a senha nova para usar a mesma aqui.
         </p>
         <AdotarSenha aoTerminar={() => void carregar()} />

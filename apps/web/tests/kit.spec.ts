@@ -12,7 +12,7 @@ const nav = (page: Page) =>
 async function bloquear(page: Page) {
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
-  await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
 }
 
 async function abrir(page: Page, senha: string) {
@@ -34,7 +34,7 @@ test('kit ao criar a senha: PDF, conferência e "esqueci a senha" com uma senha 
   const baixando = page.waitForEvent('download', { timeout: 90_000 });
   await page.getByRole('button', { name: 'Baixar o PDF para imprimir' }).click();
   const pdf = await baixando;
-  expect(pdf.suggestedFilename()).toBe('Kit de recuperacao do PsiEasy.pdf');
+  expect(pdf.suggestedFilename()).toBe('Kit de recuperacao do Psixia.pdf');
   const caminho = await pdf.path();
   const { statSync } = await import('node:fs');
   expect(statSync(caminho).size).toBeGreaterThan(10_000);

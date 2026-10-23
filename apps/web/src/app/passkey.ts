@@ -17,7 +17,7 @@ const prfDe = (c: PublicKeyCredential) =>
 export class SemPrf extends Error {
   constructor() {
     super(
-      'Este aparelho criou a chave de acesso, mas não entrega o segredo que o PsiEasy precisa (PRF). Continue usando a senha.',
+      'Este aparelho criou a chave de acesso, mas não entrega o segredo que o Psixia precisa (PRF). Continue usando a senha.',
     );
     this.name = 'SemPrf';
   }
@@ -56,11 +56,11 @@ export async function criarPasskey(): Promise<{ id: string; sal: string; prf: Ar
   const c = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: 'PsiEasy' },
+      rp: { name: 'Psixia' },
       user: {
         id: crypto.getRandomValues(new Uint8Array(16)),
-        name: 'PsiEasy',
-        displayName: 'PsiEasy neste aparelho',
+        name: 'Psixia',
+        displayName: 'Psixia neste aparelho',
       },
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },

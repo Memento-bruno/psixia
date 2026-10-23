@@ -2,7 +2,7 @@
   "name": "@psieasy/web",
   "version": "0.0.0",
   "private": true,
-  "description": "PsiEasy 2: o app (celular, tablet e computador pelo navegador; base do app de Windows)",
+  "description": "Psixia: o app (celular, tablet e computador pelo navegador; base do app de Windows)",
   "type": "module",
   "scripts": {
     "dev": "vite",

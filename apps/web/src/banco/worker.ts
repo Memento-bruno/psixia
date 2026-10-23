@@ -134,7 +134,7 @@ const pronto = (async () => {
     if ((erro as Error)?.name === 'NoModificationAllowedError') {
       throw new ErroApp(
         'outra_aba',
-        'O PsiEasy já está aberto em outra aba ou janela deste navegador. Feche a outra e toque em Tentar de novo.',
+        'O Psixia já está aberto em outra aba ou janela deste navegador. Feche a outra e toque em Tentar de novo.',
       );
     }
     throw erro;
@@ -243,7 +243,7 @@ function conferirBancoDoBackup(bytes: Uint8Array): void {
     if (
       !db.selectValue("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'pacientes'")
     ) {
-      throw new BackupInvalido('O backup não tem os dados do PsiEasy 2.');
+      throw new BackupInvalido('O backup não tem os dados do Psixia.');
     }
   } finally {
     db.close();
@@ -806,10 +806,7 @@ const tratadores: {
       );
     } catch (erro) {
       if (erro instanceof SenhaErrada) {
-        throw new ErroApp(
-          'senha_errada',
-          'Senha errada: use a senha do PsiEasy do outro aparelho.',
-        );
+        throw new ErroApp('senha_errada', 'Senha errada: use a senha do Psixia do outro aparelho.');
       }
       erroDoKit(erro);
     }

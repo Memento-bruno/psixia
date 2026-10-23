@@ -23,7 +23,7 @@ export function aplicarMigracoes(
   const atual = versaoDoBanco(banco);
   if (atual > VERSAO_ATUAL) {
     throw new Error(
-      `Este banco é da versão ${atual}, mais nova que este app (${VERSAO_ATUAL}). Atualize o PsiEasy.`,
+      `Este banco é da versão ${atual}, mais nova que este app (${VERSAO_ATUAL}). Atualize o Psixia.`,
     );
   }
   const aplicadas: number[] = [];

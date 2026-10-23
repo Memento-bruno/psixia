@@ -32,7 +32,7 @@ export function FazerBackup() {
     setErro(undefined);
     try {
       const { bytes, criadoEm } = await pedir('exportarBackup', {});
-      const nome = `PsiEasy backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.psieasy`;
+      const nome = `Psixia backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.psieasy`;
       await entregar(new File([bytes], nome, { type: 'application/octet-stream' }));
       setUltimo(criadoEm);
     } catch (e) {

@@ -5,7 +5,7 @@ const SENHA = 'uma senha de teste';
 
 async function criarSenha(page: Page) {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crie a senha do PsiEasy' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Crie a senha do Psixia' })).toBeVisible();
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByLabel('Repita a senha').fill(SENHA);
   await page.getByRole('button', { name: 'Criar e entrar' }).click();
@@ -52,14 +52,14 @@ test('bloquear, senha errada e senha certa; os dados continuam lá depois de rec
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
-  await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
 
   await page.getByLabel('Senha', { exact: true }).fill('senha errada!');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByText('Senha errada. Tente de novo.')).toBeVisible({ timeout: 20_000 });
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByRole('button', { name: 'Entrar' }).click();
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
@@ -290,7 +290,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Fazer backup agora' }).click();
   const arquivo = await download;
-  expect(arquivo.suggestedFilename()).toMatch(/^PsiEasy backup .+\.psieasy$/);
+  expect(arquivo.suggestedFilename()).toMatch(/^Psixia backup .+\.psieasy$/);
   const caminho = info.outputPath('backup.psieasy');
   await arquivo.saveAs(caminho);
   await expect(page.getByText(/Último backup: /)).toBeVisible();
@@ -327,7 +327,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   const outro = await browser.newContext({ baseURL: 'http://localhost:4177', locale: 'pt-BR' });
   const novo = await outro.newPage();
   await novo.goto('/');
-  await novo.getByText('Já usa o PsiEasy 2? Restaure um backup').click();
+  await novo.getByText('Já usa o Psixia? Restaure um backup').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
@@ -486,7 +486,7 @@ test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async (
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Sessões' }).click();
   const arquivo = await baixando;
-  expect(arquivo.suggestedFilename()).toBe('PsiEasy sessoes.csv');
+  expect(arquivo.suggestedFilename()).toBe('Psixia sessoes.csv');
   await expect(page.getByText(/Sessões: \d+ linhas\./)).toBeVisible();
 
   await page.getByLabel('Escolher a planilha de pacientes').setInputFiles({

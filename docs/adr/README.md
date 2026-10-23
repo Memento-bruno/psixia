@@ -16,6 +16,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0009](0009-motor-da-sincronizacao.md) | Sincronização: gatilhos do SQLite capturam cada campo, chave do consultório embrulhada pela senha, arquivos gravados uma vez na nuvem, aparelho novo começa pelo retrato | Aceita |
 | [0010](0010-kit-de-recuperacao-e-senha-do-consultorio.md) | Kit de recuperação de 24 palavras (BIP39) que abre o aparelho e a nuvem; senha e kit trocados viram um cofre novo selado na nuvem e chegam aos outros aparelhos | Aceita |
 | [0011](0011-chave-mestra-do-suporte.md) | Chave mestra do suporte para recuperar dados sem senha e sem kit: feita e retirada a pedido do Bruno | Rejeitada |
+| [0013](0013-nome-psixia.md) | O app passa a se chamar Psixia: muda só o nome visível, identificadores internos ficam | Aceita |
 
 ## Modelo
 

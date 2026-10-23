@@ -8,7 +8,7 @@ test('app aberto em outra aba: avisa e abre depois que a outra fecha', async ({ 
 
   const segunda = await context.newPage();
   await segunda.goto('/');
-  await expect(segunda.getByRole('heading', { name: 'O PsiEasy não abriu' })).toBeVisible({
+  await expect(segunda.getByRole('heading', { name: 'O Psixia não abriu' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(segunda.getByRole('alert')).toContainText('aberto em outra aba');

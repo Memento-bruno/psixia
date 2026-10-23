@@ -26,7 +26,7 @@ export function Shell({
         aria-label="Principal"
         className="hidden w-56 shrink-0 flex-col gap-1 border-r border-borda bg-superficie-elevada p-3 md:flex"
       >
-        <div className="px-2 pt-1 pb-4 text-lg font-bold tracking-tight">PsiEasy</div>
+        <div className="px-2 pt-1 pb-4 text-lg font-bold tracking-tight">Psixia</div>
         {itens.map((it) =>
           it.link(
             <>

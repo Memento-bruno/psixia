@@ -1,11 +1,13 @@
-# PsiEasy 2
+# Psixia
 
 Software para psicólogos organizarem pacientes, sessões, prontuário, financeiro e documentos.
-Criado por Bruno Felix Fonseca. Esta é a reconstrução do PsiEasy (1.0.6.0 na Microsoft Store) do zero.
+Criado por Bruno Felix Fonseca. Esta é a reconstrução do PsiEasy (1.0.6.0 na Microsoft Store) do zero, com nome novo: Psixia
+(o nome PsiEasy já tem registro no INPI de outro programa; veja o
+[ADR 0013](docs/adr/0013-nome-psixia.md)).
 
 **Como funciona:** os dados moram no aparelho do psicólogo (computador e celular), cifrados, e
 passam de um aparelho para o outro pela nuvem do próprio psicólogo (Google Drive ou OneDrive), sempre
-cifrados. Não existe servidor do PsiEasy com dados de pacientes. Veja o
+cifrados. Não existe servidor do Psixia com dados de pacientes. Veja o
 [ADR 0001](docs/adr/0001-dados-no-aparelho-e-nuvem-do-psicologo.md).
 
 ## Situação
