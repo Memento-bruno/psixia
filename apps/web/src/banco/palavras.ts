@@ -73,11 +73,18 @@ export function contarPalavras(
 /** Do ano (`AAAA`) ou de todos os anos, de todos os pacientes ou de um. */
 export function palavrasFrequentes(
   banco: Banco,
-  filtro: { ano?: string; mes?: string; pacienteId?: string },
+  filtro: { ano?: string; mes?: string; mesAte?: string; pacienteId?: string },
 ): { palavra: string; sessoes: number }[] {
   const onde = ['excluido_em IS NULL'];
   const params: string[] = [];
-  if (filtro.ano || filtro.mes) {
+  if (filtro.mesAte && filtro.mes) {
+    onde.push('substr(data, 6, 2) BETWEEN ? AND ?');
+    params.push(filtro.mes, filtro.mesAte);
+    if (filtro.ano) {
+      onde.push('data LIKE ?');
+      params.push(`${filtro.ano}-%`);
+    }
+  } else if (filtro.ano || filtro.mes) {
     onde.push('data LIKE ?');
     params.push(`${filtro.ano ?? '____'}-${filtro.mes ?? '__'}-%`);
   }

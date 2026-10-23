@@ -1,0 +1,627 @@
+// Gráficos do painel novo (redesign, 2026-10-23), em SVG puro como os da Fase 5: nada a baixar,
+// funciona sem internet, segue a cor da clínica (var(--primaria)) e o modo escuro.
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { CelulaHorario, Cenarios } from '../app/analises';
+import { DIAS_SEMANA } from '../app/analises';
+
+/** As três linhas da previsão: além da cor, o traço diferencia (quem não distingue cores lê igual). */
+export const CENARIOS = [
+  { chave: 'melhor', nome: 'Melhor cenário', cor: '#0f766e', traco: undefined },
+  { chave: 'medio', nome: 'Cenário médio', cor: 'var(--primaria-forte)', traco: '6 4' },
+  { chave: 'pior', nome: 'Pior cenário', cor: '#c2410c', traco: '2 4' },
+] as const;
+
+/**
+ * A largura real do gráfico em pixels: o SVG desenha 1 para 1, então as letras ficam do mesmo
+ * tamanho no celular e no computador (com viewBox fixo, no celular elas encolhiam demais).
+ */
+function useLargura(padrao: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(padrao);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => setLargura(Math.max(280, Math.round(el.clientWidth)));
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, largura] as const;
+}
+const A = 240;
+const ESQ = 48;
+const DIR = 8;
+const TOPO = 12;
+const BASE = A - 28;
+
+/** Números redondos para o eixo (0, 4 mil, 8 mil…). */
+function marcas(minimo: number, maximo: number): number[] {
+  if (maximo <= minimo) return [minimo];
+  const bruto = (maximo - minimo) / 4;
+  const ordem = 10 ** Math.floor(Math.log10(bruto));
+  const passo = [1, 2, 2.5, 5, 10].map((m) => m * ordem).find((p) => p >= bruto) ?? bruto;
+  const ini = Math.floor(minimo / passo) * passo;
+  const r: number[] = [];
+  for (let v = ini; v < maximo + passo; v += passo) r.push(v);
+  return r;
+}
+
+export type PontoMensal = {
+  curto: string;
+  longo: string;
+  /** O realizado (faturado, ticket, presença); `null` = sem dado ou mês futuro. */
+  valor: number | null;
+  /** Parte paga da barra (só na receita). */
+  pago?: number | null;
+  /** O mesmo ponto no período comparado (cinza). */
+  comparado?: number | null;
+  previsao?: Cenarios | null;
+  /** Mês corrente: a barra é parcial (mais clara). */
+  parcial?: boolean;
+};
+
+export function Legenda({ itens }: { itens: { nome: string; marca: ReactNode }[] }) {
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-xs text-texto-suave">
+      {itens.map((i) => (
+        <li key={i.nome} className="flex items-center gap-1.5">
+          {i.marca}
+          {i.nome}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export const marcaBarra = (cor: string, opacidade = 1) => (
+  <span
+    aria-hidden
+    className="inline-block size-3 rounded-[3px]"
+    style={{ background: cor, opacity: opacidade }}
+  />
+);
+export const marcaLinha = (cor: string, traco?: string) => (
+  <svg aria-hidden width="18" height="6" className="shrink-0">
+    <line
+      x1="1"
+      x2="17"
+      y1="3"
+      y2="3"
+      stroke={cor}
+      strokeWidth="2.5"
+      strokeDasharray={traco}
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/**
+ * Um ano mês a mês: barras (receita: faturado claro, pago forte) ou linha (ticket, presença),
+ * com a série comparada em cinza e a previsão em três linhas a partir do último mês realizado.
+ */
+export function GraficoMensal({
+  titulo,
+  pontos,
+  tipo,
+  formatar,
+  formatarEixo = formatar,
+  piso,
+  rotuloComparado,
+}: {
+  titulo: string;
+  pontos: readonly PontoMensal[];
+  tipo: 'barras' | 'linha';
+  formatar: (v: number) => string;
+  formatarEixo?: (v: number) => string;
+  /** Linha: o eixo começa aqui (ex.: presença a partir de 50%); barras sempre em 0. */
+  piso?: number;
+  rotuloComparado?: string;
+}) {
+  const [foco, setFoco] = useState<number>();
+  const [caixa, L] = useLargura(720);
+  const estreito = L < 520;
+  const n = Math.max(1, pontos.length);
+  const todos = pontos
+    .flatMap((p) => [p.valor, p.comparado, p.previsao?.melhor, p.previsao?.pior])
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const maximo = Math.max(0, ...todos);
+  const minimoDados = todos.length ? Math.min(...todos) : 0;
+  const base = tipo === 'barras' ? 0 : Math.min(piso ?? minimoDados, minimoDados);
+  const eixo = marcas(tipo === 'barras' ? 0 : base * 0.97, maximo || 1);
+  const lo = eixo[0] ?? 0;
+  const hi = eixo.at(-1) || 1;
+  const y = (v: number) => BASE - ((v - lo) / (hi - lo || 1)) * (BASE - TOPO);
+  const largura = (L - ESQ - DIR) / n;
+  const x = (i: number) => ESQ + largura * i + largura / 2;
+  const barra = Math.min(30, largura * 0.55);
+
+  const reais = pontos.map((p, i) => (p.valor === null || p.parcial ? null : { i, v: p.valor }));
+  const ultimoReal = [...reais].reverse().find((r) => r !== null) ?? null;
+  const comPrevisao = pontos.some((p) => p.previsao);
+  const caminho = (pts: { i: number; v: number }[]) =>
+    pts.map((p, k) => `${k ? 'L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
+  const linhaCenario = (c: keyof Cenarios) => {
+    const pts = pontos
+      .map((p, i) => (p.previsao ? { i, v: p.previsao[c] } : null))
+      .filter((p): p is { i: number; v: number } => p !== null);
+    return ultimoReal ? [ultimoReal, ...pts] : pts;
+  };
+  const faixa = () => {
+    const alto = linhaCenario('melhor');
+    const baixo = linhaCenario('pior').reverse();
+    if (alto.length < 2) return '';
+    return `${caminho(alto)} ${baixo.map((p) => `L${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} Z`;
+  };
+  const p = foco === undefined ? undefined : pontos[foco];
+
+  const descricao = pontos
+    .map((q) => {
+      const partes = [q.longo];
+      if (q.valor !== null) partes.push(`${q.parcial ? 'até hoje ' : ''}${formatar(q.valor)}`);
+      if (q.pago != null) partes.push(`pago ${formatar(q.pago)}`);
+      if (q.previsao)
+        partes.push(
+          `previsão de ${formatar(q.previsao.pior)} a ${formatar(q.previsao.melhor)}, média ${formatar(q.previsao.medio)}`,
+        );
+      if (q.comparado != null)
+        partes.push(`${rotuloComparado ?? 'comparado'} ${formatar(q.comparado)}`);
+      return partes.join(' ');
+    })
+    .join('; ');
+
+  return (
+    <div ref={caixa} className="flex flex-col gap-2">
+      <p className="m-0 min-h-5 text-xs text-texto-suave tabular-nums" aria-live="polite">
+        {p ? (
+          <>
+            <strong className="text-texto">{p.longo}</strong>
+            {p.valor !== null && ` · ${p.parcial ? 'até hoje ' : ''}${formatar(p.valor)}`}
+            {p.pago != null && ` (pago ${formatar(p.pago)})`}
+            {p.previsao &&
+              ` · previsão ${formatar(p.previsao.pior)} a ${formatar(p.previsao.melhor)} (média ${formatar(p.previsao.medio)})`}
+            {p.comparado != null &&
+              ` · ${rotuloComparado ?? 'comparado'}: ${formatar(p.comparado)}`}
+          </>
+        ) : (
+          'Passe o mouse ou toque num mês para ver os valores.'
+        )}
+      </p>
+      <svg
+        viewBox={`0 0 ${L} ${A}`}
+        className="h-auto w-full"
+        role="img"
+        aria-label={`${titulo}: ${descricao}`}
+        onMouseLeave={() => setFoco(undefined)}
+      >
+        {eixo.map((m) => (
+          <g key={m}>
+            <line x1={ESQ} x2={L - DIR} y1={y(m)} y2={y(m)} stroke="var(--borda)" strokeWidth={1} />
+            <text
+              x={ESQ - 8}
+              y={y(m)}
+              dy="0.32em"
+              textAnchor="end"
+              fontSize={12}
+              fill="var(--texto-suave)"
+            >
+              {formatarEixo(m)}
+            </text>
+          </g>
+        ))}
+        {comPrevisao && ultimoReal && (
+          <g>
+            <line
+              x1={x(ultimoReal.i) + largura / 2}
+              x2={x(ultimoReal.i) + largura / 2}
+              y1={TOPO}
+              y2={BASE}
+              stroke="var(--texto-fraco)"
+              strokeDasharray="3 3"
+            />
+            <text
+              x={x(ultimoReal.i) + largura / 2 + 6}
+              y={TOPO + 10}
+              fontSize={12}
+              fill="var(--texto-suave)"
+            >
+              previsão
+            </text>
+          </g>
+        )}
+        {tipo === 'barras' &&
+          pontos.map((q, i) => {
+            if (q.valor === null || q.valor <= 0) return null;
+            const topo = y(q.valor);
+            const pago = q.pago ?? null;
+            return (
+              <g key={q.longo} opacity={foco === undefined || foco === i ? 1 : 0.45}>
+                <rect
+                  x={x(i) - barra / 2}
+                  y={topo}
+                  width={barra}
+                  height={Math.max(BASE - topo, 2)}
+                  rx={5}
+                  fill="var(--primaria)"
+                  opacity={q.parcial ? 0.25 : 0.35}
+                />
+                {pago !== null && pago > 0 && (
+                  <rect
+                    x={x(i) - barra / 2}
+                    y={y(pago)}
+                    width={barra}
+                    height={Math.max(BASE - y(pago), 2)}
+                    rx={5}
+                    fill="var(--primaria)"
+                    opacity={q.parcial ? 0.6 : 1}
+                  />
+                )}
+              </g>
+            );
+          })}
+        {tipo === 'linha' &&
+          (() => {
+            const pts = reais.filter((r): r is { i: number; v: number } => r !== null);
+            if (pts.length < 1) return null;
+            return (
+              <>
+                {pts.length > 1 && (
+                  <path
+                    d={`${caminho(pts)} L${x(pts.at(-1)?.i ?? 0)},${BASE} L${x(pts[0]?.i ?? 0)},${BASE} Z`}
+                    fill="var(--primaria)"
+                    opacity={0.08}
+                  />
+                )}
+                <path
+                  d={caminho(pts)}
+                  fill="none"
+                  stroke="var(--primaria)"
+                  strokeWidth={2.5}
+                  strokeLinejoin="round"
+                />
+                {pts.map((q) => (
+                  <circle
+                    key={q.i}
+                    cx={x(q.i)}
+                    cy={y(q.v)}
+                    r={foco === q.i ? 5 : 3.5}
+                    fill="var(--primaria)"
+                  />
+                ))}
+              </>
+            );
+          })()}
+        {pontos.some((q) => q.comparado != null) && (
+          <g>
+            <path
+              d={caminho(
+                pontos
+                  .map((q, i) => (q.comparado != null ? { i, v: q.comparado } : null))
+                  .filter((q): q is { i: number; v: number } => q !== null),
+              )}
+              fill="none"
+              stroke="var(--texto-fraco)"
+              strokeWidth={1.5}
+              strokeDasharray="1 4"
+              strokeLinecap="round"
+            />
+            {pontos.map((q, i) =>
+              q.comparado != null ? (
+                <circle
+                  key={q.longo}
+                  cx={x(i)}
+                  cy={y(q.comparado)}
+                  r={2.5}
+                  fill="var(--texto-fraco)"
+                />
+              ) : null,
+            )}
+          </g>
+        )}
+        {comPrevisao && (
+          <g>
+            <path d={faixa()} fill="var(--primaria)" opacity={0.08} />
+            {CENARIOS.map((c) => {
+              const pts = linhaCenario(c.chave);
+              return (
+                <g key={c.chave}>
+                  <path
+                    d={caminho(pts)}
+                    fill="none"
+                    stroke={c.cor}
+                    strokeWidth={2.5}
+                    strokeDasharray={c.traco}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  {pts.slice(ultimoReal ? 1 : 0).map((q) => (
+                    <circle
+                      key={q.i}
+                      cx={x(q.i)}
+                      cy={y(q.v)}
+                      r={3.5}
+                      fill="var(--superficie-elevada)"
+                      stroke={c.cor}
+                      strokeWidth={2}
+                    />
+                  ))}
+                </g>
+              );
+            })}
+          </g>
+        )}
+        {pontos.map((q, i) => (
+          // biome-ignore lint/a11y/noStaticElementInteractions: os valores também estão no aria-label do gráfico.
+          <g key={`alvo-${q.longo}`} onMouseEnter={() => setFoco(i)} onClick={() => setFoco(i)}>
+            <rect
+              x={x(i) - largura / 2}
+              y={TOPO}
+              width={largura}
+              height={A - TOPO}
+              fill="transparent"
+            />
+            <text
+              x={x(i)}
+              y={A - 8}
+              textAnchor="middle"
+              fontSize={12}
+              fontWeight={foco === i ? 700 : 400}
+              fill={foco === i ? 'var(--texto)' : 'var(--texto-suave)'}
+            >
+              {estreito ? q.curto.charAt(0).toUpperCase() : q.curto}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/** Barras deitadas (faixa etária, maiores pacientes). */
+export function BarrasDeitadas({
+  itens,
+  formatar,
+  rotulo,
+}: {
+  itens: readonly { nome: string; valor: number; dica?: string }[];
+  formatar: (v: number) => string;
+  rotulo: string;
+}) {
+  const max = Math.max(1, ...itens.map((i) => i.valor));
+  return (
+    <ul aria-label={rotulo} className="m-0 flex list-none flex-col gap-2 p-0">
+      {itens.map((i) => (
+        <li
+          key={i.nome}
+          className="grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)_auto] items-center gap-2 text-sm"
+          title={i.dica}
+        >
+          <span className="truncate text-texto-suave">{i.nome}</span>
+          <span className="h-2.5 rounded-full bg-superficie">
+            <span
+              className="block h-2.5 rounded-full bg-primaria"
+              style={{ width: `${(i.valor / max) * 100}%` }}
+            />
+          </span>
+          <span className="min-w-12 text-right font-semibold tabular-nums">
+            {formatar(i.valor)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Pares de colunas por mês (entradas e saídas). */
+export function ColunasPares({
+  pontos,
+  nomes,
+  rotulo,
+}: {
+  pontos: readonly { curto: string; longo: string; a: number; b: number }[];
+  nomes: [string, string];
+  rotulo: string;
+}) {
+  const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="img"
+        aria-label={`${rotulo}: ${pontos.map((p) => `${p.longo} ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`).join('; ')}`}
+        className="flex h-36 items-end gap-1"
+      >
+        {pontos.map((p) => (
+          <div
+            key={p.longo}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            title={`${p.longo}: ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`}
+          >
+            <div className="flex h-28 items-end gap-0.5">
+              <span
+                className="w-2 rounded-t-[3px] bg-primaria @2xl:w-3"
+                style={{ height: `${(p.a / max) * 100}%` }}
+              />
+              <span
+                className="w-2 rounded-t-[3px] @2xl:w-3"
+                style={{ height: `${(p.b / max) * 100}%`, background: '#e8875a' }}
+              />
+            </div>
+            <span className="text-[11px] text-texto-suave">{p.curto}</span>
+          </div>
+        ))}
+      </div>
+      <Legenda
+        itens={[
+          { nome: nomes[0], marca: marcaBarra('var(--primaria)') },
+          { nome: nomes[1], marca: marcaBarra('#e8875a') },
+        ]}
+      />
+    </div>
+  );
+}
+
+/** Dias da semana × hora de início, mais escuro = mais sessões. */
+export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) {
+  if (celulas.length === 0)
+    return (
+      <p className="m-0 text-sm text-texto-suave">Nenhuma sessão com horário neste período.</p>
+    );
+  const horas = celulas.map((c) => c.hora);
+  const h0 = Math.min(...horas);
+  const h1 = Math.max(...horas);
+  const colunas = Array.from({ length: h1 - h0 + 1 }, (_, i) => h0 + i);
+  const dias = [1, 2, 3, 4, 5, 6, 0].filter(
+    (d) => (d !== 0 && d !== 6) || celulas.some((c) => c.dia === d),
+  );
+  const max = Math.max(...celulas.map((c) => c.sessoes));
+  const achar = (d: number, h: number) => celulas.find((c) => c.dia === d && c.hora === h);
+  const maisCheio = [...celulas].sort((a, b) => b.sessoes - a.sessoes)[0];
+  const maisFaltas = celulas
+    .filter((c) => c.sessoes >= 5)
+    .sort((a, b) => b.faltas / b.sessoes - a.faltas / a.sessoes)[0];
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed border-separate border-spacing-[3px] text-[10px] text-texto-suave">
+          <thead>
+            <tr>
+              <th scope="col" className="w-7 font-normal">
+                <span className="sr-only">Dia</span>
+              </th>
+              {colunas.map((h) => (
+                <th key={h} scope="col" className="font-normal">
+                  {h % 2 === 0 ? `${h}h` : ''}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {dias.map((d) => (
+              <tr key={d}>
+                <th scope="row" className="text-left font-normal">
+                  {DIAS_SEMANA[d]}
+                </th>
+                {colunas.map((h) => {
+                  const c = achar(d, h);
+                  const t = c ? c.sessoes / max : 0;
+                  return (
+                    <td
+                      key={h}
+                      title={
+                        c
+                          ? `${DIAS_SEMANA[d]} ${h}h: ${c.sessoes} sessões, ${Math.round((c.faltas / c.sessoes) * 100)}% de faltas`
+                          : `${DIAS_SEMANA[d]} ${h}h: nenhuma`
+                      }
+                      className="h-5 rounded-[4px]"
+                      style={{
+                        background: c
+                          ? `color-mix(in oklab, var(--primaria) ${Math.round(12 + t * 88)}%, transparent)`
+                          : 'var(--superficie)',
+                      }}
+                    >
+                      <span className="sr-only">{c ? `${c.sessoes} sessões` : 'nenhuma'}</span>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="m-0 text-xs text-texto-suave">
+        {maisCheio &&
+          `Mais cheio: ${DIAS_SEMANA[maisCheio.dia]} às ${maisCheio.hora}h (${maisCheio.sessoes} sessões).`}
+        {maisFaltas &&
+          maisFaltas.faltas > 0 &&
+          ` Mais faltas: ${DIAS_SEMANA[maisFaltas.dia]} às ${maisFaltas.hora}h (${Math.round((maisFaltas.faltas / maisFaltas.sessoes) * 100)}%).`}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Nuvem de palavras: as maiores no centro, tamanho pela raiz da frequência (para as pequenas
+ * não sumirem), tons da cor da clínica. Ou o ranking, em barras.
+ */
+export function NuvemBonita({
+  palavras,
+}: {
+  palavras: readonly { palavra: string; sessoes: number }[];
+}) {
+  const [modo, setModo] = useState<'nuvem' | 'ranking'>('nuvem');
+  if (palavras.length === 0)
+    return <p className="m-0 text-sm text-texto-suave">Sem evoluções escritas neste período.</p>;
+  const max = Math.sqrt(palavras[0]?.sessoes ?? 1);
+  const min = Math.sqrt(palavras.at(-1)?.sessoes ?? 1);
+  // Intercala: a maior no meio, as seguintes alternando dos dois lados.
+  const centro: (typeof palavras)[number][] = [];
+  for (const [i, p] of palavras.slice(0, 40).entries()) {
+    if (i % 2) centro.push(p);
+    else centro.unshift(p);
+  }
+  const tons = [
+    'var(--primaria-forte)',
+    'var(--primaria)',
+    '#0f766e',
+    'color-mix(in oklab, var(--primaria) 70%, var(--texto-fraco))',
+  ];
+  return (
+    <div className="flex flex-col gap-2">
+      <div
+        role="radiogroup"
+        aria-label="Ver como"
+        className="flex w-fit gap-0.5 rounded-ui bg-superficie p-[3px]"
+      >
+        {(['nuvem', 'ranking'] as const).map((m) => (
+          // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como segmento
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={modo === m}
+            onClick={() => setModo(m)}
+            className={`h-7 rounded-[6px] px-3 text-xs ${modo === m ? 'bg-segmento font-semibold shadow-ui' : 'text-texto-suave'}`}
+          >
+            {m === 'nuvem' ? 'Nuvem' : 'Ranking'}
+          </button>
+        ))}
+      </div>
+      {modo === 'nuvem' ? (
+        <ul
+          aria-label="Palavras mais frequentes"
+          className="m-0 flex min-h-56 list-none flex-wrap content-center items-center justify-center gap-x-3 gap-y-1 rounded-2xl p-4"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, color-mix(in oklab, var(--primaria) 7%, transparent) 0%, transparent 70%)',
+          }}
+        >
+          {centro.map((p, i) => {
+            const t = max === min ? 1 : (Math.sqrt(p.sessoes) - min) / (max - min);
+            return (
+              <li
+                key={p.palavra}
+                title={`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}
+                className="max-w-full leading-none tracking-tight [overflow-wrap:anywhere]"
+                style={{
+                  fontSize: `${0.85 + t * 1.9}rem`,
+                  fontWeight: t > 0.55 ? 700 : t > 0.25 ? 600 : 500,
+                  color: t > 0.7 ? tons[0] : tons[(i % 3) + 1],
+                  opacity: 0.6 + t * 0.4,
+                }}
+              >
+                {p.palavra}
+                <span className="sr-only"> ({p.sessoes})</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <BarrasDeitadas
+          rotulo="Palavras mais frequentes"
+          itens={palavras.slice(0, 12).map((p) => ({ nome: p.palavra, valor: p.sessoes }))}
+          formatar={(v) => String(v)}
+        />
+      )}
+    </div>
+  );
+}

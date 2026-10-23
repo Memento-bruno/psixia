@@ -1,0 +1,29 @@
+# Redesign do Psixia
+
+Pedido do Bruno em 2026-10-23, com 4 imagens de referência. Desenho combinado: https://claude.ai/artifact/QGD3oYpWg1fScydYoLdAcg (dados inventados).
+
+## O que foi combinado (uma pergunta por vez, 2026-10-23)
+
+1. Visual: o do desenho (fundo claro, cards brancos arredondados, seções no topo, números com variação). Cor da clínica e modo escuro continuam.
+2. Gráfico de receita: barras com o **faturado** (sessões feitas e faltas cobradas) e, dentro, a parte **paga** em cor forte.
+3. Paciente "saiu": ativo sem sessão há **60 dias, ou 3 vezes o ritmo dele**, o que vier antes; inativo e alta também contam.
+4. A tela Hoje vira **Agenda** (dia, semana, mês), sincronizando com Google Agenda e Outlook (o evento leva só "Sessão" e as iniciais).
+5. Ordem: **1) painel completo** no visual atual; 2) visual novo, menu no topo, barra de pacientes, cards, Configurações; 3) Financeiro; 4) Agenda.
+
+Também pedido: comparações mês × mês, trimestre × trimestre, semestre × semestre e ano × ano acumulado até o mesmo dia, nos cards e nos gráficos.
+
+## Etapa 1: painel
+
+Contas em `apps/web/src/app/analises.ts` (com testes); tela em `telas/Painel.tsx` e `telas/GraficosPainel.tsx`.
+
+- **Filtro**: ano; mês, trimestre ou semestre; paciente; comparar com o período anterior ou com o mesmo período do ano anterior. Se hoje cai dentro do período, os dois lados param no mesmo dia (ex.: 1/1 a 23/10 de 2026 contra 1/1 a 23/10 de 2025). Taxas (presença, inadimplência) variam em pontos percentuais.
+- **Números** (18, cada um entra ou sai do painel): recebido, a receber, faturado, sessões, valor médio pago, presença, pacientes ativos, previsão do ano, novos, saídas, em risco de abandono, faltas, sessões por paciente, inadimplência, tempo médio em terapia, aniversários do mês, pacientes, atendidos.
+- **Previsão** (receita, ticket médio, presença), até dezembro do ano de hoje:
+  - médio: média dos últimos 6 meses completos; com 2 anos completos de histórico, corrigida pelo peso de cada mês do ano (dezembro e janeiro costumam ser mais fracos);
+  - melhor e pior: o médio vezes os erros que esse mesmo método teria cometido nos meses passados (os 20% melhores e os 20% piores, dos últimos 24). A faixa é a oscilação real do consultório;
+  - o mês corrente da receita soma o já faturado com a previsão dos dias que faltam;
+  - precisa de 3 meses de histórico.
+- **Risco de abandono**: para ativos com pelo menos 3 vindas. Ritmo = mediana dos intervalos entre as últimas vindas (7 a 60 dias). Sinais: dias sem vir acima de 1,5× / 2× o ritmo; frequência dos últimos 60 dias pela metade dos 60 anteriores; 2 faltas seguidas ou 3 nas últimas 6; 3 sessões em aberto ou dívida com mais de 45 dias. Cada sinal soma pontos: alto (5+), médio (3–4), baixo. Quem passou do limite aparece como "parou de vir", com a sugestão de marcar inativo ou alta.
+- **Outros**: Atenção (aniversários em 15 dias e quem deve), entradas e saídas por mês, dias e horários (com faltas), faixa etária, maiores pacientes, nuvem de palavras nova (maiores no centro, tons da cor da clínica, ou ranking).
+- **Adicionar e remover**: botão Adicionar com a descrição de cada item; em Arrumar, o X tira do painel. A arrumação guardada recebe os widgets novos no lugar deles no padrão.
+- **Volume**: `apps/web/scripts/gerar-banco-volume.ts` gera um consultório inventado (750 pacientes, ~4.400 sessões em 3 anos). No Chromium de teste, o painel abre em 0,3 s e cada troca de filtro leva 0,1 s, no computador e no celular simulado.

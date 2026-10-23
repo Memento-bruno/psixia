@@ -501,10 +501,10 @@ test('painel: números do consultório e gráficos do ano', async ({ page }) => 
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Painel' }).click();
   const numeros = page.getByRole('region', { name: 'Painel do consultório' });
-  await expect(numeros).toContainText('Pacientes10');
+  await expect(numeros.getByRole('group', { name: 'Pacientes ativos' })).toBeVisible();
   await expect(numeros).toContainText('R$ 450,00');
-  await expect(page.getByRole('img', { name: /Recebido por mês/ })).toBeVisible();
-  await expect(page.getByRole('img', { name: /Presença por mês/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Receita mensal:/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Presença mensal:/ })).toBeVisible();
 });
 
 test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async ({ page }) => {

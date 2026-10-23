@@ -88,19 +88,27 @@ describe('números do painel', () => {
 });
 
 describe('arrumação do painel', () => {
-  it('ignora o que não existe e acrescenta widget novo no fim', () => {
+  it('ignora o que não existe e põe widget novo no lugar dele no padrão', () => {
     const a = normalizarArrumacao([
       { id: 'nuvem', visivel: false },
       { id: 'nao-existe' },
       { id: 'nuvem' },
+      { id: 'recebido', visivel: true },
     ]);
-    expect(a[0]).toEqual({ id: 'nuvem', visivel: false });
+    expect(a.find((w) => w.id === 'nuvem')).toEqual({ id: 'nuvem', visivel: false });
     expect(a).toHaveLength(ARRUMACAO_PADRAO.length);
+    // O que a psicóloga arrumou fica na ordem dela (nuvem antes de recebido)…
+    expect(a.findIndex((w) => w.id === 'nuvem')).toBeLessThan(
+      a.findIndex((w) => w.id === 'recebido'),
+    );
+    // …e o que veio de uma versão mais nova entra com a visibilidade do padrão.
+    expect(a.find((w) => w.id === 'faturado')?.visivel).toBe(false);
+    expect(a.find((w) => w.id === 'receita')?.visivel).toBe(true);
     expect(normalizarArrumacao('lixo')).toEqual(ARRUMACAO_PADRAO);
   });
 
   it('move antes de outro ou para o fim', () => {
-    const a = moverWidget(ARRUMACAO_PADRAO, 'nuvem', 'pacientes');
+    const a = moverWidget(ARRUMACAO_PADRAO, 'nuvem', 'recebido');
     expect(a[0]?.id).toBe('nuvem');
     expect(moverWidget(a, 'nuvem', null).at(-1)?.id).toBe('nuvem');
   });
