@@ -5,7 +5,7 @@ import { hojeLocal } from '@psieasy/core';
 import { Botao, CampoTexto } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModeloDocumento } from '../banco/modelosDocumento';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -122,6 +122,16 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
   const [aviso, setAviso] = useState<string>();
   const [gravando, setGravando] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
+  // Onde o cursor fica depois de pôr um campo; aplicado logo depois de desenhar, antes da próxima
+  // tecla (com requestAnimationFrame, quem digita rápido via o cursor pular para trás).
+  const cursor = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = area.current;
+    if (cursor.current === null || !el) return;
+    el.focus();
+    el.setSelectionRange(cursor.current, cursor.current);
+    cursor.current = null;
+  });
 
   useEffect(() => {
     pedir('obterProfissional', {}).then((p) => setProfissional(paraProfissional(p)));
@@ -156,11 +166,8 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
     const marca = `{${campo}}`;
     const inicio = el?.selectionStart ?? texto.length;
     const fim = el?.selectionEnd ?? texto.length;
+    cursor.current = inicio + marca.length;
     setTexto(texto.slice(0, inicio) + marca + texto.slice(fim));
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(inicio + marca.length, inicio + marca.length);
-    });
   }
 
   async function salvar() {
