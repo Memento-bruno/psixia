@@ -365,7 +365,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await outro.close();
 });
 
-test('hoje: marca presença num toque e lista o que ficou sem marcar', async ({ page }) => {
+test('agenda, dia: marca presença num toque e lista o que ficou sem marcar', async ({ page }) => {
   await usarExemplo(page);
   // Uma sessão antiga sem presença, para aparecer em "Presença a marcar".
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
@@ -374,7 +374,8 @@ test('hoje: marca presença num toque e lista o que ficou sem marcar', async ({ 
   await page.getByRole('button', { name: 'Registrar sessão' }).click();
   await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('05/01/2026');
 
-  await nav(page).getByRole('link', { name: 'Hoje' }).click();
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('radio', { name: 'Dia' }).click();
   const hoje = page.getByRole('list', { name: 'Sessões de hoje' });
   await hoje.getByRole('button', { name: 'Ana Beatriz Lopes: presente' }).click();
   const ana = hoje.getByRole('listitem').filter({ hasText: 'Ana Beatriz Lopes' });
@@ -578,4 +579,37 @@ test('palavras ignoradas: adiciona e remove', async ({ page }) => {
   await expect(lista.getByRole('listitem')).toHaveCount(2);
   await page.getByRole('button', { name: 'Voltar a contar "terapia"' }).click();
   await expect(lista.getByRole('listitem')).toHaveText(['semana']);
+});
+
+test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão nova', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeVisible();
+  await page.getByRole('radio', { name: 'Semana' }).click();
+  // Ana tem sessão hoje nos pacientes de exemplo.
+  await expect(page.getByRole('link', { name: /Ana Beatriz Lopes/ }).first()).toBeVisible();
+
+  const hoje = new Date();
+  const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+  const br = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  await page
+    .getByRole('button', { name: `Marcar sessão em ${br} às 07:00` })
+    .or(page.getByRole('button', { name: `Marcar sessão em ${br} às 08:00` }))
+    .first()
+    .click();
+  const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
+  await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
+  await expect(page.getByLabel('Data')).toHaveValue(iso);
+  await expect(page.getByLabel('Hora')).toHaveValue(/0[78]:00/);
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(page.getByRole('heading', { name: 'Juliana Castro', level: 1 })).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByRole('link', { name: /0[78]:00, Juliana Castro/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Mês' }).click();
+  await page.getByRole('button', { name: new RegExp(`^${br}: \\d+ sess`) }).click();
+  await expect(page.getByRole('list', { name: 'Sessões de hoje' })).toContainText('Juliana Castro');
 });

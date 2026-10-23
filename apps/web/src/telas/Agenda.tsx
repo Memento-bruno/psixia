@@ -1,0 +1,649 @@
+// A agenda (redesign, 2026-10-23: "Hoje" virou "Agenda"). Dia: as sessões com a presença marcada
+// num toque e o que ficou para trás sem marcar (sessão sem presença não entra nas contas de "a
+// receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
+// horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
+// app/agenda.ts.
+import { buscarPacientes, dataBr, hojeLocal, type Presenca } from '@psieasy/core';
+import { Cabecalho, CampoBusca, Segmentado } from '@psieasy/ui';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  andar,
+  arrumarNoDia,
+  type Compromisso,
+  compromissos,
+  diasDaSemana,
+  faixaDeHoras,
+  semanasDoMes,
+  type Visao,
+} from '../app/agenda';
+import { useSessao } from '../app/sessao';
+import { useTelaMedia } from '../app/telaLarga';
+import { pedir } from '../banco/cliente';
+import { NOME_PRESENCA } from './comum';
+
+const DIA_LONGO = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+});
+const MES_ANO = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+const SEMANA_CURTA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const data = (d: string) =>
+  new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
+/** Quantas sessões antigas sem presença aparecem (as mais recentes primeiro). */
+const MAX_PENDENTES = 30;
+/** Altura de uma hora na grade da semana, em pixels. */
+const HORA_PX = 52;
+const CHAVE_VISAO = 'psieasy.agenda.visao';
+
+const COR: Record<Presenca | 'marcar', string> = {
+  presente: 'border-l-sucesso bg-sucesso-fundo text-texto',
+  falta: 'border-l-perigo bg-perigo-fundo text-texto',
+  falta_justificada: 'border-l-texto-fraco bg-superficie text-texto-suave',
+  marcar: 'border-l-primaria bg-info-fundo text-texto',
+};
+const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
+
+// A data e a visão sobrevivem à troca de tela (abrir uma sessão e voltar mantém a semana).
+const lembrado: { data: string | null; visao: Visao | null } = { data: null, visao: null };
+
+function visaoInicial(larga: boolean): Visao {
+  if (lembrado.visao) return lembrado.visao;
+  try {
+    const v = localStorage.getItem(CHAVE_VISAO);
+    if (v === 'dia' || v === 'semana' || v === 'mes') return v;
+  } catch {}
+  // No computador, a semana; no celular, o dia.
+  return larga ? 'semana' : 'dia';
+}
+
+export function TelaAgenda() {
+  const { pacientes } = useSessao();
+  const hoje = hojeLocal();
+  const larga = useTelaMedia();
+  const [dia, setDiaLocal] = useState(lembrado.data ?? hoje);
+  const [visao, setVisaoLocal] = useState<Visao>(() => visaoInicial(larga));
+  const [escolher, setEscolher] = useState<{ data: string; hora?: string } | null>(null);
+  const setDia = (d: string) => {
+    lembrado.data = d;
+    setDiaLocal(d);
+  };
+  const setVisao = (v: Visao) => {
+    lembrado.visao = v;
+    setVisaoLocal(v);
+    try {
+      localStorage.setItem(CHAVE_VISAO, v);
+    } catch {}
+  };
+
+  const titulo =
+    visao === 'mes'
+      ? MES_ANO.format(data(dia))
+      : visao === 'semana'
+        ? (() => {
+            const [a, , , , , , b] = diasDaSemana(dia) as [string, ...string[]];
+            return `${data(a).getDate()} a ${data(b ?? a).getDate()} de ${MES_ANO.format(data(b ?? a))}`;
+          })()
+        : DIA_LONGO.format(data(dia));
+
+  return (
+    <>
+      <Cabecalho
+        titulo="Agenda"
+        acao={
+          <button
+            type="button"
+            onClick={() => setEscolher({ data: dia })}
+            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
+          >
+            <Plus size={16} strokeWidth={2.4} aria-hidden />
+            Nova sessão
+          </button>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setDia(andar(dia, visao, -1))}
+              aria-label="Anterior"
+              className="flex size-9 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto"
+            >
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDia(hoje)}
+              className="h-9 rounded-ui border border-borda bg-superficie-elevada px-3 text-sm font-medium hover:text-primaria"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => setDia(andar(dia, visao, 1))}
+              aria-label="Próximo"
+              className="flex size-9 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto"
+            >
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          </div>
+          <p
+            aria-live="polite"
+            className="m-0 min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase"
+          >
+            {titulo}
+          </p>
+          <div className="w-full sm:w-64">
+            <Segmentado<Visao>
+              rotulo="Visão da agenda"
+              valor={visao}
+              aoMudar={setVisao}
+              opcoes={[
+                { valor: 'dia', rotulo: 'Dia' },
+                { valor: 'semana', rotulo: 'Semana' },
+                { valor: 'mes', rotulo: 'Mês' },
+              ]}
+            />
+          </div>
+        </div>
+      </Cabecalho>
+      {visao === 'dia' && <VisaoDia dia={dia} hoje={hoje} />}
+      {visao === 'semana' && (
+        <VisaoSemana
+          dia={dia}
+          hoje={hoje}
+          aoEscolherHorario={(d, hora) => setEscolher({ data: d, hora })}
+        />
+      )}
+      {visao === 'mes' && (
+        <VisaoMes
+          dia={dia}
+          hoje={hoje}
+          aoAbrirDia={(d) => {
+            setDia(d);
+            setVisao('dia');
+          }}
+        />
+      )}
+      {escolher && (
+        <EscolherPaciente
+          data={escolher.data}
+          {...(escolher.hora ? { hora: escolher.hora } : {})}
+          aoFechar={() => setEscolher(null)}
+          pacientes={pacientes}
+        />
+      )}
+    </>
+  );
+}
+
+// ─── Dia ───────────────────────────────────────────────────────────────────────────────────────
+
+function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
+  const { pacientes } = useSessao();
+  const doDia = useMemo(() => compromissos(pacientes, dia, dia), [pacientes, dia]);
+  const pendentes = useMemo(() => {
+    const r: Compromisso[] = [];
+    for (const p of pacientes)
+      for (const s of p.sessoes)
+        if (s.presenca === null && s.data !== null && s.data < hoje) r.push({ ...s, paciente: p });
+    return r.sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
+  }, [pacientes, hoje]);
+
+  return (
+    <div className="flex flex-col gap-3 px-4 pb-6 lg:px-6">
+      <section className="rounded-2xl border border-borda bg-superficie-elevada">
+        {doDia.length === 0 ? (
+          <p className="m-0 px-4 py-8 text-center text-sm text-texto-suave">
+            Nenhuma sessão {dia === hoje ? 'hoje' : 'neste dia'}. Toque em “Nova sessão” para marcar
+            uma.
+          </p>
+        ) : (
+          <ol
+            className="m-0 list-none p-0"
+            aria-label={dia === hoje ? 'Sessões de hoje' : 'Sessões do dia'}
+          >
+            {doDia.map((s) => (
+              <LinhaSessao key={s.id} sessao={s} mostrarData={false} />
+            ))}
+          </ol>
+        )}
+      </section>
+      {pendentes.length > 0 && (
+        <section
+          aria-label="Presença a marcar"
+          className="rounded-2xl border border-borda bg-superficie-elevada"
+        >
+          <h2 className="m-0 px-4 pt-4 pb-1 text-[15px] font-semibold">
+            Presença a marcar ({pendentes.length})
+          </h2>
+          <p className="m-0 px-4 pb-2 text-xs text-texto-suave">
+            Enquanto não marcar, a sessão não conta como recebida nem como a receber.
+          </p>
+          <ol className="m-0 list-none p-0">
+            {pendentes.slice(0, MAX_PENDENTES).map((s) => (
+              <LinhaSessao key={s.id} sessao={s} mostrarData />
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarData: boolean }) {
+  const { recarregar } = useSessao();
+  const [gravando, setGravando] = useState(false);
+
+  async function marcar(presenca: Presenca) {
+    setGravando(true);
+    try {
+      await pedir('marcarPresenca', { ids: [s.id], presenca });
+      await recarregar();
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  return (
+    <li className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 first:border-t-0">
+      <Link
+        to="/pacientes/$id/sessoes/$sessao"
+        params={{ id: s.paciente.id, sessao: s.id }}
+        className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
+      >
+        <span
+          className={`w-1 self-stretch rounded-full ${s.presenca === 'presente' ? 'bg-sucesso' : s.presenca === 'falta' ? 'bg-perigo' : s.presenca ? 'bg-texto-fraco' : 'bg-primaria'}`}
+          aria-hidden
+        />
+        <span className="w-12 shrink-0 text-base font-bold tabular-nums">
+          {s.hora_inicio ?? '–'}
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[15px] font-semibold">{s.paciente.nome}</span>
+          <span className="text-xs text-texto-suave tabular-nums">
+            {mostrarData && s.data ? `${dataBr(s.data)} · ` : ''}
+            {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
+          </span>
+        </span>
+      </Link>
+      {s.presenca === null && (
+        <div className="flex shrink-0 gap-1.5">
+          <button
+            type="button"
+            disabled={gravando}
+            onClick={() => void marcar('presente')}
+            aria-label={`${s.paciente.nome}: presente`}
+            className="h-9 rounded-ui bg-sucesso-fundo px-3 text-sm font-semibold text-sucesso disabled:opacity-50"
+          >
+            Veio
+          </button>
+          <button
+            type="button"
+            disabled={gravando}
+            onClick={() => void marcar('falta')}
+            aria-label={`${s.paciente.nome}: faltou`}
+            className="h-9 rounded-ui bg-superficie px-3 text-sm font-medium text-texto-suave disabled:opacity-50"
+          >
+            Faltou
+          </button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+// ─── Semana ────────────────────────────────────────────────────────────────────────────────────
+
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+
+function useAgora() {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return agora;
+}
+
+function VisaoSemana({
+  dia,
+  hoje,
+  aoEscolherHorario,
+}: {
+  dia: string;
+  hoje: string;
+  aoEscolherHorario: (data: string, hora: string) => void;
+}) {
+  const { pacientes } = useSessao();
+  const dias = diasDaSemana(dia);
+  const doDomingo = dias[6] as string;
+  const daSemana = useMemo(
+    () => compromissos(pacientes, dias[0] as string, doDomingo),
+    [pacientes, dias[0], doDomingo],
+  );
+  // Domingo só aparece quando tem sessão.
+  const visiveis = daSemana.some((c) => c.data === doDomingo) ? dias : dias.slice(0, 6);
+  const { de, ate } = faixaDeHoras(daSemana);
+  const horas = Array.from({ length: ate - de }, (_, i) => de + i);
+  const agora = useAgora();
+  const minutoAgora = agora.getHours() * 60 + agora.getMinutes();
+
+  return (
+    <div className="px-4 pb-6 lg:px-6">
+      <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie-elevada">
+        <div className="min-w-[44rem]">
+          <div
+            className="grid border-b border-borda"
+            style={{ gridTemplateColumns: `3.5rem repeat(${visiveis.length}, minmax(0, 1fr))` }}
+          >
+            <span />
+            {visiveis.map((d, i) => {
+              const n = daSemana.filter((c) => c.data === d).length;
+              return (
+                <div
+                  key={d}
+                  className={`flex flex-col items-center py-2 text-xs ${d === hoje ? 'text-primaria' : 'text-texto-suave'}`}
+                >
+                  <span className="font-medium uppercase">{SEMANA_CURTA[i]}</span>
+                  <span
+                    className={`flex size-8 items-center justify-center rounded-full text-base font-bold tabular-nums ${d === hoje ? 'bg-primaria text-sobre-primaria' : 'text-texto'}`}
+                  >
+                    {Number(d.slice(8, 10))}
+                  </span>
+                  <span className="text-[11px]">
+                    {n ? `${n} ${n === 1 ? 'sessão' : 'sessões'}` : '–'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {daSemana.some((c) => !c.hora_inicio) && (
+            <div
+              className="grid border-b border-borda"
+              style={{ gridTemplateColumns: `3.5rem repeat(${visiveis.length}, minmax(0, 1fr))` }}
+            >
+              <span className="px-1 py-1.5 text-right text-[10px] leading-tight text-texto-fraco">
+                sem hora
+              </span>
+              {visiveis.map((d) => (
+                <div key={d} className="flex flex-col gap-1 p-1">
+                  {daSemana
+                    .filter((c) => c.data === d && !c.hora_inicio)
+                    .map((c) => (
+                      <BlocoSessao key={c.id} c={c} />
+                    ))}
+                </div>
+              ))}
+            </div>
+          )}
+          <div
+            className="relative grid"
+            style={{ gridTemplateColumns: `3.5rem repeat(${visiveis.length}, minmax(0, 1fr))` }}
+          >
+            <div>
+              {horas.map((h) => (
+                <div
+                  key={h}
+                  className="relative pr-2 text-right text-[11px] text-texto-fraco tabular-nums"
+                  style={{ height: HORA_PX }}
+                >
+                  <span className="relative -top-2">{h > de ? `${doisDigitos(h)}:00` : ''}</span>
+                </div>
+              ))}
+            </div>
+            {visiveis.map((d) => {
+              const naGrade = arrumarNoDia(daSemana.filter((c) => c.data === d));
+              return (
+                <div
+                  key={d}
+                  className={`relative border-l border-borda-suave ${d === hoje ? 'bg-info-fundo/30' : ''}`}
+                >
+                  {horas.map((h) => (
+                    <button
+                      key={h}
+                      type="button"
+                      onClick={() => aoEscolherHorario(d, `${doisDigitos(h)}:00`)}
+                      aria-label={`Marcar sessão em ${dataBr(d)} às ${doisDigitos(h)}:00`}
+                      className="block w-full border-t border-borda-suave hover:bg-superficie"
+                      style={{ height: HORA_PX }}
+                    />
+                  ))}
+                  {naGrade.map((g) => (
+                    <div
+                      key={g.c.id}
+                      className="absolute px-0.5"
+                      style={{
+                        top: ((g.inicio - de * 60) / 60) * HORA_PX,
+                        height: Math.max(22, ((g.fim - g.inicio) / 60) * HORA_PX - 2),
+                        left: `${(g.coluna / g.colunas) * 100}%`,
+                        width: `${100 / g.colunas}%`,
+                      }}
+                    >
+                      <BlocoSessao c={g.c} cheio />
+                    </div>
+                  ))}
+                  {d === hoje && minutoAgora >= de * 60 && minutoAgora <= ate * 60 && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-perigo"
+                      style={{ top: ((minutoAgora - de * 60) / 60) * HORA_PX }}
+                    >
+                      <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-perigo" />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      <p className="m-0 pt-2 text-xs text-texto-suave">
+        Toque num horário vazio para marcar uma sessão. Cores: azul a marcar, verde veio, vermelho
+        faltou, cinza falta justificada.
+      </p>
+    </div>
+  );
+}
+
+function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) {
+  const situacao = c.presenca ? NOME_PRESENCA[c.presenca] : 'presença a marcar';
+  return (
+    <Link
+      to="/pacientes/$id/sessoes/$sessao"
+      params={{ id: c.paciente.id, sessao: c.id }}
+      aria-label={`${c.hora_inicio ?? 'Sem hora'}, ${c.paciente.nome}, ${situacao.toLowerCase()}`}
+      title={`${c.hora_inicio ?? ''} ${c.paciente.nome} · ${situacao}`}
+      className={`flex flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-[11px] leading-tight no-underline shadow-ui hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''}`}
+    >
+      <span className="truncate font-semibold">{c.paciente.nome}</span>
+      {c.hora_inicio && <span className="truncate opacity-75 tabular-nums">{c.hora_inicio}</span>}
+    </Link>
+  );
+}
+
+// ─── Mês ───────────────────────────────────────────────────────────────────────────────────────
+
+function VisaoMes({
+  dia,
+  hoje,
+  aoAbrirDia,
+}: {
+  dia: string;
+  hoje: string;
+  aoAbrirDia: (d: string) => void;
+}) {
+  const { pacientes } = useSessao();
+  const semanas = semanasDoMes(dia);
+  const primeiro = semanas[0]?.[0] ?? dia;
+  const ultimo = semanas.at(-1)?.at(-1) ?? dia;
+  const porDia = useMemo(() => {
+    const m = new Map<string, Compromisso[]>();
+    for (const c of compromissos(pacientes, primeiro, ultimo)) {
+      const l = m.get(c.data as string);
+      if (l) l.push(c);
+      else m.set(c.data as string, [c]);
+    }
+    return m;
+  }, [pacientes, primeiro, ultimo]);
+  const mes = dia.slice(0, 7);
+
+  return (
+    <div className="px-4 pb-6 lg:px-6">
+      <div className="overflow-hidden rounded-2xl border border-borda bg-superficie-elevada">
+        <div className="grid grid-cols-7 border-b border-borda">
+          {SEMANA_CURTA.map((s) => (
+            <span
+              key={s}
+              className="py-2 text-center text-[11px] font-medium text-texto-suave uppercase"
+            >
+              {s}
+            </span>
+          ))}
+        </div>
+        {semanas.map((semana) => (
+          <div
+            key={semana[0]}
+            className="grid grid-cols-7 border-b border-borda-suave last:border-b-0"
+          >
+            {semana.map((d) => {
+              const cs = porDia.get(d) ?? [];
+              const fora = d.slice(0, 7) !== mes;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => aoAbrirDia(d)}
+                  aria-label={`${dataBr(d)}: ${cs.length} ${cs.length === 1 ? 'sessão' : 'sessões'}`}
+                  className={`flex min-h-16 flex-col items-stretch gap-0.5 border-l border-borda-suave p-1 text-left first:border-l-0 hover:bg-superficie md:min-h-24 ${fora ? 'text-texto-fraco' : ''}`}
+                >
+                  <span
+                    className={`flex size-6 items-center justify-center self-start rounded-full text-xs font-semibold tabular-nums ${d === hoje ? 'bg-primaria text-sobre-primaria' : ''}`}
+                  >
+                    {Number(d.slice(8, 10))}
+                  </span>
+                  {/* No celular, só um número; no computador, as três primeiras sessões. */}
+                  {cs.length > 0 && (
+                    <span className="rounded bg-info-fundo px-1 text-[11px] font-semibold text-primaria md:hidden">
+                      {cs.length}
+                    </span>
+                  )}
+                  <span className="hidden flex-col gap-0.5 md:flex">
+                    {cs.slice(0, 3).map((c) => (
+                      <span
+                        key={c.id}
+                        className={`truncate rounded border-l-2 px-1 text-[11px] leading-4 ${cor(c)}`}
+                      >
+                        <span className="tabular-nums opacity-75">{c.hora_inicio ?? ''}</span>{' '}
+                        {c.paciente.nome.split(' ')[0]}
+                      </span>
+                    ))}
+                    {cs.length > 3 && (
+                      <span className="px-1 text-[11px] text-texto-suave">+{cs.length - 3}</span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Nova sessão: escolher o paciente ──────────────────────────────────────────────────────────
+
+function EscolherPaciente({
+  data: d,
+  hora,
+  pacientes,
+  aoFechar,
+}: {
+  data: string;
+  hora?: string;
+  pacientes: ReturnType<typeof useSessao>['pacientes'];
+  aoFechar: () => void;
+}) {
+  const navegar = useNavigate();
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [termo, setTermo] = useState('');
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+  const ativos = useMemo(
+    () =>
+      buscarPacientes(
+        pacientes.filter((p) => p.status === 'ativo'),
+        termo,
+      ).slice(0, 50),
+    [pacientes, termo],
+  );
+
+  return (
+    <dialog
+      ref={dialogo}
+      onClose={aoFechar}
+      aria-label="Escolher o paciente"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-2xl border border-borda bg-superficie-elevada p-0 text-texto shadow-ui backdrop:bg-black/40"
+    >
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="m-0 text-base font-semibold">Nova sessão</h2>
+            <p className="m-0 text-sm text-texto-suave">
+              {DIA_LONGO.format(data(d))}
+              {hora ? ` às ${hora}` : ''}. Para quem?
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => dialogo.current?.close()}
+            aria-label="Fechar"
+            className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        </div>
+        <CampoBusca
+          rotulo="Buscar paciente"
+          placeholder="Nome ou P000123"
+          value={termo}
+          onChange={(e) => setTermo(e.target.value)}
+          autoFocus
+        />
+        <ul
+          className="m-0 max-h-[50vh] list-none overflow-y-auto p-0"
+          aria-label="Pacientes ativos"
+        >
+          {ativos.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  dialogo.current?.close();
+                  void navegar({
+                    to: '/pacientes/$id/sessoes/nova',
+                    params: { id: p.id },
+                    search: { data: d, ...(hora ? { hora } : {}) },
+                  });
+                }}
+                className="flex w-full items-center justify-between gap-2 rounded-ui px-2 py-2 text-left hover:bg-superficie"
+              >
+                <span className="truncate text-sm font-semibold">{p.nome}</span>
+                <span className="shrink-0 text-xs text-texto-suave tabular-nums">{p.codigo}</span>
+              </button>
+            </li>
+          ))}
+          {ativos.length === 0 && (
+            <li className="px-2 py-4 text-center text-sm text-texto-suave">
+              Nenhum paciente ativo encontrado.
+            </li>
+          )}
+        </ul>
+      </div>
+    </dialog>
+  );
+}

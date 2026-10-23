@@ -32,7 +32,16 @@ type Campos = {
 
 const reais = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','));
 
-export function TelaSessao({ id, sessaoId }: { id: string; sessaoId?: string }) {
+export function TelaSessao({
+  id,
+  sessaoId,
+  inicial,
+}: {
+  id: string;
+  sessaoId?: string;
+  /** Sessão nova vinda da Agenda: o dia e a hora escolhidos na grade. */
+  inicial?: { data?: string; hora?: string };
+}) {
   const { ficha } = useFicha(id);
   if (ficha === undefined) return <Carregando />;
   if (ficha === null) return <NaoEncontrado />;
@@ -46,20 +55,28 @@ export function TelaSessao({ id, sessaoId }: { id: string; sessaoId?: string }) 
         titulo={sessao ? 'Sessão' : 'Nova sessão'}
         subtitulo={ficha.codigo}
       />
-      <FormSessao ficha={ficha} {...(sessao ? { sessao } : {})} />
+      <FormSessao ficha={ficha} {...(sessao ? { sessao } : { inicial })} />
       {sessao && <DocumentosSessao ficha={ficha} sessao={sessao} />}
     </>
   );
 }
 
-function FormSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao?: SessaoCompleta }) {
+function FormSessao({
+  ficha,
+  sessao,
+  inicial,
+}: {
+  ficha: FichaPaciente;
+  sessao?: SessaoCompleta;
+  inicial?: { data?: string; hora?: string } | undefined;
+}) {
   const navegar = useNavigate();
   const app = useSessao();
   // Sessão nova: mesmo horário e duração da última, valor do cadastro (ou da última).
   const ultima = ficha.sessoes[0];
-  const [data, setData] = useState(sessao ? (sessao.data ?? '') : hojeLocal());
+  const [data, setData] = useState(sessao ? (sessao.data ?? '') : (inicial?.data ?? hojeLocal()));
   const [hora, setHora] = useState(
-    sessao ? (sessao.hora_inicio ?? '') : (ultima?.hora_inicio ?? ''),
+    sessao ? (sessao.hora_inicio ?? '') : (inicial?.hora ?? ultima?.hora_inicio ?? ''),
   );
   const [duracao, setDuracao] = useState(
     String(sessao ? (sessao.duracao_min ?? '') : (ultima?.duracao_min ?? 50)),

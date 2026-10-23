@@ -9,6 +9,8 @@ export type SessaoResumo = {
   id: string;
   data: string | null;
   hora_inicio: string | null;
+  /** Para a agenda; sem ela, a sessão dura 50 minutos. */
+  duracao_min?: number | null;
   presenca: Presenca | null;
   paga: boolean | null;
   valor_centavos: number | null;
@@ -59,11 +61,12 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     paciente_id: string;
     data: string | null;
     hora_inicio: string | null;
+    duracao_min: number | null;
     presenca: Presenca | null;
     paga: number | null;
     valor_centavos: number | null;
   }>(
-    `SELECT id, paciente_id, data, hora_inicio, presenca, paga, valor_centavos
+    `SELECT id, paciente_id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
   // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
@@ -114,6 +117,7 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       id: s.id,
       data: s.data,
       hora_inicio: s.hora_inicio,
+      duracao_min: s.duracao_min === null ? null : Number(s.duracao_min),
       presenca: s.presenca,
       paga: bool(s.paga),
       valor_centavos: s.valor_centavos === null ? null : Number(s.valor_centavos),
