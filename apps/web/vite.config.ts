@@ -60,6 +60,57 @@ const wasmCompactado: Plugin = {
   },
 };
 
+// Ícones do Psixia para instalar o app (tela inicial do celular, menu do Windows): o manifesto e
+// os PNGs entram no build antes do service worker, que os guarda junto para abrir sem internet.
+const ICONES = ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'];
+const icones: Plugin = {
+  name: 'psieasy-icones',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler: (html, ctx) =>
+      ctx.path.includes('entrar')
+        ? html
+        : html.replace(
+            '<title>',
+            '<link rel="manifest" href="./manifest.webmanifest" />\n    <link rel="apple-touch-icon" href="./icones/apple-touch-icon.png" />\n    <title>',
+          ),
+  },
+  generateBundle() {
+    for (const nome of ICONES)
+      this.emitFile({
+        type: 'asset',
+        fileName: `icones/${nome}`,
+        source: readFileSync(new URL(`./src/icones/${nome}`, import.meta.url)),
+      });
+    const manifesto = {
+      name: 'Psixia',
+      short_name: 'Psixia',
+      lang: 'pt-BR',
+      start_url: './',
+      scope: './',
+      display: 'standalone',
+      background_color: '#ffffff',
+      theme_color: '#2549b8',
+      icons: [
+        { src: 'icones/icone-192.png', sizes: '192x192', type: 'image/png' },
+        { src: 'icones/icone-512.png', sizes: '512x512', type: 'image/png' },
+        {
+          src: 'icones/icone-maskable-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+          purpose: 'maskable',
+        },
+      ],
+    };
+    this.emitFile({
+      type: 'asset',
+      fileName: 'manifest.webmanifest',
+      source: JSON.stringify(manifesto, null, 2),
+    });
+  },
+};
+
 // Service worker (src/sw/sw.js) com a lista de todos os arquivos do build, para o app abrir sem
 // internet. O compilador de PDF fica de fora da lista (11 MB): é guardado no primeiro uso.
 const serviceWorker: Plugin = {
@@ -96,7 +147,7 @@ function versaoDoApp(): string {
 export default defineConfig({
   base: './',
   define: { __VERSAO_APP__: JSON.stringify(versaoDoApp()) },
-  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, serviceWorker],
+  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, icones, serviceWorker],
   optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
   worker: { format: 'es' },
