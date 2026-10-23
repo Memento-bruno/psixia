@@ -4,7 +4,7 @@
 import { Botao, Segmentado } from '@psieasy/ui';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { sincronizarAgenda, useSituacaoAgenda } from '../app/agendaExterna';
+import { esquecerCompromissos, sincronizarAgenda, useSituacaoAgenda } from '../app/agendaExterna';
 import { useSessao } from '../app/sessao';
 import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
@@ -42,6 +42,7 @@ export function TelaAgendaExterna() {
         // Trocando de Google para Outlook (ou o contrário), a agenda é outra.
         calendarioId: config?.provedor === p ? config.calendarioId : null,
         titulo: config?.titulo ?? 'iniciais',
+        compromissos: config?.compromissos ?? true,
       };
       if (config?.provedor !== p) await salvar(nova);
       await entrarNaNuvem(p, config?.provedor === p, 'agenda');
@@ -61,8 +62,15 @@ export function TelaAgendaExterna() {
     await sincronizarAgenda(pacientes);
   }
 
+  async function mudarCompromissos(mostrar: boolean) {
+    if (!config) return;
+    esquecerCompromissos();
+    await salvar({ ...config, compromissos: mostrar });
+  }
+
   async function desligar() {
     esquecerAcesso('agenda');
+    esquecerCompromissos();
     await salvar(null);
     await sincronizarAgenda(pacientes);
   }
@@ -79,7 +87,10 @@ export function TelaAgendaExterna() {
         <p className="m-0 text-sm text-texto-suave">
           O Psixia cria na sua conta uma agenda chamada <strong>Psixia</strong> e mantém nela as
           sessões com horário, do último mês até seis meses à frente. Assim elas aparecem no
-          celular, no relógio e onde mais você usa a agenda. O que muda no Psixia muda lá também.
+          celular, no relógio e onde mais você usa a agenda. O que muda no Psixia muda lá também. E
+          o caminho contrário: os seus compromissos das outras agendas da conta aparecem na Agenda
+          do Psixia, listrados, para você saber quando não dá para marcar sessão. Eles só são lidos,
+          nunca mudados, e não ficam guardados no Psixia.
         </p>
         <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-sm text-texto">
           A agenda do Google e a do Outlook <strong>não são cifradas</strong>. Por isso o evento sai
@@ -141,6 +152,18 @@ export function TelaAgendaExterna() {
                 opcoes={[
                   { valor: 'iniciais', rotulo: 'Sessão · iniciais' },
                   { valor: 'sessao', rotulo: 'Só “Sessão”' },
+                ]}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">Meus compromissos na Agenda do Psixia</span>
+              <Segmentado<'sim' | 'nao'>
+                rotulo="Meus compromissos na Agenda do Psixia"
+                valor={config.compromissos ? 'sim' : 'nao'}
+                aoMudar={(v) => void mudarCompromissos(v === 'sim')}
+                opcoes={[
+                  { valor: 'sim', rotulo: 'Mostrar' },
+                  { valor: 'nao', rotulo: 'Não mostrar' },
                 ]}
               />
             </div>

@@ -28,6 +28,20 @@ export type EventoExterno = {
   titulo: string;
 };
 
+/** Um compromisso das outras agendas da conta, só para ver na Agenda (nunca é gravado). */
+export type CompromissoExterno = {
+  id: string;
+  titulo: string;
+  inicio: Local;
+  /** Fim exclusivo; no dia inteiro, a meia-noite do dia seguinte ao último. */
+  fim: Local;
+  diaInteiro: boolean;
+  /** O nome da agenda de onde veio ("Trabalho", "Família"). */
+  agenda: string;
+  /** Marcado como "livre": não impede marcar sessão. */
+  livre: boolean;
+};
+
 export type Plano = {
   criar: EventoDesejado[];
   atualizar: { id: string; evento: EventoDesejado }[];
@@ -155,6 +169,8 @@ export type Calendario = {
   criar(id: string, e: EventoDesejado): Promise<void>;
   atualizar(id: string, eventoId: string, e: EventoDesejado): Promise<void>;
   apagar(id: string, eventoId: string): Promise<void>;
+  /** Os compromissos de todas as outras agendas da conta (menos a "Psixia"). */
+  compromissos(de: Local, ate: Local, psixiaId: string | null): Promise<CompromissoExterno[]>;
 };
 
 const GOOGLE = 'https://www.googleapis.com/calendar/v3';
@@ -235,6 +251,63 @@ function google(token: string): Calendario {
         `${GOOGLE}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventoId)}`,
         { method: 'DELETE' },
       );
+    },
+    async compromissos(de, ate, psixiaId) {
+      const lista = (await (
+        await chamar(token, `${GOOGLE}/users/me/calendarList?minAccessRole=reader`)
+      ).json()) as {
+        items?: { id: string; summary?: string; summaryOverride?: string; hidden?: boolean }[];
+      };
+      const agendas = (lista.items ?? []).filter((a) => a.id !== psixiaId && !a.hidden);
+      const porAgenda = await Promise.all(
+        agendas.map(async (a) => {
+          const r: CompromissoExterno[] = [];
+          let pagina: string | undefined;
+          do {
+            const u = new URL(`${GOOGLE}/calendars/${encodeURIComponent(a.id)}/events`);
+            u.searchParams.set('timeMin', deLocal(de).toISOString());
+            u.searchParams.set('timeMax', deLocal(ate).toISOString());
+            u.searchParams.set('singleEvents', 'true');
+            u.searchParams.set('maxResults', '2500');
+            if (pagina) u.searchParams.set('pageToken', pagina);
+            const resp = await chamar(token, u.toString());
+            if (!resp.ok) break;
+            const j = (await resp.json()) as {
+              items?: {
+                id: string;
+                status?: string;
+                summary?: string;
+                transparency?: string;
+                start?: { dateTime?: string; date?: string };
+                end?: { dateTime?: string; date?: string };
+                attendees?: { self?: boolean; responseStatus?: string }[];
+                extendedProperties?: { private?: Record<string, string> };
+              }[];
+              nextPageToken?: string;
+            };
+            for (const it of j.items ?? []) {
+              if (it.status === 'cancelled' || it.extendedProperties?.private?.psixia) continue;
+              if (it.attendees?.some((x) => x.self && x.responseStatus === 'declined')) continue;
+              const diaInteiro = !it.start?.dateTime;
+              const ini = it.start?.dateTime ?? it.start?.date;
+              const fim = it.end?.dateTime ?? it.end?.date;
+              if (!ini || !fim) continue;
+              r.push({
+                id: `${a.id}/${it.id}`,
+                titulo: it.summary ?? 'Ocupado',
+                inicio: diaInteiro ? `${ini}T00:00` : paraLocal(new Date(ini)),
+                fim: diaInteiro ? `${fim}T00:00` : paraLocal(new Date(fim)),
+                diaInteiro,
+                agenda: a.summaryOverride ?? a.summary ?? 'Google Agenda',
+                livre: it.transparency === 'transparent',
+              });
+            }
+            pagina = j.nextPageToken;
+          } while (pagina);
+          return r;
+        }),
+      );
+      return porAgenda.flat();
     },
   };
 }
@@ -320,6 +393,58 @@ function microsoft(token: string): Calendario {
       await chamar(token, `${GRAPH}/me/events/${encodeURIComponent(eventoId)}`, {
         method: 'DELETE',
       });
+    },
+    async compromissos(de, ate, psixiaId) {
+      const lista = (await (
+        await chamar(token, `${GRAPH}/me/calendars?$select=id,name&$top=100`)
+      ).json()) as { value?: { id: string; name?: string }[] };
+      const agendas = (lista.value ?? []).filter((a) => a.id !== psixiaId);
+      const porAgenda = await Promise.all(
+        agendas.map(async (a) => {
+          const r: CompromissoExterno[] = [];
+          const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(a.id)}/calendarView`);
+          u.searchParams.set('startDateTime', deLocal(de).toISOString());
+          u.searchParams.set('endDateTime', deLocal(ate).toISOString());
+          u.searchParams.set('$top', '500');
+          u.searchParams.set('$select', 'id,subject,start,end,isAllDay,showAs,isCancelled');
+          let proxima: string | undefined = u.toString();
+          while (proxima) {
+            const resp = await chamar(token, proxima);
+            if (!resp.ok) break;
+            const j = (await resp.json()) as {
+              value?: {
+                id: string;
+                subject?: string;
+                isAllDay?: boolean;
+                isCancelled?: boolean;
+                showAs?: string;
+                start?: { dateTime?: string };
+                end?: { dateTime?: string };
+              }[];
+              '@odata.nextLink'?: string;
+            };
+            for (const it of j.value ?? []) {
+              if (it.isCancelled || !it.start?.dateTime || !it.end?.dateTime) continue;
+              // O dia inteiro vem como meia-noite a meia-noite: vale a data, sem fuso.
+              const diaInteiro = !!it.isAllDay;
+              r.push({
+                id: `${a.id}/${it.id}`,
+                titulo: it.subject || 'Ocupado',
+                inicio: diaInteiro
+                  ? `${it.start.dateTime.slice(0, 10)}T00:00`
+                  : deUtc(it.start.dateTime),
+                fim: diaInteiro ? `${it.end.dateTime.slice(0, 10)}T00:00` : deUtc(it.end.dateTime),
+                diaInteiro,
+                agenda: a.name ?? 'Outlook',
+                livre: it.showAs === 'free',
+              });
+            }
+            proxima = j['@odata.nextLink'];
+          }
+          return r;
+        }),
+      );
+      return porAgenda.flat();
     },
   };
 }

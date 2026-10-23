@@ -45,6 +45,10 @@ Não temos servidor: tudo roda no navegador, com o login de cada provedor.
   escopo de agenda entra na verificação do Google.
 - O acesso do Google dura 1 hora (fluxo sem servidor): depois disso a Agenda mostra "Entre de novo
   para atualizar". O da Microsoft se renova por 24 horas.
-- Só vai do Psixia para fora. Mostrar os compromissos pessoais da psicóloga na grade do Psixia é um
-  próximo passo possível (exige ler as outras agendas, escopo maior).
+- Atualização de 23/10 (pedido do Bruno): os compromissos das outras agendas da conta também
+  aparecem na Agenda do Psixia (dia, semana e mês), listrados, para saber quando não dá para marcar
+  sessão. Só leitura e só na memória da aba (nada vai para o banco, cache de 5 min). Pula a agenda
+  "Psixia", os eventos recusados e os marcados como livres. Escopo do Google ganhou
+  `calendar.readonly` (quem já tinha entrado precisa entrar de novo uma vez); a Microsoft já lia
+  com `Calendars.ReadWrite`. Dá para desligar em Configurações › Google Agenda e Outlook.
 - O Outlook ainda não foi testado contra a API de verdade nem contra uma imitação.

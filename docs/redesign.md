@@ -48,3 +48,4 @@ Números do ano numa linha comparados com o ano anterior até o mesmo dia; recei
 - **Ranking de palavras** com a mesma altura da nuvem (rola por dentro), para não esticar o cartão nem os vizinhos.
 - **Atalhos no alto** de todas as telas: Novo paciente e Nova sessão (escolhe o paciente; no celular, numa barra fina no alto).
 - **Adicionar e Arrumar** viraram ícones na linha dos filtros; o painel não filtra mais por paciente.
+- **Compromissos do Google e do Outlook na Agenda**: os das outras agendas da conta aparecem listrados no dia, na semana e no mês (só leitura, não ficam guardados). Ver ADR 0016.

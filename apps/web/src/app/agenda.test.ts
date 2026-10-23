@@ -5,6 +5,7 @@ import {
   arrumarNoDia,
   compromissos,
   diasDaSemana,
+  externosDoDia,
   faixaDeHoras,
   inicioDaSemana,
   semanasDoMes,
@@ -95,5 +96,35 @@ describe('grade do dia', () => {
       ['C', 0, 2],
       ['D', 0, 1],
     ]);
+  });
+
+  it('compromissos de fora: dia inteiro à parte, livres fora, cortados na meia-noite', () => {
+    const e = (id: string, inicio: string, fim: string, extra = {}) => ({
+      id,
+      titulo: id,
+      inicio,
+      fim,
+      diaInteiro: false,
+      agenda: 'Trabalho',
+      livre: false,
+      ...extra,
+    });
+    const lista = [
+      e('reuniao', '2026-10-23T09:00', '2026-10-23T10:30'),
+      e('viagem', '2026-10-22T00:00', '2026-10-24T00:00', { diaInteiro: true }),
+      e('livre', '2026-10-23T12:00', '2026-10-23T13:00', { livre: true }),
+      e('plantao', '2026-10-23T22:00', '2026-10-24T02:00'),
+      e('ontem', '2026-10-22T09:00', '2026-10-22T10:00'),
+    ];
+    const d = externosDoDia(lista, '2026-10-23');
+    expect(d.diaInteiro.map((x) => x.id)).toEqual(['viagem']);
+    expect(d.comHora.map((x) => [x.e.id, x.inicio, x.fim])).toEqual([
+      ['reuniao', 540, 630],
+      ['plantao', 1320, 1440],
+    ]);
+    expect(
+      externosDoDia(lista, '2026-10-24').comHora.map((x) => [x.e.id, x.inicio, x.fim]),
+    ).toEqual([['plantao', 0, 120]]);
+    expect(externosDoDia(lista, '2026-10-24').diaInteiro).toEqual([]);
   });
 });

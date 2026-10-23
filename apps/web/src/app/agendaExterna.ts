@@ -2,12 +2,13 @@
 // 2026-10-23). Roda sozinha quando as sessões mudam e a cada 10 minutos, enquanto houver acesso
 // nesta aba; o acesso do Google dura 1 hora, então de vez em quando é preciso entrar de novo.
 import { hojeLocal } from '@psieasy/core';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import {
   aplicar,
+  type CompromissoExterno,
   calendario,
   DIAS_ANTES,
   DIAS_DEPOIS,
@@ -117,4 +118,63 @@ export function useAgendaExternaAutomatica() {
       window.clearInterval(i);
     };
   }, [pacientes, carregado]);
+}
+
+// ─── Os compromissos das outras agendas, para ver na Agenda (pedido do Bruno, 2026-10-23) ────
+
+const VALIDADE_MS = 5 * 60_000;
+const guardados = new Map<string, { quando: number; itens: CompromissoExterno[] }>();
+
+/**
+ * Os compromissos do Google Agenda ou do Outlook entre duas datas (inclusive), para a psicóloga
+ * saber quando não pode marcar sessão. Só leitura e só na memória desta aba: nada vai para o
+ * banco. Sem acesso nesta aba, vazio (o aviso de entrar de novo já aparece na Agenda).
+ */
+export function useCompromissosExternos(de: string, ate: string): CompromissoExterno[] {
+  const chave = `${de}|${ate}`;
+  const [itens, setItens] = useState<CompromissoExterno[]>(() => guardados.get(chave)?.itens ?? []);
+  const conectada = useSituacaoAgenda().tipo === 'ok';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: ao entrar de novo (situação "ok"), busca outra vez
+  useEffect(() => {
+    let vivo = true;
+    const buscar = async () => {
+      const g = guardados.get(chave);
+      if (g && Date.now() - g.quando < VALIDADE_MS) return setItens(g.itens);
+      const config = await pedir('obterAgendaExterna', {});
+      if (!config?.compromissos) return vivo && setItens([]);
+      const acesso = await acessoValido('agenda');
+      if (!acesso || acesso.provedor !== config.provedor) return;
+      try {
+        const lista = await calendario(config.provedor, acesso.token).compromissos(
+          `${de}T00:00`,
+          `${somarDias(ate, 1)}T00:00`,
+          config.calendarioId,
+        );
+        guardados.set(chave, { quando: Date.now(), itens: lista });
+        if (vivo) setItens(lista);
+      } catch (e) {
+        // Acesso de antes, sem permissão de ler as agendas: pede para entrar de novo.
+        if (
+          e instanceof ErroAgenda &&
+          (e.status === 401 || (e.status === 403 && /insufficient|scope/i.test(e.message)))
+        ) {
+          esquecerAcesso('agenda');
+          mudar({ tipo: 'entrar', config });
+        }
+      }
+    };
+    setItens(guardados.get(chave)?.itens ?? []);
+    void buscar();
+    const i = window.setInterval(() => void buscar(), VALIDADE_MS);
+    return () => {
+      vivo = false;
+      window.clearInterval(i);
+    };
+  }, [chave, de, ate, conectada]);
+  return itens;
+}
+
+/** Esquece os compromissos guardados (ao desligar ou mudar de conta). */
+export function esquecerCompromissos() {
+  guardados.clear();
 }

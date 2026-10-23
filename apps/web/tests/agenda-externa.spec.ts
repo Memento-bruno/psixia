@@ -1,6 +1,7 @@
 // Agenda do Psixia copiada para o Google Agenda (redesign, 2026-10-23), contra uma imitação em
 // memória da API do Google Calendar: cria a agenda "Psixia", um evento por sessão com horário,
-// sem o nome do paciente, e acompanha as mudanças.
+// sem o nome do paciente, e acompanha as mudanças. E o caminho contrário: os compromissos das
+// outras agendas da conta aparecem na Agenda do Psixia.
 import { expect, type Page, test } from '@playwright/test';
 import { nav, usarExemplo } from './apoio';
 
@@ -9,14 +10,54 @@ type Evento = {
   summary: string;
   start: { dateTime: string };
   end: { dateTime: string };
+  transparency?: string;
   extendedProperties?: { private?: Record<string, string> };
 };
 
+const doisDigitos = (n: number) => String(n).padStart(2, '0');
+const agora = new Date();
+const HOJE = `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
+
 class GoogleAgendaFalsa {
-  agendas = new Map<string, Map<string, Evento>>();
+  agendas = new Map<string, Map<string, Evento>>([
+    [
+      'pessoal@gmail.com',
+      new Map([
+        [
+          'dentista',
+          {
+            id: 'dentista',
+            summary: 'Dentista',
+            start: { dateTime: `${HOJE}T08:00:00` },
+            end: { dateTime: `${HOJE}T09:00:00` },
+          },
+        ],
+        [
+          'lembrete',
+          {
+            id: 'lembrete',
+            summary: 'Lembrete livre',
+            start: { dateTime: `${HOJE}T12:00:00` },
+            end: { dateTime: `${HOJE}T12:30:00` },
+            transparency: 'transparent',
+          },
+        ],
+      ]),
+    ],
+  ]);
   private n = 1;
   atender(metodo: string, url: URL, corpo: string): { status: number; json?: unknown } {
     const p = url.pathname.replace('/calendar/v3', '');
+    if (metodo === 'GET' && p === '/users/me/calendarList')
+      return {
+        status: 200,
+        json: {
+          items: [...this.agendas.keys()].map((id) => ({
+            id,
+            summary: id === 'pessoal@gmail.com' ? 'Pessoal' : 'Psixia',
+          })),
+        },
+      };
     if (metodo === 'POST' && p === '/calendars') {
       const id = `agenda${this.n++}@group.calendar.google.com`;
       this.agendas.set(id, new Map());
@@ -31,7 +72,11 @@ class GoogleAgendaFalsa {
       return {
         status: 200,
         json: {
-          items: [...agenda.values()].filter((e) => e.extendedProperties?.private?.psixia === '1'),
+          items: [...agenda.values()].filter(
+            (e) =>
+              !url.searchParams.has('privateExtendedProperty') ||
+              e.extendedProperties?.private?.psixia === '1',
+          ),
         },
       };
     if (metodo === 'POST') {
@@ -64,7 +109,7 @@ async function simular(page: Page, falsa: GoogleAgendaFalsa) {
   await page.context().route('https://accounts.google.com/**', (route) => {
     const u = new URL(route.request().url());
     expect(u.searchParams.get('scope')).toBe(
-      'https://www.googleapis.com/auth/calendar.app.created',
+      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
     );
     const volta = `${u.searchParams.get('redirect_uri')}#access_token=token-agenda&token_type=Bearer&expires_in=3599&state=${u.searchParams.get('state')}`;
     return route.fulfill({ status: 302, headers: { Location: volta } });
@@ -97,15 +142,19 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
     timeout: 20_000,
   });
-  expect(falsa.agendas.size).toBe(1);
-  const antes = falsa.eventos();
+  expect(falsa.agendas.size).toBe(2);
+  const antes = falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia);
   expect(antes.length).toBeGreaterThan(0);
   // Só "Sessão" e as iniciais: o nome nunca vai para a agenda de fora.
   for (const e of antes) expect(e.summary).toMatch(/^Sessão · ([A-Z]\. ?)+$/);
   expect(antes.some((e) => e.summary === 'Sessão · A. B. L.')).toBe(true);
 
-  // Uma sessão nova na Agenda aparece lá sozinha.
+  // O compromisso da agenda pessoal aparece na Agenda do Psixia; o marcado como livre, não.
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByLabel(/ocupado: Dentista \(Pessoal\)/)).toBeVisible();
+  await expect(page.getByLabel(/Lembrete livre/)).toHaveCount(0);
+
+  // Uma sessão nova na Agenda aparece lá sozinha.
   await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
   await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
@@ -117,14 +166,26 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
       timeout: 20_000,
     })
     .toBe(1);
+  // A cópia da sessão não volta como compromisso de fora (a agenda Psixia fica de fora).
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByLabel(/ocupado: Sessão/)).toHaveCount(0);
 
   // Só "Sessão": todos os eventos mudam.
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
   await page.getByRole('radio', { name: 'Só “Sessão”' }).click();
   await expect
-    .poll(() => falsa.eventos().every((e) => e.summary === 'Sessão'), { timeout: 20_000 })
+    .poll(
+      () =>
+        falsa
+          .eventos()
+          .filter((e) => e.extendedProperties?.private?.psixia)
+          .every((e) => e.summary === 'Sessão'),
+      { timeout: 20_000 },
+    )
     .toBe(true);
-  expect(falsa.eventos()).toHaveLength(antes.length + 1);
-  expect(falsa.agendas.size).toBe(1);
+  expect(falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia)).toHaveLength(
+    antes.length + 1,
+  );
+  expect(falsa.agendas.size).toBe(2);
 });
