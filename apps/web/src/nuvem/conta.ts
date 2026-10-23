@@ -2,7 +2,7 @@
 // (fluxos da prova 2). O login abre numa janela à parte, que volta para /app/entrar/ e devolve o
 // acesso a esta aba por um BroadcastChannel: assim o app não recarrega e não pede a senha de novo.
 // Onde janelas não funcionam (app instalado no iPhone), dá para entrar "nesta janela": a página vai
-// ao login e volta, e aí o app pede a senha do PsiEasy de novo.
+// ao login e volta, e aí o app pede a senha do Psixia de novo.
 //
 // O acesso dá permissão só à pasta do app na nuvem (Drive: drive.appdata; OneDrive:
 // Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só nesta aba (sessionStorage).
@@ -136,7 +136,7 @@ export async function entrarNaNuvem(provedor: Provedor, reconectar = false): Pro
   });
 }
 
-/** Vai ao login nesta mesma janela (o app recarrega na volta e pede a senha do PsiEasy). */
+/** Vai ao login nesta mesma janela (o app recarrega na volta e pede a senha do Psixia). */
 export async function entrarNestaJanela(provedor: Provedor, reconectar = false): Promise<void> {
   const { url } = await montarLogin(provedor, 'aqui', reconectar);
   gravar(sessionStorage, CHAVE_VOLTA, location.hash);
@@ -213,7 +213,7 @@ export async function concluirLogin(): Promise<string> {
   history.replaceState(null, '', location.pathname);
   const pedido = lerJson<Pedido>(localStorage, pedidoGuardado(estado));
   gravar(localStorage, pedidoGuardado(estado), null);
-  if (!pedido) return 'Este login não foi pedido pelo PsiEasy. Feche esta janela e tente de novo.';
+  if (!pedido) return 'Este login não foi pedido pelo Psixia. Feche esta janela e tente de novo.';
 
   let r: Resposta = { estado };
   const erro = resposta.get('error');
@@ -259,12 +259,12 @@ export async function concluirLogin(): Promise<string> {
     const volta = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
     location.replace(`../${volta}`);
-    return r.erro ?? 'Voltando ao PsiEasy…';
+    return r.erro ?? 'Voltando ao Psixia…';
   }
   const canal = new BroadcastChannel(CANAL);
   canal.postMessage(r);
   canal.close();
   if (r.erro) return r.erro;
   window.setTimeout(() => window.close(), 300);
-  return 'Pronto. Pode fechar esta janela e voltar ao PsiEasy.';
+  return 'Pronto. Pode fechar esta janela e voltar ao Psixia.';
 }

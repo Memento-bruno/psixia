@@ -151,7 +151,7 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   const janela = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Google Drive' }).click();
   await (await janela).waitForEvent('close');
-  await page.getByLabel('Senha do PsiEasy').fill('senha do teste do site');
+  await page.getByLabel('Senha do Psixia').fill('senha do teste do site');
   await page.getByRole('button', { name: 'Ligar a sincronização' }).click();
   await expect(page.getByText(/\(este aparelho\)/)).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Sincronizar agora' }).click();

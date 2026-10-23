@@ -114,7 +114,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await pc.page.getByRole('link', { name: /Sincronização/ }).click();
   await entrarNoGoogle(pc.page);
   await expect(pc.page.getByText('2. Confirme a senha deste aparelho')).toBeVisible();
-  await pc.page.getByLabel('Senha do PsiEasy').fill(SENHA);
+  await pc.page.getByLabel('Senha do Psixia').fill(SENHA);
   await pc.page.getByLabel('Nome deste aparelho').fill('PC do consultório');
   await pc.page.getByRole('button', { name: 'Ligar a sincronização' }).click();
   await expect(pc.page.getByText('PC do consultório (este aparelho)')).toBeVisible({
@@ -129,12 +129,12 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   // Celular: entra pelo consultório da nuvem.
   const cel = await aparelho(browser, nuvem, baseURL, 'Pixel 7');
   await cel.page.goto('/');
-  await cel.page.getByText('Já uso o PsiEasy em outro aparelho').click();
+  await cel.page.getByText('Já uso o Psixia em outro aparelho').click();
   await entrarNoGoogle(cel.page);
-  await cel.page.getByLabel('Senha do PsiEasy').fill('senha errada!!');
+  await cel.page.getByLabel('Senha do Psixia').fill('senha errada!!');
   await cel.page.getByRole('button', { name: 'Entrar no consultório' }).click();
   await expect(cel.page.getByText(/Senha errada/)).toBeVisible({ timeout: 20_000 });
-  await cel.page.getByLabel('Senha do PsiEasy').fill(SENHA);
+  await cel.page.getByLabel('Senha do Psixia').fill(SENHA);
   await cel.page.getByLabel('Nome deste aparelho').fill('Celular');
   await cel.page.getByRole('button', { name: 'Entrar no consultório' }).click();
   await expect(cel.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
@@ -191,10 +191,10 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await sincronizarAgora(pc.page);
   await sincronizarAgora(cel.page);
   await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
-  await cel.page.getByLabel('Senha nova do PsiEasy').fill(SENHA);
+  await cel.page.getByLabel('Senha nova do Psixia').fill(SENHA);
   await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
   await expect(cel.page.getByText(/não é a senha nova/)).toBeVisible({ timeout: 20_000 });
-  await cel.page.getByLabel('Senha nova do PsiEasy').fill(NOVA);
+  await cel.page.getByLabel('Senha nova do Psixia').fill(NOVA);
   await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
   await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
     timeout: 20_000,
@@ -211,7 +211,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   const OUTRA = 'senha escolhida no notebook';
   const note = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
   await note.page.goto('/');
-  await note.page.getByText('Já uso o PsiEasy em outro aparelho').click();
+  await note.page.getByText('Já uso o Psixia em outro aparelho').click();
   await entrarNoGoogle(note.page);
   await note.page.getByRole('button', { name: 'Esqueci a senha: entrar com o kit' }).click();
   await note.page.getByLabel('As 24 palavras do kit').fill(kit.join(' '));
@@ -227,7 +227,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await sincronizarAgora(note.page);
   await sincronizarAgora(pc.page);
   await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
-  await pc.page.getByLabel('Senha nova do PsiEasy').fill(OUTRA);
+  await pc.page.getByLabel('Senha nova do Psixia').fill(OUTRA);
   await pc.page.getByRole('button', { name: 'Usar a senha nova' }).click();
   await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
     timeout: 20_000,
@@ -235,7 +235,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
 
   // O notebook se perde: o PC o desliga, e ele não recebe mais nada.
   await pc.page.getByRole('button', { name: /Desligar Computador Windows/ }).click();
-  await pc.page.getByLabel('Senha do PsiEasy').fill(OUTRA);
+  await pc.page.getByLabel('Senha do Psixia').fill(OUTRA);
   await pc.page.getByRole('button', { name: 'Desligar Computador Windows' }).click();
   await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
   // O kit antigo não abre a chave nova: o app pede um kit novo.

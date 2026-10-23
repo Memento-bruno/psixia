@@ -2,7 +2,7 @@
   "name": "@psieasy/legacy-import",
   "version": "0.0.0",
   "private": true,
-  "description": "Migrador do banco do PsiEasy 1.x (minhaclinica.db) para o PsiEasy 2, com relatório de conferência",
+  "description": "Migrador do banco do PsiEasy 1.x (minhaclinica.db) para o Psixia, com relatório de conferência",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

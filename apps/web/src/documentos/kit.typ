@@ -3,12 +3,12 @@
 
 #let d = json(bytes(sys.inputs.dados))
 
-#set document(title: "Kit de recuperação do PsiEasy")
+#set document(title: "Kit de recuperação do Psixia")
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2cm))
 #set text(font: "Inter", size: 11pt, lang: "pt", region: "BR")
 #set par(leading: 0.7em)
 
-#text(size: 18pt, weight: "bold", fill: rgb("#2549b8"))[Kit de recuperação do PsiEasy]
+#text(size: 18pt, weight: "bold", fill: rgb("#2549b8"))[Kit de recuperação do Psixia]
 #v(-0.4em)
 #text(fill: rgb("#5b6170"))[Feito em #d.criadoEm]
 
@@ -44,8 +44,8 @@
 - *Esqueceu a senha:* na tela de bloqueio, toque em "Esqueci a senha" e digite as 24 palavras na
   ordem. Depois, crie uma senha nova.
 - *Perdeu ou trocou de aparelho* (com a sincronização ligada): no aparelho novo, toque em "Já uso
-  o PsiEasy em outro aparelho", entre na mesma conta de nuvem e escolha "Esqueci a senha".
+  o Psixia em outro aparelho", entre na mesma conta de nuvem e escolha "Esqueci a senha".
 
 == Importante
 - Só vale o kit mais recente. Se fizer um kit novo, rasgue este.
-- Sem a senha e sem este kit, ninguém consegue abrir os dados, nem o suporte do PsiEasy.
+- Sem a senha e sem este kit, ninguém consegue abrir os dados, nem o suporte do Psixia.

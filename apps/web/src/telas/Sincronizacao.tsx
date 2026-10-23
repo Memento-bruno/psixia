@@ -98,7 +98,7 @@ function EscolherNuvem({
         <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
           <p className="m-0">
             O navegador não deixou abrir a janela de login. Você pode entrar nesta mesma janela: o
-            PsiEasy volta sozinho e pede a sua senha de novo.
+            Psixia volta sozinho e pede a sua senha de novo.
           </p>
           <Botao className="w-fit" onClick={() => void entrarNestaJanela(bloqueada)}>
             Entrar nesta janela
@@ -209,12 +209,12 @@ function FormEntrar({
         </label>
       )}
       <CampoTexto
-        rotulo="Senha do PsiEasy"
+        rotulo="Senha do Psixia"
         type="password"
         autoComplete="current-password"
         value={senha}
         onChange={(e) => setSenha(e.target.value)}
-        ajuda="A mesma senha do PsiEasy no outro aparelho."
+        ajuda="A mesma senha do Psixia no outro aparelho."
         erro={erro}
         required
       />
@@ -284,7 +284,7 @@ export function EntrarPelaNuvem({ aoEntrar }: { aoEntrar: (s: Situacao) => void 
     return (
       <div className="flex flex-col gap-3">
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-          Esta conta do {NOME_PROVEDOR[acesso.provedor]} ainda não tem um consultório do PsiEasy.
+          Esta conta do {NOME_PROVEDOR[acesso.provedor]} ainda não tem um consultório do Psixia.
           Ligue a sincronização primeiro no aparelho que já tem os dados (Mais › Sincronização), com
           esta mesma conta.
         </p>
@@ -351,8 +351,8 @@ function LigarSincronizacao() {
     <section className="flex flex-col gap-4 px-4 py-4">
       <p className="m-0 text-sm">
         Com a sincronização, o computador e o celular ficam com os mesmos dados. Eles passam pela
-        pasta do PsiEasy no Google Drive ou no OneDrive da psicóloga, sempre cifrados com a senha:
-        nem o Google, nem a Microsoft, nem o PsiEasy conseguem ler. Funciona sem internet: o que
+        pasta do Psixia no Google Drive ou no OneDrive da psicóloga, sempre cifrados com a senha:
+        nem o Google, nem a Microsoft, nem o Psixia conseguem ler. Funciona sem internet: o que
         mudar vai quando a conexão voltar.
       </p>
       {!acesso ? (
@@ -370,7 +370,7 @@ function LigarSincronizacao() {
       ) : temConsultorio ? (
         <>
           <h2 className="m-0 text-sm font-semibold">
-            2. Esta conta já tem um consultório do PsiEasy
+            2. Esta conta já tem um consultório do Psixia
           </h2>
           <p className="m-0 text-sm text-texto-suave">
             Outro aparelho já sincroniza por este {NOME_PROVEDOR[acesso.provedor]}. Para usar os
@@ -397,13 +397,13 @@ function LigarSincronizacao() {
             aparelhos vão entrar com esta mesma senha.
           </p>
           <CampoTexto
-            rotulo="Senha do PsiEasy"
+            rotulo="Senha do Psixia"
             type="password"
             autoComplete="current-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
             erro={erro}
-            ajuda={`A senha com que você abre o PsiEasy (pelo menos ${SENHA_MINIMA} caracteres).`}
+            ajuda={`A senha com que você abre o Psixia (pelo menos ${SENHA_MINIMA} caracteres).`}
             required
           />
           <CampoTexto
@@ -497,7 +497,7 @@ function DesligarAparelho({
         recuperação novo: o atual deixa de valer na nuvem.
       </p>
       <CampoTexto
-        rotulo="Senha do PsiEasy"
+        rotulo="Senha do Psixia"
         type="password"
         autoComplete="current-password"
         value={senha}
@@ -637,7 +637,7 @@ export function TelaSincronizacao() {
               ))}
             </ul>
             <p className="m-0 px-4 py-3 text-xs text-texto-suave">
-              Para pôr outro aparelho, abra o PsiEasy nele e escolha "Já uso o PsiEasy em outro
+              Para pôr outro aparelho, abra o Psixia nele e escolha "Já uso o Psixia em outro
               aparelho".
             </p>
           </section>

@@ -2,7 +2,7 @@
   "name": "@psieasy/crypto",
   "version": "0.0.0",
   "private": true,
-  "description": "Cofre de chaves do PsiEasy 2: a senha (Argon2id) embrulha a chave aleatória que cifra o banco",
+  "description": "Cofre de chaves do Psixia: a senha (Argon2id) embrulha a chave aleatória que cifra o banco",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

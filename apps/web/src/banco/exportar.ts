@@ -45,7 +45,7 @@ export function exportarPlanilha(
   filtro: FiltroPlanilha = {},
 ): { nome: string; csv: string; linhas: number } {
   const sufixo = [filtro.ano, filtro.pacienteId ? 'paciente' : null].filter(Boolean).join(' ');
-  const nome = `PsiEasy ${tipo}${sufixo ? ` ${sufixo}` : ''}.csv`;
+  const nome = `Psixia ${tipo}${sufixo ? ` ${sufixo}` : ''}.csv`;
 
   if (tipo === 'pacientes') {
     const ps = pacientesFiltrados(banco, filtro);

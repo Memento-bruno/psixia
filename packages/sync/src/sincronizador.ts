@@ -259,7 +259,7 @@ export class Sincronizador {
     if ((await arquivosCofre(this.amb.pasta)).length > 0) {
       throw new ErroSync(
         'nuvem_ja_tem_consultorio',
-        'Esta conta já tem um consultório do PsiEasy. Entre nele em vez de criar outro.',
+        'Esta conta já tem um consultório do Psixia. Entre nele em vez de criar outro.',
       );
     }
     const eu = novaIdentidade(nomeAparelho);
@@ -651,7 +651,7 @@ export async function baixarConsultorio(
   await prontoCaixa();
   const doCofre = (await arquivosCofre(pasta)).at(-1);
   if (!doCofre)
-    throw new ErroSync('nuvem_vazia', 'Esta conta ainda não tem um consultório do PsiEasy.');
+    throw new ErroSync('nuvem_vazia', 'Esta conta ainda não tem um consultório do Psixia.');
   const cofre = JSON.parse(new TextDecoder().decode(await pasta.ler(doCofre.a))) as ArquivoCofre;
   let chave: Uint8Array;
   if ('senha' in acesso) {

@@ -2,7 +2,7 @@
   "name": "@psieasy/sync",
   "version": "0.0.0",
   "private": true,
-  "description": "Sincronização do PsiEasy 2: registro de alterações campo a campo (HLC), conflitos de texto clínico e pacotes cifrados na nuvem do psicólogo",
+  "description": "Sincronização do Psixia: registro de alterações campo a campo (HLC), conflitos de texto clínico e pacotes cifrados na nuvem do psicólogo",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

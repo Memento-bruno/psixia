@@ -2,7 +2,7 @@
   "name": "@psieasy/db",
   "version": "0.0.0",
   "private": true,
-  "description": "Banco do PsiEasy 2: tabelas (Drizzle), migrações numeradas e adaptadores de SQLite",
+  "description": "Banco do Psixia: tabelas (Drizzle), migrações numeradas e adaptadores de SQLite",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

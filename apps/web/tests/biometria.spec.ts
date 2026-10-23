@@ -43,7 +43,7 @@ test('liga a digital, bloqueia e abre sem a senha; desligada, volta a pedir a se
   await expect(page.getByText(/Ligado neste aparelho desde/)).toBeVisible({ timeout: 20_000 });
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await page.getByRole('button', { name: /Entrar com digital/ }).click();
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
 
@@ -64,7 +64,7 @@ test('liga a digital, bloqueia e abre sem a senha; desligada, volta a pedir a se
   await page.getByRole('button', { name: 'Desligar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ligar neste aparelho' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'PsiEasy bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Entrar com digital/ })).toHaveCount(0);
 });
 

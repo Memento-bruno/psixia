@@ -2,7 +2,7 @@
   "name": "@psieasy/core",
   "version": "0.0.0",
   "private": true,
-  "description": "Regras de negócio do PsiEasy 2 em TypeScript puro: dinheiro, financeiro, busca, alertas, cobrança e validações",
+  "description": "Regras de negócio do Psixia em TypeScript puro: dinheiro, financeiro, busca, alertas, cobrança e validações",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

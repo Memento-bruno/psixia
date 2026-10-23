@@ -2,7 +2,7 @@
   "name": "@psieasy/verificador",
   "version": "0.0.0",
   "private": true,
-  "description": "Página que confere, no próprio navegador, se um minhaclinica.db migra para o PsiEasy 2 sem perder nada",
+  "description": "Página que confere, no próprio navegador, se um minhaclinica.db migra para o Psixia sem perder nada",
   "type": "module",
   "scripts": {
     "dev": "vite",

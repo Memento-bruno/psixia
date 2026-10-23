@@ -31,7 +31,7 @@ const PROVAS = [
   {
     pasta: 'app',
     origem: 'apps/web/dist',
-    titulo: 'PsiEasy 2: o app em construção (Fase 2, dados inventados)',
+    titulo: 'Psixia: o app em construção (Fase 2, dados inventados)',
   },
 ];
 
@@ -50,7 +50,7 @@ writeFileSync(
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>PsiEasy 2 · Provas técnicas</title>
+    <title>Psixia · Provas técnicas</title>
     <style>
       :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
       body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.6; }
@@ -58,7 +58,7 @@ writeFileSync(
     </style>
   </head>
   <body>
-    <h1>PsiEasy 2 · Provas técnicas</h1>
+    <h1>Psixia · Provas técnicas</h1>
     <p>Páginas descartáveis da Fase 0. Usam só dados inventados e nada sai do aparelho.</p>
     <ul>
 ${itens}

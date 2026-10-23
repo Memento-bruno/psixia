@@ -1,4 +1,4 @@
-// Arquivo de backup do PsiEasy 2 (`.psieasy`). Leva o banco inteiro cifrado com a chave dos dados
+// Arquivo de backup do Psixia (`.psieasy`). Leva o banco inteiro cifrado com a chave dos dados
 // (XChaCha20-Poly1305) e o cofre que embrulha essa chave com a senha. Sem a senha, o arquivo é
 // inútil; com ela, o backup abre em qualquer aparelho, mesmo que o app de lá nunca tenha existido.
 //
@@ -68,7 +68,7 @@ export function lerCabecalhoBackup(arquivo: Uint8Array): {
 } {
   const inicio = MAGICA.length + 4;
   if (arquivo.length < inicio || !MAGICA.every((b, i) => arquivo[i] === b)) {
-    throw new BackupInvalido('Este arquivo não é um backup do PsiEasy 2.');
+    throw new BackupInvalido('Este arquivo não é um backup do Psixia.');
   }
   const tamanho = new DataView(arquivo.buffer, arquivo.byteOffset).getUint32(MAGICA.length);
   if (inicio + tamanho > arquivo.length) throw new BackupInvalido('O backup está incompleto.');
@@ -80,7 +80,7 @@ export function lerCabecalhoBackup(arquivo: Uint8Array): {
     throw new BackupInvalido('O backup está danificado.');
   }
   if (cabecalho.versao !== 1) {
-    throw new BackupInvalido('Backup de uma versão mais nova do app. Atualize o PsiEasy.');
+    throw new BackupInvalido('Backup de uma versão mais nova do app. Atualize o Psixia.');
   }
   return { cabecalho, json, cifrado: arquivo.subarray(inicio + tamanho) };
 }

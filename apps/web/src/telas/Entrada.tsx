@@ -62,7 +62,7 @@ export function TelaCriarSenha() {
   }
 
   return (
-    <Moldura titulo="Crie a senha do PsiEasy">
+    <Moldura titulo="Crie a senha do Psixia">
       <p className="m-0 text-center text-sm text-texto-suave">
         Os dados ficam só neste aparelho, cifrados com esta senha.
       </p>
@@ -86,7 +86,7 @@ export function TelaCriarSenha() {
           required
         />
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
-          Ninguém consegue recuperar esta senha, nem o suporte do PsiEasy. Anote num lugar seguro.
+          Ninguém consegue recuperar esta senha, nem o suporte do Psixia. Anote num lugar seguro.
         </p>
         <Botao type="submit" variante="primaria" disabled={curta || senha !== confirmar || criando}>
           {criando ? 'Criando…' : 'Criar e entrar'}
@@ -94,7 +94,7 @@ export function TelaCriarSenha() {
       </form>
       <details className="border-t border-borda pt-4">
         <summary className="cursor-pointer text-center text-sm text-primaria">
-          Já uso o PsiEasy em outro aparelho
+          Já uso o Psixia em outro aparelho
         </summary>
         <div className="pt-4">
           <EntrarPelaNuvem aoEntrar={definirSituacao} />
@@ -102,7 +102,7 @@ export function TelaCriarSenha() {
       </details>
       <details className="border-t border-borda pt-4">
         <summary className="cursor-pointer text-center text-sm text-primaria">
-          Já usa o PsiEasy 2? Restaure um backup
+          Já usa o Psixia? Restaure um backup
         </summary>
         <div className="pt-4">
           <RestaurarBackup substitui={false} aoRestaurar={definirSituacao} />
@@ -136,7 +136,7 @@ export function TelaDesbloquear() {
   }
 
   return (
-    <Moldura titulo="PsiEasy bloqueado">
+    <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
       <form onSubmit={abrir} className="flex flex-col gap-4">
         <CampoTexto
@@ -171,7 +171,7 @@ export function TelaDesbloquear() {
 /** O banco não abriu: em geral, o app já está aberto em outra aba. */
 export function TelaNaoAbriu({ mensagem }: { mensagem: string }) {
   return (
-    <Moldura titulo="O PsiEasy não abriu">
+    <Moldura titulo="O Psixia não abriu">
       <p className="m-0 text-center text-sm" role="alert">
         {mensagem}
       </p>
