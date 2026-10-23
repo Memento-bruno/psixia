@@ -21,6 +21,18 @@ async function usarExemplo(page: Page) {
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 }
 
+/**
+ * `DD/MM/AAAA` de `n` dias atrás no fuso dos testes (playwright.config.ts): os pacientes de
+ * exemplo têm datas contadas a partir de hoje.
+ */
+function diasAtras(n: number) {
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const [a, m, d] = hoje.split('-').map(Number) as [number, number, number];
+  const dia = new Date(Date.UTC(a, m - 1, d - n));
+  const dois = (x: number) => String(x).padStart(2, '0');
+  return `${dois(dia.getUTCDate())}/${dois(dia.getUTCMonth() + 1)}/${dia.getUTCFullYear()}`;
+}
+
 const nav = (page: Page) =>
   page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
@@ -194,13 +206,17 @@ test('financeiro do paciente: tabela com pagar em lote, valor e presença na lin
 
   await page.getByRole('radio', { name: 'Todas' }).click();
   await expect(tabela.getByRole('row')).toHaveCount(4);
-  const valor = tabela.getByLabel(/Valor de .*14\/10\/2026/);
+  // A falta do Carlos, uma semana atrás.
+  const semana = diasAtras(7);
+  const valor = tabela.getByLabel(new RegExp(`Valor de .*${semana}`));
   await valor.fill('200');
   await valor.press('Enter');
   await expect(page.getByText('R$ 500,00', { exact: true })).toBeVisible();
 
-  await tabela.getByLabel(/Presença de .*14\/10\/2026/).selectOption('falta_justificada');
-  await expect(tabela.getByLabel(/Presença de .*14\/10\/2026/)).toHaveValue('falta_justificada');
+  await tabela.getByLabel(new RegExp(`Presença de .*${semana}`)).selectOption('falta_justificada');
+  await expect(tabela.getByLabel(new RegExp(`Presença de .*${semana}`))).toHaveValue(
+    'falta_justificada',
+  );
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await expect(
