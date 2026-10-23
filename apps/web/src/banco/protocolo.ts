@@ -4,6 +4,7 @@
 import type { Presenca } from '@psieasy/core';
 import type { Resumo } from '@psieasy/sync';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
+import type { AgendaExterna } from './agendaExterna';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
@@ -140,6 +141,8 @@ export type Pedidos = {
   arquivarModeloDocumento: { pedido: { id: string; arquivar: boolean }; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
+  obterAgendaExterna: { pedido: Record<string, never>; resposta: AgendaExterna | null };
+  salvarAgendaExterna: { pedido: { agenda: AgendaExterna | null }; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };

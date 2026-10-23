@@ -43,6 +43,18 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
+        to="/configuracoes/agenda"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Google Agenda e Outlook</span>
+          <span className="text-xs text-texto-suave">
+            As sessões da Agenda também na agenda do celular
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
+      <Link
         to="/configuracoes/profissional"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >

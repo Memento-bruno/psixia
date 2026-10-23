@@ -17,10 +17,12 @@ import {
 } from '@tanstack/react-router';
 import { CalendarDays, House, Settings, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useSessao } from './app/sessao';
 import { useTelaMedia } from './app/telaLarga';
 import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
+import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -119,6 +121,7 @@ function useLogo(): string | undefined {
 }
 
 function AppAberto() {
+  useAgendaExternaAutomatica();
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const logo = useLogo();
   const gaveta = useGaveta();
@@ -290,6 +293,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/palavras',
     component: TelaPalavras,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/agenda',
+    component: TelaAgendaExterna,
   }),
   createRoute({
     getParentRoute: () => raiz,

@@ -6,7 +6,6 @@ import {
   compromissos,
   diasDaSemana,
   faixaDeHoras,
-  iniciais,
   inicioDaSemana,
   semanasDoMes,
 } from './agenda';
@@ -97,8 +96,4 @@ describe('grade do dia', () => {
       ['D', 0, 1],
     ]);
   });
-});
-
-it('iniciais para o calendário de fora', () => {
-  expect(iniciais('Ana Beatriz da Silva Lopes')).toBe('A. B. S. L.');
 });

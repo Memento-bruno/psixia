@@ -20,6 +20,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0013](0013-nome-psixia.md) | O app passa a se chamar Psixia: muda só o nome visível, identificadores internos ficam | Aceita |
 | [0014](0014-cor-da-clinica.md) | Cor da clínica: uma cor vira a paleta dos dois temas e dos documentos, com contraste garantido | Aceita |
 | [0015](0015-modelos-de-documento.md) | Modelos de documento: texto livre com campos entre chaves, versão guardada em cada documento | Aceita |
+| [0016](0016-agenda-google-outlook.md) | Agenda copiada para o Google Agenda e o Outlook, numa agenda só do Psixia, sem dado clínico | Aceita |
 
 ## Modelo
 

@@ -27,3 +27,15 @@ Contas em `apps/web/src/app/analises.ts` (com testes); tela em `telas/Painel.tsx
 - **Outros**: Atenção (aniversários em 15 dias e quem deve), entradas e saídas por mês, dias e horários (com faltas), faixa etária, maiores pacientes, nuvem de palavras nova (maiores no centro, tons da cor da clínica, ou ranking).
 - **Adicionar e remover**: botão Adicionar com a descrição de cada item; em Arrumar, o X tira do painel. A arrumação guardada recebe os widgets novos no lugar deles no padrão.
 - **Volume**: `apps/web/scripts/gerar-banco-volume.ts` gera um consultório inventado (750 pacientes, ~4.400 sessões em 3 anos). No Chromium de teste, o painel abre em 0,3 s e cada troca de filtro leva 0,1 s, no computador e no celular simulado.
+
+## Etapa 2: visual e navegação (PR #48)
+
+Menu em pílulas no alto (computador) e barra embaixo com o Início no meio (celular); gaveta de pacientes à esquerda, aberta em qualquer tela (Ctrl+K); Início (painel) é a tela inicial; pacientes em cartões no computador; "Mais" virou Configurações (`/mais` redireciona).
+
+## Etapa 3: Financeiro (PR #49)
+
+Números do ano numa linha comparados com o ano anterior até o mesmo dia; receita mês a mês contra o ano anterior; há quanto tempo o a receber está em aberto; quem deve (desde quando); quem mais faturou; tabela mês a mês. Cada caixa exporta a sua planilha. Peças comuns com o painel em `telas/Blocos.tsx`.
+
+## Etapa 4: Agenda (PR #50 e seguinte)
+
+"Hoje" virou Agenda (`/hoje` redireciona): dia (presença num toque e o que ficou sem marcar), semana (grade de horários; tocar num horário vazio abre a sessão nova com dia e hora) e mês. Cópia para o Google Agenda e o Outlook: ver ADR 0016.
