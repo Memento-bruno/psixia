@@ -21,6 +21,7 @@ import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
+import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaHoje } from './telas/Hoje';
 import { AvisosSeguranca, TelaSeguranca } from './telas/Kit';
 import { TelaLixeira } from './telas/Lixeira';
@@ -155,6 +156,19 @@ const rotas = [
     component: TelaProfissional,
   }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/mais/formularios',
+    component: TelaFormularios,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/mais/formularios/$id',
+    component: function EditarFormulario() {
+      const { id } = useParams({ from: '/mais/formularios/$id' });
+      return <TelaEditarFormulario key={id} id={id} />;
+    },
+  }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/planilhas', component: TelaPlanilhas }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/palavras', component: TelaPalavras }),
   createRoute({
