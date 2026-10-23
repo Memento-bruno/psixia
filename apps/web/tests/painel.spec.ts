@@ -53,7 +53,9 @@ test('painel: comparação, previsão, trimestre e risco de abandono', async ({ 
     /vs\. 1º tri\/\d{4}/,
   );
   await page.getByLabel('Comparar com').selectOption('');
-  await expect(painel.getByRole('group', { name: 'Sessões', exact: true })).not.toContainText('vs.');
+  await expect(painel.getByRole('group', { name: 'Sessões', exact: true })).not.toContainText(
+    'vs.',
+  );
 });
 
 test('painel: arrumar remove, move, adiciona e a arrumação continua depois de bloquear', async ({
