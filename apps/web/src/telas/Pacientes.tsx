@@ -212,19 +212,20 @@ const LinhaLista = memo(function LinhaLista({
               Aniv.
             </Etiqueta>
           )}
-          {p.alertas.medicacao && (
-            <Etiqueta tom="info" titulo="Toma medicação">
-              Med.
+          {p.alertas.slice(0, 3).map((a) => (
+            <Etiqueta key={a.campoId} tom="info" titulo={a.rotulo}>
+              {a.curto}
             </Etiqueta>
-          )}
-          {p.alertas.deficiencia && (
-            <Etiqueta tom="info" titulo="Pessoa com deficiência">
-              PcD
-            </Etiqueta>
-          )}
-          {p.alertas.doencaCronica && (
-            <Etiqueta tom="info" titulo="Doença crônica">
-              Crôn.
+          ))}
+          {p.alertas.length > 3 && (
+            <Etiqueta
+              tom="info"
+              titulo={p.alertas
+                .slice(3)
+                .map((a) => a.rotulo)
+                .join(', ')}
+            >
+              +{p.alertas.length - 3}
             </Etiqueta>
           )}
           {p.aReceber > 0 && (

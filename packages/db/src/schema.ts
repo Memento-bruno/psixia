@@ -253,6 +253,24 @@ export const campos_formulario = sqliteTable(
   ],
 );
 
+/**
+ * Foto da estrutura de um modelo numa versão (seções e campos, em JSON), guardada quando a versão
+ * deixa de ser a atual. Uma resposta preenchida na versão 3 volta a aparecer exatamente como era,
+ * mesmo depois de o formulário mudar.
+ */
+export const versoes_formulario = sqliteTable(
+  'versoes_formulario',
+  {
+    ...controle,
+    modelo_id: text()
+      .notNull()
+      .references(() => modelos_formulario.id, { onDelete: 'cascade' }),
+    versao: integer().notNull(),
+    estrutura: text().notNull(),
+  },
+  (t) => [uniqueIndex('versoes_formulario_versao').on(t.modelo_id, t.versao)],
+);
+
 export const respostas_formulario = sqliteTable(
   'respostas_formulario',
   {

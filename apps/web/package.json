@@ -23,6 +23,7 @@
     "@psieasy/sync": "workspace:*",
     "@psieasy/ui": "workspace:*",
     "@tanstack/react-router": "1.170.45",
+    "fractional-indexing": "3.2.0",
     "lucide-react": "1.60.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

@@ -370,7 +370,7 @@ function LigarSincronizacao() {
       ) : temConsultorio ? (
         <>
           <h2 className="m-0 text-sm font-semibold">
-            2. Esta conta já tem um consultório do PsiEasy
+            2. Esta conta já tem um consultório do Psixia
           </h2>
           <p className="m-0 text-sm text-texto-suave">
             Outro aparelho já sincroniza por este {NOME_PROVEDOR[acesso.provedor]}. Para usar os

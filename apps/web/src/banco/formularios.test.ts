@@ -78,7 +78,7 @@ describe('anamnese e histórico', () => {
     salvarFormulario(b, id, 'historico', {
       [campo(h, 'toma_medicacao').id]: { texto: null, sim: true },
     });
-    expect(listarPacientes(b)[0]?.alertas.medicacao).toBe(true);
+    expect(listarPacientes(b)[0]?.alertas.some((a) => a.curto === 'Med.')).toBe(true);
   });
 
   it('abre a anamnese e o histórico importados do app antigo INVENTADO', () => {

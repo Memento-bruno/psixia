@@ -441,9 +441,20 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
     .getByRole('radiogroup', { name: 'Toma medicação' })
     .getByRole('radio', { name: 'Sim' })
     .click();
+  await page.getByText('História Psicológica').click();
+  await page.getByLabel('Comportamentos de risco/autolesivos').fill('Texto sensível inventado.');
   await page.getByRole('button', { name: 'Salvar histórico' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
   await expect(page.locator('header').getByText('💊 Toma medicação')).toBeVisible();
+
+  // Campo sensível: ao voltar, fica escondido até um toque.
+  await page.getByRole('radio', { name: 'Dados' }).click();
+  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveCount(0);
+  await page.getByRole('button', { name: /Mostrar comportamentos de risco/ }).click();
+  await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveValue(
+    'Texto sensível inventado.',
+  );
 
   await page.getByRole('button', { name: 'Ver plano terapêutico' }).click();
   await expect(page.getByText('Plano inventado de teste.')).toBeVisible();
