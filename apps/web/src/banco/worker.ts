@@ -18,21 +18,12 @@ import {
 } from '@psieasy/crypto';
 import {
   abrirBackup,
-  abrirBackupComChave,
   BackupInvalido,
   lerCabecalhoBackup,
   montarBackup,
 } from '@psieasy/crypto/backup';
 import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
 import { chaveDoKit, KitInvalido, novoKit } from '@psieasy/crypto/kit';
-import {
-  ArquivoErrado,
-  abrirResposta,
-  copiaParaMestra,
-  idDaMestra,
-  montarPedido,
-} from '@psieasy/crypto/mestra';
-import { SENHA_MINIMA } from '@psieasy/crypto/regras';
 import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
 import {
@@ -70,7 +61,6 @@ import {
   senhaAlinhada,
   senhaTrocadaEmOutroAparelho,
 } from '@psieasy/sync';
-import { CHAVE_MESTRA_PUBLICA } from '../chave-mestra';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -132,8 +122,6 @@ let bruto: BancoBruto | null = null;
  * memória do mesmo jeito). Some ao bloquear.
  */
 let chaveAberta: Uint8Array | null = null;
-/** A cópia para a chave mestra do suporte já foi conferida desde que o banco abriu. */
-let mestraConferida = false;
 /** Chave do kit que está na tela e ainda não foi conferida pelo usuário. */
 let kitNaTela: Uint8Array | null = null;
 
@@ -212,37 +200,6 @@ function fecharBanco(): void {
   bruto = null;
   if (chaveAberta) esquecer(chaveAberta);
   chaveAberta = null;
-  mestraConferida = false;
-}
-
-const MESTRA_DESLIGADA = 'recuperacao.suporte';
-
-/** A psicóloga desligou a recuperação pelo suporte (vale para todos os aparelhos: sincroniza). */
-function mestraDesligada(b: Banco): boolean {
-  return (
-    valor<string>(b, 'SELECT valor FROM configuracoes WHERE chave = ? AND excluido_em IS NULL', [
-      MESTRA_DESLIGADA,
-    ]) === 'false'
-  );
-}
-
-/**
- * Com o banco aberto, deixa o cofre deste aparelho de acordo: com a cópia da chave dos dados para a
- * chave mestra do suporte (refeita se a chave mestra mudar), ou sem ela se a psicóloga desligou.
- */
-async function garantirCopiaMestra(): Promise<void> {
-  if (mestraConferida || !CHAVE_MESTRA_PUBLICA || !chaveAberta || !banco) return;
-  const cofre = lerCofre();
-  if (!cofre) return;
-  if (mestraDesligada(banco)) {
-    if (cofre.mestra) {
-      const { mestra: _, ...sem } = cofre;
-      gravarCofre(sem);
-    }
-  } else if (cofre.mestra?.id !== idDaMestra(CHAVE_MESTRA_PUBLICA)) {
-    gravarCofre({ ...cofre, mestra: await copiaParaMestra(CHAVE_MESTRA_PUBLICA, chaveAberta) });
-  }
-  mestraConferida = true;
 }
 
 /** Abre bytes de um banco SQLite numa cópia só em memória (nada vai para o disco). */
@@ -442,28 +399,6 @@ function erroDoKit(erro: unknown): never {
   throw erro;
 }
 
-function conferirSenhaNova(senha: string): void {
-  if ([...senha].length < SENHA_MINIMA) {
-    throw new ErroApp(
-      'senha_curta',
-      `A senha nova precisa ter pelo menos ${SENHA_MINIMA} caracteres.`,
-    );
-  }
-}
-
-/** Abre a resposta do suporte com a senha provisória. */
-async function chaveDoSuporte(texto: string, senha: string): Promise<Uint8Array> {
-  try {
-    return await abrirResposta(texto, senha);
-  } catch (erro) {
-    if (erro instanceof ArquivoErrado) throw new ErroApp('arquivo_errado', erro.message);
-    if (erro instanceof SenhaErrada) {
-      throw new ErroApp('senha_errada', 'Senha provisória errada. Confira com o suporte.');
-    }
-    throw erro;
-  }
-}
-
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
@@ -509,54 +444,6 @@ const tratadores: {
     }
     await levarSenhaParaNuvem(nova);
     return true;
-  },
-  mestraSituacao: async () => ({
-    disponivel: !!CHAVE_MESTRA_PUBLICA,
-    ligada: banco ? !mestraDesligada(banco) : !!lerCofre()?.mestra,
-    copia: !!lerCofre()?.mestra,
-  }),
-  definirMestra: async ({ ligada }) => {
-    const b = aberto();
-    const agora = new Date().toISOString();
-    b.run(
-      `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em,
-           excluido_em = NULL`,
-      [uuidv7(), agora, agora, MESTRA_DESLIGADA, JSON.stringify(ligada)],
-    );
-    mestraConferida = false;
-    return true;
-  },
-  pedidoDeRecuperacao: async ({ bytes }) => {
-    const cofre = bytes ? lerCabecalhoBackup(new Uint8Array(bytes)).cabecalho.cofre : lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    if (!cofre.mestra) {
-      throw new ErroApp(
-        'sem_mestra',
-        'A recuperação pelo suporte não estava ligada. Só o kit de recuperação abre estes dados.',
-      );
-    }
-    return montarPedido(cofre.mestra);
-  },
-  destravarComArquivo: async ({ texto, senha, nova }) => {
-    const cofre = lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    conferirSenhaNova(nova);
-    const chave = await chaveDoSuporte(texto, senha);
-    const novo = await novaSenhaParaChave(cofre, chave, nova);
-    fecharBanco();
-    try {
-      banco = abrirBancoCifrado(chave);
-    } catch {
-      throw new ErroApp(
-        'arquivo_errado',
-        'Este arquivo de recuperação é de outro aparelho ou de um backup. Peça ao suporte o deste aparelho.',
-      );
-    }
-    gravarCofre(novo);
-    await levarSenhaParaNuvem(nova);
-    return 'aberto';
   },
   passkeys: async () =>
     (lerCofre()?.passkeys ?? []).map(({ id, sal, criadoEm }) => ({ id, sal, criadoEm })),
@@ -745,29 +632,14 @@ const tratadores: {
     );
     return v ? (JSON.parse(v) as string) : null;
   },
-  lerBackup: async ({ bytes }) => {
-    const { cabecalho } = lerCabecalhoBackup(new Uint8Array(bytes));
-    return { criadoEm: cabecalho.criadoEm, suporte: !!cabecalho.cofre.mestra };
-  },
-  restaurarBackup: async ({ bytes, senha, suporte }) => {
+  lerBackup: async ({ bytes }) => ({
+    criadoEm: lerCabecalhoBackup(new Uint8Array(bytes)).cabecalho.criadoEm,
+  }),
+  restaurarBackup: async ({ bytes, senha }) => {
     let aberto: Awaited<ReturnType<typeof abrirBackup>>;
     try {
-      if (suporte) {
-        conferirSenhaNova(suporte.nova);
-        const chaveDados = await chaveDoSuporte(suporte.texto, senha);
-        const doBackup = abrirBackupComChave(new Uint8Array(bytes), chaveDados);
-        const cofre = await novaSenhaParaChave(doBackup.cofre, chaveDados, suporte.nova);
-        aberto = { ...doBackup, cofre, chaveDados };
-      } else {
-        aberto = await abrirBackup(new Uint8Array(bytes), senha);
-      }
+      aberto = await abrirBackup(new Uint8Array(bytes), senha);
     } catch (erro) {
-      if (erro instanceof BackupInvalido && suporte) {
-        throw new ErroApp(
-          'arquivo_errado',
-          'Este arquivo de recuperação é de outro backup. Peça ao suporte o deste backup.',
-        );
-      }
       if (erro instanceof SenhaErrada) {
         throw new ErroApp(
           'senha_errada',
@@ -989,9 +861,6 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
     const resultado = await fn(dados);
     carimbarDepois();
-    // A sincronização pode ter trazido a escolha de outro aparelho sobre a recuperação pelo suporte.
-    if (tipo.startsWith('sync')) mestraConferida = false;
-    await garantirCopiaMestra();
     retorno = { id, ok: true, resultado };
   } catch (erro) {
     const mensagem = String((erro as Error)?.message ?? erro);

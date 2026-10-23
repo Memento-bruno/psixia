@@ -95,20 +95,8 @@ export async function abrirBackup(
   senha: string,
 ): Promise<{ banco: Uint8Array; cofre: Cofre; chaveDados: Uint8Array; criadoEm: string }> {
   await sodium.ready;
-  const { cabecalho } = lerCabecalhoBackup(arquivo);
-  const chaveDados = await abrirCofre(cabecalho.cofre, senha);
-  return { ...abrirBackupComChave(arquivo, chaveDados), chaveDados };
-}
-
-/**
- * Abre o backup com a chave dos dados já em mãos (veio do suporte, pela chave mestra). Chave de
- * outro consultório ou arquivo alterado: `BackupInvalido`. A chave é apagada se não abrir.
- */
-export function abrirBackupComChave(
-  arquivo: Uint8Array,
-  chaveDados: Uint8Array,
-): { banco: Uint8Array; cofre: Cofre; criadoEm: string } {
   const { cabecalho, json, cifrado } = lerCabecalhoBackup(arquivo);
+  const chaveDados = await abrirCofre(cabecalho.cofre, senha);
   try {
     const banco = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
       null,
@@ -117,7 +105,7 @@ export function abrirBackupComChave(
       deB64(cabecalho.nonce),
       chaveDados,
     );
-    return { banco, cofre: cabecalho.cofre, criadoEm: cabecalho.criadoEm };
+    return { banco, cofre: cabecalho.cofre, chaveDados, criadoEm: cabecalho.criadoEm };
   } catch {
     sodium.memzero(chaveDados);
     throw new BackupInvalido('O backup foi alterado ou está danificado.');

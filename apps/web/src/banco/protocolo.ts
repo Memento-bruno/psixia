@@ -47,26 +47,6 @@ export type Pedidos = {
   confirmarKit: { pedido: Record<string, never>; resposta: true };
   /** Esqueceu a senha: abre pelo kit e define uma senha nova. */
   recuperarComKit: { pedido: { palavras: string; nova: string }; resposta: Situacao };
-  /**
-   * Recuperação pelo suporte (chave mestra). `disponivel`: este app tem a chave pública.
-   * `ligada`: a psicóloga não desligou (só se sabe com o app aberto). `copia`: o cofre deste
-   * aparelho já tem a cópia, então dá para pedir a recuperação.
-   */
-  mestraSituacao: {
-    pedido: Record<string, never>;
-    resposta: { disponivel: boolean; ligada: boolean; copia: boolean };
-  };
-  definirMestra: { pedido: { ligada: boolean }; resposta: true };
-  /**
-   * O pedido para o suporte: só a chave dos dados selada, nada de pacientes. Funciona com o app
-   * bloqueado. Com `bytes`, o pedido é o de um arquivo de backup.
-   */
-  pedidoDeRecuperacao: { pedido: { bytes?: ArrayBuffer }; resposta: string };
-  /** A resposta do suporte, a senha provisória dita por ele e a senha nova. */
-  destravarComArquivo: {
-    pedido: { texto: string; senha: string; nova: string };
-    resposta: Situacao;
-  };
   /** Passkeys ligadas neste aparelho (sem segredo nenhum): servem à tela de bloqueio. */
   passkeys: {
     pedido: Record<string, never>;
@@ -88,14 +68,9 @@ export type Pedidos = {
   };
   ultimoBackup: { pedido: Record<string, never>; resposta: string | null };
   /** Só o cabeçalho: a data do backup, para mostrar antes de pedir a senha. */
-  /** `suporte`: o backup tem a cópia para a chave mestra (dá para recuperar sem a senha). */
-  lerBackup: { pedido: { bytes: ArrayBuffer }; resposta: { criadoEm: string; suporte: boolean } };
+  lerBackup: { pedido: { bytes: ArrayBuffer }; resposta: { criadoEm: string } };
   /** Troca TUDO o que está no aparelho pelo backup. Funciona também sem banco (aparelho novo). */
-  /** Com `suporte`, `senha` é a provisória do suporte e o backup volta com a senha `nova`. */
-  restaurarBackup: {
-    pedido: { bytes: ArrayBuffer; senha: string; suporte?: { texto: string; nova: string } };
-    resposta: Situacao;
-  };
+  restaurarBackup: { pedido: { bytes: ArrayBuffer; senha: string }; resposta: Situacao };
   obterPaciente: { pedido: { id: string }; resposta: FichaPaciente | null };
   criarPaciente: { pedido: { dados: DadosPaciente }; resposta: string };
   editarPaciente: { pedido: { id: string; dados: DadosPaciente }; resposta: true };
