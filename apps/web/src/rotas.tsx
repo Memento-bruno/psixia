@@ -13,12 +13,14 @@ import {
   redirect,
   useParams,
   useRouterState,
+  useSearch,
 } from '@tanstack/react-router';
 import { CalendarDays, House, Settings, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from './app/sessao';
 import { useTelaMedia } from './app/telaLarga';
 import { pedir } from './banco/cliente';
+import { TelaAgenda } from './telas/Agenda';
 import { TelaAjuda } from './telas/Ajuda';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -26,7 +28,6 @@ import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
-import { TelaHoje } from './telas/Hoje';
 import { TelaIdentidade } from './telas/Identidade';
 import { AvisosSeguranca, TelaSeguranca } from './telas/Kit';
 import { TelaLixeira } from './telas/Lixeira';
@@ -42,13 +43,13 @@ import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 // Redesign (2026-10-23): o Início (painel) abre o app; no celular ele fica em evidência no meio.
 const NAVEGACAO = [
   { para: '/painel', rotulo: 'Início', icone: House },
-  { para: '/hoje', rotulo: 'Hoje', icone: CalendarDays },
+  { para: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
 /** No celular a ordem muda para o Início ficar no meio da barra. */
-const ORDEM_CELULAR = ['/hoje', '/pacientes', '/painel', '/financeiro', '/configuracoes'];
+const ORDEM_CELULAR = ['/agenda', '/pacientes', '/painel', '/financeiro', '/configuracoes'];
 const CHAVE_GAVETA = 'psieasy.gaveta';
 
 /** A gaveta de pacientes: aberta ou fechada, lembrada neste aparelho; Ctrl+K abre e vai à busca. */
@@ -169,7 +170,15 @@ const rotas = [
     path: '/',
     component: Abertura,
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/hoje', component: TelaHoje }),
+  createRoute({ getParentRoute: () => raiz, path: '/agenda', component: TelaAgenda }),
+  // Endereço antigo de Hoje (antes da Agenda).
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/hoje',
+    beforeLoad: () => {
+      throw redirect({ to: '/agenda' });
+    },
+  }),
   createRoute({ getParentRoute: () => raiz, path: '/pacientes', component: TelaPacientes }),
   createRoute({
     getParentRoute: () => raiz,
@@ -195,9 +204,15 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/$id/sessoes/nova',
+    // A Agenda abre a sessão nova já com o dia e a hora escolhidos na grade.
+    validateSearch: (s: Record<string, unknown>): { data?: string; hora?: string } => ({
+      ...(typeof s.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.data) ? { data: s.data } : {}),
+      ...(typeof s.hora === 'string' && /^\d{2}:\d{2}$/.test(s.hora) ? { hora: s.hora } : {}),
+    }),
     component: function NovaSessao() {
       const { id } = useParams({ from: '/pacientes/$id/sessoes/nova' });
-      return <TelaSessao key={id} id={id} />;
+      const inicial = useSearch({ from: '/pacientes/$id/sessoes/nova' });
+      return <TelaSessao key={id} id={id} inicial={inicial} />;
     },
   }),
   createRoute({

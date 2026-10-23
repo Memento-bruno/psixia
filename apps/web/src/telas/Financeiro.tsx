@@ -241,8 +241,8 @@ export function TelaFinanceiro() {
             <span>
               {aMarcar} {aMarcar === 1 ? 'sessão' : 'sessões'} de {ano} sem presença marcada não{' '}
               {aMarcar === 1 ? 'entra' : 'entram'} nas contas.{' '}
-              <Link to="/hoje" className="font-semibold text-aviso">
-                Marcar no Hoje
+              <Link to="/agenda" className="font-semibold text-aviso">
+                Marcar na Agenda
               </Link>
             </span>
           </p>

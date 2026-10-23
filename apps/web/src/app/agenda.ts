@@ -1,0 +1,128 @@
+// A agenda (redesign, 2026-10-23: "Hoje" virou "Agenda", com dia, semana e mês). As sessões são
+// os compromissos: a sessão marcada para uma data futura já aparece na agenda. Tudo puro (sem
+// banco, sem tela) para testar.
+import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import { somarDias, somarMeses } from './analises';
+
+export type Visao = 'dia' | 'semana' | 'mes';
+
+/** Duração de uma sessão sem duração gravada (a mais comum na clínica). */
+export const DURACAO_PADRAO = 50;
+
+export type Compromisso = SessaoResumo & { paciente: PacienteLista };
+
+/** Dia da semana de uma data, 0 = domingo. */
+export const diaDaSemana = (d: string) =>
+  new Date(
+    Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))),
+  ).getUTCDay();
+
+/** A segunda-feira da semana da data (a semana do consultório começa na segunda). */
+export const inicioDaSemana = (d: string) => somarDias(d, -((diaDaSemana(d) + 6) % 7));
+
+/** Os 7 dias da semana da data, de segunda a domingo. */
+export const diasDaSemana = (d: string) =>
+  Array.from({ length: 7 }, (_, i) => somarDias(inicioDaSemana(d), i));
+
+/** As semanas (segunda a domingo) que cobrem o mês da data, com os dias dos meses vizinhos. */
+export function semanasDoMes(d: string): string[][] {
+  const primeiro = `${d.slice(0, 7)}-01`;
+  const ultimo = somarDias(somarMeses(primeiro, 1), -1);
+  const semanas: string[][] = [];
+  for (let s = inicioDaSemana(primeiro); s <= ultimo; s = somarDias(s, 7))
+    semanas.push(Array.from({ length: 7 }, (_, i) => somarDias(s, i)));
+  return semanas;
+}
+
+/** Anda um passo na visão (um dia, uma semana ou um mês). */
+export function andar(d: string, visao: Visao, passos: number): string {
+  if (visao === 'dia') return somarDias(d, passos);
+  if (visao === 'semana') return somarDias(d, passos * 7);
+  return somarMeses(`${d.slice(0, 7)}-01`, passos);
+}
+
+export const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
+
+/** Todas as sessões entre duas datas (inclusive), em ordem de data e hora. */
+export function compromissos(
+  pacientes: readonly PacienteLista[],
+  de: string,
+  ate: string,
+): Compromisso[] {
+  const r: Compromisso[] = [];
+  for (const p of pacientes)
+    for (const s of p.sessoes)
+      if (s.data && s.data >= de && s.data <= ate) r.push({ ...s, paciente: p });
+  return r.sort(
+    (a, b) =>
+      (a.data ?? '').localeCompare(b.data ?? '') ||
+      (a.hora_inicio ?? '').localeCompare(b.hora_inicio ?? '') ||
+      a.paciente.nome.localeCompare(b.paciente.nome, 'pt-BR'),
+  );
+}
+
+/**
+ * As horas que a grade mostra: das 8 às 19 no mínimo, alargando para caber a sessão mais cedo e
+ * a que termina mais tarde.
+ */
+export function faixaDeHoras(cs: readonly Compromisso[]): { de: number; ate: number } {
+  let de = 8;
+  let ate = 19;
+  for (const c of cs) {
+    if (!c.hora_inicio) continue;
+    const ini = minutos(c.hora_inicio);
+    de = Math.min(de, Math.floor(ini / 60));
+    ate = Math.max(ate, Math.ceil((ini + (c.duracao_min ?? DURACAO_PADRAO)) / 60));
+  }
+  return { de, ate: Math.min(24, ate) };
+}
+
+export type NaGrade = {
+  c: Compromisso;
+  inicio: number;
+  fim: number;
+  coluna: number;
+  colunas: number;
+};
+
+/**
+ * Posição de cada sessão com horário num dia: sessões que se sobrepõem ficam lado a lado
+ * (cada grupo que se encosta divide a largura igualmente).
+ */
+export function arrumarNoDia(cs: readonly Compromisso[]): NaGrade[] {
+  const itens = cs
+    .filter((c) => c.hora_inicio)
+    .map((c) => {
+      const inicio = minutos(c.hora_inicio as string);
+      return { c, inicio, fim: inicio + (c.duracao_min ?? DURACAO_PADRAO), coluna: 0, colunas: 1 };
+    })
+    .sort((a, b) => a.inicio - b.inicio || b.fim - a.fim);
+  const r: NaGrade[] = [];
+  let grupo: NaGrade[] = [];
+  let fimDoGrupo = -1;
+  const fechar = () => {
+    const n = Math.max(1, ...grupo.map((g) => g.coluna + 1));
+    for (const g of grupo) g.colunas = n;
+    r.push(...grupo);
+    grupo = [];
+  };
+  for (const it of itens) {
+    if (it.inicio >= fimDoGrupo && grupo.length) fechar();
+    const ocupadas = new Set(grupo.filter((g) => g.fim > it.inicio).map((g) => g.coluna));
+    let col = 0;
+    while (ocupadas.has(col)) col++;
+    it.coluna = col;
+    grupo.push(it);
+    fimDoGrupo = Math.max(fimDoGrupo, it.fim);
+  }
+  if (grupo.length) fechar();
+  return r;
+}
+
+/** Iniciais para o calendário de fora (Google, Outlook), que não é cifrado: "Ana Beatriz Lopes" → "A. B. L." */
+export const iniciais = (nome: string) =>
+  nome
+    .split(/\s+/)
+    .filter((p) => p && !/^(da|de|do|das|dos|e)$/i.test(p))
+    .map((p) => `${p[0]?.toUpperCase()}.`)
+    .join(' ');

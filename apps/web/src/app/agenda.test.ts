@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import {
+  andar,
+  arrumarNoDia,
+  compromissos,
+  diasDaSemana,
+  faixaDeHoras,
+  iniciais,
+  inicioDaSemana,
+  semanasDoMes,
+} from './agenda';
+
+let n = 0;
+const sessao = (data: string, hora: string | null, duracao_min?: number): SessaoResumo => ({
+  id: `s${n++}`,
+  data,
+  hora_inicio: hora,
+  ...(duracao_min === undefined ? {} : { duracao_min }),
+  presenca: null,
+  paga: null,
+  valor_centavos: 15000,
+});
+const paciente = (nome: string, sessoes: SessaoResumo[]): PacienteLista => ({
+  id: nome,
+  codigo: 'P1',
+  nome,
+  cpf: null,
+  status: 'ativo',
+  nascimento: null,
+  alertas: [],
+  sessoes,
+});
+
+describe('datas da agenda', () => {
+  it('a semana começa na segunda', () => {
+    expect(inicioDaSemana('2026-10-23')).toBe('2026-10-19');
+    expect(inicioDaSemana('2026-10-25')).toBe('2026-10-19');
+    expect(inicioDaSemana('2026-10-19')).toBe('2026-10-19');
+    expect(diasDaSemana('2026-10-23')).toEqual([
+      '2026-10-19',
+      '2026-10-20',
+      '2026-10-21',
+      '2026-10-22',
+      '2026-10-23',
+      '2026-10-24',
+      '2026-10-25',
+    ]);
+  });
+  it('o mês cobre as semanas inteiras', () => {
+    const s = semanasDoMes('2026-10-23');
+    expect(s).toHaveLength(5);
+    expect(s[0]?.[0]).toBe('2026-09-28');
+    expect(s.at(-1)?.at(-1)).toBe('2026-11-01');
+    expect(semanasDoMes('2027-02-10')).toHaveLength(4);
+  });
+  it('anda por dia, semana e mês', () => {
+    expect(andar('2026-10-31', 'dia', 1)).toBe('2026-11-01');
+    expect(andar('2026-10-23', 'semana', -1)).toBe('2026-10-16');
+    expect(andar('2026-10-31', 'mes', 1)).toBe('2026-11-01');
+  });
+});
+
+describe('grade do dia', () => {
+  it('lista as sessões do período em ordem e alarga as horas para caber todas', () => {
+    const cs = compromissos(
+      [
+        paciente('Bia', [sessao('2026-10-23', '14:00'), sessao('2026-10-30', '09:00')]),
+        paciente('Ana', [sessao('2026-10-23', '07:30'), sessao('2026-10-23', '20:00', 60)]),
+      ],
+      '2026-10-19',
+      '2026-10-25',
+    );
+    expect(cs.map((c) => `${c.paciente.nome} ${c.hora_inicio}`)).toEqual([
+      'Ana 07:30',
+      'Bia 14:00',
+      'Ana 20:00',
+    ]);
+    expect(faixaDeHoras(cs)).toEqual({ de: 7, ate: 21 });
+  });
+  it('põe lado a lado as sessões que se sobrepõem', () => {
+    const cs = compromissos(
+      [
+        paciente('A', [sessao('2026-10-23', '14:00')]),
+        paciente('B', [sessao('2026-10-23', '14:30')]),
+        paciente('C', [sessao('2026-10-23', '15:00')]),
+        paciente('D', [sessao('2026-10-23', '16:00'), sessao('2026-10-23', null)]),
+      ],
+      '2026-10-23',
+      '2026-10-23',
+    );
+    const g = arrumarNoDia(cs).map((x) => [x.c.paciente.nome, x.coluna, x.colunas]);
+    expect(g).toEqual([
+      ['A', 0, 2],
+      ['B', 1, 2],
+      ['C', 0, 2],
+      ['D', 0, 1],
+    ]);
+  });
+});
+
+it('iniciais para o calendário de fora', () => {
+  expect(iniciais('Ana Beatriz da Silva Lopes')).toBe('A. B. S. L.');
+});
