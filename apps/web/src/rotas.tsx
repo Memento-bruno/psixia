@@ -24,6 +24,7 @@ import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
+import { Atalhos } from './telas/Atalhos';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -136,6 +137,7 @@ function AppAberto() {
         : {})}
       destaque={itens.findIndex((n) => n.para === '/painel')}
       gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
+      atalhos={<Atalhos />}
       itens={itens.map((n) => ({
         rotulo: n.rotulo,
         icone: n.icone,

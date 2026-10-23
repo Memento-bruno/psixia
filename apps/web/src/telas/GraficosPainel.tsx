@@ -66,6 +66,8 @@ export type PontoMensal = {
   previsao?: Cenarios | null;
   /** Mês corrente: a barra é parcial (mais clara). */
   parcial?: boolean;
+  /** Com um período no filtro: `true` no que está escolhido; os outros meses ficam apagados. */
+  marcado?: boolean;
 };
 
 export function Legenda({ itens }: { itens: { nome: string; marca: ReactNode }[] }) {
@@ -115,6 +117,7 @@ export function GraficoMensal({
   formatarEixo = formatar,
   piso,
   rotuloComparado,
+  aoEscolher,
 }: {
   titulo: string;
   pontos: readonly PontoMensal[];
@@ -124,9 +127,14 @@ export function GraficoMensal({
   /** Linha: o eixo começa aqui (ex.: presença a partir de 50%); barras sempre em 0. */
   piso?: number;
   rotuloComparado?: string;
+  /** Tocar num mês também escolhe esse mês no filtro. */
+  aoEscolher?: (i: number) => void;
 }) {
   const [foco, setFoco] = useState<number>();
   const [caixa, L] = useLargura(720);
+  const algumMarcado = pontos.some((q) => q.marcado);
+  /** Fora do período escolhido, mais apagado (o ano todo continua à vista para comparar). */
+  const apagado = (i: number) => algumMarcado && !pontos[i]?.marcado;
   const estreito = L < 520;
   const n = Math.max(1, pontos.length);
   const todos = pontos
@@ -201,6 +209,20 @@ export function GraficoMensal({
         aria-label={`${titulo}: ${descricao}`}
         onMouseLeave={() => setFoco(undefined)}
       >
+        {pontos.map((q, i) =>
+          q.marcado ? (
+            <rect
+              key={`faixa-${q.longo}`}
+              x={x(i) - largura / 2}
+              y={TOPO - 6}
+              width={largura}
+              height={BASE - TOPO + 6}
+              rx={6}
+              fill="var(--primaria)"
+              opacity={0.07}
+            />
+          ) : null,
+        )}
         {eixo.map((m) => (
           <g key={m}>
             <line x1={ESQ} x2={L - DIR} y1={y(m)} y2={y(m)} stroke="var(--borda)" strokeWidth={1} />
@@ -242,7 +264,10 @@ export function GraficoMensal({
             const topo = y(q.valor);
             const pago = q.pago ?? null;
             return (
-              <g key={q.longo} opacity={foco === undefined || foco === i ? 1 : 0.45}>
+              <g
+                key={q.longo}
+                opacity={(foco === undefined || foco === i ? 1 : 0.45) * (apagado(i) ? 0.4 : 1)}
+              >
                 <rect
                   x={x(i) - barra / 2}
                   y={topo}
@@ -293,6 +318,7 @@ export function GraficoMensal({
                     cy={y(q.v)}
                     r={foco === q.i ? 5 : 3.5}
                     fill="var(--primaria)"
+                    opacity={apagado(q.i) ? 0.4 : 1}
                   />
                 ))}
               </>
@@ -359,7 +385,15 @@ export function GraficoMensal({
         )}
         {pontos.map((q, i) => (
           // biome-ignore lint/a11y/noStaticElementInteractions: os valores também estão no aria-label do gráfico.
-          <g key={`alvo-${q.longo}`} onMouseEnter={() => setFoco(i)} onClick={() => setFoco(i)}>
+          <g
+            key={`alvo-${q.longo}`}
+            onMouseEnter={() => setFoco(i)}
+            onClick={() => {
+              setFoco(i);
+              aoEscolher?.(i);
+            }}
+            style={aoEscolher ? { cursor: 'pointer' } : undefined}
+          >
             <rect
               x={x(i) - largura / 2}
               y={TOPO}
@@ -372,8 +406,8 @@ export function GraficoMensal({
               y={A - 8}
               textAnchor="middle"
               fontSize={12}
-              fontWeight={foco === i ? 700 : 400}
-              fill={foco === i ? 'var(--texto)' : 'var(--texto-suave)'}
+              fontWeight={foco === i || q.marcado ? 700 : 400}
+              fill={foco === i || q.marcado ? 'var(--texto)' : 'var(--texto-suave)'}
             >
               {estreito ? q.curto.charAt(0).toUpperCase() : q.curto}
             </text>
@@ -424,12 +458,16 @@ export function ColunasPares({
   pontos,
   nomes,
   rotulo,
+  aoEscolher,
 }: {
-  pontos: readonly { curto: string; longo: string; a: number; b: number }[];
+  pontos: readonly { curto: string; longo: string; a: number; b: number; marcado?: boolean }[];
   nomes: [string, string];
   rotulo: string;
+  /** Tocar num mês escolhe esse mês no filtro. */
+  aoEscolher?: (i: number) => void;
 }) {
   const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
+  const algumMarcado = pontos.some((p) => p.marcado);
   return (
     <div className="flex flex-col gap-2">
       <div
@@ -437,10 +475,15 @@ export function ColunasPares({
         aria-label={`${rotulo}: ${pontos.map((p) => `${p.longo} ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`).join('; ')}`}
         className="flex h-36 items-end gap-1"
       >
-        {pontos.map((p) => (
+        {pontos.map((p, i) => (
+          // biome-ignore lint/a11y/noStaticElementInteractions: os valores também estão no aria-label do gráfico.
+          // biome-ignore lint/a11y/useKeyWithClickEvents: o mesmo mês se escolhe no filtro, pelo teclado.
           <div
             key={p.longo}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1"
+            onClick={aoEscolher ? () => aoEscolher(i) : undefined}
+            className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[6px] ${
+              p.marcado ? 'bg-info-fundo' : ''
+            } ${algumMarcado && !p.marcado ? 'opacity-40' : ''} ${aoEscolher ? 'cursor-pointer' : ''}`}
             title={`${p.longo}: ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`}
           >
             <div className="flex h-28 items-end gap-0.5">
@@ -453,7 +496,11 @@ export function ColunasPares({
                 style={{ height: `${(p.b / max) * 100}%`, background: '#e8875a' }}
               />
             </div>
-            <span className="text-[11px] text-texto-suave">{p.curto}</span>
+            <span
+              className={`text-[11px] ${p.marcado ? 'font-bold text-texto' : 'text-texto-suave'}`}
+            >
+              {p.curto}
+            </span>
           </div>
         ))}
       </div>
@@ -603,7 +650,7 @@ export function NuvemBonita({
       {modo === 'nuvem' ? (
         // A mais citada no centro e as outras em espiral, no sentido horário (app/nuvem.ts).
         <div
-          className="flex items-center justify-center rounded-2xl p-3"
+          className="flex h-80 items-center justify-center rounded-2xl p-3"
           style={{
             background:
               'radial-gradient(ellipse at center, color-mix(in oklab, var(--primaria) 7%, transparent) 0%, transparent 70%)',
@@ -611,7 +658,7 @@ export function NuvemBonita({
         >
           <svg
             viewBox={`${caixa.x} ${caixa.y} ${caixa.largura} ${caixa.altura}`}
-            className="block h-auto max-h-80 w-full"
+            className="block h-full max-h-full w-full"
             role="img"
             aria-label={`Nuvem com as ${nuvem.palavras.length} palavras mais citadas, a maior no centro`}
           >
@@ -634,13 +681,16 @@ export function NuvemBonita({
           </svg>
         </div>
       ) : (
-        <BarrasDeitadas
-          rotulo="Palavras mais frequentes"
-          itens={palavras
-            .slice(0, MAX_PALAVRAS_NUVEM)
-            .map((p) => ({ nome: p.palavra, valor: p.sessoes }))}
-          formatar={(v) => String(v)}
-        />
+        // A mesma altura da nuvem: trocar para o ranking não estica o cartão (nem os vizinhos).
+        <div className="h-80 overflow-y-auto pr-1">
+          <BarrasDeitadas
+            rotulo="Palavras mais frequentes"
+            itens={palavras
+              .slice(0, MAX_PALAVRAS_NUVEM)
+              .map((p) => ({ nome: p.palavra, valor: p.sessoes }))}
+            formatar={(v) => String(v)}
+          />
+        </div>
       )}
     </div>
   );

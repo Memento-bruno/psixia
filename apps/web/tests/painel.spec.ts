@@ -1,61 +1,88 @@
 import { expect, test } from '@playwright/test';
 import { desbloquear, nav, usarExemplo } from './apoio';
 
-test('painel: filtro de ano, mês e paciente vale para todos os widgets', async ({ page }) => {
+test('painel: o filtro vale para todos os widgets e os gráficos mostram o ano todo', async ({
+  page,
+}) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Início' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
-  // O gráfico das sessões começa fora do painel: entra por "Adicionar".
-  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  // Sem filtro de paciente no painel (pedido do Bruno): a ficha do paciente mostra isso.
+  await expect(page.getByLabel('Paciente', { exact: true })).toHaveCount(0);
+  // O gráfico das sessões começa fora do painel: entra pelo + ao lado dos filtros.
+  await page.getByRole('button', { name: 'Adicionar ao painel' }).click();
   await page.getByRole('button', { name: 'Adicionar Gráfico das sessões' }).click();
   await page.getByRole('button', { name: 'Fechar' }).click();
   const sessoes = painel.getByRole('group', { name: 'Sessões', exact: true });
   const valor = sessoes.locator('span').nth(1);
-  const todas = Number(await valor.textContent());
-  expect(todas).toBeGreaterThan(0);
+  expect(Number(await valor.textContent())).toBeGreaterThan(0);
 
-  await page
-    .getByLabel('Paciente', { exact: true })
-    .selectOption({ label: 'Carlos Eduardo Nunes (P000087)' });
-  await expect.poll(async () => Number(await valor.textContent())).toBeLessThan(todas);
-  const doCarlos = Number(await valor.textContent());
-  // O gráfico das sessões soma o mesmo número do card.
-  const grafico = await painel
-    .getByRole('img', { name: /Sessões por mês/ })
-    .getAttribute('aria-label');
-  const soma = [...(grafico ?? '').matchAll(/(\d+) sess/g)].reduce((t, m) => t + Number(m[1]), 0);
-  expect(soma).toBe(doCarlos);
-  await expect(painel.getByRole('group', { name: 'Palavras mais frequentes' })).toContainText(
-    'Carlos Eduardo Nunes',
+  // Um mês no filtro: o card mostra o mês, e o gráfico continua com os 12 meses.
+  await page.getByLabel('Mês', { exact: true }).selectOption('03');
+  const grafico = painel.getByRole('img', { name: /Sessões por mês/ });
+  await expect(grafico).toHaveAttribute('aria-label', /dezembro de/);
+  const rotulo = (await grafico.getAttribute('aria-label')) ?? '';
+  const marco = /março de \d{4} (\d+) sess/.exec(rotulo)?.[1] ?? '0';
+  await expect.poll(async () => Number(await valor.textContent())).toBe(Number(marco));
+  await expect(painel.getByRole('img', { name: /^Receita mensal:/ })).toHaveAttribute(
+    'aria-label',
+    /janeiro de .*dezembro de/,
   );
 
   await page.getByLabel('Ano', { exact: true }).selectOption('');
   await expect(painel.getByRole('img', { name: /Sessões por ano/ })).toBeVisible();
-  await expect(page.getByLabel('Comparar com')).toBeDisabled();
+  // Comparar sem ano volta para o ano de hoje.
+  await page.getByRole('radio', { name: 'Mês', exact: true }).click();
+  await expect(page.getByLabel('Ano', { exact: true })).toHaveValue(
+    String(new Date().getFullYear()),
+  );
 });
 
-test('painel: comparação, previsão, trimestre e risco de abandono', async ({ page }) => {
+test('painel: comparação em botões, previsão, trimestre e risco de abandono', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Início' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
   // Padrão: o ano de hoje contra o ano anterior até o mesmo dia.
+  await expect(page.getByRole('radio', { name: /^Ano( \(até|$)/ })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
   await expect(painel.getByRole('group', { name: 'Recebido' })).toContainText(/vs\. \d{4} até/);
   await expect(painel.getByRole('img', { name: /^Receita mensal:/ })).toBeVisible();
+  await expect(painel.getByRole('group', { name: 'Receita mensal e previsão' })).toContainText(
+    'Pior cenário',
+  );
   await expect(painel.getByRole('group', { name: 'Atenção' })).toContainText('Aniversários');
   await expect(painel.getByRole('group', { name: 'Risco de abandono' })).toBeVisible();
 
+  const cardSessoes = painel.getByRole('group', { name: 'Sessões', exact: true });
   await page.getByLabel('Mês', { exact: true }).selectOption('T1');
-  await expect(painel.getByRole('group', { name: 'Sessões', exact: true })).toContainText(
-    /vs\. 4º tri\/\d{4}/,
+  await expect(page.getByRole('radio', { name: 'Trimestre', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
   );
-  await page.getByLabel('Comparar com').selectOption('ano_anterior');
-  await expect(painel.getByRole('group', { name: 'Sessões', exact: true })).toContainText(
-    /vs\. 1º tri\/\d{4}/,
-  );
-  await page.getByLabel('Comparar com').selectOption('');
-  await expect(painel.getByRole('group', { name: 'Sessões', exact: true })).not.toContainText(
-    'vs.',
-  );
+  await expect(cardSessoes).toContainText(/vs\. 4º tri\/\d{4}/);
+  await page.getByRole('radio', { name: /Mesmo período de/ }).click();
+  await expect(cardSessoes).toContainText(/vs\. 1º tri\/\d{4}/);
+  // Do trimestre para o mês: fica no último mês do trimestre que já começou.
+  await page.getByRole('radio', { name: 'Trimestre anterior' }).click();
+  await page.getByRole('radio', { name: 'Mês', exact: true }).click();
+  await expect(page.getByLabel('Mês', { exact: true })).toHaveValue('03');
+  await expect(cardSessoes).toContainText(/vs\. fev\/\d{4}/);
+  await page.getByRole('radio', { name: 'Não' }).click();
+  await expect(cardSessoes).not.toContainText('vs.');
+});
+
+test('atalhos no alto: novo paciente e nova sessão de qualquer tela', async ({ page }) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Financeiro' }).click();
+  await page.getByRole('button', { name: 'Nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('carlos');
+  await dialogo.getByRole('button', { name: /Carlos Eduardo Nunes/ }).click();
+  await expect(page).toHaveURL(/sessoes\/nova/);
+  await page.getByRole('link', { name: 'Novo paciente' }).click();
+  await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
 });
 
 test('painel: arrumar remove, move, adiciona e a arrumação continua depois de bloquear', async ({
@@ -76,7 +103,7 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
         numeros,
       );
 
-  await page.getByRole('button', { name: 'Arrumar' }).click();
+  await page.getByRole('button', { name: 'Arrumar o painel' }).click();
   await page.getByRole('button', { name: 'Remover Valor médio pago' }).click();
   await expect(painel.getByRole('group', { name: 'Valor médio pago' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Mover Sessões para antes' }).click();
@@ -118,8 +145,8 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
       .poll(async () => (await nuvem.boundingBox())?.width ?? 0)
       .toBeLessThan((g?.width ?? 0) * 0.6);
   }
-  await page.getByRole('button', { name: 'Pronto' }).click();
-  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await page.getByRole('button', { name: 'Arrumar o painel' }).click();
+  await page.getByRole('button', { name: 'Adicionar ao painel' }).click();
   await page.getByRole('button', { name: 'Adicionar Faturado' }).click();
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();
   await expect.poll(async () => (await ordem(true)).at(-1)).toBe('faturado');
@@ -134,7 +161,7 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   await expect(painel.getByRole('group', { name: 'Valor médio pago' })).toHaveCount(0);
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar ao painel' }).click();
   await page.getByRole('button', { name: 'Voltar ao painel padrão' }).click();
   await expect(painel.getByRole('group', { name: 'Valor médio pago' })).toBeVisible();
   await expect(painel.getByRole('group', { name: 'Faturado' })).toHaveCount(0);

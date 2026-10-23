@@ -29,6 +29,7 @@ export function Shell({
   marca,
   destaque,
   gaveta,
+  atalhos,
   children,
 }: {
   itens: readonly ItemNavegacao[];
@@ -37,6 +38,8 @@ export function Shell({
   /** Índice do item que fica em evidência no meio da barra do celular. */
   destaque?: number;
   gaveta?: Gaveta;
+  /** Ações rápidas no alto, à direita (novo paciente, nova sessão); no celular, numa barra fina. */
+  atalhos?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -85,8 +88,17 @@ export function Shell({
             ),
           )}
         </nav>
-        <div className="flex-1" />
+        <div className="flex flex-1 items-center justify-end gap-2">{atalhos}</div>
       </header>
+      {atalhos && (
+        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-borda bg-fundo/90 px-3 backdrop-blur md:hidden">
+          <span className="flex flex-1 items-center gap-2 text-base font-bold tracking-tight">
+            {marca ?? <SeloPsixia />}
+            Psixia
+          </span>
+          {atalhos}
+        </header>
+      )}
       <div className="flex min-h-0 flex-1">
         {gaveta?.aberta && (
           <>

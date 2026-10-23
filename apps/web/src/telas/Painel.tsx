@@ -8,6 +8,7 @@ import { formatarReais, hojeLocal } from '@psieasy/core';
 import { Botao, Cabecalho } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   Expand,
@@ -21,7 +22,6 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   aniversariosProximos,
-  type Comparar,
   comparacao,
   concentracao,
   DIAS_SEMANA,
@@ -32,6 +32,7 @@ import {
   indicadores,
   mapaDeHorarios,
   mesCorrenteSomado,
+  mesesDaParte,
   noIntervalo,
   PARTES,
   prever,
@@ -41,7 +42,7 @@ import {
   tempoMedioEmTerapia,
   variacao,
 } from '../app/analises';
-import { agendaDoConsultorio, nomeDosDias, preverReceita } from '../app/capacidade';
+import { agendaDoConsultorio, carteiraAtual, nomeDosDias, preverReceita } from '../app/capacidade';
 import {
   ARRUMACAO_PADRAO,
   type ArrumacaoPainel,
@@ -106,7 +107,8 @@ function filtroInicial(hoje: string): FiltroPainel {
   };
   try {
     const v = JSON.parse(sessionStorage.getItem(CHAVE_FILTRO) ?? 'null') as FiltroPainel | null;
-    return v && 'ano' in v ? { comparar: 'anterior', ...v } : padrao;
+    // O painel não filtra mais por paciente (pedido do Bruno, 2026-10-23): a ficha mostra isso.
+    return v && 'ano' in v ? { comparar: 'anterior', ...v, pacienteId: null } : padrao;
   } catch {
     return padrao;
   }
@@ -291,10 +293,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     if (filtro.ano) a.add(filtro.ano);
     return [...a].sort().reverse() as string[];
   }, [pacientes, hoje, filtro.ano]);
-  const ordenados = useMemo(
-    () => [...pacientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-    [pacientes],
-  );
   const pid = filtro.pacienteId;
   const doPacienteFiltro = useMemo(
     () => (pid ? pacientes.filter((p) => p.id === pid) : pacientes),
@@ -344,13 +342,17 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     () => (pid ? null : agendaDoConsultorio(pacientes, hoje)),
     [pacientes, pid, hoje],
   );
+  const carteira = useMemo(
+    () => (pid ? null : carteiraAtual(pacientes, agenda, hoje)),
+    [pacientes, pid, agenda, hoje],
+  );
   const anoAtual = hoje.slice(0, 4);
   const mesHoje = hoje.slice(0, 7);
   const previsoes = useMemo(() => {
     const serie = (f: (m: (typeof historico)[number]) => number | null) =>
       historico.map((m) => ({ chave: m.chave, valor: f(m) }));
     return {
-      receita: preverReceita(historico, agenda, hoje),
+      receita: preverReceita(historico, agenda, hoje, carteira),
       ticket: prever(
         serie((m) => m.ticketMedioCentavos),
         hoje,
@@ -361,7 +363,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         1,
       ),
     };
-  }, [historico, agenda, hoje]);
+  }, [historico, agenda, carteira, hoje]);
   const porMes = useMemo(() => new Map(historico.map((m) => [m.chave, m])), [historico]);
 
   /** Os 12 meses do ano escolhido (ou os anos, sem ano), com comparação e previsão. */
@@ -395,6 +397,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         comparado: ant ? valor(ant) : null,
         previsao,
         parcial: corrente,
+        ...(filtro.mes ? { marcado: noPeriodo(`${chave}-01`, filtro) } : {}),
       };
     });
   };
@@ -409,12 +412,14 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     [pacientes, pid],
   );
   const devedores = useMemo(() => devedoresPainel(pacientes, filtro), [pacientes, filtro]);
+  // Os gráficos mostram sempre o ano inteiro, com o período escolhido em destaque (pedido do
+  // Bruno: comparando um mês, o gráfico não pode ficar com um mês só).
   const mesesDoPeriodo = useMemo(() => {
     if (filtro.ano) {
       const r: string[] = [];
       for (let i = 1; i <= 12; i++) {
         const k = `${filtro.ano}-${String(i).padStart(2, '0')}`;
-        if (k <= mesHoje && noPeriodo(`${k}-01`, filtro)) r.push(k);
+        if (k <= mesHoje) r.push(k);
       }
       return r;
     }
@@ -430,11 +435,10 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     [pacientes, filtro, hoje],
   );
 
-  const paciente = pid ? pacientes.find((p) => p.id === pid) : null;
   const periodo = filtro.mes
     ? `${nomeParte(filtro.mes)}${filtro.ano ? ` de ${filtro.ano}` : ' (todos os anos)'}`
     : (filtro.ano ?? 'todos os anos');
-  const sobre = `${periodo}${paciente ? ` · ${paciente.nome}` : ''}`;
+  const sobre = periodo;
   const emQue = filtro.ano ? 'por mês' : 'por ano';
 
   const doPaciente: FiltroPlanilha = pid ? { pacienteId: pid } : {};
@@ -443,6 +447,16 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     ...(filtro.ano ? { ano: filtro.ano } : {}),
     ...(filtro.mes ? mesesPedido(filtro.mes) : {}),
   };
+
+  const granularidade = granularidadeDe(filtro.mes);
+  /** Com um mês, trimestre ou semestre no filtro, tocar num mês do gráfico passa para ele. */
+  const escolherNoGrafico =
+    filtro.ano && granularidade !== 'ano'
+      ? {
+          aoEscolher: (i: number) =>
+            setFiltro({ ...filtro, mes: parteDoMes(granularidade, i + 1) }),
+        }
+      : {};
 
   const legendaPrevisao = (realizado: ReactNode, nome: string, comparar: boolean) => (
     <Legenda
@@ -594,7 +608,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               ? () => baixarMensal('receita-mensal', 'Faturado', pontos, celulaReais)
               : undefined
           }
-          sub={`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}${paciente ? ` · ${paciente.nome}` : ''}`}
+          sub={`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}`}
           {...(filtro.ano === anoAtual && previsaoDoAno
             ? {
                 destaque: (
@@ -615,6 +629,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 formatar={reais}
                 formatarEixo={reaisCurtos}
                 rotuloComparado={String(Number(filtro.ano) - 1)}
+                {...escolherNoGrafico}
               />
               <Legenda
                 itens={[
@@ -648,6 +663,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   .
                   {agenda
                     ? ` Nenhum cenário passa da agenda cheia: até ${agenda.sessoesPorDia} sessões e R$ ${reaisCurtos(agenda.faturadoPorDia)} por dia, o dia mais cheio comum do último ano.`
+                    : ''}
+                  {previsoes.receita.carteira
+                    ? ` Pior cenário: só os ${previsoes.receita.carteira.pacientes} pacientes em atendimento hoje, no ritmo e no valor dos últimos 3 meses (e deste mês), nenhum paciente novo e ${porcento(previsoes.receita.carteira.saidaMensal)} deles saindo a cada mês (a saída de um mês ruim do último ano).`
                     : ''}
                 </p>
               )}
@@ -685,6 +703,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 formatar={reais}
                 formatarEixo={(c) => `R$ ${Math.round(c / 100)}`}
                 rotuloComparado={String(Number(filtro.ano) - 1)}
+                {...escolherNoGrafico}
               />
               {legendaPrevisao(marcaLinha('var(--primaria)'), 'Realizado', true)}
             </>
@@ -714,6 +733,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 formatar={(v) => porcento(v)}
                 formatarEixo={(v) => `${Math.round(v * 100)}%`}
                 rotuloComparado={String(Number(filtro.ano) - 1)}
+                {...escolherNoGrafico}
               />
               {legendaPrevisao(marcaLinha('var(--primaria)'), 'Realizada', true)}
             </>
@@ -928,6 +948,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         }
       >
         <ColunasPares
+          {...escolherNoGrafico}
           rotulo="Entradas e saídas"
           nomes={['Novos', 'Saíram']}
           pontos={fluxo.map((f) => ({
@@ -935,6 +956,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             longo: `${MESES[Number(f.chave.slice(5, 7)) - 1]} de ${f.chave.slice(0, 4)}`,
             a: f.novos,
             b: f.saidas,
+            ...(filtro.ano && filtro.mes ? { marcado: noPeriodo(`${f.chave}-01`, filtro) } : {}),
           }))}
         />
       </Cartao>
@@ -1193,38 +1215,33 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     );
   };
   const select = 'h-10 min-w-0 rounded-ui border border-borda bg-superficie px-2 text-sm';
-  const nomeAnterior = filtro.mes
-    ? filtro.mes[0] === 'T'
+  const nomeAnterior =
+    granularidade === 'tri'
       ? 'Trimestre anterior'
-      : filtro.mes[0] === 'S'
+      : granularidade === 'sem'
         ? 'Semestre anterior'
-        : 'Mês anterior'
-    : 'Ano anterior (até o mesmo dia)';
+        : 'Mês anterior';
+  const comparando: Granularidade | null = filtro.comparar ? granularidade : null;
+  /** Os botões de comparar (como na proposta): escolhem o tamanho do período e ligam a comparação. */
+  const comparar = (g: Granularidade | null) => {
+    if (!g) return setFiltro({ ...filtro, comparar: null });
+    const ano = filtro.ano ?? anoAtual;
+    setFiltro({
+      ...filtro,
+      ano,
+      mes: g === 'ano' ? null : parteDoMes(g, mesDeReferencia(filtro.mes, ano, hoje)),
+      comparar: g === 'ano' ? 'anterior' : (filtro.comparar ?? 'anterior'),
+    });
+  };
+  const botaoIcone =
+    'flex size-10 shrink-0 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto';
 
   return (
     <>
-      <Cabecalho
-        titulo={titulo}
-        acao={
-          <div className="flex gap-2">
-            <Botao onClick={() => setAdicionando(!adicionando)} aria-expanded={adicionando}>
-              <Plus size={16} aria-hidden />
-              Adicionar
-            </Botao>
-            <Botao
-              variante={arrumando ? 'primaria' : 'secundaria'}
-              aria-pressed={arrumando}
-              onClick={() => setArrumando(!arrumando)}
-            >
-              <SlidersHorizontal size={16} aria-hidden />
-              {arrumando ? 'Pronto' : 'Arrumar'}
-            </Botao>
-          </div>
-        }
-      >
+      <Cabecalho titulo={titulo}>
         <fieldset
           aria-label="Filtro do painel"
-          className="m-0 grid grid-cols-2 gap-2 border-0 p-0 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]"
+          className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0"
         >
           <select
             aria-label="Ano"
@@ -1261,41 +1278,105 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               ))}
             </optgroup>
           </select>
-          <select
-            aria-label="Paciente"
-            value={filtro.pacienteId ?? ''}
-            onChange={(e) => setFiltro({ ...filtro, pacienteId: e.target.value || null })}
-            className={`${select} col-span-2 sm:col-span-1`}
+          <div
+            role="radiogroup"
+            aria-label="Comparar"
+            className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-ui bg-superficie p-[3px]"
           >
-            <option value="">Todos os pacientes</option>
-            {ordenados.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nome} ({p.codigo})
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Comparar com"
-            value={filtro.comparar ?? ''}
-            disabled={!filtro.ano}
-            title={filtro.ano ? undefined : 'Escolha um ano para comparar'}
-            onChange={(e) =>
-              setFiltro({ ...filtro, comparar: (e.target.value || null) as Comparar })
-            }
-            className={`${select} col-span-2 sm:col-span-1 disabled:opacity-50`}
-          >
-            <option value="">Sem comparação</option>
-            <option value="anterior">Comparar: {nomeAnterior.toLowerCase()}</option>
-            {filtro.mes && (
-              <option value="ano_anterior">Comparar: mesmo período do ano anterior</option>
-            )}
-          </select>
+            <span className="hidden shrink-0 px-2 text-xs text-texto-suave sm:inline">
+              Comparar
+            </span>
+            {OPCOES_COMPARAR.map((o) => {
+              const ativo = comparando === o.valor;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como segmento
+                <button
+                  key={o.valor ?? 'nao'}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  onClick={() => comparar(o.valor)}
+                  className={`h-[34px] shrink-0 rounded-[6px] px-2.5 text-[13px] whitespace-nowrap sm:px-3 ${
+                    ativo
+                      ? 'bg-segmento font-semibold text-texto shadow-ui'
+                      : 'text-texto-suave hover:text-texto'
+                  }`}
+                >
+                  {o.rotulo}
+                  {o.valor === 'ano' && (filtro.ano ?? anoAtual) === anoAtual && (
+                    <span className="hidden sm:inline">
+                      {` (até ${hoje.slice(8, 10)}/${hoje.slice(5, 7)})`}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {comparando && comparando !== 'ano' && filtro.ano && (
+            <div
+              role="radiogroup"
+              aria-label="Comparar com"
+              className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-ui bg-superficie p-[3px]"
+            >
+              {(
+                [
+                  ['anterior', nomeAnterior],
+                  ['ano_anterior', `Mesmo período de ${Number(filtro.ano) - 1}`],
+                ] as const
+              ).map(([v, rotulo]) => (
+                // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como segmento
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={filtro.comparar === v}
+                  onClick={() => setFiltro({ ...filtro, comparar: v })}
+                  className={`h-[34px] shrink-0 rounded-[6px] px-3 text-[13px] whitespace-nowrap ${
+                    filtro.comparar === v
+                      ? 'bg-segmento font-semibold text-texto shadow-ui'
+                      : 'text-texto-suave hover:text-texto'
+                  }`}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="ml-auto flex gap-2">
+            <button
+              type="button"
+              aria-label="Adicionar ao painel"
+              title="Adicionar gráfico ou número"
+              aria-expanded={adicionando}
+              onClick={() => setAdicionando(!adicionando)}
+              className={`${botaoIcone} ${adicionando ? 'border-transparent bg-info-fundo text-primaria' : ''}`}
+            >
+              <Plus size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Arrumar o painel"
+              title={arrumando ? 'Terminar de arrumar' : 'Arrumar o painel'}
+              aria-pressed={arrumando}
+              onClick={() => setArrumando(!arrumando)}
+              className={`${botaoIcone} ${arrumando ? 'border-transparent bg-primaria text-sobre-primaria hover:text-sobre-primaria' : ''}`}
+            >
+              {arrumando ? (
+                <Check size={18} aria-hidden />
+              ) : (
+                <SlidersHorizontal size={18} aria-hidden />
+              )}
+            </button>
+          </div>
         </fieldset>
         {comp && (
           <p className="m-0 text-xs text-texto-suave">
             {comp.cortado
               ? `Comparando até hoje com o mesmo trecho do período comparado (${comp.rotulo}), para a conta ser justa.`
               : `Comparando com ${comp.rotulo}.`}
+            {granularidade !== 'ano' && filtro.ano
+              ? ' Toque num mês dos gráficos para comparar outro.'
+              : ''}
           </p>
         )}
       </Cabecalho>
@@ -1368,8 +1449,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
 
       {arrumando && (
         <p className="m-0 px-4 pt-3 text-xs text-texto-suave" role="status">
-          Arraste pela alça para mudar a ordem, ou use as setas. O X tira do painel (volta em
-          Adicionar). A arrumação vale também nos outros aparelhos.
+          Arraste pela alça para mudar a ordem, ou use as setas. O X tira do painel (volta no +). A
+          arrumação vale também nos outros aparelhos.
         </p>
       )}
 
@@ -1404,7 +1485,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         )}
         {carregado && visiveis.length === 0 && (
           <p className="m-0 text-sm text-texto-suave">
-            O painel está vazio. Toque em Adicionar para escolher o que mostrar.
+            O painel está vazio. Toque no + ao lado dos filtros para escolher o que mostrar.
           </p>
         )}
       </section>
@@ -1418,4 +1499,36 @@ function mesesPedido(parte: string): { mes: string; mesAte?: string } {
   const n = Number(parte.slice(1));
   const [m1, m2] = parte[0] === 'T' ? [n * 3 - 2, n * 3] : [n * 6 - 5, n * 6];
   return { mes: String(m1).padStart(2, '0'), mesAte: String(m2).padStart(2, '0') };
+}
+
+type Granularidade = 'mes' | 'tri' | 'sem' | 'ano';
+
+const OPCOES_COMPARAR: { valor: Granularidade | null; rotulo: string }[] = [
+  { valor: null, rotulo: 'Não' },
+  { valor: 'mes', rotulo: 'Mês' },
+  { valor: 'tri', rotulo: 'Trimestre' },
+  { valor: 'sem', rotulo: 'Semestre' },
+  { valor: 'ano', rotulo: 'Ano' },
+];
+
+function granularidadeDe(parte: string | null): Granularidade {
+  if (!parte) return 'ano';
+  return parte[0] === 'T' ? 'tri' : parte[0] === 'S' ? 'sem' : 'mes';
+}
+
+/** O mês (1 a 12), trimestre ou semestre que contém o mês `m`. */
+function parteDoMes(g: Granularidade, m: number): string | null {
+  if (g === 'ano') return null;
+  if (g === 'tri') return `T${Math.ceil(m / 3)}`;
+  if (g === 'sem') return `S${Math.ceil(m / 6)}`;
+  return String(m).padStart(2, '0');
+}
+
+/** Ao trocar o tamanho do período, o mês de onde partir: o do filtro, ou o de hoje no ano de hoje. */
+function mesDeReferencia(parte: string | null, ano: string, hoje: string): number {
+  const mesHoje = Number(hoje.slice(5, 7));
+  const noAnoDeHoje = ano === hoje.slice(0, 4);
+  if (!parte) return noAnoDeHoje ? mesHoje : 12;
+  const [m1, m2] = mesesDaParte(parte);
+  return noAnoDeHoje ? Math.max(m1, Math.min(m2, mesHoje)) : m2;
 }

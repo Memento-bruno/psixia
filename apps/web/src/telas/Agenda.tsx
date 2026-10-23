@@ -560,7 +560,7 @@ function VisaoMes({
 
 // ─── Nova sessão: escolher o paciente ──────────────────────────────────────────────────────────
 
-function EscolherPaciente({
+export function EscolherPaciente({
   data: d,
   hora,
   pacientes,

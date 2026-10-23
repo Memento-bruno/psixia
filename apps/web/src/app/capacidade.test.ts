@@ -4,6 +4,7 @@ import type { Mes } from './analises';
 import { somarDias } from './analises';
 import {
   agendaDoConsultorio,
+  carteiraAtual,
   diasDeAtendimento,
   feriados,
   nomeDosDias,
@@ -109,5 +110,44 @@ describe('agenda e previsão da receita', () => {
     const nov = p?.meses.get('2026-11')?.medio ?? 0;
     const dez = p?.meses.get('2026-12')?.medio ?? 0;
     expect(dez).toBeGreaterThan(nov);
+  });
+
+  it('o pior cenário vem da carteira de hoje e nunca é zero, mesmo com meses parados', () => {
+    // Histórico com férias (meses zerados): pela oscilação, o pior cairia a zero.
+    const historico: Mes[] = [];
+    for (let m = 1; m <= 9; m++)
+      historico.push({
+        chave: `2026-${String(m).padStart(2, '0')}`,
+        faturadoCentavos: m % 3 === 1 ? 0 : 400_000,
+        recebidoCentavos: 0,
+        ticketMedioCentavos: 20_000,
+        presenca: 1,
+        sessoes: 0,
+      });
+    const agenda = agendaDoConsultorio(pacientes, hoje);
+    const carteira = carteiraAtual(
+      [{ id: 'p', status: 'ativo', sessoes } as unknown as PacienteLista],
+      agenda,
+      hoje,
+    );
+    expect(carteira?.pacientes).toBe(1);
+    expect(carteira?.porDia).toBeGreaterThan(0);
+    const p = preverReceita(historico, agenda, hoje, carteira);
+    expect(p?.carteira).toBe(carteira);
+    const meses = [...(p?.meses.values() ?? [])];
+    for (const c of meses) {
+      expect(c.pior).toBeGreaterThan(0);
+      expect(c.pior).toBeLessThanOrEqual(c.medio);
+    }
+    // A carteira encolhe mês a mês (saem pacientes e não entra ninguém), por dia de atendimento.
+    const porDia = (k: string) =>
+      (p?.meses.get(k)?.pior ?? 0) / diasDeAtendimento(k, agenda?.dias ?? new Set()).length;
+    expect(porDia('2026-12')).toBeLessThanOrEqual(porDia('2026-11'));
+  });
+
+  it('sem paciente em atendimento não há carteira', () => {
+    expect(carteiraAtual([], null, hoje)).toBeNull();
+    const parado = { id: 'q', status: 'ativo', sessoes: [sessao('2026-01-05')] };
+    expect(carteiraAtual([parado as unknown as PacienteLista], null, hoje)).toBeNull();
   });
 });

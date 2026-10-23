@@ -23,7 +23,7 @@ test('sem internet, o app recarrega, abre com a senha e salva', async ({ page, c
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
   await nav.getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
-  await page.getByRole('link', { name: 'Novo' }).click();
+  await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Cadastrado Sem Internet');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Cadastrado Sem Internet' })).toBeVisible();
