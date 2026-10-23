@@ -10,6 +10,8 @@ export type FiltroPlanilha = {
   ano?: string;
   /** `01` a `12`; vale para as sessões, com ou sem ano. */
   mes?: string;
+  /** Com `mes`: até este mês (trimestre ou semestre do painel). */
+  mesAte?: string;
   pacienteId?: string;
   /** Só sessões pagas (`recebido`) ou só as que faltam receber (`a_receber`), como nos cards. */
   situacao?: 'recebido' | 'a_receber';
@@ -64,7 +66,7 @@ export function exportarPlanilha(
     filtro.status === 'ativo' ? 'ativos' : null,
     filtro.situacao === 'recebido' ? 'pagas' : filtro.situacao === 'a_receber' ? 'a receber' : null,
     filtro.ano && filtro.mes
-      ? `${filtro.ano}-${filtro.mes}`
+      ? `${filtro.ano}-${filtro.mes}${filtro.mesAte ? ` a ${filtro.mesAte}` : ''}`
       : (filtro.ano ?? (filtro.mes ? `mes ${filtro.mes}` : null)),
     filtro.pacienteId ? 'paciente' : null,
     filtro.semClinico ? 'sem texto clinico' : null,
@@ -115,7 +117,14 @@ export function exportarPlanilha(
   if (tipo === 'sessoes') {
     const onde = ['s.excluido_em IS NULL', 'p.excluido_em IS NULL'];
     const params: string[] = [];
-    if (filtro.ano || filtro.mes) {
+    if (filtro.mesAte && filtro.mes) {
+      onde.push('substr(s.data, 6, 2) BETWEEN ? AND ?');
+      params.push(filtro.mes, filtro.mesAte);
+      if (filtro.ano) {
+        onde.push('s.data LIKE ?');
+        params.push(`${filtro.ano}-%`);
+      }
+    } else if (filtro.ano || filtro.mes) {
       onde.push('s.data LIKE ?');
       params.push(`${filtro.ano ?? '____'}-${filtro.mes ?? '__'}-%`);
     }

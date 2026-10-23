@@ -4,13 +4,16 @@
 // valores "150,00" (mapa do legado §6.2), então card e gráfico podiam discordar.
 import { resumoFinanceiro, situacaoFinanceira } from '@psieasy/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import { type Comparar, indicadores, mesesDaParte } from './analises';
 
 export type FiltroPainel = {
   /** `2026`; `null` = todos os anos. */
   ano: string | null;
-  /** `01` a `12`; `null` = o ano todo. */
+  /** `01` a `12`, um trimestre (`T1`…`T4`) ou semestre (`S1`, `S2`); `null` = o ano todo. */
   mes: string | null;
   pacienteId: string | null;
+  /** Com o que os cards e gráficos se comparam (redesign, 2026-10-23). */
+  comparar?: Comparar;
 };
 
 export const MESES = [
@@ -28,12 +31,23 @@ export const MESES = [
   'dezembro',
 ];
 
+/** "março", "3º trimestre", "1º semestre". */
+export function nomeParte(parte: string): string {
+  if (parte[0] === 'T') return `${parte.slice(1)}º trimestre`;
+  if (parte[0] === 'S') return `${parte.slice(1)}º semestre`;
+  return MESES[Number(parte) - 1] ?? parte;
+}
+
 /** A sessão cai no filtro? Sessão sem data só entra quando não há filtro de ano nem de mês. */
 export function noPeriodo(data: string | null, f: Pick<FiltroPainel, 'ano' | 'mes'>): boolean {
   if (!f.ano && !f.mes) return true;
   if (!data) return false;
   if (f.ano && data.slice(0, 4) !== f.ano) return false;
-  if (f.mes && data.slice(5, 7) !== f.mes) return false;
+  if (f.mes) {
+    const [m1, m2] = mesesDaParte(f.mes);
+    const m = Number(data.slice(5, 7));
+    if (m < m1 || m > m2) return false;
+  }
   return true;
 }
 
@@ -64,20 +78,20 @@ export type NumerosPainel = {
   ticketMedioCentavos: number | null;
 };
 
+/** Os números do painel. As contas são as de `indicadores` (app/analises.ts), as mesmas da tela. */
 export function numerosPainel(pacientes: readonly PacienteLista[], f: FiltroPainel): NumerosPainel {
   const doPaciente = f.pacienteId ? pacientes.filter((p) => p.id === f.pacienteId) : pacientes;
-  const sessoes = sessoesDoFiltro(pacientes, f);
-  const r = resumoFinanceiro(sessoes);
+  const i = indicadores(pacientes, f.pacienteId, (d) => noPeriodo(d, f));
   return {
     pacientes: doPaciente.length,
     ativos: doPaciente.filter((p) => p.status === 'ativo').length,
-    atendidos: new Set(sessoes.map((s) => s.pacienteId)).size,
-    sessoes: sessoes.length,
-    presenca: r.presenca,
-    recebidoCentavos: r.recebidoCentavos,
-    aReceberCentavos: r.aReceberCentavos,
-    sessoesAReceber: r.sessoesAReceber,
-    ticketMedioCentavos: r.ticketMedioCentavos,
+    atendidos: i.atendidos,
+    sessoes: i.sessoes,
+    presenca: i.presenca,
+    recebidoCentavos: i.recebidoCentavos,
+    aReceberCentavos: i.aReceberCentavos,
+    sessoesAReceber: i.sessoesAReceber,
+    ticketMedioCentavos: i.ticketMedioCentavos,
   };
 }
 
@@ -86,8 +100,12 @@ export type PontoSerie = {
   curto: string;
   /** Na dica e para o leitor de tela ("janeiro de 2026"). */
   longo: string;
+  /** `2026-03` com ano no filtro; `2026` sem ano. */
+  chave: string;
   sessoes: number;
   recebidoCentavos: number;
+  faturadoCentavos: number;
+  ticketMedioCentavos: number | null;
   presenca: number | null;
   /** O ponto que o filtro escolheu (o mês) ou o atual. */
   destaque: boolean;
@@ -111,7 +129,7 @@ export function seriePainel(
         chave: `${f.ano}-${mm}`,
         curto: (MESES[i] ?? '').charAt(0).toUpperCase(),
         longo: `${MESES[i]} de ${f.ano}`,
-        destaque: f.mes ? f.mes === mm : `${f.ano}-${mm}` === hoje.slice(0, 7),
+        destaque: f.mes ? noPeriodo(`${f.ano}-${mm}-01`, f) : `${f.ano}-${mm}` === hoje.slice(0, 7),
       });
     }
   } else {
@@ -121,7 +139,7 @@ export function seriePainel(
       pontos.push({
         chave: a,
         curto: a,
-        longo: f.mes ? `${MESES[Number(f.mes) - 1]} de ${a}` : a,
+        longo: f.mes ? `${nomeParte(f.mes)} de ${a}` : a,
         destaque: a === hoje.slice(0, 4),
       });
     }
@@ -129,18 +147,21 @@ export function seriePainel(
   const porChave = new Map<string, SessaoResumo[]>(pontos.map((p) => [p.chave, []]));
   for (const s of todas) {
     if (!s.data) continue;
-    if (!f.ano && f.mes && s.data.slice(5, 7) !== f.mes) continue;
+    if (!f.ano && !noPeriodo(s.data, { ano: null, mes: f.mes })) continue;
     porChave.get(f.ano ? s.data.slice(0, 7) : s.data.slice(0, 4))?.push(s);
   }
   return pontos.map((p) => {
     const ss = porChave.get(p.chave) ?? [];
     const r = resumoFinanceiro(ss);
     return {
+      chave: p.chave,
       curto: p.curto,
       longo: p.longo,
       destaque: p.destaque,
       sessoes: ss.length,
       recebidoCentavos: r.recebidoCentavos,
+      faturadoCentavos: r.recebidoCentavos + r.aReceberCentavos,
+      ticketMedioCentavos: r.ticketMedioCentavos,
       presenca: r.presenca,
     };
   });
@@ -168,35 +189,188 @@ export function devedoresPainel(
 
 // ─── Widgets e a arrumação deles ─────────────────────────────────────────────────────────────
 
+type Tamanho = 'numero' | 'pequeno' | 'grafico' | 'grande';
+
+/**
+ * Tudo o que o painel sabe mostrar. A ordem aqui é a do painel padrão; `oculto` = começa fora do
+ * painel (a psicóloga adiciona em "Adicionar"). Ids antigos que saíram (graficoRecebido,
+ * graficoPresenca) somem da arrumação guardada sem erro.
+ */
 export const WIDGETS = {
-  pacientes: { nome: 'Pacientes', tamanho: 'numero' },
-  ativos: { nome: 'Pacientes ativos', tamanho: 'numero' },
-  atendidos: { nome: 'Pacientes atendidos', tamanho: 'numero' },
-  sessoes: { nome: 'Sessões', tamanho: 'numero' },
-  presenca: { nome: 'Presença', tamanho: 'numero' },
-  recebido: { nome: 'Recebido', tamanho: 'numero' },
-  aReceber: { nome: 'A receber', tamanho: 'numero' },
-  ticket: { nome: 'Valor médio pago', tamanho: 'numero' },
-  graficoRecebido: { nome: 'Gráfico do recebido', tamanho: 'grafico' },
-  graficoSessoes: { nome: 'Gráfico das sessões', tamanho: 'grafico' },
-  graficoPresenca: { nome: 'Gráfico da presença', tamanho: 'grafico' },
-  devedores: { nome: 'Quem está devendo', tamanho: 'grafico' },
-  nuvem: { nome: 'Palavras mais frequentes', tamanho: 'largo' },
-} as const satisfies Record<string, { nome: string; tamanho: 'numero' | 'grafico' | 'largo' }>;
+  recebido: { nome: 'Recebido', tamanho: 'numero', descricao: 'O que já foi pago no período.' },
+  aReceber: {
+    nome: 'A receber',
+    tamanho: 'numero',
+    descricao: 'Sessões feitas (e faltas cobradas) ainda não pagas.',
+  },
+  sessoes: { nome: 'Sessões', tamanho: 'numero', descricao: 'Quantas sessões o período teve.' },
+  ticket: {
+    nome: 'Valor médio pago',
+    tamanho: 'numero',
+    descricao: 'Ticket médio: o recebido dividido pelas sessões pagas.',
+  },
+  presenca: {
+    nome: 'Presença',
+    tamanho: 'numero',
+    descricao: 'Presenças sobre as sessões com presença marcada.',
+  },
+  ativos: {
+    nome: 'Pacientes ativos',
+    tamanho: 'numero',
+    descricao: 'Pacientes com situação "ativo" hoje.',
+  },
+  faturado: {
+    nome: 'Faturado',
+    tamanho: 'numero',
+    descricao: 'Recebido + a receber: tudo o que as sessões do período valem.',
+    oculto: true,
+  },
+  previsaoAno: {
+    nome: 'Previsão do ano',
+    tamanho: 'numero',
+    descricao: 'Faturado no ano até hoje + a previsão (cenário médio) até dezembro.',
+    oculto: true,
+  },
+  novos: {
+    nome: 'Pacientes novos',
+    tamanho: 'numero',
+    descricao: 'Pacientes cuja primeira sessão foi no período.',
+    oculto: true,
+  },
+  saidas: {
+    nome: 'Saídas',
+    tamanho: 'numero',
+    descricao:
+      'Pacientes que pararam de vir no período (alta, inativo, ou 60 dias / 3x o ritmo sem vir).',
+    oculto: true,
+  },
+  emRisco: {
+    nome: 'Em risco de abandono',
+    tamanho: 'numero',
+    descricao: 'Pacientes ativos com risco alto ou médio hoje.',
+    oculto: true,
+  },
+  faltas: {
+    nome: 'Faltas',
+    tamanho: 'numero',
+    descricao: 'Faltas, justificadas ou não, no período.',
+    oculto: true,
+  },
+  sessoesPorPaciente: {
+    nome: 'Sessões por paciente',
+    tamanho: 'numero',
+    descricao: 'Média de sessões de cada paciente atendido no período.',
+    oculto: true,
+  },
+  inadimplencia: {
+    nome: 'Inadimplência',
+    tamanho: 'numero',
+    descricao: 'Quanto do faturado ainda não foi pago (%).',
+    oculto: true,
+  },
+  tempoTerapia: {
+    nome: 'Tempo médio em terapia',
+    tamanho: 'numero',
+    descricao: 'Da primeira à última sessão de quem já saiu.',
+    oculto: true,
+  },
+  aniversariantes: {
+    nome: 'Aniversários do mês',
+    tamanho: 'numero',
+    descricao: 'Pacientes ativos que fazem aniversário este mês.',
+    oculto: true,
+  },
+  pacientes: {
+    nome: 'Pacientes',
+    tamanho: 'numero',
+    descricao: 'Todos os cadastrados, de todos os anos.',
+    oculto: true,
+  },
+  atendidos: {
+    nome: 'Pacientes atendidos',
+    tamanho: 'numero',
+    descricao: 'Pacientes com pelo menos uma sessão no período.',
+    oculto: true,
+  },
+  receita: {
+    nome: 'Receita mensal e previsão',
+    tamanho: 'grande',
+    descricao: 'Faturado e pago mês a mês, com a previsão até dezembro em 3 cenários.',
+  },
+  atencao: {
+    nome: 'Atenção',
+    tamanho: 'pequeno',
+    descricao: 'Aniversários dos próximos 15 dias e quem está devendo.',
+  },
+  ticketMensal: {
+    nome: 'Ticket médio mensal',
+    tamanho: 'grafico',
+    descricao: 'Valor médio pago por sessão, mês a mês, com projeção em 3 cenários.',
+  },
+  presencaMensal: {
+    nome: 'Presença mensal',
+    tamanho: 'grafico',
+    descricao: 'Presença mês a mês, com projeção em 3 cenários.',
+  },
+  risco: {
+    nome: 'Risco de abandono',
+    tamanho: 'grafico',
+    descricao: 'Quem pode parar a terapia e por quê, taxa de saída e receita em risco.',
+  },
+  nuvem: {
+    nome: 'Palavras mais frequentes',
+    tamanho: 'grafico',
+    descricao: 'As palavras que mais aparecem nas evoluções, em nuvem ou ranking.',
+  },
+  entradasSaidas: {
+    nome: 'Entradas e saídas',
+    tamanho: 'pequeno',
+    descricao: 'Pacientes novos e que saíram, mês a mês.',
+  },
+  horarios: {
+    nome: 'Dias e horários',
+    tamanho: 'pequeno',
+    descricao: 'Os dias e horas mais cheios e onde as faltas se concentram.',
+  },
+  idades: {
+    nome: 'Faixa etária',
+    tamanho: 'pequeno',
+    descricao: 'Idade dos pacientes atendidos no período.',
+  },
+  graficoSessoes: {
+    nome: 'Gráfico das sessões',
+    tamanho: 'grafico',
+    descricao: 'Quantidade de sessões por mês (ou por ano).',
+    oculto: true,
+  },
+  concentracao: {
+    nome: 'Maiores pacientes',
+    tamanho: 'pequeno',
+    descricao: 'Quanto da receita vem dos 10 pacientes que mais faturaram.',
+    oculto: true,
+  },
+  devedores: {
+    nome: 'Quem está devendo',
+    tamanho: 'pequeno',
+    descricao: 'Lista de quem tem sessão a receber no período.',
+    oculto: true,
+  },
+} as const satisfies Record<
+  string,
+  { nome: string; tamanho: Tamanho; descricao: string; oculto?: boolean }
+>;
 
 export type IdWidget = keyof typeof WIDGETS;
 export type ArrumacaoPainel = { id: IdWidget; visivel: boolean }[];
 
-const OCULTOS_PADRAO: readonly IdWidget[] = ['atendidos'];
-
 export const ARRUMACAO_PADRAO: ArrumacaoPainel = (Object.keys(WIDGETS) as IdWidget[]).map((id) => ({
   id,
-  visivel: !OCULTOS_PADRAO.includes(id),
+  visivel: !(WIDGETS[id] as { oculto?: boolean }).oculto,
 }));
 
 /**
  * Lê a arrumação guardada sem confiar nela: some o que não existe mais, e widget novo (de uma
- * versão mais nova do app) entra no fim, visível.
+ * versão mais nova do app) entra no lugar dele no painel padrão, visível ou não como lá.
  */
 export function normalizarArrumacao(guardada: unknown): ArrumacaoPainel {
   const r: ArrumacaoPainel = [];
@@ -207,7 +381,12 @@ export function normalizarArrumacao(guardada: unknown): ArrumacaoPainel {
         r.push({ id: id as IdWidget, visivel: (w as { visivel?: unknown }).visivel !== false });
     }
   }
-  for (const w of ARRUMACAO_PADRAO) if (!r.some((x) => x.id === w.id)) r.push({ ...w });
+  ARRUMACAO_PADRAO.forEach((w, i) => {
+    if (r.some((x) => x.id === w.id)) return;
+    const seguinte = ARRUMACAO_PADRAO.slice(i + 1).find((x) => r.some((y) => y.id === x.id));
+    const pos = seguinte ? r.findIndex((y) => y.id === seguinte.id) : r.length;
+    r.splice(pos, 0, { ...w });
+  });
   return r;
 }
 

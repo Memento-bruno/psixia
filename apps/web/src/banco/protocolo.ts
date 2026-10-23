@@ -111,7 +111,7 @@ export type Pedidos = {
     resposta: true;
   };
   palavrasFrequentes: {
-    pedido: { ano?: string; mes?: string; pacienteId?: string };
+    pedido: { ano?: string; mes?: string; mesAte?: string; pacienteId?: string };
     resposta: { palavra: string; sessoes: number }[];
   };
   palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
