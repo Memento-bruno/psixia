@@ -9,6 +9,11 @@ import './estilo.css';
 
 aplicarTema(lerTema());
 
+// Sem internet, o app abre do cache do service worker (src/sw/sw.js). Só no build.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
+}
+
 const raiz = document.getElementById('app');
 if (!raiz) throw new Error('elemento #app não encontrado');
 createRoot(raiz).render(
