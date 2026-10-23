@@ -3,7 +3,7 @@
 
 import type { Presenca } from '@psieasy/core';
 import type { Resumo } from '@psieasy/sync';
-import type { DadosDocumento } from '../documentos/textos';
+import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
@@ -12,6 +12,7 @@ import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
+import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
 
@@ -128,7 +129,14 @@ export type Pedidos = {
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
-  registrarDocumento: { pedido: { pacienteId: string; dados: DadosDocumento }; resposta: string };
+  registrarDocumento: {
+    pedido: { pacienteId: string; dados: DadosDocumento | DadosRelatorio };
+    resposta: string;
+  };
+  conteudoRelatorio: {
+    pedido: { pacienteId: string; modelo: QualModelo; opcoes: OpcoesRelatorio };
+    resposta: ConteudoRelatorio;
+  };
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
   /** Primeiro aparelho: cria o consultório na nuvem com a senha deste aparelho. */

@@ -2,7 +2,7 @@
 // documento emitido, com a "foto" do texto para reimprimir igual.
 import { cpfValido, digitos } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
-import type { DadosDocumento } from '../documentos/textos';
+import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import { ErroValidacao } from './pacientes';
 
 export type DadosProfissional = {
@@ -172,7 +172,7 @@ export function removerImagem(banco: Banco, tipo: TipoImagem, agora = new Date()
 export function registrarDocumento(
   banco: Banco,
   pacienteId: string,
-  dados: DadosDocumento,
+  dados: DadosDocumento | DadosRelatorio,
   agora = new Date(),
 ): string {
   const iso = agora.toISOString();

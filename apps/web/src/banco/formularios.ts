@@ -1,6 +1,7 @@
 // Anamnese, histórico médico/psicológico e os formulários que a psicóloga criar: a estrutura vem do
 // banco (modelos, seções e campos são linhas, plano §6.1) e cada resposta é uma linha por campo. Cada
 // paciente tem uma resposta por formulário; salvar de novo atualiza a mesma.
+import { dataBr } from '@psieasy/core';
 import { type Banco, emTransacao, type schema, uuidv7, valor } from '@psieasy/db';
 import { ANAMNESE_PADRAO, garantirModelo, HISTORICO_PADRAO } from '@psieasy/legacy-import';
 
@@ -337,4 +338,24 @@ export function planoTerapeutico(banco: Banco, pacienteId: string): string | nul
     [pacienteId],
   )[0];
   return v?.valor_texto ?? null;
+}
+
+/** A resposta em texto corrido (campos arquivados, relatório). */
+export function textoDoValor(c: CampoFormulario, v: ValorCampo): string {
+  const partes: string[] = [];
+  if (v.sim !== null) partes.push(v.sim ? 'Sim' : 'Não');
+  if (v.numero !== null && v.numero !== undefined)
+    partes.push(
+      c.tipo === 'escala'
+        ? `${v.numero} (de ${c.opcoes.min ?? 0} a ${c.opcoes.max ?? 10})`
+        : String(v.numero).replace('.', ','),
+    );
+  if (v.data) partes.push(dataBr(v.data));
+  if (v.lista?.length) partes.push(v.lista.join(', '));
+  if (v.medicamentos?.length)
+    partes.push(
+      v.medicamentos.map((m) => [m.nome, m.dose, m.horario].filter(Boolean).join(' · ')).join('\n'),
+    );
+  if (v.texto?.trim()) partes.push(v.texto.trim());
+  return partes.join(' — ');
 }

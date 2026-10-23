@@ -85,6 +85,7 @@ import {
 } from './profissional';
 import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
 import { lerRascunho, salvarRascunho } from './rascunhos';
+import { conteudoRelatorio } from './relatorio';
 import {
   arquivarSessoes,
   criarSessao,
@@ -717,6 +718,8 @@ const tratadores: {
     salvarFormulario(aberto(), pacienteId, modelo, valores, new Date(), hojeLocal());
     return true;
   },
+  conteudoRelatorio: async ({ pacienteId, modelo, opcoes }) =>
+    conteudoRelatorio(aberto(), pacienteId, modelo, opcoes),
   listarModelos: async () => modelos.listarModelos(aberto()),
   obterModelo: async ({ id }) => modelos.obterModelo(aberto(), id),
   criarModelo: async ({ nome }) => modelos.criarModelo(aberto(), nome),

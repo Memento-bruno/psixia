@@ -11,11 +11,13 @@ a primeira personalização sozinha.
 | Motor de formulários: modelos, seções e campos de texto, sim ou não, escolha, data, número e escala | ✓ Feito (também sim/não com detalhe, lista de medicamentos e bloco de instrução) |
 | Modelos padrão iguais aos do app antigo, com as respostas importadas | ✓ Desde a Fase 1 (23 campos na anamnese, 6 sim/não e 8 textos no histórico) |
 | Arquivar um campo: sai do formulário, as respostas antigas ficam | ✓ Feito (campos e seções; "Campos arquivados com resposta" na ficha) |
-| Reordenar seções e campos arrastando, também no celular | Em andamento (tela do editor) |
+| Reordenar seções e campos arrastando, também no celular | ✓ Feito (Mais › Formulários; alça para arrastar com mouse ou dedo, e botões de subir/descer) |
 | Cada resposta guarda a versão do modelo | ✓ Feito (foto da versão em `versoes_formulario`, ADR 0012) |
-| Alertas da lista ligados aos campos que a psicóloga escolher | ✓ Feito no motor; a escolha fica na tela do editor |
+| Alertas da lista ligados aos campos que a psicóloga escolher | ✓ Feito (no editor, "Alerta na lista de pacientes" com o texto curto da etiqueta) |
 | Campos sensíveis, escondidos na tela até um toque | ✓ Feito |
-| Relatório da anamnese e do histórico em PDF, na ordem definida | A fazer |
+| Relatório da anamnese e do histórico em PDF, na ordem definida | ✓ Feito (na ficha, embaixo do formulário; sensíveis só se marcar) |
+| Formulários novos (ex.: anamnese infantil, triagem) | ✓ Feito (aba "Outros" na ficha) |
+| Primeira personalização feita pela psicóloga | Esperando a psicóloga |
 
 ## Regras
 
