@@ -15,6 +15,13 @@
       "when": 1792588061362,
       "tag": "0001_sincronizacao",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1792718889242,
+      "tag": "0002_versoes_formulario",
+      "breakpoints": true
     }
   ]
 }

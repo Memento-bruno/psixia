@@ -1,12 +1,21 @@
-// Anamnese e histórico médico/psicológico: as mesmas perguntas do app antigo, editáveis, com
-// rascunho guardado enquanto se digita e seções que abrem e fecham.
+// Anamnese, histórico médico/psicológico e os formulários da psicóloga: as perguntas vêm do banco
+// (cada tipo de campo com o seu jeito de responder), com rascunho guardado enquanto se digita,
+// seções que abrem e fecham, campos sensíveis escondidos até um toque e as respostas de campos
+// arquivados mantidas à parte.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea, Segmentado } from '@psieasy/ui';
-import { type FormEvent, useEffect, useState } from 'react';
+import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
+import { Eye, Plus, Trash2 } from 'lucide-react';
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
-import type { Formulario, TipoFormulario, ValorCampo } from '../banco/formularios';
+import type {
+  CampoFormulario,
+  Formulario,
+  Medicamento,
+  QualModelo,
+  ValorCampo,
+} from '../banco/formularios';
 import { AvisoRascunho, Carregando } from './comum';
 
 type Valores = Record<string, ValorCampo>;
@@ -14,13 +23,25 @@ type SimNao = 'sim' | 'nao';
 
 const VAZIO: ValorCampo = { texto: null, sim: null };
 
+export const preenchido = (v: ValorCampo | undefined) =>
+  !!v &&
+  (v.sim !== null ||
+    (v.texto ?? '').trim() !== '' ||
+    (v.numero ?? null) !== null ||
+    !!v.data ||
+    (v.lista?.length ?? 0) > 0 ||
+    (v.medicamentos?.length ?? 0) > 0);
+
+export const nomeDoBotao = (tipo: string) =>
+  tipo === 'anamnese' ? 'anamnese' : tipo === 'historico' ? 'histórico' : 'formulário';
+
 export function FormularioClinico({
   pacienteId,
-  tipo,
+  modelo,
   aoSalvar,
 }: {
   pacienteId: string;
-  tipo: TipoFormulario;
+  modelo: QualModelo;
   aoSalvar?: () => void;
 }) {
   const app = useSessao();
@@ -31,13 +52,13 @@ export function FormularioClinico({
 
   useEffect(() => {
     setForm(undefined);
-    pedir('obterFormulario', { pacienteId, tipo }).then((f) => {
+    pedir('obterFormulario', { pacienteId, modelo }).then((f) => {
       setValores(f.valores);
       setForm(f);
     });
-  }, [pacienteId, tipo]);
+  }, [pacienteId, modelo]);
 
-  const rascunho = useRascunho(`${tipo}:${pacienteId}`, valores, setValores, form !== undefined);
+  const rascunho = useRascunho(`${modelo}:${pacienteId}`, valores, setValores, form !== undefined);
 
   if (!form) return <Carregando />;
 
@@ -51,7 +72,7 @@ export function FormularioClinico({
     e.preventDefault();
     setGravando(true);
     try {
-      await pedir('salvarFormulario', { pacienteId, tipo, valores });
+      await pedir('salvarFormulario', { pacienteId, modelo, valores });
       await rascunho.salvo(valores);
       setSalvoEm(new Date().toISOString());
       await app.recarregar();
@@ -61,18 +82,17 @@ export function FormularioClinico({
     }
   }
 
-  const preenchidos = (campos: Formulario['secoes'][number]['campos']) =>
-    campos.filter((c) => {
-      const v = valor(c.id);
-      return v.sim !== null || (v.texto ?? '').trim() !== '';
-    }).length;
+  const respondiveis = (campos: CampoFormulario[]) => campos.filter((c) => c.tipo !== 'instrucao');
+  const preenchidos = (campos: CampoFormulario[]) =>
+    respondiveis(campos).filter((c) => preenchido(valor(c.id))).length;
+  const textoBotao = gravando ? 'Salvando…' : `Salvar ${nomeDoBotao(form.tipo)}`;
 
   return (
     <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-3 px-4 py-4">
       <AvisoRascunho rascunho={rascunho} />
       <div className="flex flex-wrap items-center gap-3">
         <Botao type="submit" variante="primaria" disabled={gravando}>
-          {gravando ? 'Salvando…' : `Salvar ${tipo === 'anamnese' ? 'anamnese' : 'histórico'}`}
+          {textoBotao}
         </Botao>
         <span className="text-xs text-texto-suave" role="status">
           {salvoEm
@@ -82,62 +102,425 @@ export function FormularioClinico({
               : 'Ainda não preenchido.'}
         </span>
       </div>
+      {form.secoes.length === 0 && (
+        <p className="m-0 text-sm text-texto-suave">
+          Este formulário ainda não tem perguntas. Monte em Mais › Formulários.
+        </p>
+      )}
       {form.secoes.map((secao, i) => (
         <details
-          key={secao.titulo}
+          key={secao.id}
           open={i === 0 || preenchidos(secao.campos) > 0}
           className="rounded-ui border border-borda"
         >
           <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold">
             {secao.titulo}
             <span className="text-xs font-normal text-texto-suave">
-              {preenchidos(secao.campos)} de {secao.campos.length}
+              {preenchidos(secao.campos)} de {respondiveis(secao.campos).length}
             </span>
           </summary>
           <div className="grid gap-3 border-t border-borda px-3 py-3 lg:grid-cols-2">
             {secao.campos.map((c) => {
               if (c.mostrarSe && valor(c.mostrarSe).sim !== true) return null;
-              const v = valor(c.id);
-              if (c.tipo === 'sim_nao')
-                return (
-                  <div key={c.id} className="flex flex-col gap-1.5">
-                    <span className="text-sm font-medium">
-                      {c.alerta && <span aria-hidden>{c.alerta} </span>}
-                      {c.rotulo}
-                    </span>
-                    <Segmentado<SimNao>
-                      rotulo={c.rotulo}
-                      valor={v.sim === null ? null : v.sim ? 'sim' : 'nao'}
-                      aoMudar={(s) => mudar(c.id, { sim: s === 'sim' })}
-                      opcoes={[
-                        { valor: 'sim', rotulo: 'Sim' },
-                        { valor: 'nao', rotulo: 'Não' },
-                      ]}
-                    />
-                    {v.texto && (
-                      <p className="m-0 text-xs text-texto-suave">Do app antigo: {v.texto}</p>
-                    )}
-                  </div>
-                );
+              const largo =
+                c.tipo === 'instrucao' ||
+                c.tipo === 'lista_medicamentos' ||
+                c.tipo === 'escala' ||
+                c.chave === 'plano_terapia';
               return (
-                <CampoArea
-                  key={c.id}
-                  rotulo={c.rotulo}
-                  value={v.texto ?? ''}
-                  onChange={(e) => mudar(c.id, { texto: e.target.value })}
-                  rows={3}
-                  className={
-                    tipo === 'anamnese' && c.chave === 'plano_terapia' ? 'lg:col-span-2' : ''
-                  }
-                />
+                <div key={c.id} className={largo ? 'lg:col-span-2' : ''}>
+                  <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor={preenchido(valor(c.id))}>
+                    <CampoResposta campo={c} valor={valor(c.id)} aoMudar={(v) => mudar(c.id, v)} />
+                  </Sensivel>
+                </div>
               );
             })}
           </div>
         </details>
       ))}
+      {form.arquivados.length > 0 && (
+        <details className="rounded-ui border border-dashed border-borda">
+          <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold text-texto-suave">
+            Campos arquivados com resposta ({form.arquivados.length})
+          </summary>
+          <dl className="m-0 flex flex-col gap-3 border-t border-borda px-3 py-3">
+            <p className="m-0 text-xs text-texto-suave">
+              Estas perguntas saíram do formulário, mas as respostas continuam guardadas. Para
+              trazê-las de volta, restaure o campo em Mais › Formulários.
+            </p>
+            {form.arquivados.map((c) => (
+              <div key={c.id}>
+                <dt className="text-xs text-texto-suave">{c.rotulo}</dt>
+                <dd className="m-0 text-sm whitespace-pre-wrap">
+                  <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor>
+                    {textoDoValor(c, valor(c.id))}
+                  </Sensivel>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
-        {gravando ? 'Salvando…' : `Salvar ${tipo === 'anamnese' ? 'anamnese' : 'histórico'}`}
+        {textoBotao}
       </Botao>
     </form>
+  );
+}
+
+/** A resposta em texto corrido (campos arquivados, relatório). */
+export function textoDoValor(c: CampoFormulario, v: ValorCampo): string {
+  const partes: string[] = [];
+  if (v.sim !== null) partes.push(v.sim ? 'Sim' : 'Não');
+  if (v.numero !== null && v.numero !== undefined)
+    partes.push(
+      c.tipo === 'escala'
+        ? `${v.numero} (de ${c.opcoes.min ?? 0} a ${c.opcoes.max ?? 10})`
+        : String(v.numero).replace('.', ','),
+    );
+  if (v.data) partes.push(dataBr(v.data));
+  if (v.lista?.length) partes.push(v.lista.join(', '));
+  if (v.medicamentos?.length)
+    partes.push(
+      v.medicamentos.map((m) => [m.nome, m.dose, m.horario].filter(Boolean).join(' · ')).join('\n'),
+    );
+  if (v.texto?.trim()) partes.push(v.texto.trim());
+  return partes.join(' — ');
+}
+
+/** Campo sensível: borrado até um toque (plano §6.2), e volta a esconder ao sair da tela. */
+function Sensivel({
+  ativo,
+  rotulo,
+  temValor,
+  children,
+}: {
+  ativo: boolean;
+  rotulo: string;
+  temValor: boolean;
+  children: ReactNode;
+}) {
+  const [visivel, setVisivel] = useState(false);
+  if (!ativo || visivel || !temValor) return <>{children}</>;
+  return (
+    <div className="relative">
+      <div aria-hidden className="pointer-events-none select-none blur-sm" inert>
+        {children}
+      </div>
+      <button
+        type="button"
+        onClick={() => setVisivel(true)}
+        className="absolute inset-0 flex items-center justify-center gap-1.5 rounded-ui bg-fundo/40 text-sm font-medium text-primaria"
+      >
+        <Eye size={16} aria-hidden />
+        Mostrar {rotulo.toLowerCase()} (campo sensível)
+      </button>
+    </div>
+  );
+}
+
+const ROTULO_CLASSE = 'text-sm font-medium';
+
+function Rotulo({ campo, id }: { campo: CampoFormulario; id?: string }) {
+  return (
+    <span id={id} className={ROTULO_CLASSE}>
+      {campo.alerta && <span aria-hidden>{campo.alerta} </span>}
+      {campo.rotulo}
+    </span>
+  );
+}
+
+function Ajuda({ texto }: { texto: string | null }) {
+  return texto ? <p className="m-0 text-xs text-texto-suave">{texto}</p> : null;
+}
+
+/** Um campo do formulário, do jeito do seu tipo. */
+export function CampoResposta({
+  campo: c,
+  valor: v,
+  aoMudar,
+}: {
+  campo: CampoFormulario;
+  valor: ValorCampo;
+  aoMudar: (v: Partial<ValorCampo>) => void;
+}) {
+  const idRotulo = useId();
+  const ajuda = c.ajuda ?? undefined;
+  switch (c.tipo) {
+    case 'instrucao':
+      return (
+        <div className="rounded-ui bg-superficie px-3 py-2.5 text-sm">
+          <p className="m-0 font-medium">{c.rotulo}</p>
+          {c.ajuda && <p className="m-0 mt-1 text-texto-suave whitespace-pre-wrap">{c.ajuda}</p>}
+        </div>
+      );
+    case 'texto_curto':
+      return (
+        <CampoTexto
+          rotulo={c.rotulo}
+          ajuda={ajuda}
+          value={v.texto ?? ''}
+          onChange={(e) => aoMudar({ texto: e.target.value })}
+        />
+      );
+    case 'data':
+      return (
+        <CampoTexto
+          rotulo={c.rotulo}
+          ajuda={ajuda}
+          type="date"
+          value={v.data ?? ''}
+          onChange={(e) => aoMudar({ data: e.target.value || null })}
+        />
+      );
+    case 'numero':
+      return (
+        <CampoTexto
+          rotulo={c.rotulo}
+          ajuda={ajuda}
+          type="number"
+          inputMode="decimal"
+          step="any"
+          value={v.numero ?? ''}
+          onChange={(e) =>
+            aoMudar({ numero: e.target.value === '' ? null : Number(e.target.value) })
+          }
+        />
+      );
+    case 'sim_nao':
+    case 'sim_nao_detalhe':
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Rotulo campo={c} />
+          <Ajuda texto={c.ajuda} />
+          <Segmentado<SimNao>
+            rotulo={c.rotulo}
+            valor={v.sim === null ? null : v.sim ? 'sim' : 'nao'}
+            aoMudar={(s) => aoMudar({ sim: s === 'sim' })}
+            opcoes={[
+              { valor: 'sim', rotulo: 'Sim' },
+              { valor: 'nao', rotulo: 'Não' },
+            ]}
+          />
+          {c.tipo === 'sim_nao_detalhe' && v.sim === true && (
+            <CampoArea
+              rotulo={`Detalhe: ${c.rotulo}`}
+              value={v.texto ?? ''}
+              onChange={(e) => aoMudar({ texto: e.target.value })}
+              rows={2}
+            />
+          )}
+          {c.tipo === 'sim_nao' && v.texto && (
+            <p className="m-0 text-xs text-texto-suave">Do app antigo: {v.texto}</p>
+          )}
+        </div>
+      );
+    case 'escolha_unica': {
+      const escolhas = c.opcoes.escolhas ?? [];
+      const nome = `escolha-${c.id}`;
+      // Uma resposta que não está mais entre as opções continua aparecendo.
+      const todas = v.texto && !escolhas.includes(v.texto) ? [...escolhas, v.texto] : escolhas;
+      return (
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+          <legend className={`${ROTULO_CLASSE} mb-1.5 p-0`}>{c.rotulo}</legend>
+          <Ajuda texto={c.ajuda} />
+          <div className="flex flex-wrap gap-1.5">
+            {todas.map((e) => (
+              <Opcao
+                key={e}
+                tipo="radio"
+                nome={nome}
+                marcada={v.texto === e}
+                aoMudar={() => aoMudar({ texto: e })}
+              >
+                {e}
+              </Opcao>
+            ))}
+            {v.texto && (
+              <button
+                type="button"
+                onClick={() => aoMudar({ texto: null })}
+                className="min-h-10 px-2 text-xs text-primaria"
+              >
+                Limpar
+              </button>
+            )}
+          </div>
+        </fieldset>
+      );
+    }
+    case 'multipla_escolha': {
+      const escolhas = c.opcoes.escolhas ?? [];
+      const marcadas = v.lista ?? [];
+      const todas = [...escolhas, ...marcadas.filter((m) => !escolhas.includes(m))];
+      return (
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+          <legend className={`${ROTULO_CLASSE} mb-1.5 p-0`}>{c.rotulo}</legend>
+          <Ajuda texto={c.ajuda} />
+          <div className="flex flex-wrap gap-1.5">
+            {todas.map((e) => (
+              <Opcao
+                key={e}
+                tipo="checkbox"
+                marcada={marcadas.includes(e)}
+                aoMudar={(sim) =>
+                  aoMudar({
+                    lista: sim ? [...marcadas, e] : marcadas.filter((m) => m !== e),
+                  })
+                }
+              >
+                {e}
+              </Opcao>
+            ))}
+          </div>
+        </fieldset>
+      );
+    }
+    case 'escala': {
+      const min = c.opcoes.min ?? 0;
+      const max = c.opcoes.max ?? 10;
+      const passos = Array.from({ length: max - min + 1 }, (_, i) => min + i);
+      return (
+        <div className="flex flex-col gap-1.5">
+          <Rotulo campo={c} id={idRotulo} />
+          <Ajuda texto={c.ajuda} />
+          <div
+            role="radiogroup"
+            aria-labelledby={idRotulo}
+            className="grid gap-1"
+            style={{ gridTemplateColumns: `repeat(${passos.length}, minmax(0, 1fr))` }}
+          >
+            {passos.map((n) => (
+              // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como escala
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={v.numero === n}
+                onClick={() => aoMudar({ numero: v.numero === n ? null : n })}
+                className={`h-10 rounded-ui border text-sm tabular-nums ${
+                  v.numero === n
+                    ? 'border-primaria bg-primaria font-semibold text-sobre-primaria'
+                    : 'border-borda bg-superficie text-texto'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          {(c.opcoes.rotuloMin || c.opcoes.rotuloMax) && (
+            <div className="flex justify-between text-xs text-texto-suave">
+              <span>{c.opcoes.rotuloMin}</span>
+              <span>{c.opcoes.rotuloMax}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+    case 'lista_medicamentos':
+      return <ListaMedicamentos campo={c} itens={v.medicamentos ?? []} aoMudar={aoMudar} />;
+    default:
+      return (
+        <CampoArea
+          rotulo={c.rotulo}
+          ajuda={ajuda}
+          value={v.texto ?? ''}
+          onChange={(e) => aoMudar({ texto: e.target.value })}
+          rows={3}
+        />
+      );
+  }
+}
+
+function Opcao({
+  tipo,
+  nome,
+  marcada,
+  aoMudar,
+  children,
+}: {
+  tipo: 'radio' | 'checkbox';
+  nome?: string;
+  marcada: boolean;
+  aoMudar: (marcada: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label
+      className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-ui border px-3 text-sm ${
+        marcada ? 'border-primaria bg-info-fundo font-medium' : 'border-borda bg-superficie'
+      }`}
+    >
+      <input
+        type={tipo}
+        name={nome}
+        checked={marcada}
+        onChange={(e) => aoMudar(e.target.checked)}
+        className="accent-[var(--color-primaria)]"
+      />
+      {children}
+    </label>
+  );
+}
+
+const MEDICAMENTO_VAZIO: Medicamento = { nome: '', dose: '', horario: '' };
+
+function ListaMedicamentos({
+  campo: c,
+  itens,
+  aoMudar,
+}: {
+  campo: CampoFormulario;
+  itens: Medicamento[];
+  aoMudar: (v: Partial<ValorCampo>) => void;
+}) {
+  const linhas = itens.length > 0 ? itens : [MEDICAMENTO_VAZIO];
+  const trocar = (i: number, m: Partial<Medicamento>) =>
+    aoMudar({ medicamentos: linhas.map((x, j) => (j === i ? { ...x, ...m } : x)) });
+  return (
+    <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+      <legend className={`${ROTULO_CLASSE} mb-1.5 p-0`}>
+        {c.alerta && <span aria-hidden>{c.alerta} </span>}
+        {c.rotulo}
+      </legend>
+      <Ajuda texto={c.ajuda} />
+      {linhas.map((m, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: a linha é a posição na lista
+        <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+          <CampoTexto
+            rotulo={`Medicamento ${i + 1}`}
+            value={m.nome}
+            onChange={(e) => trocar(i, { nome: e.target.value })}
+            className="col-span-2 sm:col-span-1"
+          />
+          <CampoTexto
+            rotulo="Dose"
+            value={m.dose}
+            onChange={(e) => trocar(i, { dose: e.target.value })}
+          />
+          <CampoTexto
+            rotulo="Horário"
+            value={m.horario}
+            onChange={(e) => trocar(i, { horario: e.target.value })}
+          />
+          <button
+            type="button"
+            aria-label={`Tirar medicamento ${i + 1}`}
+            onClick={() => aoMudar({ medicamentos: linhas.filter((_, j) => j !== i) })}
+            className="mt-6 inline-flex size-11 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          >
+            <Trash2 size={16} aria-hidden />
+          </button>
+        </div>
+      ))}
+      <Botao
+        type="button"
+        variante="secundaria"
+        className="w-fit"
+        onClick={() => aoMudar({ medicamentos: [...linhas, MEDICAMENTO_VAZIO] })}
+      >
+        <Plus size={16} aria-hidden /> Outro medicamento
+      </Botao>
+    </fieldset>
   );
 }

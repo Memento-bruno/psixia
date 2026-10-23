@@ -22,16 +22,22 @@ export type PacienteLista = {
   status: StatusPaciente;
   /** Só quando confirmado: o 01/01/2000 padrão do app antigo nunca vira aniversário. */
   nascimento: string | null;
-  alertas: { medicacao: boolean; deficiencia: boolean; doencaCronica: boolean };
+  /** Campos marcados como alerta que estão preenchidos (ou "sim"), na ordem dos formulários. */
+  alertas: AlertaPaciente[];
   sessoes: SessaoResumo[];
 };
 
-/** Perguntas sim/não do histórico que viram alerta na lista (as mesmas do app antigo). */
-const ALERTAS = {
-  toma_medicacao: 'medicacao',
-  deficiente: 'deficiencia',
-  doencas_cronicas: 'doencaCronica',
-} as const;
+export type AlertaPaciente = {
+  campoId: string;
+  /** Na lista de pacientes (ex.: "Med."). */
+  curto: string;
+  /** No topo da ficha (ex.: "💊 Toma medicação"). */
+  rotulo: string;
+};
+
+/** Os três alertas do app antigo guardam o ícone; na lista aparecem com o texto curto de sempre. */
+const CURTO_LEGADO: Record<string, string> = { '💊': 'Med.', '♿': 'PcD', '❤️‍🩹': 'Crôn.' };
+export const textoCurtoAlerta = (alerta: string) => CURTO_LEGADO[alerta] ?? alerta;
 
 const bool = (v: unknown) => (v === null || v === undefined ? null : Number(v) === 1);
 
@@ -60,16 +66,34 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     `SELECT id, paciente_id, data, hora_inicio, presenca, paga, valor_centavos
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
-  const alertas = banco.all<{ paciente_id: string; chave: keyof typeof ALERTAS }>(
-    `SELECT DISTINCT r.paciente_id, c.chave_legado AS chave
-       FROM respostas_formulario r
-       JOIN modelos_formulario m ON m.id = r.modelo_id AND m.tipo = 'historico'
+  // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
+  // uma). Sim/não vale quando é "sim"; os outros tipos, quando estão preenchidos.
+  const alertas = banco.all<{
+    paciente_id: string;
+    campo_id: string;
+    alerta: string;
+    rotulo: string;
+  }>(
+    `WITH atuais AS (
+       SELECT id, paciente_id, modelo_id FROM (
+         SELECT id, paciente_id, modelo_id, row_number() OVER (
+                  PARTITION BY paciente_id, modelo_id ORDER BY atualizado_em DESC, preenchido_em DESC
+                ) AS n
+           FROM respostas_formulario WHERE excluido_em IS NULL)
+        WHERE n = 1)
+     SELECT r.paciente_id, c.id AS campo_id, c.alerta, c.rotulo
+       FROM atuais r
+       JOIN modelos_formulario m ON m.id = r.modelo_id AND m.excluido_em IS NULL
+            AND m.arquivado_em IS NULL
        JOIN valores_resposta v ON v.resposta_id = r.id AND v.excluido_em IS NULL
-       JOIN campos_formulario c ON c.id = v.campo_id
-      WHERE r.excluido_em IS NULL AND v.valor_bool = 1
-        AND c.chave_legado IN (${Object.keys(ALERTAS)
-          .map((k) => `'${k}'`)
-          .join(', ')})`,
+       JOIN campos_formulario c ON c.id = v.campo_id AND c.alerta IS NOT NULL
+            AND c.excluido_em IS NULL AND c.arquivado_em IS NULL
+       LEFT JOIN secoes_formulario s ON s.id = c.secao_id
+      WHERE (s.id IS NULL OR s.arquivado_em IS NULL)
+        AND CASE WHEN c.tipo IN ('sim_nao', 'sim_nao_detalhe') THEN v.valor_bool = 1
+                 ELSE coalesce(trim(v.valor_texto), '') <> '' OR v.valor_numero IS NOT NULL
+                      OR v.valor_data IS NOT NULL OR coalesce(v.valor_json, '[]') <> '[]' END
+      ORDER BY m.criado_em, s.ordem, c.ordem`,
   );
 
   const porPaciente = new Map<string, PacienteLista>();
@@ -81,7 +105,7 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       cpf: p.cpf,
       status: p.status,
       nascimento: Number(p.nascimento_confirmado) === 1 ? p.nascimento : null,
-      alertas: { medicacao: false, deficiencia: false, doencaCronica: false },
+      alertas: [],
       sessoes: [],
     });
   }
@@ -97,7 +121,12 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
   }
   for (const a of alertas) {
     const p = porPaciente.get(a.paciente_id);
-    if (p) p.alertas[ALERTAS[a.chave]] = true;
+    if (p && !p.alertas.some((x) => x.campoId === a.campo_id))
+      p.alertas.push({
+        campoId: a.campo_id,
+        curto: textoCurtoAlerta(a.alerta),
+        rotulo: CURTO_LEGADO[a.alerta] ? `${a.alerta} ${a.rotulo}` : a.rotulo,
+      });
   }
   return [...porPaciente.values()];
 }

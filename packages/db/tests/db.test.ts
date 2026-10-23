@@ -20,7 +20,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -33,6 +33,7 @@ describe('migrações', () => {
         'importacoes_legado',
         'alteracoes',
         'schema_migrations',
+        'versoes_formulario',
       ]),
     );
     expect(valor(banco, 'PRAGMA integrity_check')).toBe('ok');
