@@ -336,7 +336,7 @@ export function TelaEditarFormulario({ id }: { id: string }) {
       <CabecalhoInterno
         voltar={{ rotulo: 'Formulários', link: { to: '/mais/formularios' } }}
         titulo={modelo.nome}
-        subtitulo={`Versão ${modelo.versao}${modelo.padrao ? ' · padrão do PsiEasy' : ''}`}
+        subtitulo={`Versão ${modelo.versao}${modelo.padrao ? ' · formulário padrão' : ''}`}
       >
         <CabecalhoModelo modelo={modelo} fazer={fazer} />
       </CabecalhoInterno>
