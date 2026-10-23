@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -57,9 +59,29 @@ const wasmCompactado: Plugin = {
   },
 };
 
+// Service worker (src/sw/sw.js) com a lista de todos os arquivos do build, para o app abrir sem
+// internet. O compilador de PDF fica de fora da lista (11 MB): é guardado no primeiro uso.
+const serviceWorker: Plugin = {
+  name: 'psieasy-sw',
+  apply: 'build',
+  generateBundle(_opcoes, bundle) {
+    const arquivos = [
+      './',
+      ...Object.keys(bundle)
+        .filter((f) => !f.startsWith('assets/typst_ts_web_compiler') && !f.endsWith('.map'))
+        .sort(),
+    ];
+    const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);
+    const codigo = readFileSync(new URL('./src/sw/sw.js', import.meta.url), 'utf8')
+      .replace('__VERSAO__', versao)
+      .replace('__ARQUIVOS__', JSON.stringify(arquivos));
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source: codigo });
+  },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado],
+  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, serviceWorker],
   optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
   worker: { format: 'es' },
