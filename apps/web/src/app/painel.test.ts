@@ -3,7 +3,9 @@ import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   ARRUMACAO_PADRAO,
   devedoresPainel,
+  larguraDe,
   moverWidget,
+  mudarLargura,
   normalizarArrumacao,
   numerosPainel,
   seriePainel,
@@ -111,5 +113,15 @@ describe('arrumação do painel', () => {
     const a = moverWidget(ARRUMACAO_PADRAO, 'nuvem', 'recebido');
     expect(a[0]?.id).toBe('nuvem');
     expect(moverWidget(a, 'nuvem', null).at(-1)?.id).toBe('nuvem');
+  });
+
+  it('largura: a escolhida fica guardada; a inválida volta ao padrão do widget', () => {
+    expect(larguraDe({ id: 'receita' })).toBe(4);
+    expect(larguraDe({ id: 'nuvem' })).toBe(3);
+    const a = mudarLargura(ARRUMACAO_PADRAO, 'nuvem', 6);
+    const lida = normalizarArrumacao(JSON.parse(JSON.stringify(a)));
+    expect(lida.find((w) => w.id === 'nuvem')?.largura).toBe(6);
+    const torta = normalizarArrumacao([{ id: 'nuvem', visivel: true, largura: 5 }]);
+    expect(larguraDe(torta.find((w) => w.id === 'nuvem') ?? { id: 'nuvem' })).toBe(3);
   });
 });

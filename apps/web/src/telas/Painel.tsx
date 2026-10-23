@@ -11,9 +11,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Expand,
   GripVertical,
   Plus,
   RotateCcw,
+  Shrink,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -23,6 +25,7 @@ import {
   type Comparar,
   comparacao,
   concentracao,
+  DIAS_SEMANA,
   faixasEtarias,
   fluxoMensal,
   historicoMensal,
@@ -39,14 +42,19 @@ import {
   tempoMedioEmTerapia,
   variacao,
 } from '../app/analises';
+import { agendaDoConsultorio, nomeDosDias, preverReceita } from '../app/capacidade';
 import {
   ARRUMACAO_PADRAO,
   type ArrumacaoPainel,
   devedoresPainel,
   type FiltroPainel,
   type IdWidget,
+  LARGURAS,
+  type Largura,
+  larguraDe,
   MESES,
   moverWidget,
+  mudarLargura,
   nomeParte,
   noPeriodo,
   normalizarArrumacao,
@@ -56,7 +64,8 @@ import {
 } from '../app/painel';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
-import type { FiltroPlanilha } from '../banco/exportar';
+import { type FiltroPlanilha, montarCsv } from '../banco/exportar';
+import { entregar } from '../documentos/emitir';
 import { Colunas } from './Graficos';
 import {
   BarrasDeitadas,
@@ -83,6 +92,55 @@ const decimal = (v: number | null, casas = 1) =>
   v === null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: casas });
 
 const CHAVE_FILTRO = 'psieasy.painel.filtro';
+
+/** Números para planilha: reais e taxas como o Excel brasileiro lê (vírgula decimal). */
+const celulaReais = (c: number | null | undefined) =>
+  c === null || c === undefined
+    ? ''
+    : (Math.round(c) / 100).toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+const celulaTaxa = (v: number | null | undefined) =>
+  v === null || v === undefined ? '' : `${(Math.round(v * 1000) / 10).toLocaleString('pt-BR')}%`;
+
+/** Baixa (computador) ou compartilha (celular) a tabela do que um gráfico mostra. */
+function baixarTabela(nome: string, cabecalho: string[], linhas: unknown[][]) {
+  void entregar(
+    new File([montarCsv(cabecalho, linhas)], `psixia-${nome}.csv`, { type: 'text/csv' }),
+  );
+}
+
+/** A tabela de um gráfico mês a mês: realizado, pago, comparado e os três cenários. */
+function baixarMensal(
+  nome: string,
+  titulo: string,
+  pontos: readonly PontoMensal[],
+  celula: (v: number | null | undefined) => string,
+) {
+  const temPago = pontos.some((p) => p.pago !== undefined);
+  const temComparado = pontos.some((p) => p.comparado !== undefined && p.comparado !== null);
+  const temPrevisao = pontos.some((p) => p.previsao);
+  baixarTabela(
+    nome,
+    [
+      'Mês',
+      titulo,
+      ...(temPago ? ['Pago'] : []),
+      ...(temComparado ? ['Período comparado'] : []),
+      ...(temPrevisao ? ['Previsão: pior', 'Previsão: média', 'Previsão: melhor'] : []),
+    ],
+    pontos.map((p) => [
+      p.longo,
+      celula(p.valor),
+      ...(temPago ? [celula(p.pago)] : []),
+      ...(temComparado ? [celula(p.comparado)] : []),
+      ...(temPrevisao
+        ? [celula(p.previsao?.pior), celula(p.previsao?.medio), celula(p.previsao?.melhor)]
+        : []),
+    ]),
+  );
+}
 
 /** O filtro fica lembrado neste aparelho (só a escolha, nenhum dado). */
 function filtroInicial(hoje: string): FiltroPainel {
@@ -119,12 +177,12 @@ function Numero({
   baixar?: (() => void) | undefined;
 }) {
   return (
-    <div className="relative flex h-full min-w-0 flex-col gap-1 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3">
+    <div className="relative flex h-full min-w-0 flex-col gap-1 rounded-2xl border border-borda bg-superficie-elevada px-3 py-3">
       {baixar && (
         <button
           type="button"
           onClick={baixar}
-          aria-label={`Planilha: ${rotulo}`}
+          aria-label={`Exportar: ${rotulo}`}
           title="Baixar a planilha destas linhas"
           className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
         >
@@ -135,12 +193,12 @@ function Numero({
         {rotulo}
       </span>
       <span
-        className={`truncate text-xl leading-tight font-bold tracking-tight tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
+        className={`truncate text-lg leading-tight font-bold tracking-tight tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
       >
         {valor}
       </span>
       {delta && (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs" title={`vs. ${delta.contra}`}>
           <span
             className={`shrink-0 rounded-full px-1.5 py-px font-semibold tabular-nums ${
               delta.bom === null
@@ -152,7 +210,7 @@ function Numero({
           >
             {delta.texto}
           </span>
-          <span className="text-texto-fraco">vs. {delta.contra}</span>
+          <span className="min-w-0 truncate text-texto-fraco">vs. {delta.contra}</span>
         </span>
       )}
       {detalhe && !delta && <span className="truncate text-xs text-texto-fraco">{detalhe}</span>}
@@ -165,11 +223,14 @@ function Cartao({
   titulo,
   sub,
   destaque,
+  baixar,
   children,
 }: {
   titulo: string;
   sub?: string | undefined;
   destaque?: ReactNode;
+  /** Baixa a tabela com o que o cartão mostra. */
+  baixar?: (() => void) | undefined;
   children: ReactNode;
 }) {
   return (
@@ -183,6 +244,17 @@ function Cartao({
           {sub && <p className="m-0 text-xs text-texto-suave">{sub}</p>}
         </div>
         {destaque && <div className="shrink-0 text-right">{destaque}</div>}
+        {baixar && (
+          <button
+            type="button"
+            onClick={baixar}
+            aria-label={`Exportar: ${titulo}`}
+            title="Baixar a tabela deste gráfico"
+            className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
+          >
+            <Download size={14} aria-hidden />
+          </button>
+        )}
       </header>
       {children}
     </section>
@@ -196,12 +268,50 @@ const Destaque = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
   </>
 );
 
-const TAMANHO: Record<(typeof WIDGETS)[IdWidget]['tamanho'], string> = {
-  numero: 'col-span-1',
-  pequeno: 'col-span-2',
-  grafico: 'col-span-2 @6xl:col-span-3',
-  grande: 'col-span-full @6xl:col-span-4',
+/** Colunas de cada largura: 6 no painel largo, 4 no médio e 2 no estreito (aí tudo ocupa a linha). */
+const COLUNAS: Record<Largura, string> = {
+  2: 'col-span-2',
+  3: 'col-span-2 @6xl:col-span-3',
+  4: 'col-span-full @6xl:col-span-4',
+  6: 'col-span-full',
 };
+
+/**
+ * Redimensionar puxando a borda direita do gráfico: a largura pula para 1/3, metade, 2/3 ou a
+ * linha toda, a que ficar mais perto de onde o ponteiro soltou.
+ */
+function useRedimensionar(soltar: (id: IdWidget, largura: Largura) => void) {
+  const [previa, setPrevia] = useState<{ id: IdWidget; largura: Largura }>();
+  const iniciar = (e: React.PointerEvent, id: IdWidget) => {
+    e.preventDefault();
+    const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-widget]');
+    const grade = el?.parentElement;
+    if (!el || !grade) return;
+    const estilo = getComputedStyle(grade);
+    const colunas = estilo.gridTemplateColumns.split(' ').length;
+    const vao = Number.parseFloat(estilo.columnGap) || 0;
+    const coluna = (grade.clientWidth - vao * (colunas - 1)) / colunas;
+    const esquerda = el.getBoundingClientRect().left;
+    let escolhida: Largura | undefined;
+    const mover = (ev: PointerEvent) => {
+      const nestaGrade = (ev.clientX - esquerda + vao) / (coluna + vao);
+      const emSeis = (nestaGrade * 6) / colunas;
+      escolhida = LARGURAS.reduce((a, b) => (Math.abs(b - emSeis) < Math.abs(a - emSeis) ? b : a));
+      setPrevia({ id, largura: escolhida });
+    };
+    const fim = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', fim);
+      window.removeEventListener('pointercancel', fim);
+      setPrevia(undefined);
+      if (escolhida) soltar(id, escolhida);
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', fim);
+    window.addEventListener('pointercancel', fim);
+  };
+  return { previa, iniciar };
+}
 
 /** Arrastar pela alça, com o mouse ou o dedo: o alvo é o widget sob o ponteiro. */
 function useArrasteWidgets(soltar: (id: IdWidget, antesDe: IdWidget | null) => void) {
@@ -323,6 +433,9 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   const { arraste, iniciar } = useArrasteWidgets((id, antesDe) =>
     guardar(moverWidget(arrumacao, id, antesDe)),
   );
+  const { previa: redimensionando, iniciar: redimensionar } = useRedimensionar((id, l) =>
+    guardar(mudarLargura(arrumacao, id, l)),
+  );
 
   const visivel = (id: IdWidget) => arrumacao.some((w) => w.id === id && w.visivel);
   const nuvemVisivel = visivel('nuvem');
@@ -392,16 +505,18 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   };
 
   const historico = useMemo(() => historicoMensal(pacientes, pid, hoje), [pacientes, pid, hoje]);
+  // A agenda é do consultório inteiro: com um paciente só no filtro, não há teto de agenda.
+  const agenda = useMemo(
+    () => (pid ? null : agendaDoConsultorio(pacientes, hoje)),
+    [pacientes, pid, hoje],
+  );
   const anoAtual = hoje.slice(0, 4);
   const mesHoje = hoje.slice(0, 7);
   const previsoes = useMemo(() => {
     const serie = (f: (m: (typeof historico)[number]) => number | null) =>
       historico.map((m) => ({ chave: m.chave, valor: f(m) }));
     return {
-      receita: prever(
-        serie((m) => m.faturadoCentavos),
-        hoje,
-      ),
+      receita: preverReceita(historico, agenda, hoje),
       ticket: prever(
         serie((m) => m.ticketMedioCentavos),
         hoje,
@@ -412,7 +527,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         1,
       ),
     };
-  }, [historico, hoje]);
+  }, [historico, agenda, hoje]);
   const porMes = useMemo(() => new Map(historico.map((m) => [m.chave, m])), [historico]);
 
   /** Os 12 meses do ano escolhido (ou os anos, sem ano), com comparação e previsão. */
@@ -421,7 +536,8 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
     prev: ReturnType<typeof prever>,
     opcoes: {
       pago?: (m: (typeof historico)[number] | undefined) => number | null;
-      somarMesCorrente?: boolean;
+      /** A parte do mês de hoje que falta (só na receita, que soma o já faturado). */
+      somarMesCorrente?: number;
     } = {},
   ): PontoMensal[] | null => {
     if (!filtro.ano) return null;
@@ -435,8 +551,8 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         ? porMes.get(`${Number(filtro.ano) - 1}${chave.slice(4)}`)
         : undefined;
       let previsao = comPrevisao && (futuro || corrente) ? (prev.meses.get(chave) ?? null) : null;
-      if (previsao && corrente && opcoes.somarMesCorrente)
-        previsao = mesCorrenteSomado(previsao, valor(m) ?? 0, hoje);
+      if (previsao && corrente && opcoes.somarMesCorrente !== undefined)
+        previsao = mesCorrenteSomado(previsao, valor(m) ?? 0, hoje, opcoes.somarMesCorrente);
       return {
         curto: nome.slice(0, 3),
         longo: `${nome} de ${filtro.ano}`,
@@ -521,7 +637,9 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
     const total = { pior: realizado, medio: realizado, melhor: realizado };
     for (const [k, c0] of p.meses) {
       const c =
-        k === mesHoje ? mesCorrenteSomado(c0, porMes.get(k)?.faturadoCentavos ?? 0, hoje) : c0;
+        k === mesHoje
+          ? mesCorrenteSomado(c0, porMes.get(k)?.faturadoCentavos ?? 0, hoje, p.faltaNoMes)
+          : c0;
       total.pior += c.pior;
       total.medio += c.medio;
       total.melhor += c.melhor;
@@ -546,6 +664,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       valor={valor}
       delta={delta(id)}
       detalhe={periodo}
+      baixar={() => planilha.baixar('sessoes', doPeriodo)}
       {...extra}
     />
   );
@@ -631,11 +750,16 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
     receita: () => {
       const pontos = mensal((m) => m?.faturadoCentavos ?? 0, previsoes.receita, {
         pago: (m) => m?.recebidoCentavos ?? 0,
-        somarMesCorrente: true,
+        somarMesCorrente: previsoes.receita?.faltaNoMes ?? 0,
       });
       return (
         <Cartao
           titulo="Receita mensal e previsão"
+          baixar={
+            pontos
+              ? () => baixarMensal('receita-mensal', 'Faturado', pontos, celulaReais)
+              : undefined
+          }
           sub={`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}${paciente ? ` · ${paciente.nome}` : ''}`}
           {...(filtro.ano === anoAtual && previsaoDoAno
             ? {
@@ -680,6 +804,19 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
                   A previsão aparece com 3 meses completos de histórico.
                 </p>
               )}
+              {filtro.ano === anoAtual && previsoes.receita && (
+                <p className="m-0 text-xs text-texto-suave">
+                  Previsão por dia de atendimento
+                  {agenda ? ` (${nomeDosDias(agenda.dias)})` : ''}, sem os feriados nacionais
+                  {previsoes.receita.feriadosNoResto
+                    ? ` (${previsoes.receita.feriadosNoResto} até dezembro)`
+                    : ''}
+                  .
+                  {agenda
+                    ? ` Nenhum cenário passa da agenda cheia: até ${agenda.sessoesPorDia} sessões e R$ ${reaisCurtos(agenda.faturadoPorDia)} por dia, o dia mais cheio comum do último ano.`
+                    : ''}
+                </p>
+              )}
             </>
           ) : (
             semAno
@@ -693,6 +830,11 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         <Cartao
           titulo="Ticket médio mensal"
           sub="Valor médio pago por sessão"
+          baixar={
+            pontos
+              ? () => baixarMensal('ticket-medio', 'Ticket médio', pontos, celulaReais)
+              : undefined
+          }
           destaque={
             <Destaque
               valor={n.ticketMedioCentavos === null ? '–' : reais(n.ticketMedioCentavos)}
@@ -724,6 +866,9 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         <Cartao
           titulo="Presença dos pacientes"
           sub="Presenças sobre as sessões com presença marcada"
+          baixar={
+            pontos ? () => baixarMensal('presenca', 'Presença', pontos, celulaTaxa) : undefined
+          }
           destaque={<Destaque valor={porcento(n.presenca)} rotulo={periodo} />}
         >
           {pontos ? (
@@ -817,6 +962,20 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       <Cartao
         titulo="Risco de abandono"
         sub="Pacientes ativos com sinais de que podem parar"
+        baixar={() =>
+          baixarTabela(
+            'risco-de-abandono',
+            ['Paciente', 'Código', 'Nível', 'Dias sem vir', 'Ritmo (dias)', 'Sinais'],
+            riscos.map((r) => [
+              r.nome,
+              r.codigo,
+              NOME_NIVEL[r.nivel],
+              r.diasSemVir,
+              r.ritmo,
+              r.sinais.join('; '),
+            ]),
+          )
+        }
         destaque={<Destaque valor={String(emRisco.length)} rotulo="em risco alto ou médio" />}
       >
         {riscos.length === 0 ? (
@@ -892,7 +1051,20 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       </Cartao>
     ),
     nuvem: () => (
-      <Cartao titulo="Palavras mais frequentes" sub={`Nas evoluções (${sobre})`}>
+      <Cartao
+        titulo="Palavras mais frequentes"
+        sub={`Nas evoluções (${sobre})`}
+        baixar={
+          palavras
+            ? () =>
+                baixarTabela(
+                  'palavras',
+                  ['Palavra', 'Sessões'],
+                  palavras.map((p) => [p.palavra, p.sessoes]),
+                )
+            : undefined
+        }
+      >
         {palavras === undefined ? (
           <p className="m-0 text-sm text-texto-suave">Contando…</p>
         ) : (
@@ -908,6 +1080,18 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       <Cartao
         titulo="Entradas e saídas"
         sub={filtro.ano ? `${periodo}, mês a mês` : 'últimos 12 meses'}
+        baixar={() =>
+          baixarTabela(
+            'entradas-e-saidas',
+            ['Mês', 'Novos', 'Saíram', 'Ativos no início do mês'],
+            fluxo.map((f) => [
+              `${MESES[Number(f.chave.slice(5, 7)) - 1]} de ${f.chave.slice(0, 4)}`,
+              f.novos,
+              f.saidas,
+              f.ativosNoInicio,
+            ]),
+          )
+        }
       >
         <ColunasPares
           rotulo="Entradas e saídas"
@@ -922,7 +1106,22 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       </Cartao>
     ),
     horarios: () => (
-      <Cartao titulo="Dias e horários" sub={`Sessões por hora de início (${sobre})`}>
+      <Cartao
+        titulo="Dias e horários"
+        sub={`Sessões por hora de início (${sobre})`}
+        baixar={() =>
+          baixarTabela(
+            'dias-e-horarios',
+            ['Dia', 'Hora', 'Sessões', 'Faltas'],
+            mapaDeHorarios(sessoesPeriodo).map((c) => [
+              DIAS_SEMANA[c.dia],
+              `${String(c.hora).padStart(2, '0')}:00`,
+              c.sessoes,
+              c.faltas,
+            ]),
+          )
+        }
+      >
         <MapaDeCalor celulas={mapaDeHorarios(sessoesPeriodo)} />
       </Cartao>
     ),
@@ -934,6 +1133,13 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         <Cartao
           titulo="Faixa etária"
           sub={`Pacientes atendidos (${sobre}) com nascimento confirmado`}
+          baixar={() =>
+            baixarTabela(
+              'faixa-etaria',
+              ['Faixa', 'Pacientes'],
+              f.map((x) => [x.faixa, x.pacientes]),
+            )
+          }
         >
           {total === 0 ? (
             <p className="m-0 text-sm text-texto-suave">
@@ -959,6 +1165,13 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         <Cartao
           titulo="Maiores pacientes"
           sub={`Parte do faturado (${periodo}) que vem dos 10 maiores`}
+          baixar={() =>
+            baixarTabela(
+              'maiores-pacientes',
+              ['Paciente', 'Faturado'],
+              c.maiores.map((m) => [m.nome, celulaReais(m.centavos)]),
+            )
+          }
           destaque={<Destaque valor={porcento(c.parte)} rotulo="do faturado" />}
         >
           <BarrasDeitadas
@@ -970,7 +1183,16 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       );
     },
     graficoSessoes: () => (
-      <Cartao titulo={`Sessões ${emQue}`}>
+      <Cartao
+        titulo={`Sessões ${emQue}`}
+        baixar={() =>
+          baixarTabela(
+            'sessoes',
+            ['Período', 'Sessões'],
+            serieSessoes.map((p) => [p.longo, p.sessoes]),
+          )
+        }
+      >
         <Colunas
           titulo={`Sessões ${emQue}`}
           pontos={serieSessoes.map((p) => ({ ...p, valor: p.sessoes }))}
@@ -980,7 +1202,16 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       </Cartao>
     ),
     devedores: () => (
-      <Cartao titulo={`Quem está devendo (${periodo})`}>
+      <Cartao
+        titulo={`Quem está devendo (${periodo})`}
+        baixar={() =>
+          baixarTabela(
+            'quem-esta-devendo',
+            ['Paciente', 'Sessões em aberto', 'Valor'],
+            devedores.map((d) => [d.nome, d.sessoes, celulaReais(d.centavos)]),
+          )
+        }
+      >
         {devedores.length === 0 ? (
           <p className="m-0 text-sm text-texto-suave">Ninguém com sessão a receber.</p>
         ) : (
@@ -1020,6 +1251,113 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   /** Adicionar põe o widget visível no fim do painel, onde a psicóloga vai procurar. */
   const adicionar = (id: IdWidget) =>
     guardar([...arrumacao.filter((w) => w.id !== id), { id, visivel: true }]);
+  const numeros = visiveis.filter((w) => WIDGETS[w.id].tamanho === 'numero');
+  const blocos = visiveis.filter((w) => WIDGETS[w.id].tamanho !== 'numero');
+  /** Para pôr um widget logo depois de outro: antes do que vem em seguida no painel. */
+  const depoisDe = (w: (typeof visiveis)[number] | undefined) =>
+    w ? (visiveis[visiveis.indexOf(w) + 1]?.id ?? null) : null;
+  const widget = (w: (typeof visiveis)[number], grupo: typeof visiveis) => {
+    const i = grupo.indexOf(w);
+    const alvo = arraste && arraste.antesDe === w.id && arraste.id !== w.id;
+    const numero = WIDGETS[w.id].tamanho === 'numero';
+    const largura = redimensionando?.id === w.id ? redimensionando.largura : larguraDe(w);
+    const passo = LARGURAS.indexOf(largura);
+    return (
+      // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
+      <div
+        key={w.id}
+        data-widget={w.id}
+        aria-label={WIDGETS[w.id].nome}
+        role="group"
+        className={`relative flex flex-col ${numero ? '' : COLUNAS[largura]} ${
+          arraste?.id === w.id ? 'opacity-50' : ''
+        } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''}`}
+      >
+        {arrumando && (
+          <div className="mb-1.5 flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label={`Arrastar ${WIDGETS[w.id].nome}`}
+              onPointerDown={(e) => iniciar(e, w.id)}
+              className="flex size-8 cursor-grab touch-none items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+            >
+              <GripVertical size={16} aria-hidden />
+            </button>
+            <span className="min-w-0 flex-1 truncate text-xs font-medium">
+              {WIDGETS[w.id].tamanho === 'numero' ? '' : WIDGETS[w.id].nome}
+            </span>
+            <button
+              type="button"
+              aria-label={`Mover ${WIDGETS[w.id].nome} para antes`}
+              disabled={i === 0}
+              onClick={() => guardar(moverWidget(arrumacao, w.id, grupo[i - 1]?.id ?? null))}
+              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+            >
+              <ChevronLeft size={16} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label={`Mover ${WIDGETS[w.id].nome} para depois`}
+              disabled={i === grupo.length - 1}
+              onClick={() => guardar(moverWidget(arrumacao, w.id, depoisDe(grupo[i + 1])))}
+              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+            >
+              <ChevronRight size={16} aria-hidden />
+            </button>
+            {!numero && (
+              <>
+                <button
+                  type="button"
+                  aria-label={`Diminuir ${WIDGETS[w.id].nome}`}
+                  title="Mais estreito"
+                  disabled={passo === 0}
+                  onClick={() =>
+                    guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo - 1] ?? largura))
+                  }
+                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                >
+                  <Shrink size={15} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Aumentar ${WIDGETS[w.id].nome}`}
+                  title="Mais largo"
+                  disabled={passo === LARGURAS.length - 1}
+                  onClick={() =>
+                    guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo + 1] ?? largura))
+                  }
+                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                >
+                  <Expand size={15} aria-hidden />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              aria-label={`Remover ${WIDGETS[w.id].nome}`}
+              onClick={() => remover(w.id)}
+              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-perigo-fundo hover:text-perigo"
+            >
+              <X size={16} aria-hidden />
+            </button>
+          </div>
+        )}
+        <div className="min-h-0 flex-1">{conteudo[w.id]()}</div>
+        {arrumando && !numero && (
+          // Puxar para os lados muda a largura (os botões acima fazem o mesmo, um passo por vez).
+          <button
+            type="button"
+            aria-label={`Redimensionar ${WIDGETS[w.id].nome}`}
+            title="Puxe para os lados para mudar a largura"
+            onPointerDown={(e) => redimensionar(e, w.id)}
+            className="absolute top-1/2 -right-2.5 flex h-14 w-3.5 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-full border border-borda bg-superficie-elevada text-texto-fraco shadow-ui hover:border-primaria hover:text-primaria"
+          >
+            <GripVertical size={12} aria-hidden />
+          </button>
+        )}
+      </div>
+    );
+  };
   const select = 'h-10 min-w-0 rounded-ui border border-borda bg-superficie px-2 text-sm';
   const nomeAnterior = filtro.mes
     ? filtro.mes[0] === 'T'
@@ -1203,88 +1541,39 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
 
       {/* A largura que conta é a do painel, não a da tela: no computador ele também aparece
           ao lado da lista de pacientes, mais estreito. */}
-      <div className="@container">
-        <section
-          aria-label="Painel do consultório"
-          aria-busy={!carregado}
-          className="grid grid-flow-row-dense grid-cols-2 items-stretch gap-3 px-4 pt-4 pb-6 @2xl:grid-cols-4 @6xl:grid-cols-6 [&>*]:min-w-0"
-        >
-          {/* Antes da lista chegar do banco, os números seriam zero: melhor dizer que está contando. */}
-          {!carregado && (
-            <p className="col-span-full m-0 text-sm text-texto-suave" role="status">
-              Contando os números do consultório…
-            </p>
-          )}
-          {carregado &&
-            visiveis.map((w, i) => {
-              const alvo = arraste && arraste.antesDe === w.id && arraste.id !== w.id;
-              return (
-                // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
-                <div
-                  key={w.id}
-                  data-widget={w.id}
-                  aria-label={WIDGETS[w.id].nome}
-                  role="group"
-                  className={`relative flex flex-col ${TAMANHO[WIDGETS[w.id].tamanho]} ${
-                    arraste?.id === w.id ? 'opacity-50' : ''
-                  } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''}`}
-                >
-                  {arrumando && (
-                    <div className="mb-1.5 flex items-center gap-0.5">
-                      <button
-                        type="button"
-                        aria-label={`Arrastar ${WIDGETS[w.id].nome}`}
-                        onPointerDown={(e) => iniciar(e, w.id)}
-                        className="flex size-8 cursor-grab touch-none items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
-                      >
-                        <GripVertical size={16} aria-hidden />
-                      </button>
-                      <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                        {WIDGETS[w.id].tamanho === 'numero' ? '' : WIDGETS[w.id].nome}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Mover ${WIDGETS[w.id].nome} para antes`}
-                        disabled={i === 0}
-                        onClick={() =>
-                          guardar(moverWidget(arrumacao, w.id, visiveis[i - 1]?.id ?? null))
-                        }
-                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
-                      >
-                        <ChevronLeft size={16} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Mover ${WIDGETS[w.id].nome} para depois`}
-                        disabled={i === visiveis.length - 1}
-                        onClick={() =>
-                          guardar(moverWidget(arrumacao, w.id, visiveis[i + 2]?.id ?? null))
-                        }
-                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
-                      >
-                        <ChevronRight size={16} aria-hidden />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Remover ${WIDGETS[w.id].nome}`}
-                        onClick={() => remover(w.id)}
-                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-perigo-fundo hover:text-perigo"
-                      >
-                        <X size={16} aria-hidden />
-                      </button>
-                    </div>
-                  )}
-                  <div className="min-h-0 flex-1">{conteudo[w.id]()}</div>
-                </div>
-              );
-            })}
-          {carregado && visiveis.length === 0 && (
-            <p className="col-span-full m-0 text-sm text-texto-suave">
-              O painel está vazio. Toque em Adicionar para escolher o que mostrar.
-            </p>
-          )}
-        </section>
-      </div>
+      <section
+        aria-label="Painel do consultório"
+        aria-busy={!carregado}
+        className="@container flex flex-col gap-3 px-4 pt-4 pb-6"
+      >
+        {/* Antes da lista chegar do banco, os números seriam zero: melhor dizer que está contando. */}
+        {!carregado && (
+          <p className="m-0 text-sm text-texto-suave" role="status">
+            Contando os números do consultório…
+          </p>
+        )}
+        {/* Os números ficam sempre numa linha só (pedido do Bruno): o que não cabe desliza para o lado. */}
+        {carregado && numeros.length > 0 && (
+          // biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário
+          <div
+            role="group"
+            aria-label="Números principais"
+            className="-mx-4 grid snap-x auto-cols-[minmax(9.75rem,1fr)] grid-flow-col items-stretch gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [&>*]:min-w-0 [&>*]:snap-start"
+          >
+            {numeros.map((w) => widget(w, numeros))}
+          </div>
+        )}
+        {carregado && blocos.length > 0 && (
+          <div className="grid grid-flow-row-dense grid-cols-2 items-stretch gap-3 @2xl:grid-cols-4 @6xl:grid-cols-6 [&>*]:min-w-0">
+            {blocos.map((w) => widget(w, blocos))}
+          </div>
+        )}
+        {carregado && visiveis.length === 0 && (
+          <p className="m-0 text-sm text-texto-suave">
+            O painel está vazio. Toque em Adicionar para escolher o que mostrar.
+          </p>
+        )}
+      </section>
     </>
   );
 }

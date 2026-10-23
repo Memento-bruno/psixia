@@ -361,7 +361,26 @@ export const WIDGETS = {
 >;
 
 export type IdWidget = keyof typeof WIDGETS;
-export type ArrumacaoPainel = { id: IdWidget; visivel: boolean }[];
+/**
+ * Largura de um gráfico ou lista, em colunas do painel largo (6 colunas): 1/3, metade, 2/3 ou
+ * a linha toda. Em telas menores a grade tem menos colunas e a largura se ajusta sozinha.
+ */
+export const LARGURAS = [2, 3, 4, 6] as const;
+export type Largura = (typeof LARGURAS)[number];
+const LARGURA_PADRAO = { numero: 2, pequeno: 2, grafico: 3, grande: 4 } as const satisfies Record<
+  (typeof WIDGETS)[IdWidget]['tamanho'],
+  Largura
+>;
+
+export type ArrumacaoPainel = { id: IdWidget; visivel: boolean; largura?: Largura }[];
+
+/** A largura escolhida pela psicóloga, ou a do tamanho padrão do widget. */
+export const larguraDe = (w: { id: IdWidget; largura?: Largura }): Largura =>
+  w.largura ?? LARGURA_PADRAO[WIDGETS[w.id].tamanho];
+
+export function mudarLargura(a: ArrumacaoPainel, id: IdWidget, largura: Largura): ArrumacaoPainel {
+  return a.map((w) => (w.id === id ? { ...w, largura } : w));
+}
 
 export const ARRUMACAO_PADRAO: ArrumacaoPainel = (Object.keys(WIDGETS) as IdWidget[]).map((id) => ({
   id,
@@ -377,8 +396,14 @@ export function normalizarArrumacao(guardada: unknown): ArrumacaoPainel {
   if (Array.isArray(guardada)) {
     for (const w of guardada) {
       const id = (w as { id?: unknown })?.id;
-      if (typeof id === 'string' && id in WIDGETS && !r.some((x) => x.id === id))
-        r.push({ id: id as IdWidget, visivel: (w as { visivel?: unknown }).visivel !== false });
+      if (typeof id === 'string' && id in WIDGETS && !r.some((x) => x.id === id)) {
+        const largura = (w as { largura?: unknown }).largura;
+        r.push({
+          id: id as IdWidget,
+          visivel: (w as { visivel?: unknown }).visivel !== false,
+          ...(LARGURAS.includes(largura as Largura) ? { largura: largura as Largura } : {}),
+        });
+      }
     }
   }
   ARRUMACAO_PADRAO.forEach((w, i) => {

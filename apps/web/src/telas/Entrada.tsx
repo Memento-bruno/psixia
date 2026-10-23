@@ -1,7 +1,6 @@
 // Primeira abertura (criar a senha) e abertura com senha. Nada do banco aparece antes daqui.
 import { fraquezaDaSenha, SENHA_MINIMA } from '@psieasy/crypto/regras';
-import { Botao, CampoTexto } from '@psieasy/ui';
-import { Lock } from 'lucide-react';
+import { Botao, CampoTexto, SeloPsixia } from '@psieasy/ui';
 import { type FormEvent, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -14,9 +13,7 @@ function Moldura({ titulo, children }: { titulo: string; children: React.ReactNo
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-12 items-center justify-center rounded-ui bg-superficie text-primaria">
-          <Lock size={22} aria-hidden />
-        </span>
+        <SeloPsixia tamanho={56} />
         <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
       </div>
       {children}

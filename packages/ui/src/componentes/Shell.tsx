@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
   rotulo: string;
@@ -19,7 +20,7 @@ export function Shell({
   children,
 }: {
   itens: readonly ItemNavegacao[];
-  /** Logo da clínica, no alto da barra lateral, ao lado do nome do app. */
+  /** Logo da clínica, no alto da barra lateral, ao lado do nome do app (sem ele, o do Psixia). */
   marca?: ReactNode;
   children: ReactNode;
 }) {
@@ -30,7 +31,7 @@ export function Shell({
         className="hidden w-56 shrink-0 flex-col gap-1 border-r border-borda bg-superficie-elevada p-3 md:flex"
       >
         <div className="flex items-center gap-2 px-2 pt-1 pb-4 text-lg font-bold tracking-tight">
-          {marca}
+          {marca ?? <SeloPsixia />}
           Psixia
         </div>
         {itens.map((it) =>

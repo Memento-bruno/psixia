@@ -64,22 +64,29 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Painel' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
-  const ordem = () =>
+  // Os números ficam numa linha própria, no alto; gráficos e listas, embaixo.
+  const ordem = (numeros: boolean) =>
     painel
       .locator('[data-widget]')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('data-widget')));
+      .evaluateAll(
+        (els, n) =>
+          els
+            .filter((e) => !!e.closest('[aria-label="Números principais"]') === n)
+            .map((e) => e.getAttribute('data-widget')),
+        numeros,
+      );
 
   await page.getByRole('button', { name: 'Arrumar' }).click();
   await page.getByRole('button', { name: 'Remover Valor médio pago' }).click();
   await expect(painel.getByRole('group', { name: 'Valor médio pago' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Mover Sessões para antes' }).click();
   await expect
-    .poll(async () => (await ordem()).slice(0, 4))
+    .poll(async () => (await ordem(true)).slice(0, 4))
     .toEqual(['recebido', 'sessoes', 'aReceber', 'presenca']);
 
-  // Arrastar a nuvem pela alça para cima do primeiro widget.
+  // Arrastar a nuvem pela alça para cima do primeiro gráfico.
   const alca = page.getByRole('button', { name: 'Arrastar Palavras mais frequentes' });
-  const destino = painel.getByRole('group', { name: 'Recebido', exact: true });
+  const destino = painel.getByRole('group', { name: 'Receita mensal e previsão', exact: true });
   await alca.scrollIntoViewIfNeeded();
   const a = await alca.boundingBox();
   await page.mouse.move((a?.x ?? 0) + 5, (a?.y ?? 0) + 5);
@@ -88,20 +95,41 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   const d = await destino.boundingBox();
   await page.mouse.move((d?.x ?? 0) + 10, (d?.y ?? 0) + 20, { steps: 12 });
   await page.mouse.up();
-  await expect.poll(async () => (await ordem())[0]).toBe('nuvem');
+  await expect.poll(async () => (await ordem(false))[0]).toBe('nuvem');
 
+  // Mudar a largura: pelos botões e puxando a borda direita.
+  const nuvem = painel.getByRole('group', { name: 'Palavras mais frequentes' });
+  const antes = (await nuvem.boundingBox())?.width ?? 0;
+  await page.getByRole('button', { name: 'Aumentar Palavras mais frequentes' }).click();
+  await expect
+    .poll(async () => (await nuvem.boundingBox())?.width ?? 0)
+    .toBeGreaterThanOrEqual(antes);
+  // No celular a grade tem 2 colunas e tudo ocupa a linha: puxar a borda só muda no computador.
+  if (!test.info().project.name.startsWith('celular')) {
+    const borda = page.getByRole('button', { name: 'Redimensionar Palavras mais frequentes' });
+    await borda.scrollIntoViewIfNeeded();
+    const b = await borda.boundingBox();
+    const g = await painel.boundingBox();
+    await page.mouse.move((b?.x ?? 0) + 4, (b?.y ?? 0) + 10);
+    await page.mouse.down();
+    await page.mouse.move((g?.x ?? 0) + 40, (b?.y ?? 0) + 10, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await nuvem.boundingBox())?.width ?? 0)
+      .toBeLessThan((g?.width ?? 0) * 0.6);
+  }
   await page.getByRole('button', { name: 'Pronto' }).click();
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
   await page.getByRole('button', { name: 'Adicionar Faturado' }).click();
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();
-  await expect.poll(async () => (await ordem()).at(-1)).toBe('faturado');
+  await expect.poll(async () => (await ordem(true)).at(-1)).toBe('faturado');
 
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
   await desbloquear(page, 'Mais');
   await nav(page).getByRole('link', { name: 'Painel' }).click();
   await expect
-    .poll(async () => (await ordem()).slice(0, 3))
+    .poll(async () => [(await ordem(false))[0], ...(await ordem(true)).slice(0, 2)])
     .toEqual(['nuvem', 'recebido', 'sessoes']);
   await expect(painel.getByRole('group', { name: 'Valor médio pago' })).toHaveCount(0);
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();

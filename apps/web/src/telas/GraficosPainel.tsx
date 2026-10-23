@@ -1,8 +1,14 @@
 // Gráficos do painel novo (redesign, 2026-10-23), em SVG puro como os da Fase 5: nada a baixar,
 // funciona sem internet, segue a cor da clínica (var(--primaria)) e o modo escuro.
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { CelulaHorario, Cenarios } from '../app/analises';
 import { DIAS_SEMANA } from '../app/analises';
+import {
+  MAX_PALAVRAS_NUVEM,
+  MAX_PALAVRAS_NUVEM_CELULAR,
+  montarNuvem,
+  pesoDaFonte,
+} from '../app/nuvem';
 
 /** As três linhas da previsão: além da cor, o traço diferencia (quem não distingue cores lê igual). */
 export const CENARIOS = [
@@ -16,17 +22,18 @@ export const CENARIOS = [
  * tamanho no celular e no computador (com viewBox fixo, no celular elas encolhiam demais).
  */
 function useLargura(padrao: number) {
-  const ref = useRef<HTMLDivElement>(null);
+  // Ref de função: se o elemento medido só aparece depois (ex.: a nuvem quando chegam as
+  // palavras), a medida começa nessa hora.
+  const [el, ref] = useState<HTMLDivElement | null>(null);
   const [largura, setLargura] = useState(padrao);
   useEffect(() => {
-    const el = ref.current;
     if (!el) return;
     const medir = () => setLargura(Math.max(280, Math.round(el.clientWidth)));
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [el]);
   return [ref, largura] as const;
 }
 const A = 240;
@@ -549,24 +556,31 @@ export function NuvemBonita({
   palavras: readonly { palavra: string; sessoes: number }[];
 }) {
   const [modo, setModo] = useState<'nuvem' | 'ranking'>('nuvem');
+  const [ref, largura] = useLargura(600);
+  const celular = largura < 520;
+  const nuvem = useMemo(() => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const fonte = getComputedStyle(document.body).fontFamily;
+    const medir = (texto: string, tamanho: number, negrito: number) => {
+      if (!ctx) return texto.length * tamanho * 0.56;
+      ctx.font = `${negrito} ${tamanho}px ${fonte}`;
+      return ctx.measureText(texto).width;
+    };
+    return montarNuvem(palavras, medir, {
+      maximo: celular ? MAX_PALAVRAS_NUVEM_CELULAR : MAX_PALAVRAS_NUVEM,
+      ...(celular ? { menor: 12, maior: 34 } : {}),
+    });
+  }, [palavras, celular]);
   if (palavras.length === 0)
     return <p className="m-0 text-sm text-texto-suave">Sem evoluções escritas neste período.</p>;
-  const max = Math.sqrt(palavras[0]?.sessoes ?? 1);
-  const min = Math.sqrt(palavras.at(-1)?.sessoes ?? 1);
-  // Intercala: a maior no meio, as seguintes alternando dos dois lados.
-  const centro: (typeof palavras)[number][] = [];
-  for (const [i, p] of palavras.slice(0, 40).entries()) {
-    if (i % 2) centro.push(p);
-    else centro.unshift(p);
-  }
   const tons = [
-    'var(--primaria-forte)',
     'var(--primaria)',
     '#0f766e',
     'color-mix(in oklab, var(--primaria) 70%, var(--texto-fraco))',
   ];
+  const { caixa } = nuvem;
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={ref} className="flex flex-col gap-2">
       <div
         role="radiogroup"
         aria-label="Ver como"
@@ -587,38 +601,44 @@ export function NuvemBonita({
         ))}
       </div>
       {modo === 'nuvem' ? (
-        <ul
-          aria-label="Palavras mais frequentes"
-          className="m-0 flex min-h-56 list-none flex-wrap content-center items-center justify-center gap-x-3 gap-y-1 rounded-2xl p-4"
+        // A mais citada no centro e as outras em espiral, no sentido horário (app/nuvem.ts).
+        <div
+          className="flex items-center justify-center rounded-2xl p-3"
           style={{
             background:
               'radial-gradient(ellipse at center, color-mix(in oklab, var(--primaria) 7%, transparent) 0%, transparent 70%)',
           }}
         >
-          {centro.map((p, i) => {
-            const t = max === min ? 1 : (Math.sqrt(p.sessoes) - min) / (max - min);
-            return (
-              <li
+          <svg
+            viewBox={`${caixa.x} ${caixa.y} ${caixa.largura} ${caixa.altura}`}
+            className="block h-auto max-h-80 w-full"
+            role="img"
+            aria-label={`Nuvem com as ${nuvem.palavras.length} palavras mais citadas, a maior no centro`}
+          >
+            {nuvem.palavras.map((p, i) => (
+              <text
                 key={p.palavra}
-                title={`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}
-                className="max-w-full leading-none tracking-tight [overflow-wrap:anywhere]"
-                style={{
-                  fontSize: `${0.85 + t * 1.9}rem`,
-                  fontWeight: t > 0.55 ? 700 : t > 0.25 ? 600 : 500,
-                  color: t > 0.7 ? tons[0] : tons[(i % 3) + 1],
-                  opacity: 0.6 + t * 0.4,
-                }}
+                x={p.x}
+                y={p.y}
+                fontSize={p.tamanho}
+                fontWeight={pesoDaFonte(p.peso)}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={p.peso > 0.7 ? 'var(--primaria-forte)' : tons[i % 3]}
+                opacity={0.6 + p.peso * 0.4}
               >
+                <title>{`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}</title>
                 {p.palavra}
-                <span className="sr-only"> ({p.sessoes})</span>
-              </li>
-            );
-          })}
-        </ul>
+              </text>
+            ))}
+          </svg>
+        </div>
       ) : (
         <BarrasDeitadas
           rotulo="Palavras mais frequentes"
-          itens={palavras.slice(0, 12).map((p) => ({ nome: p.palavra, valor: p.sessoes }))}
+          itens={palavras
+            .slice(0, MAX_PALAVRAS_NUVEM)
+            .map((p) => ({ nome: p.palavra, valor: p.sessoes }))}
           formatar={(v) => String(v)}
         />
       )}
