@@ -171,6 +171,18 @@ export function TelaMais() {
           </div>
         </details>
       </section>
+      <Link
+        to="/mais/ajuda"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Ajuda e suporte</span>
+          <span className="text-xs text-texto-suave">
+            Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
       <section>
         <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Dados do PsiEasy antigo</h2>
         <ImportarDados mostrarExemplo={false} />

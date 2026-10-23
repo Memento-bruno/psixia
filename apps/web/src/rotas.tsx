@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react';
 import { useSessao } from './app/sessao';
 import { useTelaLarga } from './app/telaLarga';
 import { pedir } from './banco/cliente';
+import { TelaAjuda } from './telas/Ajuda';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -201,6 +202,7 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/ajuda', component: TelaAjuda }),
   createRoute({
     getParentRoute: () => raiz,
     path: '/mais/formularios',

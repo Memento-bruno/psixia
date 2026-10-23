@@ -66,6 +66,10 @@ export function TelaCriarSenha() {
       <p className="m-0 text-center text-sm text-texto-suave">
         Os dados ficam só neste aparelho, cifrados com esta senha.
       </p>
+      <p className="m-0 rounded-ui bg-superficie p-3 text-center text-sm text-texto-suave">
+        Usa o PsiEasy antigo? Crie a senha e depois toque em{' '}
+        <strong>Importar do PsiEasy antigo</strong>. O arquivo antigo não é alterado.
+      </p>
       <form onSubmit={criar} className="flex flex-col gap-4">
         <CampoTexto
           rotulo="Senha"
