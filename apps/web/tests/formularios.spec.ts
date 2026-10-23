@@ -42,7 +42,7 @@ test('arquiva uma pergunta do histórico e ela sai da ficha; restaurar traz de v
   await expect(page.getByText('Pergunta arquivada.')).toBeVisible();
 
   await abrirPaciente(page, /Juliana Castro/);
-  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await page.getByRole('tab', { name: 'Histórico' }).click();
   await expect(page.getByLabel('Acompanhamento Médico')).toBeVisible();
   await expect(page.getByLabel('Sintomas', { exact: true })).toHaveCount(0);
 
@@ -91,7 +91,7 @@ test('cria um formulário com escala e alerta, arrasta para reordenar e preenche
   await expect(geral.locator('[data-campo]').first()).toContainText('Usa remédio controlado?');
 
   await abrirPaciente(page, /Juliana Castro/);
-  await page.getByRole('radio', { name: 'Outros' }).click();
+  await page.getByRole('tab', { name: 'Outros' }).click();
   await page
     .getByRole('radiogroup', { name: 'Usa remédio controlado?' })
     .getByRole('radio', { name: 'Sim' })
@@ -128,7 +128,7 @@ test('relatório do histórico em PDF, sem o campo sensível, sem sair do site',
   await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
 
   await abrirPaciente(page, /Juliana Castro/);
-  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await page.getByRole('tab', { name: 'Histórico' }).click();
   await page.getByLabel('Sintomas', { exact: true }).fill('Texto inventado.');
   await page.getByText('História Psicológica').click();
   await page.getByLabel('Comportamentos de risco/autolesivos').fill('Sensível inventado.');

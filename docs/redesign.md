@@ -49,3 +49,8 @@ Números do ano numa linha comparados com o ano anterior até o mesmo dia; recei
 - **Atalhos no alto** de todas as telas: Novo paciente e Nova sessão (escolhe o paciente; no celular, numa barra fina no alto).
 - **Adicionar e Arrumar** viraram ícones na linha dos filtros; o painel não filtra mais por paciente.
 - **Compromissos do Google e do Outlook na Agenda**: os das outras agendas da conta aparecem listrados no dia, na semana e no mês (só leitura, não ficam guardados). Ver ADR 0016.
+- **Rótulo de dados** nos gráficos (R$ 1,7 mil, 85%), **CPF único** no cadastro e **logo da clínica à direita** do logo fixo do Psixia (PR #55).
+
+## Ficha do paciente nova (23/10, noite)
+
+No alto, o paciente (iniciais, nome, código, situação, idade, desde quando vem, alertas) com Nova sessão, WhatsApp, Cobrar e Editar; uma faixa de números (sessões e presença, última, próxima, a receber, valor) em que cada um leva à aba certa. Ao lado das abas, sempre à vista: o registro da última sessão e o plano terapêutico; contato e documentos embaixo. Abas com ícone (Sessões, Financeiro, Anamnese, Histórico, Dados). Sessões mês a mês, as marcadas para frente no alto, com presença, pagamento e o começo do registro. No celular, a ordem é: paciente, números, lembretes, abas, contato. IA do Chrome no registro e na ficha: ver ADR 0017.
