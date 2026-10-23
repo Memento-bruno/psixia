@@ -6,8 +6,9 @@ import type { Resumo } from '@psieasy/sync';
 import type { DadosDocumento } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
-import type { Formulario, TipoFormulario, ValorCampo } from './formularios';
+import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { ItemLixeira } from './lixeira';
+import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
@@ -81,11 +82,29 @@ export type Pedidos = {
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
   definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };
   obterFormulario: {
-    pedido: { pacienteId: string; tipo: TipoFormulario };
+    pedido: { pacienteId: string; modelo: QualModelo };
     resposta: Formulario;
   };
   salvarFormulario: {
-    pedido: { pacienteId: string; tipo: TipoFormulario; valores: Record<string, ValorCampo> };
+    pedido: { pacienteId: string; modelo: QualModelo; valores: Record<string, ValorCampo> };
+    resposta: true;
+  };
+  listarModelos: { pedido: Record<string, never>; resposta: ResumoModelo[] };
+  obterModelo: { pedido: { id: string }; resposta: ModeloEditor | null };
+  criarModelo: { pedido: { nome: string }; resposta: string };
+  renomearModelo: { pedido: { id: string; nome: string }; resposta: true };
+  arquivarModelo: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  criarSecao: { pedido: { modeloId: string; titulo: string }; resposta: string };
+  renomearSecao: { pedido: { id: string; titulo: string }; resposta: true };
+  arquivarSecao: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  /** Põe a seção antes de `antesDe` (ou no fim, com `null`). */
+  moverSecao: { pedido: { id: string; antesDe: string | null }; resposta: true };
+  criarCampo: { pedido: { secaoId: string; dados: DadosCampo }; resposta: string };
+  editarCampo: { pedido: { id: string; dados: DadosCampo }; resposta: true };
+  arquivarCampo: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  excluirCampo: { pedido: { id: string }; resposta: true };
+  moverCampo: {
+    pedido: { id: string; secaoId: string; antesDe: string | null };
     resposta: true;
   };
   palavrasFrequentes: {

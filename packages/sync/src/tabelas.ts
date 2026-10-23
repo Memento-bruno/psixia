@@ -24,6 +24,8 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   modelos_formulario: {},
   secoes_formulario: {},
   campos_formulario: {},
+  // Duas fotos da mesma versão (dois aparelhos sem internet) são a mesma linha.
+  versoes_formulario: { chave: ['modelo_id', 'versao'] },
   respostas_formulario: {},
   valores_resposta: { chave: ['resposta_id', 'campo_id'], clinicas: ['valor_texto'] },
   modelos_documento: {},

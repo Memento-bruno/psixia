@@ -38,7 +38,9 @@ describe('consultas do app', () => {
         .filter((h) => Number(h.toma_medicacao) === 1)
         .map((h) => h.id_paciente),
     );
-    const alertados = new Set(lista.filter((p) => p.alertas.medicacao).map((p) => p.codigo));
+    const alertados = new Set(
+      lista.filter((p) => p.alertas.some((a) => a.curto === 'Med.')).map((p) => p.codigo),
+    );
     expect(comMedicacao.size).toBeGreaterThan(0);
     expect(alertados).toEqual(comMedicacao);
 

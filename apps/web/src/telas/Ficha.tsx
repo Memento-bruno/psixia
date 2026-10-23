@@ -14,10 +14,11 @@ import {
 import { Botao, Etiqueta, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Download, MessageCircle, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
+import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import {
   CabecalhoInterno,
@@ -31,13 +32,14 @@ import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { baixarPlanilha } from './Planilhas';
 import { FormularioClinico } from './Prontuario';
 
-type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'dados';
+type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'outros' | 'dados';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 
 export function TelaFicha({ id }: { id: string }) {
   const { ficha, recarregar } = useFicha(id);
   const [aba, setAba] = useState<Aba>('sessoes');
+  const outros = useOutrosFormularios();
   if (ficha === undefined) return <Carregando />;
   if (ficha === null) return <NaoEncontrado />;
 
@@ -105,6 +107,7 @@ export function TelaFicha({ id }: { id: string }) {
             { valor: 'financeiro', rotulo: 'Financeiro' },
             { valor: 'anamnese', rotulo: 'Anamnese' },
             { valor: 'historico', rotulo: 'Histórico' },
+            ...(outros.length > 0 ? [{ valor: 'outros' as const, rotulo: 'Outros' }] : []),
             { valor: 'dados', rotulo: 'Dados' },
           ]}
         />
@@ -112,11 +115,53 @@ export function TelaFicha({ id }: { id: string }) {
       {aba === 'sessoes' && <AbaSessoes ficha={ficha} />}
       {aba === 'financeiro' && <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />}
       {aba === 'anamnese' && (
-        <FormularioClinico pacienteId={id} tipo="anamnese" aoSalvar={() => void recarregar()} />
+        <FormularioClinico pacienteId={id} modelo="anamnese" aoSalvar={() => void recarregar()} />
       )}
-      {aba === 'historico' && <FormularioClinico pacienteId={id} tipo="historico" />}
+      {aba === 'historico' && <FormularioClinico pacienteId={id} modelo="historico" />}
+      {aba === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
       {aba === 'dados' && <AbaDados ficha={ficha} />}
     </>
+  );
+}
+
+/** Formulários criados pela psicóloga (além da anamnese e do histórico), sem os arquivados. */
+function useOutrosFormularios(): ResumoModelo[] {
+  const [modelos, setModelos] = useState<ResumoModelo[]>([]);
+  useEffect(() => {
+    pedir('listarModelos', {}).then((m) => setModelos(m.filter((x) => !x.padrao && !x.arquivado)));
+  }, []);
+  return modelos;
+}
+
+function AbaOutros({ pacienteId, modelos }: { pacienteId: string; modelos: ResumoModelo[] }) {
+  const [escolhido, setEscolhido] = useState(modelos[0]?.id ?? '');
+  const atual = modelos.find((m) => m.id === escolhido) ?? modelos[0];
+  if (!atual) return null;
+  return (
+    <div className="flex flex-col">
+      {modelos.length > 1 && (
+        <div className="px-4 pt-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Formulário
+            <select
+              value={atual.id}
+              onChange={(e) => setEscolhido(e.target.value)}
+              className="h-11 rounded-ui border border-transparent bg-superficie px-3 text-[15px] text-texto outline-none focus:border-primaria"
+            >
+              {modelos.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {modelos.length === 1 && (
+        <h2 className="m-0 px-4 pt-4 text-base font-semibold">{atual.nome}</h2>
+      )}
+      <FormularioClinico key={atual.id} pacienteId={pacienteId} modelo={atual.id} />
+    </div>
   );
 }
 
@@ -164,9 +209,11 @@ function ResumoFicha({ ficha }: { ficha: FichaPaciente }) {
             🎂 Aniversário
           </Etiqueta>
         )}
-        {daLista?.alertas.medicacao && <Etiqueta tom="info">💊 Toma medicação</Etiqueta>}
-        {daLista?.alertas.deficiencia && <Etiqueta tom="info">♿ Pessoa com deficiência</Etiqueta>}
-        {daLista?.alertas.doencaCronica && <Etiqueta tom="info">❤️‍🩹 Doença crônica</Etiqueta>}
+        {daLista?.alertas.map((a) => (
+          <Etiqueta key={a.campoId} tom="info">
+            {a.rotulo}
+          </Etiqueta>
+        ))}
       </div>
       <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 xl:grid-cols-6">
         {dados.map(([rotulo, valor]) => (

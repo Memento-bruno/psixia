@@ -65,6 +65,7 @@ import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
+import * as modelos from './modelos';
 import {
   arquivarPaciente,
   criarPaciente,
@@ -711,9 +712,50 @@ const tratadores: {
     marcarPagas(aberto(), ids, paga);
     return true;
   },
-  obterFormulario: async ({ pacienteId, tipo }) => obterFormulario(aberto(), pacienteId, tipo),
-  salvarFormulario: async ({ pacienteId, tipo, valores }) => {
-    salvarFormulario(aberto(), pacienteId, tipo, valores, new Date(), hojeLocal());
+  obterFormulario: async ({ pacienteId, modelo }) => obterFormulario(aberto(), pacienteId, modelo),
+  salvarFormulario: async ({ pacienteId, modelo, valores }) => {
+    salvarFormulario(aberto(), pacienteId, modelo, valores, new Date(), hojeLocal());
+    return true;
+  },
+  listarModelos: async () => modelos.listarModelos(aberto()),
+  obterModelo: async ({ id }) => modelos.obterModelo(aberto(), id),
+  criarModelo: async ({ nome }) => modelos.criarModelo(aberto(), nome),
+  renomearModelo: async ({ id, nome }) => {
+    modelos.renomearModelo(aberto(), id, nome);
+    return true;
+  },
+  arquivarModelo: async ({ id, arquivar }) => {
+    modelos.arquivarModelo(aberto(), id, arquivar);
+    return true;
+  },
+  criarSecao: async ({ modeloId, titulo }) => modelos.criarSecao(aberto(), modeloId, titulo),
+  renomearSecao: async ({ id, titulo }) => {
+    modelos.renomearSecao(aberto(), id, titulo);
+    return true;
+  },
+  arquivarSecao: async ({ id, arquivar }) => {
+    modelos.arquivarSecao(aberto(), id, arquivar);
+    return true;
+  },
+  moverSecao: async ({ id, antesDe }) => {
+    modelos.moverSecao(aberto(), id, antesDe);
+    return true;
+  },
+  criarCampo: async ({ secaoId, dados }) => modelos.criarCampo(aberto(), secaoId, dados),
+  editarCampo: async ({ id, dados }) => {
+    modelos.editarCampo(aberto(), id, dados);
+    return true;
+  },
+  arquivarCampo: async ({ id, arquivar }) => {
+    modelos.arquivarCampo(aberto(), id, arquivar);
+    return true;
+  },
+  excluirCampo: async ({ id }) => {
+    modelos.excluirCampo(aberto(), id);
+    return true;
+  },
+  moverCampo: async ({ id, secaoId, antesDe }) => {
+    modelos.moverCampo(aberto(), id, secaoId, antesDe);
     return true;
   },
   palavrasFrequentes: async (filtro) => palavrasFrequentes(aberto(), filtro),
