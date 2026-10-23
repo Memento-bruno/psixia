@@ -118,6 +118,7 @@ export function GraficoMensal({
   piso,
   rotuloComparado,
   aoEscolher,
+  formatarRotulo,
 }: {
   titulo: string;
   pontos: readonly PontoMensal[];
@@ -129,7 +130,10 @@ export function GraficoMensal({
   rotuloComparado?: string;
   /** Tocar num mês também escolhe esse mês no filtro. */
   aoEscolher?: (i: number) => void;
+  /** O rótulo de dados em cima de cada barra ou ponto, curto (padrão: o mesmo do eixo). */
+  formatarRotulo?: (v: number) => string;
 }) {
+  const rotulo = formatarRotulo ?? formatarEixo;
   const [foco, setFoco] = useState<number>();
   const [caixa, L] = useLargura(720);
   const algumMarcado = pontos.some((q) => q.marcado);
@@ -143,7 +147,8 @@ export function GraficoMensal({
   const maximo = Math.max(0, ...todos);
   const minimoDados = todos.length ? Math.min(...todos) : 0;
   const base = tipo === 'barras' ? 0 : Math.min(piso ?? minimoDados, minimoDados);
-  const eixo = marcas(tipo === 'barras' ? 0 : base * 0.97, maximo || 1);
+  // Folga no alto para o rótulo de dados da barra mais alta caber.
+  const eixo = marcas(tipo === 'barras' ? 0 : base * 0.97, (maximo || 1) * 1.12);
   const lo = eixo[0] ?? 0;
   const hi = eixo.at(-1) || 1;
   const y = (v: number) => BASE - ((v - lo) / (hi - lo || 1)) * (BASE - TOPO);
@@ -288,6 +293,7 @@ export function GraficoMensal({
                     opacity={q.parcial ? 0.6 : 1}
                   />
                 )}
+                <RotuloDeDados x={x(i)} y={topo} largura={largura} texto={rotulo(q.valor)} />
               </g>
             );
           })}
@@ -319,6 +325,15 @@ export function GraficoMensal({
                     r={foco === q.i ? 5 : 3.5}
                     fill="var(--primaria)"
                     opacity={apagado(q.i) ? 0.4 : 1}
+                  />
+                ))}
+                {pts.map((q) => (
+                  <RotuloDeDados
+                    key={`r-${q.i}`}
+                    x={x(q.i)}
+                    y={y(q.v) - 4}
+                    largura={largura}
+                    texto={rotulo(q.v)}
                   />
                 ))}
               </>
@@ -381,6 +396,24 @@ export function GraficoMensal({
                 </g>
               );
             })}
+            {/* Só o cenário médio leva número, por cima das linhas; no mês em que ele cairia sobre o
+                valor já escrito (o mês corrente, ainda parcial), fica só o valor. */}
+            {linhaCenario('medio')
+              .slice(ultimoReal ? 1 : 0)
+              .filter((q) => {
+                const v = pontos[q.i]?.valor;
+                return v == null || Math.abs(y(v) - y(q.v)) >= 16;
+              })
+              .map((q) => (
+                <RotuloDeDados
+                  key={`r-${q.i}`}
+                  x={x(q.i)}
+                  y={y(q.v) - 4}
+                  largura={largura}
+                  texto={rotulo(q.v)}
+                  cor="var(--primaria-forte)"
+                />
+              ))}
           </g>
         )}
         {pontos.map((q, i) => (
@@ -415,6 +448,47 @@ export function GraficoMensal({
         ))}
       </svg>
     </div>
+  );
+}
+
+/**
+ * O valor escrito em cima da barra ou do ponto (pedido do Bruno: ler sem passar o mouse). Com
+ * espaço, deitado; em coluna estreita (celular), em pé, para os 12 meses caberem sem encavalar.
+ */
+function RotuloDeDados({
+  x,
+  y,
+  largura,
+  texto,
+  cor = 'var(--texto-suave)',
+}: {
+  x: number;
+  y: number;
+  largura: number;
+  texto: string;
+  cor?: string;
+}) {
+  const deitado = texto.length * 6 + 4 <= largura;
+  return (
+    <text
+      x={x}
+      y={y - 4}
+      textAnchor={deitado ? 'middle' : 'start'}
+      dominantBaseline={deitado ? 'auto' : 'central'}
+      transform={deitado ? undefined : `rotate(-90 ${x} ${y - 4})`}
+      fontSize={deitado ? 11 : 10}
+      fontWeight={600}
+      fill={cor}
+      // Contorno da cor do fundo: o número continua legível quando passa uma linha por trás.
+      stroke="var(--superficie-elevada)"
+      strokeWidth={3}
+      strokeLinejoin="round"
+      paintOrder="stroke"
+      aria-hidden
+      className="pointer-events-none tabular-nums"
+    >
+      {texto}
+    </text>
   );
 }
 
@@ -487,14 +561,27 @@ export function ColunasPares({
             title={`${p.longo}: ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`}
           >
             <div className="flex h-28 items-end gap-0.5">
-              <span
-                className="w-2 rounded-t-[3px] bg-primaria @2xl:w-3"
-                style={{ height: `${(p.a / max) * 100}%` }}
-              />
-              <span
-                className="w-2 rounded-t-[3px] @2xl:w-3"
-                style={{ height: `${(p.b / max) * 100}%`, background: '#e8875a' }}
-              />
+              {[
+                { v: p.a, cor: 'var(--primaria)' },
+                { v: p.b, cor: '#e8875a' },
+              ].map((b, k) => (
+                // O número em cima de cada barra: lê sem passar o mouse.
+                <span
+                  key={k === 0 ? 'a' : 'b'}
+                  className="flex h-full w-2 flex-col items-center justify-end @2xl:w-3"
+                >
+                  <span
+                    aria-hidden
+                    className="text-[9px] leading-3 font-semibold text-texto-suave tabular-nums"
+                  >
+                    {b.v || ''}
+                  </span>
+                  <span
+                    className="w-full rounded-t-[3px]"
+                    style={{ height: `${(b.v / max) * 85}%`, background: b.cor }}
+                  />
+                </span>
+              ))}
             </div>
             <span
               className={`text-[11px] ${p.marcado ? 'font-bold text-texto' : 'text-texto-suave'}`}
@@ -574,6 +661,15 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                       }}
                     >
                       <span className="sr-only">{c ? `${c.sessoes} sessões` : 'nenhuma'}</span>
+                      {c && (
+                        <span
+                          aria-hidden
+                          className="block text-center text-[9px] leading-5 font-semibold tabular-nums"
+                          style={{ color: t > 0.5 ? 'var(--sobre-primaria)' : 'var(--texto)' }}
+                        >
+                          {c.sessoes}
+                        </span>
+                      )}
                     </td>
                   );
                 })}

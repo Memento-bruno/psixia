@@ -43,3 +43,22 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   await page.getByRole('button', { name: 'Voltar à cor do Psixia' }).click();
   await expect.poll(() => primaria(page)).toBe('#2549b8');
 });
+
+test('logo da clínica: aparece no alto à direita e o do Psixia continua', async ({ page }) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Identidade da clínica/ }).click();
+  // Um PNG de 1×1 px.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.getByLabel('Escolher logo').setInputFiles({
+    name: 'logo.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  const topo = page.locator('header:visible');
+  await expect(topo.getByRole('img', { name: 'Logo da clínica' })).toBeVisible();
+  await expect(topo.getByText('Psixia', { exact: true })).toBeVisible();
+});

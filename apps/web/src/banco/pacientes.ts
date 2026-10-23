@@ -88,12 +88,34 @@ export function proximoCodigo(banco: Banco): string {
   return `P${String(maior + 1).padStart(6, '0')}`;
 }
 
+/**
+ * Dois pacientes não podem ter o mesmo CPF (pedido do Bruno, 2026-10-23). Conta também quem está
+ * na lixeira: restaurar depois criaria a duplicata. Na edição, só confere se o CPF mudou, para um
+ * banco antigo que já tenha CPF repetido continuar editável.
+ */
+function conferirCpfUnico(banco: Banco, cpf: string | null, id: string | null) {
+  if (!cpf) return;
+  if (id) {
+    const atual = valor<string | null>(banco, 'SELECT cpf FROM pacientes WHERE id = ?', [id]);
+    if (atual === cpf) return;
+  }
+  const outro = banco.all<{ nome: string; codigo: string; excluido_em: string | null }>(
+    'SELECT nome, codigo, excluido_em FROM pacientes WHERE cpf = ? AND id <> ? LIMIT 1',
+    [cpf, id ?? ''],
+  )[0];
+  if (outro)
+    throw new ErroValidacao({
+      cpf: `CPF já cadastrado para ${outro.nome} (${outro.codigo})${outro.excluido_em ? ', que está na lixeira: restaure esse cadastro em vez de criar outro' : ''}.`,
+    });
+}
+
 /** Cria o paciente e devolve o id. */
 export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Date()): string {
   const d = validarPaciente(dados);
   const iso = agora.toISOString();
   const id = uuidv7();
   emTransacao(banco, () => {
+    conferirCpfUnico(banco, d.cpf, null);
     inserir(banco, schema.pacientes, {
       id,
       criado_em: iso,
@@ -112,6 +134,7 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
   const iso = agora.toISOString();
   const c = colunasPaciente(d);
   emTransacao(banco, () => {
+    conferirCpfUnico(banco, d.cpf, id);
     banco.run(
       `UPDATE pacientes SET nome = ?, nascimento = ?, nascimento_confirmado = ?, sexo = ?,
          escolaridade = ?, formacao = ?, profissao = ?, nacionalidade = ?, naturalidade = ?,
