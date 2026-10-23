@@ -1,4 +1,4 @@
-// Mais › Formulários: a psicóloga monta os formulários e a ficha muda junto.
+// Configurações › Formulários: a psicóloga monta os formulários e a ficha muda junto.
 import { expect, type Page, test } from '@playwright/test';
 import { fazerKit } from './kit-apoio';
 
@@ -18,7 +18,7 @@ const nav = (page: Page) =>
   page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
 async function abrirFormularios(page: Page) {
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Formulários/ }).click();
   await expect(page.getByRole('heading', { name: 'Formulários', level: 1 })).toBeVisible();
 }
@@ -120,12 +120,12 @@ test('relatório do histórico em PDF, sem o campo sensível, sem sair do site',
       deFora.push(r.url());
   });
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Dados profissionais/ }).click();
   await page.getByLabel('Nome como sai nos documentos').fill('Joana Inventada Araújo');
   await page.getByLabel('CRP').fill('06/123456');
   await page.getByRole('button', { name: 'Salvar dados' }).click();
-  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
 
   await abrirPaciente(page, /Juliana Castro/);
   await page.getByRole('radio', { name: 'Histórico' }).click();

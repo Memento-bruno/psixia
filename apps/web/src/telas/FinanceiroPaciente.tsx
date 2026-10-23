@@ -263,7 +263,7 @@ export function FinanceiroPaciente({
                 <span className="text-perigo" role="alert">
                   {documento.erro}{' '}
                   {documento.semProfissional && (
-                    <Link to="/mais/profissional" className="text-primaria">
+                    <Link to="/configuracoes/profissional" className="text-primaria">
                       Preencher agora
                     </Link>
                   )}

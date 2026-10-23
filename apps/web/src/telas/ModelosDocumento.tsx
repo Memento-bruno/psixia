@@ -1,4 +1,4 @@
-// Mais › Modelos de documento (Fase 5): o recibo e a declaração com o texto da psicóloga, e
+// Configurações › Modelos de documento (Fase 5): o recibo e a declaração com o texto da psicóloga, e
 // modelos novos (atestado, encaminhamento…) com campos que se preenchem sozinhos. No app antigo
 // os textos eram fixos no código, no masculino e com 50 minutos fixos (mapa do legado §7.1).
 import { hojeLocal } from '@psieasy/core';
@@ -40,11 +40,11 @@ export function TelaModelosDocumento() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Modelos de documento"
         acao={
           <Link
-            to="/mais/documentos/$id"
+            to="/configuracoes/documentos/$id"
             params={{ id: 'novo' }}
             className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte"
           >
@@ -56,7 +56,7 @@ export function TelaModelosDocumento() {
       <ul aria-label="Modelos de documento" className="m-0 list-none p-0">
         {FIXOS.map((f) => (
           <li key={f.id}>
-            <Link to="/mais/documentos/$id" params={{ id: f.id }} className={linha}>
+            <Link to="/configuracoes/documentos/$id" params={{ id: f.id }} className={linha}>
               <span className="flex flex-1 flex-col gap-px">
                 <span className="text-sm font-semibold">{f.nome}</span>
                 <span className="text-xs text-texto-suave">
@@ -69,7 +69,7 @@ export function TelaModelosDocumento() {
         ))}
         {novos.map((m) => (
           <li key={m.id}>
-            <Link to="/mais/documentos/$id" params={{ id: m.id }} className={linha}>
+            <Link to="/configuracoes/documentos/$id" params={{ id: m.id }} className={linha}>
               <span className="flex flex-1 flex-col gap-px">
                 <span className="text-sm font-semibold">{m.nome}</span>
                 <span className="text-xs text-texto-suave">
@@ -179,7 +179,8 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
         dados: { tipo, nome, titulo, texto },
         ...(modelo ? { id: modelo.id } : {}),
       });
-      if (id === 'novo') await navegar({ to: '/mais/documentos/$id', params: { id: novoId } });
+      if (id === 'novo')
+        await navegar({ to: '/configuracoes/documentos/$id', params: { id: novoId } });
       else {
         setModelo(await pedir('obterModeloDocumento', { id: novoId }));
         setAviso('Modelo salvo. Os próximos documentos saem com este texto.');
@@ -238,7 +239,7 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Modelos de documento', link: { to: '/mais/documentos' } }}
+        voltar={{ rotulo: 'Modelos de documento', link: { to: '/configuracoes/documentos' } }}
         titulo={nomeTela ?? 'Modelo'}
         subtitulo={
           fixo
@@ -382,7 +383,7 @@ export function DocumentosDoPaciente({ ficha }: { ficha: FichaPaciente }) {
       {modelos.length === 0 ? (
         <p className="m-0 text-xs text-texto-suave">
           Atestado, encaminhamento e outros documentos seus saem daqui.{' '}
-          <Link to="/mais/documentos" className="text-primaria">
+          <Link to="/configuracoes/documentos" className="text-primaria">
             Criar um modelo
           </Link>
         </p>
@@ -408,7 +409,7 @@ export function DocumentosDoPaciente({ ficha }: { ficha: FichaPaciente }) {
         <p className="m-0 text-sm text-perigo" role="alert">
           {erro.texto}{' '}
           {erro.semProfissional && (
-            <Link to="/mais/profissional" className="text-primaria">
+            <Link to="/configuracoes/profissional" className="text-primaria">
               Preencher agora
             </Link>
           )}

@@ -1,4 +1,4 @@
-// Abrir o app com digital, rosto ou Windows Hello: ligar em Mais › Segurança e usar na tela de
+// Abrir o app com digital, rosto ou Windows Hello: ligar em Configurações › Segurança e usar na tela de
 // bloqueio. A senha continua valendo sempre.
 import { Botao } from '@psieasy/ui';
 import { Fingerprint } from 'lucide-react';
@@ -52,7 +52,7 @@ export function EntrarComBiometria({ aoAbrir }: { aoAbrir: (s: Situacao) => void
   );
 }
 
-/** Mais › Segurança. */
+/** Configurações › Segurança. */
 export function SecaoBiometria() {
   const [tem, setTem] = useState<boolean>();
   const [ligada, setLigada] = useState<Ligada | null>();

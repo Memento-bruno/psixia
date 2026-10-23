@@ -31,7 +31,10 @@ export function TelaLixeira() {
 
   return (
     <>
-      <CabecalhoInterno voltar={{ rotulo: 'Mais', link: { to: '/mais' } }} titulo="Lixeira" />
+      <CabecalhoInterno
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
+        titulo="Lixeira"
+      />
       {itens === undefined ? (
         <Carregando />
       ) : itens.length === 0 ? (

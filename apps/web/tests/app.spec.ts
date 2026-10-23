@@ -55,7 +55,7 @@ test('bloquear, senha errada e senha certa; os dados continuam lá depois de rec
   page,
 }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
 
@@ -105,7 +105,7 @@ test('filtro por situação', async ({ page }) => {
 
 test('tema escuro fica guardado', async ({ page }) => {
   await criarSenha(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('radio', { name: 'Escuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-tema', 'escuro');
   await page.reload();
@@ -269,7 +269,7 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
   await page.getByLabel('Cidade').fill('São Paulo');
   await page.getByLabel('UF').fill('SP');
   await page.getByRole('button', { name: 'Salvar dados' }).click();
-  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
 
   await page.goBack();
   await page.goBack();
@@ -296,7 +296,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
 }, info) => {
   test.setTimeout(120_000);
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await expect(page.getByText('Nenhum backup feito ainda.')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Fazer backup agora' }).click();
@@ -317,7 +317,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
 
   // ...some ao restaurar o backup por cima.
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByText('Restaurar um backup').click();
   await page.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await page.getByLabel('Senha de quando o backup foi feito').fill('senha errada!!');
@@ -342,6 +342,8 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
+  // Com pacientes, o app abre no Início.
+  await nav(novo).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Carlos Eduardo Nunes',
     { timeout: 20_000 },
@@ -426,7 +428,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
   await expect(page).toHaveURL(/#\/pacientes$/);
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Lixeira/ }).click();
   const itens = page.getByRole('list', { name: 'Itens na lixeira' });
   await expect(itens).toContainText('Carlos Eduardo Nunes');
@@ -482,24 +484,48 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
 });
 
-test('no computador, a lista fica ao lado da ficha e guarda a busca', async ({ page }, info) => {
+test('no computador, a gaveta de pacientes abre em qualquer tela e guarda a busca', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'só no computador');
   await usarExemplo(page);
-  const lateral = page.getByRole('complementary', { name: 'Pacientes' });
-  await lateral.getByLabel('Buscar paciente').fill('helena');
-  await lateral.getByRole('link', { name: /Helena Martins/ }).click();
+  await nav(page).getByRole('link', { name: 'Início' }).click();
+  // Ctrl+K abre a gaveta já na busca.
+  await page.keyboard.press('Control+k');
+  const gaveta = page.getByRole('complementary', { name: 'Lista de pacientes' });
+  await expect(gaveta.getByLabel('Buscar paciente')).toBeFocused();
+  await page.keyboard.type('helena');
+  await gaveta.getByRole('link', { name: /Helena Martins/ }).click();
   await expect(page.getByRole('heading', { name: 'Helena Martins', level: 1 })).toBeVisible();
-  await expect(lateral.getByRole('link', { name: /Helena Martins/ })).toHaveAttribute(
+  await expect(gaveta.getByRole('link', { name: /Helena Martins/ })).toHaveAttribute(
     'aria-current',
     'page',
   );
   await page.getByRole('link', { name: 'Nova sessão' }).click();
-  await expect(lateral.getByLabel('Buscar paciente')).toHaveValue('helena');
+  await expect(gaveta.getByLabel('Buscar paciente')).toHaveValue('helena');
+  // Fecha pelo botão e continua fechada ao recarregar.
+  await page.getByRole('button', { name: 'Fechar a lista de pacientes' }).first().click();
+  await expect(gaveta).toHaveCount(0);
+  await page.getByRole('button', { name: 'Abrir a lista de pacientes' }).click();
+  await expect(gaveta).toBeVisible();
+});
+
+test('no computador, cada paciente é um cartão com o resumo', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'só no computador');
+  await usarExemplo(page);
+  const cartao = page
+    .getByRole('main')
+    .getByRole('list', { name: 'Lista de pacientes' })
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ });
+  await expect(cartao).toContainText('sessões');
+  await expect(cartao).toContainText('presença');
+  await cartao.click();
+  await expect(page.getByRole('heading', { name: 'Carlos Eduardo Nunes', level: 1 })).toBeVisible();
 });
 
 test('painel: números do consultório e gráficos do ano', async ({ page }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  await nav(page).getByRole('link', { name: 'Início' }).click();
   const numeros = page.getByRole('region', { name: 'Painel do consultório' });
   await expect(numeros.getByRole('group', { name: 'Pacientes ativos' })).toBeVisible();
   await expect(numeros).toContainText('R$ 450,00');
@@ -509,7 +535,7 @@ test('painel: números do consultório e gráficos do ano', async ({ page }) => 
 
 test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async ({ page }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Planilhas/ }).click();
   await page.getByRole('button', { name: 'Sessões' }).click();
   // A planilha de sessões leva texto clínico: o app avisa antes de baixar.
@@ -537,7 +563,7 @@ test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async (
 
 test('palavras ignoradas: adiciona e remove', async ({ page }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Palavras ignoradas/ }).click();
   await page.getByLabel('Ignorar a palavra').fill('Terapia, semana');
   await page.getByRole('button', { name: 'Adicionar' }).click();

@@ -10,7 +10,7 @@ const nav = (page: Page) =>
   page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
 async function bloquear(page: Page) {
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
 }
@@ -70,12 +70,12 @@ test('kit ao criar a senha: PDF, conferência e "esqueci a senha" com uma senha 
   await abrir(page, SENHA);
   await expect(page.getByText('Senha errada. Tente de novo.')).toBeVisible({ timeout: 20_000 });
   await abrir(page, NOVA);
-  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 
-  // Mais › Segurança: o kit continua valendo depois de trocar a senha.
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  // Configurações › Segurança: o kit continua valendo depois de trocar a senha.
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Segurança/ }).click();
   await expect(page.getByText(/Kit feito em/)).toBeVisible();
   await page.getByLabel('Senha atual').fill('não é esta');

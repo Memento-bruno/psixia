@@ -364,7 +364,7 @@ function textoDoKit(s: Seguranca): string {
     : `${feito} A sincronização foi ligada depois dele, e ele não abre o consultório na nuvem: faça um kit novo.`;
 }
 
-/** Mais › Segurança. */
+/** Configurações › Segurança. */
 export function TelaSeguranca() {
   const sync = useSincronia();
   const [s, setS] = useState<Seguranca>();
@@ -376,7 +376,10 @@ export function TelaSeguranca() {
 
   return (
     <>
-      <CabecalhoInterno voltar={{ rotulo: 'Mais', link: { to: '/mais' } }} titulo="Segurança" />
+      <CabecalhoInterno
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
+        titulo="Segurança"
+      />
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Kit de recuperação</h2>
         {!s ? (
@@ -495,7 +498,7 @@ export function AvisosSeguranca() {
       </div>
     );
   }
-  if (caminho === '/mais/seguranca' || (s.kitCriadoEm && s.kitValeNaNuvem)) return null;
+  if (caminho === '/configuracoes/seguranca' || (s.kitCriadoEm && s.kitValeNaNuvem)) return null;
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-borda bg-aviso-fundo px-4 py-2 text-sm text-aviso">
       <KeyRound size={16} aria-hidden className="shrink-0" />
@@ -504,7 +507,7 @@ export function AvisosSeguranca() {
           ? 'O kit de recuperação precisa ser refeito para valer na sincronização.'
           : 'Falta o kit de recuperação: sem ele, uma senha esquecida perde os dados.'}
       </span>
-      <Link to="/mais/seguranca" className="font-semibold text-primaria">
+      <Link to="/configuracoes/seguranca" className="font-semibold text-primaria">
         Fazer o kit
       </Link>
     </div>

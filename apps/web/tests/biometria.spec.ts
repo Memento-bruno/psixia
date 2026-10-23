@@ -30,7 +30,7 @@ async function criarEIrParaSeguranca(page: Page) {
   await page.getByLabel('Repita a senha').fill(SENHA);
   await page.getByRole('button', { name: 'Criar e entrar' }).click();
   await fazerKit(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click({ timeout: 20_000 });
+  await nav(page).getByRole('link', { name: 'Configurações' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: /Segurança/ }).click();
 }
 
@@ -48,7 +48,7 @@ test('liga a digital, bloqueia e abre sem a senha; desligada, volta a pedir a se
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
 
   // A senha continua valendo, e a digital continua depois de trocar a senha.
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Segurança/ }).click();
   await page.getByLabel('Senha atual').fill(SENHA);
   await page.getByLabel('Senha nova', { exact: true }).fill('outra senha de teste');
@@ -59,7 +59,7 @@ test('liga a digital, bloqueia e abre sem a senha; desligada, volta a pedir a se
   await page.getByRole('button', { name: /Entrar com digital/ }).click();
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
 
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Segurança/ }).click();
   await page.getByRole('button', { name: 'Desligar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ligar neste aparelho' })).toBeVisible();

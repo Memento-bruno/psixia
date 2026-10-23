@@ -8,15 +8,16 @@ import {
   createRoute,
   createRouter,
   Link,
+  Navigate,
   Outlet,
   redirect,
   useParams,
   useRouterState,
 } from '@tanstack/react-router';
-import { CalendarDays, ChartColumn, Ellipsis, Users, Wallet } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { CalendarDays, House, Settings, Users, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from './app/sessao';
-import { useTelaLarga } from './app/telaLarga';
+import { useTelaMedia } from './app/telaLarga';
 import { pedir } from './banco/cliente';
 import { TelaAjuda } from './telas/Ajuda';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
@@ -38,13 +39,51 @@ import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
+// Redesign (2026-10-23): o Início (painel) abre o app; no celular ele fica em evidência no meio.
 const NAVEGACAO = [
+  { para: '/painel', rotulo: 'Início', icone: House },
   { para: '/hoje', rotulo: 'Hoje', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
-  { para: '/painel', rotulo: 'Painel', icone: ChartColumn },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
-  { para: '/mais', rotulo: 'Mais', icone: Ellipsis },
+  { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
+/** No celular a ordem muda para o Início ficar no meio da barra. */
+const ORDEM_CELULAR = ['/hoje', '/pacientes', '/painel', '/financeiro', '/configuracoes'];
+const CHAVE_GAVETA = 'psieasy.gaveta';
+
+/** A gaveta de pacientes: aberta ou fechada, lembrada neste aparelho; Ctrl+K abre e vai à busca. */
+function useGaveta() {
+  const [aberta, setAberta] = useState(() => {
+    try {
+      return localStorage.getItem(CHAVE_GAVETA) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const mudar = useCallback((a: boolean) => {
+    setAberta(a);
+    try {
+      localStorage.setItem(CHAVE_GAVETA, a ? '1' : '0');
+    } catch {
+      // sem armazenamento: vale até fechar o app
+    }
+  }, []);
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        mudar(true);
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLInputElement>('#gaveta-pacientes input[type=search]')?.focus(),
+        );
+      } else if (e.key === 'Escape' && window.matchMedia('(max-width: 1023px)').matches)
+        mudar(false);
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [mudar]);
+  return { aberta, alternar: () => mudar(!aberta) };
+}
 
 function Raiz() {
   const { situacao, erroAoAbrir } = useSessao();
@@ -81,12 +120,19 @@ function useLogo(): string | undefined {
 function AppAberto() {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const logo = useLogo();
+  const gaveta = useGaveta();
+  const celular = !useTelaMedia();
+  const itens = celular
+    ? ORDEM_CELULAR.map((p) => NAVEGACAO.find((n) => n.para === p) ?? NAVEGACAO[0])
+    : NAVEGACAO;
   return (
     <Shell
       {...(logo
         ? { marca: <img src={logo} alt="" className="size-8 rounded-ui object-contain" /> }
         : {})}
-      itens={NAVEGACAO.map((n) => ({
+      destaque={itens.findIndex((n) => n.para === '/painel')}
+      gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
+      itens={itens.map((n) => ({
         rotulo: n.rotulo,
         icone: n.icone,
         ativo: caminho.startsWith(n.para),
@@ -110,127 +156,140 @@ function AppAberto() {
 
 const raiz = createRootRoute({ component: Raiz });
 
-/** No computador, as telas de paciente ficam ao lado da lista (como no app antigo). */
-function ComLista() {
-  const larga = useTelaLarga();
-  if (!larga) return <Outlet />;
-  return (
-    <div className="grid min-h-dvh grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]">
-      <aside
-        aria-label="Pacientes"
-        className="sticky top-0 h-dvh border-r border-borda bg-superficie-elevada"
-      >
-        <ListaPacientes lateral />
-      </aside>
-      <div className="min-w-0">
-        <Outlet />
-      </div>
-    </div>
-  );
+/** O app abre no Início; sem pacientes ainda, abre em Pacientes, onde está a importação. */
+function Abertura() {
+  const { pacientes, carregado } = useSessao();
+  if (!carregado) return null;
+  return <Navigate to={pacientes.length ? '/painel' : '/pacientes'} replace />;
 }
-
-const comLista = createRoute({ getParentRoute: () => raiz, id: 'comLista', component: ComLista });
 
 const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/',
-    beforeLoad: () => {
-      throw redirect({ to: '/pacientes' });
-    },
+    component: Abertura,
   }),
   createRoute({ getParentRoute: () => raiz, path: '/hoje', component: TelaHoje }),
-  createRoute({ getParentRoute: () => comLista, path: '/pacientes', component: TelaPacientes }),
+  createRoute({ getParentRoute: () => raiz, path: '/pacientes', component: TelaPacientes }),
   createRoute({
-    getParentRoute: () => comLista,
+    getParentRoute: () => raiz,
     path: '/pacientes/novo',
     component: TelaNovoPaciente,
   }),
   createRoute({
-    getParentRoute: () => comLista,
+    getParentRoute: () => raiz,
     path: '/pacientes/$id',
     component: function Ficha() {
-      const { id } = useParams({ from: '/comLista/pacientes/$id' });
+      const { id } = useParams({ from: '/pacientes/$id' });
       return <TelaFicha key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => comLista,
+    getParentRoute: () => raiz,
     path: '/pacientes/$id/editar',
     component: function Editar() {
-      const { id } = useParams({ from: '/comLista/pacientes/$id/editar' });
+      const { id } = useParams({ from: '/pacientes/$id/editar' });
       return <TelaEditarPaciente key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => comLista,
+    getParentRoute: () => raiz,
     path: '/pacientes/$id/sessoes/nova',
     component: function NovaSessao() {
-      const { id } = useParams({ from: '/comLista/pacientes/$id/sessoes/nova' });
+      const { id } = useParams({ from: '/pacientes/$id/sessoes/nova' });
       return <TelaSessao key={id} id={id} />;
     },
   }),
   createRoute({
-    getParentRoute: () => comLista,
+    getParentRoute: () => raiz,
     path: '/pacientes/$id/sessoes/$sessao',
     component: function EditarSessao() {
-      const { id, sessao } = useParams({ from: '/comLista/pacientes/$id/sessoes/$sessao' });
+      const { id, sessao } = useParams({ from: '/pacientes/$id/sessoes/$sessao' });
       return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/painel', component: () => <Painel /> }),
-  createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais', component: TelaMais }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/seguranca', component: TelaSeguranca }),
+  // Endereço antigo de Mais (antes do redesign).
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/profissional',
+    path: '/mais',
+    beforeLoad: () => {
+      throw redirect({ to: '/configuracoes' });
+    },
+  }),
+  createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes', component: TelaMais }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/seguranca',
+    component: TelaSeguranca,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/profissional',
     component: TelaProfissional,
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/identidade', component: TelaIdentidade }),
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/documentos',
+    path: '/configuracoes/identidade',
+    component: TelaIdentidade,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/documentos',
     component: TelaModelosDocumento,
   }),
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/documentos/$id',
+    path: '/configuracoes/documentos/$id',
     component: function EditarModeloDocumento() {
-      const { id } = useParams({ from: '/mais/documentos/$id' });
+      const { id } = useParams({ from: '/configuracoes/documentos/$id' });
       return <TelaEditarModeloDocumento key={id} id={id} />;
     },
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/ajuda', component: TelaAjuda }),
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/formularios',
+    path: '/configuracoes/lixeira',
+    component: TelaLixeira,
+  }),
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes/ajuda', component: TelaAjuda }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/formularios',
     component: TelaFormularios,
   }),
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/formularios/$id',
+    path: '/configuracoes/formularios/$id',
     component: function EditarFormulario() {
-      const { id } = useParams({ from: '/mais/formularios/$id' });
+      const { id } = useParams({ from: '/configuracoes/formularios/$id' });
       return <TelaEditarFormulario key={id} id={id} />;
     },
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/planilhas', component: TelaPlanilhas }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/palavras', component: TelaPalavras }),
   createRoute({
     getParentRoute: () => raiz,
-    path: '/mais/sincronizacao',
+    path: '/configuracoes/planilhas',
+    component: TelaPlanilhas,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/palavras',
+    component: TelaPalavras,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/sincronizacao',
     component: TelaSincronizacao,
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/mais/conflitos', component: TelaConflitos }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/conflitos',
+    component: TelaConflitos,
+  }),
 ];
 
 export const roteador = createRouter({
-  routeTree: raiz.addChildren([
-    ...rotas.filter((r) => r.options.getParentRoute() !== comLista),
-    comLista.addChildren(rotas.filter((r) => r.options.getParentRoute() === comLista)),
-  ]),
+  routeTree: raiz.addChildren(rotas),
   history: createHashHistory(),
 });
 

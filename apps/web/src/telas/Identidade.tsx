@@ -1,4 +1,4 @@
-// Mais › Identidade da clínica (Fase 5): a cor da clínica, tirada do logo ou escolhida, vale no
+// Configurações › Identidade da clínica (Fase 5): a cor da clínica, tirada do logo ou escolhida, vale no
 // app inteiro (claro e escuro) e nos documentos. O app antigo só tinha claro/escuro (mapa §10).
 import {
   COR_PADRAO,
@@ -167,7 +167,7 @@ export function TelaIdentidade() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Identidade da clínica"
       />
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">

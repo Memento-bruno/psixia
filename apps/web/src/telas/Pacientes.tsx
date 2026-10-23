@@ -1,5 +1,5 @@
-// Lista de pacientes. No celular é uma tela; no computador fica fixa à esquerda, como no app antigo,
-// e a ficha abre ao lado sem perder a busca.
+// Pacientes. No computador, cada paciente é um cartão com o resumo dele (redesign, 2026-10-23); no
+// celular, a lista. A mesma lista, compacta, fica na gaveta de pacientes, aberta em qualquer tela.
 import {
   buscarPacientes,
   fazAniversario,
@@ -15,8 +15,8 @@ import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
+import { CartoesPacientes } from './CartoesPacientes';
 import { ImportarDados, ResultadoImportacao } from './Importar';
-import { Painel } from './Painel';
 
 type Filtro = StatusPaciente | 'todos';
 
@@ -33,7 +33,11 @@ const COR_STATUS: Record<StatusPaciente, string> = {
 
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
-type LinhaPaciente = PacienteLista & { aReceber: number; aniversario: boolean; info: string };
+export type LinhaPaciente = PacienteLista & {
+  aReceber: number;
+  aniversario: boolean;
+  info: string;
+};
 
 function useLinhasPacientes(): LinhaPaciente[] {
   const { pacientes } = useSessao();
@@ -69,11 +73,20 @@ const BOTAO_NOVO =
 
 export function TelaPacientes() {
   const larga = useTelaLarga();
-  return larga ? <InicioPacientes /> : <ListaPacientes />;
+  return <ListaPacientes cartoes={larga} />;
 }
 
-/** Busca, filtro e lista. `lateral`: a coluna fixa do computador, mais compacta. */
-export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
+/**
+ * Busca, filtro e lista. `lateral`: a gaveta de pacientes, mais compacta. `cartoes`: no
+ * computador, os pacientes viram cartões com o resumo.
+ */
+export function ListaPacientes({
+  lateral = false,
+  cartoes = false,
+}: {
+  lateral?: boolean;
+  cartoes?: boolean;
+}) {
   const { pacientes, carregado } = useSessao();
   const linhas = useLinhasPacientes();
   const selecionado = (useParams({ strict: false }) as { id?: string }).id;
@@ -114,9 +127,14 @@ export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
         valor={filtro}
         aoMudar={setFiltro}
         opcoes={[
-          { valor: 'ativo', rotulo: 'Ativos', contagem: contagem('ativo') },
-          { valor: 'inativo', rotulo: 'Inativos', contagem: contagem('inativo') },
-          { valor: 'alta', rotulo: 'Alta', contagem: contagem('alta') },
+          // Na gaveta (300 px) os números não cabem ao lado dos nomes.
+          { valor: 'ativo', rotulo: 'Ativos', ...(lateral ? {} : { contagem: contagem('ativo') }) },
+          {
+            valor: 'inativo',
+            rotulo: 'Inativos',
+            ...(lateral ? {} : { contagem: contagem('inativo') }),
+          },
+          { valor: 'alta', rotulo: 'Alta', ...(lateral ? {} : { contagem: contagem('alta') }) },
           { valor: 'todos', rotulo: 'Todos' },
         ]}
       />
@@ -126,6 +144,8 @@ export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
   const lista =
     pacientes.length === 0 ? null : visiveis.length === 0 ? (
       <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhum paciente encontrado.</p>
+    ) : cartoes ? (
+      <CartoesPacientes linhas={visiveis} />
     ) : (
       <ul className="m-0 list-none p-0" aria-label="Lista de pacientes">
         {visiveis.map((p) => (
@@ -273,25 +293,5 @@ function AvisoImportacao() {
         aoFechar={() => definirUltimaImportacao(undefined)}
       />
     </div>
-  );
-}
-
-/** Computador, sem paciente aberto: a lista está à esquerda; aqui fica o painel do consultório. */
-function InicioPacientes() {
-  const { pacientes } = useSessao();
-  const linhas = useLinhasPacientes();
-  if (pacientes.length === 0)
-    return (
-      <>
-        <Cabecalho titulo="Pacientes" />
-        <NumerosPacientes linhas={linhas} />
-        <ImportarDados />
-      </>
-    );
-  return (
-    <>
-      <AvisoImportacao />
-      <Painel titulo="Consultório" />
-    </>
   );
 }

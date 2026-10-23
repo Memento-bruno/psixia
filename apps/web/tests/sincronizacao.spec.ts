@@ -70,7 +70,7 @@ const nav = (page: Page) =>
   page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
 async function sincronizarAgora(page: Page) {
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Sincronização/ }).click();
   await page.getByRole('button', { name: 'Sincronizar agora' }).click();
   await expect(page.getByRole('status').filter({ hasText: /Sincronizado/ })).toBeVisible({
@@ -110,7 +110,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await pc.page.getByRole('button', { name: 'Criar e entrar' }).click();
   const kit = await fazerKit(pc.page);
   await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 20_000 });
-  await nav(pc.page).getByRole('link', { name: 'Mais' }).click();
+  await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
   await pc.page.getByRole('link', { name: /Sincronização/ }).click();
   await entrarNoGoogle(pc.page);
   await expect(pc.page.getByText('2. Confirme a senha deste aparelho')).toBeVisible();
@@ -137,6 +137,8 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await cel.page.getByLabel('Senha do Psixia').fill(SENHA);
   await cel.page.getByLabel('Nome deste aparelho').fill('Celular');
   await cel.page.getByRole('button', { name: 'Entrar no consultório' }).click();
+  // Com pacientes, o app abre no Início.
+  await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 30_000 });
   await expect(cel.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Juliana Castro',
     { timeout: 30_000 },
@@ -181,7 +183,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
 
   // O PC troca a senha: a nuvem passa a abrir só com a nova, e o celular é avisado uma vez.
   const NOVA = 'senha nova do consultório';
-  await nav(pc.page).getByRole('link', { name: 'Mais' }).click();
+  await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
   await pc.page.getByRole('link', { name: /Segurança/ }).click();
   await pc.page.getByLabel('Senha atual').fill(SENHA);
   await pc.page.getByLabel('Senha nova', { exact: true }).fill(NOVA);
@@ -199,11 +201,11 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
     timeout: 20_000,
   });
-  await nav(cel.page).getByRole('link', { name: 'Mais' }).click();
+  await nav(cel.page).getByRole('link', { name: 'Configurações' }).click();
   await cel.page.getByRole('button', { name: 'Bloquear' }).click();
   await cel.page.getByLabel('Senha', { exact: true }).fill(NOVA);
   await cel.page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(cel.page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible({
+  await expect(cel.page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -218,6 +220,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await note.page.getByLabel('Senha nova', { exact: true }).fill(OUTRA);
   await note.page.getByLabel('Repita a senha nova').fill(OUTRA);
   await note.page.getByRole('button', { name: 'Entrar com o kit' }).click();
+  await nav(note.page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 30_000 });
   await expect(note.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Juliana Castro',
     { timeout: 30_000 },

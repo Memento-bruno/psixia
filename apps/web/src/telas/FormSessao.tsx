@@ -312,7 +312,7 @@ function DocumentosSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao: Ses
         <p className="m-0 text-sm text-perigo" role="alert">
           {erro.texto}{' '}
           {erro.semProfissional && (
-            <Link to="/mais/profissional" className="text-primaria">
+            <Link to="/configuracoes/profissional" className="text-primaria">
               Preencher agora
             </Link>
           )}

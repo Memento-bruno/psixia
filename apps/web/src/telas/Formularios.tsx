@@ -1,4 +1,4 @@
-// Mais › Formulários: a psicóloga monta a anamnese, o histórico e formulários novos do jeito dela
+// Configurações › Formulários: a psicóloga monta a anamnese, o histórico e formulários novos do jeito dela
 // (plano §6.2). Arrastar pela alça reordena seções e perguntas, também com o dedo no celular; cada
 // pergunta abre ali mesmo para editar, com a prévia de como fica na ficha.
 import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta } from '@psieasy/ui';
@@ -78,7 +78,7 @@ export function TelaFormularios() {
     setErro(undefined);
     try {
       const id = await pedir('criarModelo', { nome });
-      await navegar({ to: '/mais/formularios/$id', params: { id } });
+      await navegar({ to: '/configuracoes/formularios/$id', params: { id } });
     } catch (x) {
       setErro(mensagemDe(x));
     }
@@ -90,7 +90,7 @@ export function TelaFormularios() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Formulários"
         subtitulo="Anamnese, histórico e os formulários que você criar"
       />
@@ -132,7 +132,7 @@ function ItemModelo({ m }: { m: ResumoModelo }) {
   return (
     <li className="border-b border-borda">
       <Link
-        to="/mais/formularios/$id"
+        to="/configuracoes/formularios/$id"
         params={{ id: m.id }}
         className="flex min-h-11 items-center gap-3 px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
@@ -334,7 +334,7 @@ export function TelaEditarFormulario({ id }: { id: string }) {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Formulários', link: { to: '/mais/formularios' } }}
+        voltar={{ rotulo: 'Formulários', link: { to: '/configuracoes/formularios' } }}
         titulo={modelo.nome}
         subtitulo={`Versão ${modelo.versao}${modelo.padrao ? ' · formulário padrão' : ''}`}
       >

@@ -18,7 +18,7 @@ export function TelaMais() {
   return (
     <>
       <Cabecalho
-        titulo="Mais"
+        titulo="Configurações"
         acao={
           <Botao onClick={() => void bloquear()}>
             <Lock size={16} aria-hidden />
@@ -27,7 +27,7 @@ export function TelaMais() {
         }
       />
       <Link
-        to="/mais/sincronizacao"
+        to="/configuracoes/sincronizacao"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -43,7 +43,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/profissional"
+        to="/configuracoes/profissional"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -55,7 +55,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/identidade"
+        to="/configuracoes/identidade"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -67,7 +67,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/documentos"
+        to="/configuracoes/documentos"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -79,7 +79,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/formularios"
+        to="/configuracoes/formularios"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -91,7 +91,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/lixeira"
+        to="/configuracoes/lixeira"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -103,7 +103,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/planilhas"
+        to="/configuracoes/planilhas"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -115,7 +115,7 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
-        to="/mais/palavras"
+        to="/configuracoes/palavras"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -143,7 +143,7 @@ export function TelaMais() {
         </p>
       </section>
       <Link
-        to="/mais/seguranca"
+        to="/configuracoes/seguranca"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">
@@ -172,7 +172,7 @@ export function TelaMais() {
         </details>
       </section>
       <Link
-        to="/mais/ajuda"
+        to="/configuracoes/ajuda"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >
         <span className="flex flex-1 flex-col gap-px">

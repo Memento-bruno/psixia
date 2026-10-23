@@ -54,7 +54,7 @@ export function TelaProfissional() {
           Object.entries(c).map(([k, v]) => [k, k === 'nome' || k === 'crp' ? v : nulo(v)]),
         ) as DadosProfissional,
       });
-      await navegar({ to: '/mais' });
+      await navegar({ to: '/configuracoes' });
     } catch (erro) {
       if (erro instanceof ErroBanco && erro.codigo === 'invalido') setErros(erro.campos);
       else throw erro;
@@ -66,7 +66,7 @@ export function TelaProfissional() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Dados profissionais"
         subtitulo="Saem no recibo e na declaração."
       />

@@ -3,7 +3,7 @@ import { desbloquear, nav, usarExemplo } from './apoio';
 
 test('painel: filtro de ano, mês e paciente vale para todos os widgets', async ({ page }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  await nav(page).getByRole('link', { name: 'Início' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
   // O gráfico das sessões começa fora do painel: entra por "Adicionar".
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
@@ -36,7 +36,7 @@ test('painel: filtro de ano, mês e paciente vale para todos os widgets', async 
 
 test('painel: comparação, previsão, trimestre e risco de abandono', async ({ page }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  await nav(page).getByRole('link', { name: 'Início' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
   // Padrão: o ano de hoje contra o ano anterior até o mesmo dia.
   await expect(painel.getByRole('group', { name: 'Recebido' })).toContainText(/vs\. \d{4} até/);
@@ -62,7 +62,7 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   page,
 }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  await nav(page).getByRole('link', { name: 'Início' }).click();
   const painel = page.getByRole('region', { name: 'Painel do consultório' });
   // Os números ficam numa linha própria, no alto; gráficos e listas, embaixo.
   const ordem = (numeros: boolean) =>
@@ -124,10 +124,10 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();
   await expect.poll(async () => (await ordem(true)).at(-1)).toBe('faturado');
 
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
-  await desbloquear(page, 'Mais');
-  await nav(page).getByRole('link', { name: 'Painel' }).click();
+  await desbloquear(page, 'Configurações');
+  await nav(page).getByRole('link', { name: 'Início' }).click();
   await expect
     .poll(async () => [(await ordem(false))[0], ...(await ordem(true)).slice(0, 2)])
     .toEqual(['nuvem', 'recebido', 'sessoes']);
