@@ -81,8 +81,9 @@ describe('desligar um aparelho perdido', () => {
     const chaveAntiga = chaveDaSincronizacao(celular.banco) as Uint8Array;
     const idChaveAntiga = (
       JSON.parse(
-        celular.banco.all<{ valor: string }>("SELECT valor FROM sync_local WHERE chave = 'chaves'")[0]
-          ?.valor as string,
+        celular.banco.all<{ valor: string }>(
+          "SELECT valor FROM sync_local WHERE chave = 'chaves'",
+        )[0]?.valor as string,
       ) as { atual: string }
     ).atual;
 
