@@ -1,9 +1,11 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { hojeLocal } from '@psieasy/core';
 import { pedir } from '../banco/cliente';
+import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
+import type { OpcoesRelatorio } from '../banco/relatorio';
 import type { SessaoCompleta } from '../banco/sessoes';
-import { declaracao, recibo, type TipoDocumento } from './textos';
+import { declaracao, recibo, relatorio, type TipoDocumento } from './textos';
 
 export class FaltaProfissional extends Error {
   constructor() {
@@ -33,6 +35,31 @@ export async function emitirDocumento(
   const numero = await pedir('registrarDocumento', { pacienteId: ficha.id, dados });
   const nome = `${tipo === 'recibo' ? 'Recibo' : 'Declaracao'} ${numero} ${ficha.codigo}.pdf`;
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** Relatório do formulário em PDF, registrado em documentos_emitidos como os outros. */
+export async function emitirRelatorio(
+  pacienteId: string,
+  modelo: QualModelo,
+  opcoes: OpcoesRelatorio,
+): Promise<{ numero: string; arquivo: File; sensiveisOmitidos: number }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const conteudo = await pedir('conteudoRelatorio', { pacienteId, modelo, opcoes });
+  const dados = relatorio(profissional, conteudo, hojeLocal());
+  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const pdf = await gerarPdf(dados, imagens);
+  const numero = await pedir('registrarDocumento', { pacienteId, dados });
+  // Sem acentos no nome do arquivo: alguns navegadores trocam o nome por "download".
+  const nome = `${dados.titulo} ${conteudo.paciente.codigo} ${numero}.pdf`
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\\/:*?"<>|]/g, '');
+  return {
+    numero,
+    arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }),
+    sensiveisOmitidos: conteudo.sensiveisOmitidos,
+  };
 }
 
 /** Baixa (computador) ou abre a folha de compartilhar (celular, para mandar pelo WhatsApp). */

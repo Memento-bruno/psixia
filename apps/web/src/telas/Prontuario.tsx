@@ -4,18 +4,21 @@
 // arquivados mantidas à parte.
 import { dataBr } from '@psieasy/core';
 import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
-import { Eye, Plus, Trash2 } from 'lucide-react';
+import { Link } from '@tanstack/react-router';
+import { Eye, FileText, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
-import type {
-  CampoFormulario,
-  Formulario,
-  Medicamento,
-  QualModelo,
-  ValorCampo,
+import {
+  type CampoFormulario,
+  type Formulario,
+  type Medicamento,
+  type QualModelo,
+  textoDoValor,
+  type ValorCampo,
 } from '../banco/formularios';
+import { emitirRelatorio, entregar, FaltaProfissional } from '../documentos/emitir';
 import { AvisoRascunho, Carregando } from './comum';
 
 type Valores = Record<string, ValorCampo>;
@@ -164,28 +167,116 @@ export function FormularioClinico({
       <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
         {textoBotao}
       </Botao>
+      {(form.preenchidoEm || salvoEm) && (
+        <RelatorioPdf
+          pacienteId={pacienteId}
+          modelo={modelo}
+          temSensivel={[...form.secoes.flatMap((s) => s.campos), ...form.arquivados].some(
+            (c) => c.sensivel && preenchido(valor(c.id)),
+          )}
+          mudouSemSalvar={!salvoEm && rascunho.recuperado !== undefined}
+        />
+      )}
     </form>
   );
 }
 
-/** A resposta em texto corrido (campos arquivados, relatório). */
-export function textoDoValor(c: CampoFormulario, v: ValorCampo): string {
-  const partes: string[] = [];
-  if (v.sim !== null) partes.push(v.sim ? 'Sim' : 'Não');
-  if (v.numero !== null && v.numero !== undefined)
-    partes.push(
-      c.tipo === 'escala'
-        ? `${v.numero} (de ${c.opcoes.min ?? 0} a ${c.opcoes.max ?? 10})`
-        : String(v.numero).replace('.', ','),
-    );
-  if (v.data) partes.push(dataBr(v.data));
-  if (v.lista?.length) partes.push(v.lista.join(', '));
-  if (v.medicamentos?.length)
-    partes.push(
-      v.medicamentos.map((m) => [m.nome, m.dose, m.horario].filter(Boolean).join(' · ')).join('\n'),
-    );
-  if (v.texto?.trim()) partes.push(v.texto.trim());
-  return partes.join(' — ');
+/** Relatório do formulário em PDF, com o que já está salvo, na ordem do formulário. */
+function RelatorioPdf({
+  pacienteId,
+  modelo,
+  temSensivel,
+  mudouSemSalvar,
+}: {
+  pacienteId: string;
+  modelo: QualModelo;
+  temSensivel: boolean;
+  mudouSemSalvar: boolean;
+}) {
+  const [soRespondidas, setSoRespondidas] = useState(true);
+  const [incluirSensiveis, setIncluirSensiveis] = useState(false);
+  const [gerando, setGerando] = useState(false);
+  const [pronto, setPronto] = useState<{
+    numero: string;
+    arquivo: File;
+    sensiveisOmitidos: number;
+  }>();
+  const [erro, setErro] = useState<{ texto: string; semProfissional: boolean }>();
+
+  async function gerar() {
+    setGerando(true);
+    setErro(undefined);
+    setPronto(undefined);
+    try {
+      setPronto(await emitirRelatorio(pacienteId, modelo, { soRespondidas, incluirSensiveis }));
+    } catch (e) {
+      setErro({ texto: (e as Error).message, semProfissional: e instanceof FaltaProfissional });
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  return (
+    <section
+      aria-label="Relatório em PDF"
+      className="mt-2 flex flex-col gap-2 rounded-ui border border-borda p-3"
+    >
+      <h2 className="m-0 text-sm font-semibold">Relatório em PDF</h2>
+      <p className="m-0 text-xs text-texto-suave">
+        Sai com o que está salvo, na ordem do formulário. Para mudar a ordem, use Mais ›
+        Formulários.{mudouSemSalvar ? ' Salve antes as mudanças desta tela.' : ''}
+      </p>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={soRespondidas}
+          onChange={(e) => setSoRespondidas(e.target.checked)}
+        />
+        Só as perguntas respondidas
+      </label>
+      {temSensivel && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={incluirSensiveis}
+            onChange={(e) => setIncluirSensiveis(e.target.checked)}
+          />
+          Incluir os campos sensíveis
+        </label>
+      )}
+      <Botao type="button" className="w-fit" disabled={gerando} onClick={() => void gerar()}>
+        <FileText size={16} aria-hidden />
+        {gerando ? 'Gerando…' : 'Gerar relatório'}
+      </Botao>
+      {gerando && (
+        <p className="m-0 text-xs text-texto-suave" role="status">
+          Na primeira vez o gerador de PDF leva alguns segundos para carregar.
+        </p>
+      )}
+      {pronto && (
+        <div className="flex flex-wrap items-center gap-2" role="status">
+          <span className="text-sm">
+            Relatório nº {pronto.numero} pronto.
+            {pronto.sensiveisOmitidos > 0 &&
+              ` ${pronto.sensiveisOmitidos} campo(s) sensível(is) ficaram de fora.`}
+          </span>
+          <Botao variante="primaria" onClick={() => void entregar(pronto.arquivo)}>
+            Abrir o PDF
+          </Botao>
+        </div>
+      )}
+      {erro && (
+        <p className="m-0 text-sm text-perigo" role="alert">
+          {erro.texto}{' '}
+          {erro.semProfissional && (
+            <Link to="/mais/profissional" className="text-primaria">
+              Preencher agora
+            </Link>
+          )}
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** Campo sensível: borrado até um toque (plano §6.2), e volta a esconder ao sair da tela. */

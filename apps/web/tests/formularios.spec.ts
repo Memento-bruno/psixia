@@ -112,3 +112,41 @@ test('cria um formulário com escala e alerta, arrasta para reordenar e preenche
       .getByText('Contr.'),
   ).toBeVisible();
 });
+
+test('relatório do histórico em PDF, sem o campo sensível, sem sair do site', async ({ page }) => {
+  const deFora: string[] = [];
+  page.on('request', (r) => {
+    if (!r.url().startsWith('http://localhost:4177') && !r.url().startsWith('blob:'))
+      deFora.push(r.url());
+  });
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await page.getByRole('link', { name: /Dados profissionais/ }).click();
+  await page.getByLabel('Nome como sai nos documentos').fill('Joana Inventada Araújo');
+  await page.getByLabel('CRP').fill('06/123456');
+  await page.getByRole('button', { name: 'Salvar dados' }).click();
+  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+
+  await abrirPaciente(page, /Juliana Castro/);
+  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await page.getByLabel('Sintomas', { exact: true }).fill('Texto inventado.');
+  await page.getByText('História Psicológica').click();
+  await page.getByLabel('Comportamentos de risco/autolesivos').fill('Sensível inventado.');
+  await page.getByRole('button', { name: 'Salvar histórico' }).first().click();
+  await expect(page.getByText('Salvo.')).toBeVisible();
+
+  const relatorio = page.getByRole('region', { name: 'Relatório em PDF' });
+  await expect(relatorio.getByLabel('Incluir os campos sensíveis')).not.toBeChecked();
+  await relatorio.getByRole('button', { name: 'Gerar relatório' }).click();
+  await expect(relatorio.getByText(/Relatório nº 2026-0001 pronto/)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(relatorio.getByText(/1 campo\(s\) sensível\(is\) ficaram de fora/)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await relatorio.getByRole('button', { name: 'Abrir o PDF' }).click();
+  const arquivo = await download;
+  expect(arquivo.suggestedFilename()).toBe('Historico medico e psicologico P000120 2026-0001.pdf');
+  const pdf = Buffer.concat(await (await arquivo.createReadStream()).toArray());
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(deFora).toEqual([]);
+});

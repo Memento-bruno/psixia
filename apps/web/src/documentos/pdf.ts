@@ -12,7 +12,8 @@ import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compi
 import type { Imagem, TipoImagem } from '../banco/profissional';
 import moldeKit from './kit.typ?raw';
 import molde from './molde.typ?raw';
-import type { DadosDocumento } from './textos';
+import moldeRelatorio from './relatorio.typ?raw';
+import type { DadosDocumento, DadosRelatorio } from './textos';
 
 let compilador: Promise<TypstCompiler> | undefined;
 
@@ -99,6 +100,7 @@ function preparar(): Promise<TypstCompiler> {
     });
     c.addSource('/main.typ', molde);
     c.addSource('/kit.typ', moldeKit);
+    c.addSource('/relatorio.typ', moldeRelatorio);
     return c;
   })();
   return compilador;
@@ -107,7 +109,7 @@ function preparar(): Promise<TypstCompiler> {
 const EXTENSAO: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg' };
 
 export async function gerarPdf(
-  dados: DadosDocumento,
+  dados: DadosDocumento | DadosRelatorio,
   imagens: Partial<Record<TipoImagem, Imagem>>,
 ): Promise<Uint8Array> {
   const c = await preparar();
@@ -121,7 +123,7 @@ export async function gerarPdf(
     inputs[tipo] = caminho;
   }
   const r = await c.compile({
-    mainFilePath: '/main.typ',
+    mainFilePath: dados.tipo === 'relatorio' ? '/relatorio.typ' : '/main.typ',
     format: CompileFormatEnum.pdf,
     inputs,
     diagnostics: 'unix',

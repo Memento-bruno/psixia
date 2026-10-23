@@ -156,3 +156,46 @@ export function declaracao(
     localData: localData(profissional, emissao),
   };
 }
+
+/** Relatório de um formulário (anamnese, histórico…). Também é a "foto" em documentos_emitidos. */
+export type DadosRelatorio = {
+  tipo: 'relatorio';
+  titulo: string;
+  paciente: { nome: string; codigo: string; nascimento: string | null };
+  /** "Preenchido em 12/10/2026 · versão 2 do formulário". */
+  sobre: string;
+  secoes: { titulo: string; itens: { pergunta: string; resposta: string }[] }[];
+  profissional: DadosDocumento['profissional'];
+  localData: string;
+};
+
+export function relatorio(
+  profissional: Profissional,
+  c: {
+    modelo: string;
+    paciente: DadosRelatorio['paciente'];
+    preenchidoEm: string | null;
+    versao: number;
+    secoes: DadosRelatorio['secoes'];
+  },
+  emissao: string,
+): DadosRelatorio {
+  const sobre = [
+    c.preenchidoEm ? `Preenchido em ${dataBr(c.preenchidoEm)}` : null,
+    `versão ${c.versao} do formulário`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return {
+    tipo: 'relatorio',
+    titulo: c.modelo.replace(/\s*\(padrão PsiEasy\)$/, ''),
+    paciente: {
+      ...c.paciente,
+      nascimento: c.paciente.nascimento ? dataBr(c.paciente.nascimento) : null,
+    },
+    sobre: sobre.charAt(0).toUpperCase() + sobre.slice(1),
+    secoes: c.secoes,
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
