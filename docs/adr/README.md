@@ -18,6 +18,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0011](0011-chave-mestra-do-suporte.md) | Chave mestra do suporte para recuperar dados sem senha e sem kit: feita e retirada a pedido do Bruno | Rejeitada |
 | [0012](0012-motor-de-formularios.md) | Motor de formulários: cada tipo de resposta na sua coluna, nada com resposta é apagado, versões em foto, alertas e campos sensíveis por campo | Aceita (2026-10-23) |
 | [0013](0013-nome-psixia.md) | O app passa a se chamar Psixia: muda só o nome visível, identificadores internos ficam | Aceita |
+| [0014](0014-cor-da-clinica.md) | Cor da clínica: uma cor vira a paleta dos dois temas e dos documentos, com contraste garantido | Aceita |
 
 ## Modelo
 

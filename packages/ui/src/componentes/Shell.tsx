@@ -15,9 +15,12 @@ export type ItemNavegacao = {
  */
 export function Shell({
   itens,
+  marca,
   children,
 }: {
   itens: readonly ItemNavegacao[];
+  /** Logo da clínica, no alto da barra lateral, ao lado do nome do app. */
+  marca?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -26,7 +29,10 @@ export function Shell({
         aria-label="Principal"
         className="hidden w-56 shrink-0 flex-col gap-1 border-r border-borda bg-superficie-elevada p-3 md:flex"
       >
-        <div className="px-2 pt-1 pb-4 text-lg font-bold tracking-tight">Psixia</div>
+        <div className="flex items-center gap-2 px-2 pt-1 pb-4 text-lg font-bold tracking-tight">
+          {marca}
+          Psixia
+        </div>
         {itens.map((it) =>
           it.link(
             <>

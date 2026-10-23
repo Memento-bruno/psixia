@@ -14,8 +14,10 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { CalendarDays, ChartColumn, Ellipsis, Users, Wallet } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useSessao } from './app/sessao';
 import { useTelaLarga } from './app/telaLarga';
+import { pedir } from './banco/cliente';
 import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -23,6 +25,7 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaHoje } from './telas/Hoje';
+import { TelaIdentidade } from './telas/Identidade';
 import { AvisosSeguranca, TelaSeguranca } from './telas/Kit';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
@@ -30,7 +33,7 @@ import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
-import { TelaProfissional } from './telas/Profissional';
+import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
 const NAVEGACAO = [
@@ -50,10 +53,37 @@ function Raiz() {
   return <AppAberto />;
 }
 
+/** O logo da clínica, se houver, para a barra lateral do computador. */
+function useLogo(): string | undefined {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    let atual: string | undefined;
+    const carregar = () =>
+      pedir('obterImagens', {}).then(({ logo }) => {
+        if (atual) URL.revokeObjectURL(atual);
+        atual = logo
+          ? URL.createObjectURL(new Blob([logo.bytes as BlobPart], { type: logo.mime }))
+          : undefined;
+        setUrl(atual);
+      });
+    void carregar();
+    window.addEventListener(EVENTO_IMAGEM, carregar);
+    return () => {
+      window.removeEventListener(EVENTO_IMAGEM, carregar);
+      if (atual) URL.revokeObjectURL(atual);
+    };
+  }, []);
+  return url;
+}
+
 function AppAberto() {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
+  const logo = useLogo();
   return (
     <Shell
+      {...(logo
+        ? { marca: <img src={logo} alt="" className="size-8 rounded-ui object-contain" /> }
+        : {})}
       itens={NAVEGACAO.map((n) => ({
         rotulo: n.rotulo,
         icone: n.icone,
@@ -155,6 +185,7 @@ const rotas = [
     path: '/mais/profissional',
     component: TelaProfissional,
   }),
+  createRoute({ getParentRoute: () => raiz, path: '/mais/identidade', component: TelaIdentidade }),
   createRoute({ getParentRoute: () => raiz, path: '/mais/lixeira', component: TelaLixeira }),
   createRoute({
     getParentRoute: () => raiz,

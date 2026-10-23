@@ -64,6 +64,7 @@ import {
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
+import { obterIdentidade, salvarIdentidade } from './identidade';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -786,6 +787,11 @@ const tratadores: {
   obterProfissional: async () => obterProfissional(aberto()),
   salvarProfissional: async ({ dados }) => {
     salvarProfissional(aberto(), dados);
+    return true;
+  },
+  obterIdentidade: async () => obterIdentidade(aberto()),
+  salvarIdentidade: async (id) => {
+    salvarIdentidade(aberto(), id);
     return true;
   },
   obterImagens: async () => obterImagens(aberto()),

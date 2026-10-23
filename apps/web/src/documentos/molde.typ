@@ -3,6 +3,7 @@
 // Os dados chegam por sys.inputs.dados (JSON), nunca colados no código do molde.
 
 #let d = json(bytes(sys.inputs.dados))
+#let cor = rgb(d.at("cor", default: "#2549b8"))
 #let tem-logo = sys.inputs.at("logo", default: "") != ""
 #let tem-assinatura = sys.inputs.at("assinatura", default: "") != ""
 
@@ -14,7 +15,7 @@
     top + left,
     dx: 2cm,
     dy: 2cm,
-    rect(width: 100% - 4cm, height: 100% - 4cm, radius: 20pt, stroke: 1.2pt + rgb("#2549b8")),
+    rect(width: 100% - 4cm, height: 100% - 4cm, radius: 20pt, stroke: 1.2pt + cor),
   ),
 )
 #set text(font: "Inter", size: 12pt, lang: "pt", region: "BR")
@@ -25,7 +26,7 @@
 }
 
 #v(1.6cm)
-#align(center, text(size: 16pt, weight: "bold", upper(d.titulo)))
+#align(center, text(size: 16pt, weight: "bold", fill: cor, upper(d.titulo)))
 #v(1.6cm)
 
 #d.texto

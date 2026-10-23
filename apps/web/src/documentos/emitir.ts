@@ -1,5 +1,5 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
-import { hojeLocal } from '@psieasy/core';
+import { hojeLocal, paletaClinica } from '@psieasy/core';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -14,6 +14,13 @@ export class FaltaProfissional extends Error {
   }
 }
 
+/** A cor da clínica como sai no papel (ajustada para dar leitura no branco). */
+export async function corDocumento(): Promise<{ cor?: string }> {
+  const { cor } = await pedir('obterIdentidade', {});
+  const paleta = cor ? paletaClinica(cor) : null;
+  return paleta ? { cor: paleta.documento } : {};
+}
+
 export async function emitirDocumento(
   tipo: TipoDocumento,
   ficha: FichaPaciente,
@@ -25,10 +32,12 @@ export async function emitirDocumento(
   if (comData.length === 0) throw new Error('A sessão precisa ter data.');
   const paciente = { nome: ficha.nome, cpf: ficha.cpf };
   const hoje = hojeLocal();
-  const dados =
-    tipo === 'recibo'
+  const dados = {
+    ...(tipo === 'recibo'
       ? recibo(profissional, paciente, comData, hoje)
-      : declaracao(profissional, paciente, comData, hoje);
+      : declaracao(profissional, paciente, comData, hoje)),
+    ...(await corDocumento()),
+  };
 
   const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
   const pdf = await gerarPdf(dados, imagens);
@@ -46,7 +55,7 @@ export async function emitirRelatorio(
   const profissional = await pedir('obterProfissional', {});
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const conteudo = await pedir('conteudoRelatorio', { pacienteId, modelo, opcoes });
-  const dados = relatorio(profissional, conteudo, hojeLocal());
+  const dados = { ...relatorio(profissional, conteudo, hojeLocal()), ...(await corDocumento()) };
   const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', { pacienteId, dados });

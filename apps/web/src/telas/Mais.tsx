@@ -55,6 +55,18 @@ export function TelaMais() {
         <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
       </Link>
       <Link
+        to="/mais/identidade"
+        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      >
+        <span className="flex flex-1 flex-col gap-px">
+          <span className="text-sm font-semibold">Identidade da clínica</span>
+          <span className="text-xs text-texto-suave">
+            A cor e o logo da clínica no app e nos documentos
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      </Link>
+      <Link
         to="/mais/formularios"
         className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
       >

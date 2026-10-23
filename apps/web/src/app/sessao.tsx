@@ -1,5 +1,7 @@
 // Estado do app aberto: situação do banco (novo, bloqueado, aberto), pacientes carregados e o
 // bloqueio automático por inatividade.
+import { paletaClinica } from '@psieasy/core';
+import { aplicarCorClinica } from '@psieasy/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
@@ -35,8 +37,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
   const [erroAoAbrir, setErroAoAbrir] = useState<string>();
 
+  // Junto com os pacientes vem a cor da clínica: escolhida em outro aparelho, chega pela
+  // sincronização e vale aqui na próxima recarga.
   const recarregar = useCallback(async () => {
-    setPacientes(await pedir('listarPacientes', {}));
+    const [lista, identidade] = await Promise.all([
+      pedir('listarPacientes', {}),
+      pedir('obterIdentidade', {}),
+    ]);
+    setPacientes(lista);
+    aplicarCorClinica(identidade.cor ? paletaClinica(identidade.cor) : null);
   }, []);
 
   const bloquear = useCallback(async () => {

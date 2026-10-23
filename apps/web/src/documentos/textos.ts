@@ -45,6 +45,8 @@ export type DadosDocumento = {
   };
   /** "São Paulo, 21 de outubro de 2026". */
   localData: string;
+  /** Cor da clínica no papel (borda e título). Sem ela (documentos antigos), a do Psixia. */
+  cor?: string;
 };
 
 const MESES = [
@@ -167,6 +169,7 @@ export type DadosRelatorio = {
   secoes: { titulo: string; itens: { pergunta: string; resposta: string }[] }[];
   profissional: DadosDocumento['profissional'];
   localData: string;
+  cor?: string;
 };
 
 export function relatorio(

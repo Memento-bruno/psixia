@@ -7,6 +7,7 @@ import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
+import type { Identidade } from './identidade';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
@@ -126,6 +127,8 @@ export type Pedidos = {
   salvarRascunho: { pedido: { nome: string; dados: unknown }; resposta: true };
   obterProfissional: { pedido: Record<string, never>; resposta: DadosProfissional | null };
   salvarProfissional: { pedido: { dados: DadosProfissional }; resposta: true };
+  obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
+  salvarIdentidade: { pedido: Identidade; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
