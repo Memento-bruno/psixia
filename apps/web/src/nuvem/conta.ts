@@ -33,7 +33,9 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
     microsoft: 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access',
   },
   agenda: {
-    google: 'https://www.googleapis.com/auth/calendar.app.created',
+    // Criar a agenda "Psixia" e ler as outras, para os compromissos aparecerem na Agenda.
+    google:
+      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
     microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
   },
 };

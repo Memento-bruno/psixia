@@ -14,6 +14,8 @@ export type AgendaExterna = {
   /** A agenda "Psixia" criada pelo app na conta da psicóloga. */
   calendarioId: string | null;
   titulo: TituloEvento;
+  /** Mostrar na Agenda do Psixia os compromissos das outras agendas da conta (só leitura). */
+  compromissos: boolean;
 };
 
 export function obterAgendaExterna(banco: Banco): AgendaExterna | null {
@@ -29,6 +31,7 @@ export function obterAgendaExterna(banco: Banco): AgendaExterna | null {
     provedor: a.provedor,
     calendarioId: typeof a.calendarioId === 'string' ? a.calendarioId : null,
     titulo: a.titulo === 'sessao' ? 'sessao' : 'iniciais',
+    compromissos: a.compromissos !== false,
   };
 }
 
@@ -55,7 +58,12 @@ export function salvarAgendaExterna(
       iso,
       iso,
       CHAVE_AGENDA_EXTERNA,
-      JSON.stringify({ provedor: a.provedor, calendarioId: a.calendarioId, titulo: a.titulo }),
+      JSON.stringify({
+        provedor: a.provedor,
+        calendarioId: a.calendarioId,
+        titulo: a.titulo,
+        compromissos: a.compromissos,
+      }),
     ],
   );
 }

@@ -2,6 +2,7 @@
 // os compromissos: a sessão marcada para uma data futura já aparece na agenda. Tudo puro (sem
 // banco, sem tela) para testar.
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import type { CompromissoExterno } from '../nuvem/calendario';
 import { somarDias, somarMeses } from './analises';
 
 export type Visao = 'dia' | 'semana' | 'mes';
@@ -65,7 +66,10 @@ export function compromissos(
  * As horas que a grade mostra: das 8 às 19 no mínimo, alargando para caber a sessão mais cedo e
  * a que termina mais tarde.
  */
-export function faixaDeHoras(cs: readonly Compromisso[]): { de: number; ate: number } {
+export function faixaDeHoras(
+  cs: readonly Compromisso[],
+  externos: readonly { inicio: number; fim: number }[] = [],
+): { de: number; ate: number } {
   let de = 8;
   let ate = 19;
   for (const c of cs) {
@@ -74,11 +78,43 @@ export function faixaDeHoras(cs: readonly Compromisso[]): { de: number; ate: num
     de = Math.min(de, Math.floor(ini / 60));
     ate = Math.max(ate, Math.ceil((ini + (c.duracao_min ?? DURACAO_PADRAO)) / 60));
   }
+  for (const e of externos) {
+    de = Math.min(de, Math.floor(e.inicio / 60));
+    ate = Math.max(ate, Math.ceil(e.fim / 60));
+  }
   return { de, ate: Math.min(24, ate) };
 }
 
-export type NaGrade = {
-  c: Compromisso;
+export type ExternoNoDia = { e: CompromissoExterno; inicio: number; fim: number };
+
+/**
+ * Os compromissos de fora que tocam o dia: os de dia inteiro à parte; os com hora, em minutos
+ * do dia (cortados na meia-noite quando passam de um dia para o outro). Os "livres" ficam fora.
+ */
+export function externosDoDia(
+  lista: readonly CompromissoExterno[],
+  d: string,
+): { diaInteiro: CompromissoExterno[]; comHora: ExternoNoDia[] } {
+  const diaInteiro: CompromissoExterno[] = [];
+  const comHora: ExternoNoDia[] = [];
+  const meiaNoite = `${d}T00:00`;
+  const fimDoDia = `${somarDias(d, 1)}T00:00`;
+  for (const e of lista) {
+    if (e.livre || e.inicio >= fimDoDia || e.fim <= meiaNoite) continue;
+    if (e.diaInteiro) diaInteiro.push(e);
+    else
+      comHora.push({
+        e,
+        inicio: e.inicio < meiaNoite ? 0 : minutos(e.inicio.slice(11, 16)),
+        fim: e.fim >= fimDoDia ? 24 * 60 : minutos(e.fim.slice(11, 16)),
+      });
+  }
+  comHora.sort((a, b) => a.inicio - b.inicio);
+  return { diaInteiro, comHora };
+}
+
+export type NaGrade<T = Compromisso> = {
+  c: T;
   inicio: number;
   fim: number;
   coluna: number;
@@ -90,15 +126,23 @@ export type NaGrade = {
  * (cada grupo que se encosta divide a largura igualmente).
  */
 export function arrumarNoDia(cs: readonly Compromisso[]): NaGrade[] {
+  return arrumar(
+    cs
+      .filter((c) => c.hora_inicio)
+      .map((c) => {
+        const inicio = minutos(c.hora_inicio as string);
+        return { c, inicio, fim: inicio + (c.duracao_min ?? DURACAO_PADRAO) };
+      }),
+  );
+}
+
+/** O mesmo arranjo para qualquer coisa com início e fim (sessões e compromissos de fora juntos). */
+export function arrumar<T>(cs: readonly { c: T; inicio: number; fim: number }[]): NaGrade<T>[] {
   const itens = cs
-    .filter((c) => c.hora_inicio)
-    .map((c) => {
-      const inicio = minutos(c.hora_inicio as string);
-      return { c, inicio, fim: inicio + (c.duracao_min ?? DURACAO_PADRAO), coluna: 0, colunas: 1 };
-    })
+    .map((x) => ({ ...x, coluna: 0, colunas: 1 }))
     .sort((a, b) => a.inicio - b.inicio || b.fim - a.fim);
-  const r: NaGrade[] = [];
-  let grupo: NaGrade[] = [];
+  const r: NaGrade<T>[] = [];
+  let grupo: NaGrade<T>[] = [];
   let fimDoGrupo = -1;
   const fechar = () => {
     const n = Math.max(1, ...grupo.map((g) => g.coluna + 1));

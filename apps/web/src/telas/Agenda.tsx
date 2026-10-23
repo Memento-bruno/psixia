@@ -10,19 +10,22 @@ import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   andar,
-  arrumarNoDia,
+  arrumar,
   type Compromisso,
   compromissos,
+  DURACAO_PADRAO,
   diasDaSemana,
+  externosDoDia,
   faixaDeHoras,
+  minutos,
   semanasDoMes,
   type Visao,
 } from '../app/agenda';
-import { useSituacaoAgenda } from '../app/agendaExterna';
+import { useCompromissosExternos, useSituacaoAgenda } from '../app/agendaExterna';
 import { useSessao } from '../app/sessao';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
-import { NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
+import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { Situacao } from './AgendaExterna';
 import { NOME_PRESENCA } from './comum';
 
@@ -188,6 +191,25 @@ export function TelaAgenda() {
 function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   const { pacientes } = useSessao();
   const doDia = useMemo(() => compromissos(pacientes, dia, dia), [pacientes, dia]);
+  const externos = externosDoDia(useCompromissosExternos(dia, dia), dia);
+  // Sessões e compromissos de fora numa lista só, pela hora (os de dia inteiro primeiro).
+  const linhas: (
+    | { tipo: 'sessao'; s: Compromisso }
+    | { tipo: 'externo'; e: CompromissoExterno; hora: string }
+  )[] = [
+    ...externos.diaInteiro.map((e) => ({ tipo: 'externo' as const, e, hora: '' })),
+    ...[
+      ...doDia.map((s) => ({ tipo: 'sessao' as const, s, chave: s.hora_inicio ?? '99' })),
+      ...externos.comHora.map((x) => ({
+        tipo: 'externo' as const,
+        e: x.e,
+        hora: horaDeMinutos(x.inicio),
+        chave: horaDeMinutos(x.inicio),
+      })),
+    ]
+      .sort((a, b) => a.chave.localeCompare(b.chave))
+      .map(({ chave: _, ...l }) => l),
+  ];
   const pendentes = useMemo(() => {
     const r: Compromisso[] = [];
     for (const p of pacientes)
@@ -199,7 +221,7 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   return (
     <div className="flex flex-col gap-3 px-4 pb-6 lg:px-6">
       <section className="rounded-2xl border border-borda bg-superficie-elevada">
-        {doDia.length === 0 ? (
+        {linhas.length === 0 ? (
           <p className="m-0 px-4 py-8 text-center text-sm text-texto-suave">
             Nenhuma sessão {dia === hoje ? 'hoje' : 'neste dia'}. Toque em “Nova sessão” para marcar
             uma.
@@ -209,9 +231,13 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
             className="m-0 list-none p-0"
             aria-label={dia === hoje ? 'Sessões de hoje' : 'Sessões do dia'}
           >
-            {doDia.map((s) => (
-              <LinhaSessao key={s.id} sessao={s} mostrarData={false} />
-            ))}
+            {linhas.map((l) =>
+              l.tipo === 'sessao' ? (
+                <LinhaSessao key={l.s.id} sessao={l.s} mostrarData={false} />
+              ) : (
+                <LinhaExterna key={l.e.id} e={l.e} hora={l.hora} />
+              ),
+            )}
           </ol>
         )}
       </section>
@@ -299,6 +325,33 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
   );
 }
 
+/** Um compromisso do Google Agenda ou do Outlook: só para ver, não abre nada no Psixia. */
+function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
+  return (
+    <li
+      aria-label={`${hora || 'Dia todo'}, ocupado: ${e.titulo} (${e.agenda})`}
+      className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 text-texto-suave first:border-t-0"
+    >
+      <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
+      <span className="w-12 shrink-0 text-sm font-semibold tabular-nums">{hora || 'dia todo'}</span>
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate text-[15px] font-medium">{e.titulo}</span>
+        <span className="truncate text-xs">
+          {e.agenda}
+          {e.diaInteiro ? '' : ` · até ${e.fim.slice(11, 16)}`}
+        </span>
+      </span>
+    </li>
+  );
+}
+
+const horaDeMinutos = (m: number) =>
+  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/** Listras cinza: horário ocupado em outra agenda. */
+const LISTRAS =
+  'repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in oklab, var(--texto-fraco) 14%, transparent) 6px 8px)';
+
 // ─── Semana ────────────────────────────────────────────────────────────────────────────────────
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
@@ -328,9 +381,26 @@ function VisaoSemana({
     () => compromissos(pacientes, dias[0] as string, doDomingo),
     [pacientes, dias[0], doDomingo],
   );
-  // Domingo só aparece quando tem sessão.
-  const visiveis = daSemana.some((c) => c.data === doDomingo) ? dias : dias.slice(0, 6);
-  const { de, ate } = faixaDeHoras(daSemana);
+  const externos = useCompromissosExternos(dias[0] as string, doDomingo);
+  const externosPorDia = useMemo(
+    () => new Map(dias.map((d) => [d, externosDoDia(externos, d)])),
+    [externos, dias[0]],
+  );
+  // Domingo só aparece quando tem sessão ou compromisso.
+  const noDomingo = externosPorDia.get(doDomingo);
+  const visiveis =
+    daSemana.some((c) => c.data === doDomingo) ||
+    noDomingo?.comHora.length ||
+    noDomingo?.diaInteiro.length
+      ? dias
+      : dias.slice(0, 6);
+  // Compromissos longos (viagem, plantão) não esticam a grade até a madrugada.
+  const { de, ate } = faixaDeHoras(
+    daSemana,
+    visiveis
+      .flatMap((d) => externosPorDia.get(d)?.comHora ?? [])
+      .filter((x) => x.fim - x.inicio < 12 * 60),
+  );
   const horas = Array.from({ length: ate - de }, (_, i) => de + i);
   const agora = useAgora();
   const minutoAgora = agora.getHours() * 60 + agora.getMinutes();
@@ -364,16 +434,20 @@ function VisaoSemana({
               );
             })}
           </div>
-          {daSemana.some((c) => !c.hora_inicio) && (
+          {(daSemana.some((c) => !c.hora_inicio) ||
+            visiveis.some((d) => externosPorDia.get(d)?.diaInteiro.length)) && (
             <div
               className="grid border-b border-borda"
               style={{ gridTemplateColumns: `3.5rem repeat(${visiveis.length}, minmax(0, 1fr))` }}
             >
               <span className="px-1 py-1.5 text-right text-[10px] leading-tight text-texto-fraco">
-                sem hora
+                dia todo
               </span>
               {visiveis.map((d) => (
                 <div key={d} className="flex flex-col gap-1 p-1">
+                  {externosPorDia.get(d)?.diaInteiro.map((e) => (
+                    <BlocoExterno key={e.id} e={e} />
+                  ))}
                   {daSemana
                     .filter((c) => c.data === d && !c.hora_inicio)
                     .map((c) => (
@@ -399,7 +473,25 @@ function VisaoSemana({
               ))}
             </div>
             {visiveis.map((d) => {
-              const naGrade = arrumarNoDia(daSemana.filter((c) => c.data === d));
+              const naGrade = arrumar<
+                { tipo: 'sessao'; c: Compromisso } | { tipo: 'externo'; e: CompromissoExterno }
+              >([
+                ...daSemana
+                  .filter((c) => c.data === d && c.hora_inicio)
+                  .map((c) => {
+                    const inicio = minutos(c.hora_inicio as string);
+                    return {
+                      c: { tipo: 'sessao' as const, c },
+                      inicio,
+                      fim: inicio + (c.duracao_min ?? DURACAO_PADRAO),
+                    };
+                  }),
+                ...(externosPorDia.get(d)?.comHora ?? []).map((x) => ({
+                  c: { tipo: 'externo' as const, e: x.e },
+                  inicio: Math.max(x.inicio, de * 60),
+                  fim: Math.min(x.fim, ate * 60),
+                })),
+              ]).filter((g) => g.fim > g.inicio);
               return (
                 <div
                   key={d}
@@ -417,7 +509,7 @@ function VisaoSemana({
                   ))}
                   {naGrade.map((g) => (
                     <div
-                      key={g.c.id}
+                      key={g.c.tipo === 'sessao' ? g.c.c.id : g.c.e.id}
                       className="absolute px-0.5"
                       style={{
                         top: ((g.inicio - de * 60) / 60) * HORA_PX,
@@ -426,7 +518,11 @@ function VisaoSemana({
                         width: `${100 / g.colunas}%`,
                       }}
                     >
-                      <BlocoSessao c={g.c} cheio />
+                      {g.c.tipo === 'sessao' ? (
+                        <BlocoSessao c={g.c.c} cheio />
+                      ) : (
+                        <BlocoExterno e={g.c.e} cheio />
+                      )}
                     </div>
                   ))}
                   {d === hoje && minutoAgora >= de * 60 && minutoAgora <= ate * 60 && (
@@ -446,7 +542,7 @@ function VisaoSemana({
       </div>
       <p className="m-0 pt-2 text-xs text-texto-suave">
         Toque num horário vazio para marcar uma sessão. Cores: azul a marcar, verde veio, vermelho
-        faltou, cinza falta justificada.
+        faltou, cinza falta justificada. Listrado: ocupado na sua agenda do Google ou do Outlook.
       </p>
     </div>
   );
@@ -465,6 +561,22 @@ function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) 
       <span className="truncate font-semibold">{c.paciente.nome}</span>
       {c.hora_inicio && <span className="truncate opacity-75 tabular-nums">{c.hora_inicio}</span>}
     </Link>
+  );
+}
+
+function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boolean }) {
+  const hora = e.diaInteiro ? 'Dia todo' : `${e.inicio.slice(11, 16)} a ${e.fim.slice(11, 16)}`;
+  return (
+    <div
+      role="note"
+      aria-label={`${hora}, ocupado: ${e.titulo} (${e.agenda})`}
+      title={`${hora} · ${e.titulo} · ${e.agenda}`}
+      className={`flex flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-[11px] leading-tight text-texto-suave ${cheio ? 'h-full' : ''}`}
+      style={{ backgroundImage: LISTRAS }}
+    >
+      <span className="truncate font-semibold">{e.titulo}</span>
+      {!e.diaInteiro && <span className="truncate tabular-nums opacity-75">{hora}</span>}
+    </div>
   );
 }
 
@@ -493,6 +605,7 @@ function VisaoMes({
     return m;
   }, [pacientes, primeiro, ultimo]);
   const mes = dia.slice(0, 7);
+  const externos = useCompromissosExternos(primeiro, ultimo);
 
   return (
     <div className="px-4 pb-6 lg:px-6">
@@ -514,13 +627,19 @@ function VisaoMes({
           >
             {semana.map((d) => {
               const cs = porDia.get(d) ?? [];
+              const ex = externosDoDia(externos, d);
+              const deFora = [...ex.diaInteiro, ...ex.comHora.map((x) => x.e)];
               const fora = d.slice(0, 7) !== mes;
               return (
                 <button
                   key={d}
                   type="button"
                   onClick={() => aoAbrirDia(d)}
-                  aria-label={`${dataBr(d)}: ${cs.length} ${cs.length === 1 ? 'sessão' : 'sessões'}`}
+                  aria-label={`${dataBr(d)}: ${cs.length} ${cs.length === 1 ? 'sessão' : 'sessões'}${
+                    deFora.length
+                      ? `, ${deFora.length} ${deFora.length === 1 ? 'compromisso' : 'compromissos'} na sua agenda`
+                      : ''
+                  }`}
                   className={`flex min-h-16 flex-col items-stretch gap-0.5 border-l border-borda-suave p-1 text-left first:border-l-0 hover:bg-superficie md:min-h-24 ${fora ? 'text-texto-fraco' : ''}`}
                 >
                   <span
@@ -534,6 +653,13 @@ function VisaoMes({
                       {cs.length}
                     </span>
                   )}
+                  {deFora.length > 0 && (
+                    <span
+                      className="h-1.5 rounded-full md:hidden"
+                      style={{ background: 'var(--texto-fraco)', opacity: 0.5 }}
+                      aria-hidden
+                    />
+                  )}
                   <span className="hidden flex-col gap-0.5 md:flex">
                     {cs.slice(0, 3).map((c) => (
                       <span
@@ -544,8 +670,22 @@ function VisaoMes({
                         {c.paciente.nome.split(' ')[0]}
                       </span>
                     ))}
-                    {cs.length > 3 && (
-                      <span className="px-1 text-[11px] text-texto-suave">+{cs.length - 3}</span>
+                    {deFora.slice(0, Math.max(0, 3 - cs.length)).map((e) => (
+                      <span
+                        key={e.id}
+                        className="truncate rounded border-l-2 border-l-texto-fraco bg-superficie px-1 text-[11px] leading-4 text-texto-suave"
+                        style={{ backgroundImage: LISTRAS }}
+                      >
+                        <span className="tabular-nums opacity-75">
+                          {e.diaInteiro ? '' : e.inicio.slice(11, 16)}
+                        </span>{' '}
+                        {e.titulo}
+                      </span>
+                    ))}
+                    {cs.length + deFora.length > 3 && (
+                      <span className="px-1 text-[11px] text-texto-suave">
+                        +{cs.length + deFora.length - 3}
+                      </span>
                     )}
                   </span>
                 </button>

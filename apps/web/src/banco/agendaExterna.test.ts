@@ -8,17 +8,34 @@ describe('agenda de fora', () => {
     const b = abrirBancoNode();
     aplicarMigracoes(b);
     expect(obterAgendaExterna(b)).toBeNull();
-    salvarAgendaExterna(b, { provedor: 'google', calendarioId: null, titulo: 'iniciais' });
+    salvarAgendaExterna(b, {
+      provedor: 'google',
+      calendarioId: null,
+      titulo: 'iniciais',
+      compromissos: true,
+    });
     expect(obterAgendaExterna(b)).toEqual({
       provedor: 'google',
       calendarioId: null,
       titulo: 'iniciais',
+      compromissos: true,
     });
-    salvarAgendaExterna(b, { provedor: 'google', calendarioId: 'abc@group', titulo: 'sessao' });
+    salvarAgendaExterna(b, {
+      provedor: 'google',
+      calendarioId: 'abc@group',
+      titulo: 'sessao',
+      compromissos: false,
+    });
     expect(obterAgendaExterna(b)?.calendarioId).toBe('abc@group');
+    expect(obterAgendaExterna(b)?.compromissos).toBe(false);
     salvarAgendaExterna(b, null);
     expect(obterAgendaExterna(b)).toBeNull();
-    salvarAgendaExterna(b, { provedor: 'microsoft', calendarioId: 'x', titulo: 'iniciais' });
+    salvarAgendaExterna(b, {
+      provedor: 'microsoft',
+      calendarioId: 'x',
+      titulo: 'iniciais',
+      compromissos: true,
+    });
     expect(obterAgendaExterna(b)?.provedor).toBe('microsoft');
   });
 });
