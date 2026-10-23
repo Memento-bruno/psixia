@@ -211,7 +211,7 @@ test('financeiro do paciente: tabela com pagar em lote, valor e presença na lin
     .getByRole('link', { name: /Carlos Eduardo Nunes/ })
     .first()
     .click();
-  await page.getByRole('radio', { name: 'Financeiro' }).click();
+  await page.getByRole('tab', { name: 'Financeiro' }).click();
   const tabela = page.getByRole('table', { name: 'Sessões do financeiro' });
   await expect(tabela.getByRole('row')).toHaveCount(3);
   await tabela.getByLabel('Marcar todas').check();
@@ -250,7 +250,7 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
   await page.locator('form').getByRole('radio', { name: 'Alta' }).click();
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByText(/· Alta/)).toBeVisible();
-  await page.getByRole('radio', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Dados' }).click();
   await expect(page.locator('dl').getByText('Professora', { exact: true }).last()).toBeVisible();
 
   page.once('dialog', (d) => void d.accept());
@@ -441,7 +441,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
     .getByRole('link', { name: /Carlos Eduardo Nunes/ })
     .first()
     .click();
-  await page.getByRole('radio', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Dados' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
   // No computador a lista fica sempre à mostra: espera a ficha fechar de verdade.
@@ -468,14 +468,14 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
 }) => {
   await usarExemplo(page);
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('radio', { name: 'Anamnese' }).click();
+  await page.getByRole('tab', { name: 'Anamnese' }).click();
   await page.getByLabel('Plano para as sessões de terapia').fill('Plano inventado de teste.');
   await page.getByText('História de Vida').click();
   await page.getByLabel('Mora com quem?').fill('Texto inventado.');
   await page.getByRole('button', { name: 'Salvar anamnese' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
 
-  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await page.getByRole('tab', { name: 'Histórico' }).click();
   await page
     .getByRole('radiogroup', { name: 'Toma medicação' })
     .getByRole('radio', { name: 'Sim' })
@@ -487,20 +487,22 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await expect(page.locator('header').getByText('💊 Toma medicação')).toBeVisible();
 
   // Campo sensível: ao voltar, fica escondido até um toque.
-  await page.getByRole('radio', { name: 'Dados' }).click();
-  await page.getByRole('radio', { name: 'Histórico' }).click();
+  await page.getByRole('tab', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Histórico' }).click();
   await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveCount(0);
   await page.getByRole('button', { name: /Mostrar comportamentos de risco/ }).click();
   await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveValue(
     'Texto sensível inventado.',
   );
 
-  await page.getByRole('button', { name: 'Ver plano terapêutico' }).click();
-  await expect(page.getByText('Plano inventado de teste.')).toBeVisible();
+  // O plano fica sempre à vista ao lado das abas, para relembrar antes de atender.
+  await expect(page.getByRole('region', { name: 'Plano terapêutico' })).toContainText(
+    'Plano inventado de teste.',
+  );
 
   // Ao reabrir a anamnese, o que foi salvo está lá.
-  await page.getByRole('radio', { name: 'Sessões' }).click();
-  await page.getByRole('radio', { name: 'Anamnese' }).click();
+  await page.getByRole('tab', { name: 'Sessões' }).click();
+  await page.getByRole('tab', { name: 'Anamnese' }).click();
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
 });
 

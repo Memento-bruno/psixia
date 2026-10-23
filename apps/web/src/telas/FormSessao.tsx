@@ -14,6 +14,7 @@ import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
+import { IANoRegistro } from './IA';
 
 type Pago = 'sim' | 'nao';
 
@@ -236,6 +237,7 @@ function FormSessao({
         onChange={(e) => setEvolucao(e.target.value)}
         rows={6}
       />
+      <IANoRegistro texto={evolucao} aoUsar={setEvolucao} />
       <CampoTexto
         rotulo="Objetivo"
         value={objetivo}
