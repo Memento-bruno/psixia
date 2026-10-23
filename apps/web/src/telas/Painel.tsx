@@ -7,6 +7,7 @@ import { Link } from '@tanstack/react-router';
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   EyeOff,
   GripVertical,
@@ -29,7 +30,9 @@ import {
 } from '../app/painel';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
+import type { FiltroPlanilha } from '../banco/exportar';
 import { Colunas, NuvemPalavras } from './Graficos';
+import { usePlanilha } from './Planilhas';
 
 const reaisCurtos = (c: number) =>
   c >= 100_000
@@ -57,15 +60,29 @@ function Numero({
   valor,
   detalhe,
   tom,
+  baixar,
 }: {
   rotulo: string;
   valor: string | number;
   detalhe?: string;
   tom?: 'perigo';
+  /** Baixa a planilha com as linhas que o card conta (como os cards do app antigo). */
+  baixar?: () => void;
 }) {
   return (
-    <div className="flex h-full min-w-0 flex-col gap-0.5 rounded-ui border border-borda px-3 py-2.5">
-      <span className="truncate text-xs text-texto-suave">{rotulo}</span>
+    <div className="relative flex h-full min-w-0 flex-col gap-0.5 rounded-ui border border-borda px-3 py-2.5">
+      {baixar && (
+        <button
+          type="button"
+          onClick={baixar}
+          aria-label={`Planilha: ${rotulo}`}
+          title="Baixar a planilha destas linhas"
+          className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
+        >
+          <Download size={14} aria-hidden />
+        </button>
+      )}
+      <span className={`truncate text-xs text-texto-suave ${baixar ? 'pr-7' : ''}`}>{rotulo}</span>
       <span
         className={`truncate text-lg font-bold tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
       >
@@ -126,7 +143,7 @@ function useArrasteWidgets(soltar: (id: IdWidget, antesDe: IdWidget | null) => v
 }
 
 export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
-  const { pacientes } = useSessao();
+  const { pacientes, carregado } = useSessao();
   const hoje = hojeLocal();
   const [filtro, setFiltroCru] = useState<FiltroPainel>(() => filtroInicial(hoje));
   const setFiltro = (f: FiltroPainel) => {
@@ -139,13 +156,19 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   };
   const [arrumacao, setArrumacao] = useState<ArrumacaoPainel>(ARRUMACAO_PADRAO);
   const [arrumando, setArrumando] = useState(false);
+  const planilha = usePlanilha();
   const [palavras, setPalavras] = useState<{ palavra: string; sessoes: number }[]>();
 
+  // Se a psicóloga já mexeu antes da arrumação guardada chegar, vale o que ela fez.
+  const mexeu = useRef(false);
   useEffect(() => {
-    pedir('obterArrumacao', {}).then((a) => setArrumacao(normalizarArrumacao(a)));
+    pedir('obterArrumacao', {}).then((a) => {
+      if (!mexeu.current) setArrumacao(normalizarArrumacao(a));
+    });
   }, []);
 
   const guardar = useCallback((a: ArrumacaoPainel) => {
+    mexeu.current = true;
     setArrumacao(a);
     void pedir('salvarArrumacao', { arrumacao: a });
   }, []);
@@ -193,22 +216,54 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       : 'por mês'
     : 'por ano';
 
+  const doPaciente: FiltroPlanilha = filtro.pacienteId ? { pacienteId: filtro.pacienteId } : {};
+  const doPeriodo: FiltroPlanilha = {
+    ...doPaciente,
+    ...(filtro.ano ? { ano: filtro.ano } : {}),
+    ...(filtro.mes ? { mes: filtro.mes } : {}),
+  };
+
   const conteudo: Record<IdWidget, () => ReactNode> = {
     pacientes: () => (
-      <Numero rotulo="Pacientes" valor={n.pacientes} detalhe="cadastrados (todos os anos)" />
+      <Numero
+        rotulo="Pacientes"
+        valor={n.pacientes}
+        detalhe="cadastrados (todos os anos)"
+        baixar={() => planilha.baixar('pacientes', doPaciente)}
+      />
     ),
-    ativos: () => <Numero rotulo="Pacientes ativos" valor={n.ativos} detalhe="hoje" />,
+    ativos: () => (
+      <Numero
+        rotulo="Pacientes ativos"
+        valor={n.ativos}
+        detalhe="hoje"
+        baixar={() => planilha.baixar('pacientes', { ...doPaciente, status: 'ativo' })}
+      />
+    ),
     atendidos: () => <Numero rotulo="Pacientes atendidos" valor={n.atendidos} detalhe={periodo} />,
-    sessoes: () => <Numero rotulo="Sessões" valor={n.sessoes} detalhe={periodo} />,
+    sessoes: () => (
+      <Numero
+        rotulo="Sessões"
+        valor={n.sessoes}
+        detalhe={periodo}
+        baixar={() => planilha.baixar('sessoes', doPeriodo)}
+      />
+    ),
     presenca: () => <Numero rotulo="Presença" valor={porcento(n.presenca)} detalhe={periodo} />,
     recebido: () => (
-      <Numero rotulo="Recebido" valor={formatarReais(n.recebidoCentavos)} detalhe={periodo} />
+      <Numero
+        rotulo="Recebido"
+        valor={formatarReais(n.recebidoCentavos)}
+        detalhe={periodo}
+        baixar={() => planilha.baixar('sessoes', { ...doPeriodo, situacao: 'recebido' })}
+      />
     ),
     aReceber: () => (
       <Numero
         rotulo={`A receber · ${n.sessoesAReceber} ${n.sessoesAReceber === 1 ? 'sessão' : 'sessões'}`}
         valor={formatarReais(n.aReceberCentavos)}
         detalhe={periodo}
+        baixar={() => planilha.baixar('sessoes', { ...doPeriodo, situacao: 'a_receber' })}
         {...(n.aReceberCentavos ? { tom: 'perigo' as const } : {})}
       />
     ),
@@ -363,6 +418,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         </fieldset>
       </Cabecalho>
 
+      {planilha.aviso}
       {arrumando && (
         <p className="m-0 px-4 pt-3 text-xs text-texto-suave" role="status">
           Arraste pela alça para mudar a ordem, ou use as setas. O olho esconde o widget. A
@@ -375,73 +431,81 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
       <div className="@container">
         <section
           aria-label="Painel do consultório"
+          aria-busy={!carregado}
           className="grid grid-flow-row-dense grid-cols-2 items-start gap-3 px-4 pt-4 pb-4 @2xl:grid-cols-4 @5xl:grid-cols-6 [&>*]:min-w-0"
         >
-          {visiveis.map((w, i) => {
-            const alvo = arraste && arraste.antesDe === w.id && arraste.id !== w.id;
-            return (
-              // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
-              <div
-                key={w.id}
-                data-widget={w.id}
-                aria-label={WIDGETS[w.id].nome}
-                role="group"
-                className={`relative ${TAMANHO[WIDGETS[w.id].tamanho]} ${
-                  arraste?.id === w.id ? 'opacity-50' : ''
-                } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''} ${
-                  arrumando ? 'rounded-ui ring-1 ring-borda ring-offset-4 ring-offset-fundo' : ''
-                }`}
-              >
-                {arrumando && (
-                  <div className="mb-1.5 flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      aria-label={`Arrastar ${WIDGETS[w.id].nome}`}
-                      onPointerDown={(e) => iniciar(e, w.id)}
-                      className="flex size-8 cursor-grab touch-none items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
-                    >
-                      <GripVertical size={16} aria-hidden />
-                    </button>
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium">
-                      {WIDGETS[w.id].tamanho === 'numero' ? '' : WIDGETS[w.id].nome}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Mover ${WIDGETS[w.id].nome} para antes`}
-                      disabled={i === 0}
-                      onClick={() =>
-                        guardar(moverWidget(arrumacao, w.id, visiveis[i - 1]?.id ?? null))
-                      }
-                      className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
-                    >
-                      <ChevronLeft size={16} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Mover ${WIDGETS[w.id].nome} para depois`}
-                      disabled={i === visiveis.length - 1}
-                      onClick={() =>
-                        guardar(moverWidget(arrumacao, w.id, visiveis[i + 2]?.id ?? null))
-                      }
-                      className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
-                    >
-                      <ChevronRight size={16} aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Esconder ${WIDGETS[w.id].nome}`}
-                      onClick={() => mudarVisivel(w.id, false)}
-                      className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
-                    >
-                      <EyeOff size={16} aria-hidden />
-                    </button>
-                  </div>
-                )}
-                {conteudo[w.id]()}
-              </div>
-            );
-          })}
-          {visiveis.length === 0 && (
+          {/* Antes da lista chegar do banco, os números seriam zero: melhor dizer que está contando. */}
+          {!carregado && (
+            <p className="col-span-full m-0 text-sm text-texto-suave" role="status">
+              Contando os números do consultório…
+            </p>
+          )}
+          {carregado &&
+            visiveis.map((w, i) => {
+              const alvo = arraste && arraste.antesDe === w.id && arraste.id !== w.id;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
+                <div
+                  key={w.id}
+                  data-widget={w.id}
+                  aria-label={WIDGETS[w.id].nome}
+                  role="group"
+                  className={`relative ${TAMANHO[WIDGETS[w.id].tamanho]} ${
+                    arraste?.id === w.id ? 'opacity-50' : ''
+                  } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''} ${
+                    arrumando ? 'rounded-ui ring-1 ring-borda ring-offset-4 ring-offset-fundo' : ''
+                  }`}
+                >
+                  {arrumando && (
+                    <div className="mb-1.5 flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        aria-label={`Arrastar ${WIDGETS[w.id].nome}`}
+                        onPointerDown={(e) => iniciar(e, w.id)}
+                        className="flex size-8 cursor-grab touch-none items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+                      >
+                        <GripVertical size={16} aria-hidden />
+                      </button>
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                        {WIDGETS[w.id].tamanho === 'numero' ? '' : WIDGETS[w.id].nome}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`Mover ${WIDGETS[w.id].nome} para antes`}
+                        disabled={i === 0}
+                        onClick={() =>
+                          guardar(moverWidget(arrumacao, w.id, visiveis[i - 1]?.id ?? null))
+                        }
+                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                      >
+                        <ChevronLeft size={16} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Mover ${WIDGETS[w.id].nome} para depois`}
+                        disabled={i === visiveis.length - 1}
+                        onClick={() =>
+                          guardar(moverWidget(arrumacao, w.id, visiveis[i + 2]?.id ?? null))
+                        }
+                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                      >
+                        <ChevronRight size={16} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Esconder ${WIDGETS[w.id].nome}`}
+                        onClick={() => mudarVisivel(w.id, false)}
+                        className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+                      >
+                        <EyeOff size={16} aria-hidden />
+                      </button>
+                    </div>
+                  )}
+                  {conteudo[w.id]()}
+                </div>
+              );
+            })}
+          {carregado && visiveis.length === 0 && (
             <p className="col-span-full m-0 text-sm text-texto-suave">
               Todos os widgets estão escondidos. Toque em Arrumar para mostrar.
             </p>

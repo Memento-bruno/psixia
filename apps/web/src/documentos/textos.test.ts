@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { dataPorExtenso, declaracao, type Profissional, recibo } from './textos';
+import {
+  camposDesconhecidos,
+  dataPorExtenso,
+  declaracao,
+  documentoDoModelo,
+  type Profissional,
+  preencher,
+  recibo,
+} from './textos';
 
 // Pessoas INVENTADAS.
 const PRO: Profissional = {
@@ -85,5 +93,43 @@ describe('recibo e declaração', () => {
     expect(recibo({ ...PRO, cidade: null }, PAC, [S], '2026-12-25').localData).toBe(
       '25 de dezembro de 2026',
     );
+  });
+});
+
+describe('modelos com campos entre chaves', () => {
+  it('modelo próprio do recibo troca os campos e mantém o resto do texto', () => {
+    const d = recibo(PRO, PAC, [S], '2026-10-20', {
+      titulo: 'Recibo nº 1',
+      texto: 'Recebi de {paciente} {valor} ({valor_extenso}).\n\nObrigada, {profissional}.',
+    });
+    expect(d.titulo).toBe('Recibo nº 1');
+    expect(d.texto).toBe(
+      'Recebi de Luís Antônio Gonçalves R$ 150,00 (cento e cinquenta reais).\n\nObrigada, Joana Conceição Araújo.',
+    );
+  });
+
+  it('documento novo usa os dados do paciente e a data de hoje', () => {
+    const d = documentoDoModelo(
+      'documento',
+      {
+        titulo: 'Atestado',
+        texto:
+          'Atesto que {paciente}, nascido(a) em {nascimento_paciente}. {cidade}, {data_emissao}.',
+      },
+      PRO,
+      { ...PAC, nascimento: '1990-12-25' },
+      [],
+      '2026-10-20',
+    );
+    expect(d.texto).toBe(
+      'Atesto que Luís Antônio Gonçalves, nascido(a) em 25/12/1990. São Paulo/SP, 20 de outubro de 2026.',
+    );
+  });
+
+  it('campo com erro de digitação é apontado e não some do texto', () => {
+    expect(camposDesconhecidos('Eu, {profisional}, recebi de {paciente} { valor }.')).toEqual([
+      'profisional',
+    ]);
+    expect(preencher('Oi {nada}, {paciente}', { paciente: 'Ana' })).toBe('Oi {nada}, Ana');
   });
 });

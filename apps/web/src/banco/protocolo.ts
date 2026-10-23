@@ -10,6 +10,7 @@ import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
+import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
@@ -129,13 +130,25 @@ export type Pedidos = {
   salvarProfissional: { pedido: { dados: DadosProfissional }; resposta: true };
   obterArrumacao: { pedido: Record<string, never>; resposta: unknown };
   salvarArrumacao: { pedido: { arrumacao: unknown }; resposta: true };
+  listarModelosDocumento: { pedido: Record<string, never>; resposta: ModeloDocumento[] };
+  obterModeloDocumento: { pedido: { id: string }; resposta: ModeloDocumento | null };
+  modeloDocumentoAtivo: {
+    pedido: { tipo: 'recibo' | 'declaracao' };
+    resposta: ModeloDocumento | null;
+  };
+  salvarModeloDocumento: { pedido: { dados: DadosModeloDocumento; id?: string }; resposta: string };
+  arquivarModeloDocumento: { pedido: { id: string; arquivar: boolean }; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
   registrarDocumento: {
-    pedido: { pacienteId: string; dados: DadosDocumento | DadosRelatorio };
+    pedido: {
+      pacienteId: string;
+      dados: DadosDocumento | DadosRelatorio;
+      modelo?: { id: string; versao: number };
+    };
     resposta: string;
   };
   conteudoRelatorio: {

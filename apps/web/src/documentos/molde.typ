@@ -29,7 +29,11 @@
 #align(center, text(size: 16pt, weight: "bold", fill: cor, upper(d.titulo)))
 #v(1.6cm)
 
-#d.texto
+// Linha em branco no texto = parágrafo novo; quebra simples = linha nova (modelos da psicóloga).
+#for (i, paragrafo) in d.texto.split("\n\n").enumerate() {
+  if i > 0 { parbreak() }
+  paragrafo.split("\n").join(linebreak())
+}
 
 #v(1.2cm)
 #align(right, d.localData)

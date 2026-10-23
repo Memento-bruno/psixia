@@ -5,7 +5,7 @@ import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { OpcoesRelatorio } from '../banco/relatorio';
 import type { SessaoCompleta } from '../banco/sessoes';
-import { declaracao, recibo, relatorio, type TipoDocumento } from './textos';
+import { declaracao, documentoDoModelo, recibo, relatorio, type TipoDocumento } from './textos';
 
 export class FaltaProfissional extends Error {
   constructor() {
@@ -32,17 +32,66 @@ export async function emitirDocumento(
   if (comData.length === 0) throw new Error('A sessão precisa ter data.');
   const paciente = { nome: ficha.nome, cpf: ficha.cpf };
   const hoje = hojeLocal();
+  // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
+  const modelo = await pedir('modeloDocumentoAtivo', { tipo });
+  const texto = modelo ? { titulo: modelo.titulo, texto: modelo.texto } : undefined;
   const dados = {
     ...(tipo === 'recibo'
-      ? recibo(profissional, paciente, comData, hoje)
-      : declaracao(profissional, paciente, comData, hoje)),
+      ? recibo(profissional, paciente, comData, hoje, texto)
+      : declaracao(profissional, paciente, comData, hoje, texto)),
     ...(await corDocumento()),
   };
 
   const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
   const pdf = await gerarPdf(dados, imagens);
-  const numero = await pedir('registrarDocumento', { pacienteId: ficha.id, dados });
+  const numero = await pedir('registrarDocumento', {
+    pacienteId: ficha.id,
+    dados,
+    ...(modelo ? { modelo: { id: modelo.id, versao: modelo.versao } } : {}),
+  });
   const nome = `${tipo === 'recibo' ? 'Recibo' : 'Declaracao'} ${numero} ${ficha.codigo}.pdf`;
+  return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** Sem acentos e sem caracteres proibidos: alguns navegadores trocam o nome por "download". */
+const nomeArquivo = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\\/:*?"<>|]/g, '');
+
+/** Um documento de modelo novo (atestado, encaminhamento…) para o paciente, em PDF. */
+export async function emitirDoModelo(
+  modeloId: string,
+  ficha: FichaPaciente,
+): Promise<{ numero: string; arquivo: File }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const modelo = await pedir('obterModeloDocumento', { id: modeloId });
+  if (!modelo) throw new Error('Modelo não encontrado.');
+  const dados = {
+    ...documentoDoModelo(
+      'documento',
+      modelo,
+      profissional,
+      {
+        nome: ficha.nome,
+        cpf: ficha.cpf,
+        nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
+      },
+      [],
+      hojeLocal(),
+    ),
+    ...(await corDocumento()),
+  };
+  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const pdf = await gerarPdf(dados, imagens);
+  const numero = await pedir('registrarDocumento', {
+    pacienteId: ficha.id,
+    dados,
+    modelo: { id: modelo.id, versao: modelo.versao },
+  });
+  const nome = nomeArquivo(`${modelo.nome} ${numero} ${ficha.codigo}.pdf`);
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
 }
 
@@ -60,10 +109,7 @@ export async function emitirRelatorio(
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', { pacienteId, dados });
   // Sem acentos no nome do arquivo: alguns navegadores trocam o nome por "download".
-  const nome = `${dados.titulo} ${conteudo.paciente.codigo} ${numero}.pdf`
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\\/:*?"<>|]/g, '');
+  const nome = nomeArquivo(`${dados.titulo} ${conteudo.paciente.codigo} ${numero}.pdf`);
   return {
     numero,
     arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }),

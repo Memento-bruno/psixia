@@ -174,6 +174,7 @@ export function registrarDocumento(
   pacienteId: string,
   dados: DadosDocumento | DadosRelatorio,
   agora = new Date(),
+  modelo?: { id: string; versao: number },
 ): string {
   const iso = agora.toISOString();
   const ano = iso.slice(0, 4);
@@ -195,6 +196,7 @@ export function registrarDocumento(
       numero,
       emitido_em: iso,
       dados: JSON.stringify(dados),
+      ...(modelo ? { modelo_documento_id: modelo.id, modelo_versao: modelo.versao } : {}),
     });
   });
   return numero;
