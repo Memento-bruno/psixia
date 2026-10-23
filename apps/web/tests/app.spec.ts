@@ -183,7 +183,10 @@ test('financeiro do paciente: tabela com pagar em lote, valor e presença na lin
   page,
 }) => {
   await usarExemplo(page);
-  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).first().click();
+  await page
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ })
+    .first()
+    .click();
   await page.getByRole('radio', { name: 'Financeiro' }).click();
   const tabela = page.getByRole('table', { name: 'Sessões do financeiro' });
   await expect(tabela.getByRole('row')).toHaveCount(3);
@@ -246,7 +249,10 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
       deFora.push(r.url());
   });
   await usarExemplo(page);
-  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).first().click();
+  await page
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ })
+    .first()
+    .click();
   // A sessão mais antiga do Carlos está paga e com presença.
   await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
   await page.getByRole('button', { name: 'Recibo' }).click();
@@ -404,7 +410,10 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
 
 test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
   await usarExemplo(page);
-  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).first().click();
+  await page
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ })
+    .first()
+    .click();
   await page.getByRole('radio', { name: 'Dados' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
@@ -420,7 +429,10 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
   await expect(page.getByText('A lixeira está vazia.')).toBeVisible();
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-  await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).first().click();
+  await page
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ })
+    .first()
+    .click();
   await expect(page.getByRole('list', { name: 'Sessões' }).getByRole('link')).toHaveCount(3);
 });
 
