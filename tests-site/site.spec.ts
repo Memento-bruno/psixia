@@ -90,12 +90,12 @@ test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para f
 
   // Recibo em PDF: o compilador Typst (.wasm.gz) roda sob a CSP sem 'unsafe-eval'.
   const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
-  await nav.getByRole('link', { name: 'Mais' }).click();
+  await nav.getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Dados profissionais/ }).click();
   await page.getByLabel('Nome como sai nos documentos').fill('Profissional Inventada');
   await page.getByLabel('CRP').fill('06/000000');
   await page.getByRole('button', { name: 'Salvar dados' }).click();
-  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
   await nav.getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
   await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
@@ -146,7 +146,7 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   await fazerKit(page);
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 30_000 });
   const nav = page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
-  await nav.getByRole('link', { name: 'Mais' }).click();
+  await nav.getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Sincronização/ }).click();
   const janela = context.waitForEvent('page');
   await page.getByRole('button', { name: 'Google Drive' }).click();
