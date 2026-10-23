@@ -42,7 +42,8 @@ export function Colunas({
   const n = Math.max(1, pontos.length);
   const algumDestaque = pontos.some((p) => p.destaque);
   const [foco, setFoco] = useState<number>();
-  const marcas = escala(Math.max(0, ...valores.map((v) => v ?? 0)));
+  // Folga no alto para o rótulo de dados da coluna mais alta.
+  const marcas = escala(Math.max(0, ...valores.map((v) => v ?? 0)) * 1.15);
   const topo = marcas.at(-1) || 1;
   const largura = (L - ESQ) / n;
   const barra = Math.min(24, largura - 6);
@@ -117,6 +118,20 @@ export function Colunas({
                       : 0.35
                   }
                 />
+              )}
+              {v !== null && v > 0 && (
+                <text
+                  x={cx}
+                  y={BASE - h - 4}
+                  textAnchor="middle"
+                  fontSize={n > 12 ? 8 : 10}
+                  fontWeight={600}
+                  fill="var(--texto-suave)"
+                  aria-hidden
+                  className="pointer-events-none tabular-nums"
+                >
+                  {formatarEixo(v)}
+                </text>
               )}
               <text
                 x={cx}

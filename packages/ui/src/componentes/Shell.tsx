@@ -33,7 +33,7 @@ export function Shell({
   children,
 }: {
   itens: readonly ItemNavegacao[];
-  /** Logo da clínica, no alto, ao lado do nome do app (sem ele, o do Psixia). */
+  /** Logo da clínica, no alto à direita. O do Psixia, à esquerda, não muda. */
   marca?: ReactNode;
   /** Índice do item que fica em evidência no meio da barra do celular. */
   destaque?: number;
@@ -66,7 +66,7 @@ export function Shell({
             </button>
           )}
           <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            {marca ?? <SeloPsixia />}
+            <SeloPsixia />
             Psixia
           </span>
         </div>
@@ -88,15 +88,19 @@ export function Shell({
             ),
           )}
         </nav>
-        <div className="flex flex-1 items-center justify-end gap-2">{atalhos}</div>
+        <div className="flex flex-1 items-center justify-end gap-2">
+          {atalhos}
+          {marca && <span className="ml-1 flex shrink-0 items-center">{marca}</span>}
+        </div>
       </header>
       {atalhos && (
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-borda bg-fundo/90 px-3 backdrop-blur md:hidden">
           <span className="flex flex-1 items-center gap-2 text-base font-bold tracking-tight">
-            {marca ?? <SeloPsixia />}
+            <SeloPsixia />
             Psixia
           </span>
           {atalhos}
+          {marca && <span className="flex shrink-0 items-center">{marca}</span>}
         </header>
       )}
       <div className="flex min-h-0 flex-1">

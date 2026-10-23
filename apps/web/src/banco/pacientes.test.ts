@@ -86,6 +86,32 @@ describe('cadastro de pacientes', () => {
     expect(listarPacientes(b)).toEqual([]);
   });
 
+  it('não deixa dois pacientes com o mesmo CPF, nem com quem está na lixeira', () => {
+    const b = novo();
+    const id = criarPaciente(b, DADOS);
+    const erroDe = (f: () => void) => {
+      try {
+        f();
+      } catch (e) {
+        return (e as ErroValidacao).erros?.cpf;
+      }
+      return undefined;
+    };
+    // Com ou sem pontuação, é o mesmo CPF.
+    expect(
+      erroDe(() => criarPaciente(b, { ...DADOS, nome: 'Outra Pessoa', cpf: '52998224725' })),
+    ).toMatch(/^CPF já cadastrado para Renata Teste Sobral \(P\d+\)\.$/);
+    const outro = criarPaciente(b, { ...DADOS, nome: 'Outra Pessoa', cpf: null });
+    expect(erroDe(() => editarPaciente(b, outro, { ...DADOS, nome: 'Outra Pessoa' }))).toMatch(
+      /^CPF já cadastrado/,
+    );
+    // O próprio paciente continua editável com o CPF dele.
+    expect(erroDe(() => editarPaciente(b, id, { ...DADOS, profissao: 'Outra' }))).toBeUndefined();
+    arquivarPaciente(b, id);
+    expect(erroDe(() => criarPaciente(b, { ...DADOS, nome: 'Outra Pessoa' }))).toMatch(/lixeira/);
+    expect(listarPacientes(b)).toHaveLength(1);
+  });
+
   it('edita, inclusive o contato de emergência, e manda para a lixeira', () => {
     const b = novo();
     const id = criarPaciente(b, { ...DADOS, contato_nome: null, contato_telefone: null });

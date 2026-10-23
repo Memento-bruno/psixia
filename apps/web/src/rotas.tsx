@@ -98,7 +98,7 @@ function Raiz() {
   return <AppAberto />;
 }
 
-/** O logo da clínica, se houver, para a barra lateral do computador. */
+/** O logo da clínica, se houver, no alto à direita (o do Psixia fica à esquerda). */
 function useLogo(): string | undefined {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
@@ -133,7 +133,15 @@ function AppAberto() {
   return (
     <Shell
       {...(logo
-        ? { marca: <img src={logo} alt="" className="size-8 rounded-ui object-contain" /> }
+        ? {
+            marca: (
+              <img
+                src={logo}
+                alt="Logo da clínica"
+                className="h-8 max-w-24 rounded-ui object-contain"
+              />
+            ),
+          }
         : {})}
       destaque={itens.findIndex((n) => n.para === '/painel')}
       gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
