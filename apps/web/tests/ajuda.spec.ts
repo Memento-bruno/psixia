@@ -1,4 +1,4 @@
-// Fase 6: Mais › Ajuda e suporte. O texto para o suporte nunca leva dado de paciente.
+// Fase 6: Configurações › Ajuda e suporte. O texto para o suporte nunca leva dado de paciente.
 import { expect, test } from '@playwright/test';
 import { PACIENTES_EXEMPLO } from '../src/dados/exemplo';
 import { nav, usarExemplo } from './apoio';
@@ -7,7 +7,7 @@ test('ajuda: dúvidas comuns e informações para o suporte sem dado de paciente
   page,
 }) => {
   await usarExemplo(page);
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Ajuda e suporte/ }).click();
   await expect(page.getByRole('heading', { name: 'Ajuda e suporte' })).toBeVisible();
   await page.getByText('Uso o PsiEasy antigo. Como trago meus dados?').click();

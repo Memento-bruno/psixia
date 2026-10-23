@@ -2,12 +2,12 @@ import { expect, type Page, test } from '@playwright/test';
 import { nav, usarExemplo } from './apoio';
 
 async function dadosProfissionais(page: Page) {
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Dados profissionais/ }).click();
   await page.getByLabel('Nome como sai nos documentos').fill('Joana Inventada Araújo');
   await page.getByLabel('CRP').fill('06/123456');
   await page.getByRole('button', { name: 'Salvar dados' }).click();
-  await expect(page.getByRole('heading', { name: 'Mais', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
 }
 
 test('modelos de documento: recibo com texto próprio e um atestado novo emitido da ficha', async ({

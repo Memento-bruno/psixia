@@ -9,8 +9,10 @@
 
 :root {
   color-scheme: light;
-  --fundo: #ffffff;
-  --superficie: #f3f4f6;
+  /* Redesign (2026-10-23): fundo cinza-claro e cartões brancos por cima. */
+  --fundo: #f3f5f9;
+  /* Campos, trilhos e realces: um tom abaixo do fundo, para aparecerem nele e nos cartões. */
+  --superficie: #e9edf4;
   --superficie-elevada: #ffffff;
   --segmento: #ffffff;
   --borda: #e5e7eb;

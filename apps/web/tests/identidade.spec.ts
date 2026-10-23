@@ -11,7 +11,7 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
 }) => {
   await usarExemplo(page);
   await expect.poll(() => primaria(page)).toBe('#2549b8');
-  await nav(page).getByRole('link', { name: 'Mais' }).click();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Identidade da clínica/ }).click();
 
   await page.getByRole('radio', { name: 'Verde', exact: true }).click();

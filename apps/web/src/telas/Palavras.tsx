@@ -1,4 +1,4 @@
-// Mais > Palavras ignoradas: as que não entram nas "palavras mais frequentes" do painel (as
+// Configurações > Palavras ignoradas: as que não entram nas "palavras mais frequentes" do painel (as
 // "palavras da bolha" do app antigo). As comuns do português já ficam de fora sem precisar listar.
 import { Botao, CampoTexto } from '@psieasy/ui';
 import { X } from 'lucide-react';
@@ -36,7 +36,7 @@ export function TelaPalavras() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Palavras ignoradas"
         subtitulo="Não aparecem nas palavras mais frequentes do painel."
       />

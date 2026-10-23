@@ -107,7 +107,7 @@ export function FormularioClinico({
       </div>
       {form.secoes.length === 0 && (
         <p className="m-0 text-sm text-texto-suave">
-          Este formulário ainda não tem perguntas. Monte em Mais › Formulários.
+          Este formulário ainda não tem perguntas. Monte em Configurações › Formulários.
         </p>
       )}
       {form.secoes.map((secao, i) => (
@@ -149,7 +149,7 @@ export function FormularioClinico({
           <dl className="m-0 flex flex-col gap-3 border-t border-borda px-3 py-3">
             <p className="m-0 text-xs text-texto-suave">
               Estas perguntas saíram do formulário, mas as respostas continuam guardadas. Para
-              trazê-las de volta, restaure o campo em Mais › Formulários.
+              trazê-las de volta, restaure o campo em Configurações › Formulários.
             </p>
             {form.arquivados.map((c) => (
               <div key={c.id}>
@@ -223,7 +223,7 @@ function RelatorioPdf({
     >
       <h2 className="m-0 text-sm font-semibold">Relatório em PDF</h2>
       <p className="m-0 text-xs text-texto-suave">
-        Sai com o que está salvo, na ordem do formulário. Para mudar a ordem, use Mais ›
+        Sai com o que está salvo, na ordem do formulário. Para mudar a ordem, use Configurações ›
         Formulários.{mudouSemSalvar ? ' Salve antes as mudanças desta tela.' : ''}
       </p>
       <label className="flex items-center gap-2 text-sm">
@@ -269,7 +269,7 @@ function RelatorioPdf({
         <p className="m-0 text-sm text-perigo" role="alert">
           {erro.texto}{' '}
           {erro.semProfissional && (
-            <Link to="/mais/profissional" className="text-primaria">
+            <Link to="/configuracoes/profissional" className="text-primaria">
               Preencher agora
             </Link>
           )}

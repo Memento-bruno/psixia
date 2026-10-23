@@ -285,8 +285,8 @@ export function EntrarPelaNuvem({ aoEntrar }: { aoEntrar: (s: Situacao) => void 
       <div className="flex flex-col gap-3">
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
           Esta conta do {NOME_PROVEDOR[acesso.provedor]} ainda não tem um consultório do Psixia.
-          Ligue a sincronização primeiro no aparelho que já tem os dados (Mais › Sincronização), com
-          esta mesma conta.
+          Ligue a sincronização primeiro no aparelho que já tem os dados (Configurações ›
+          Sincronização), com esta mesma conta.
         </p>
         <Botao className="w-fit" onClick={() => setAcesso(undefined)}>
           Escolher outra conta
@@ -551,7 +551,10 @@ export function TelaSincronizacao() {
   const resumo = rodada.tipo === 'ok' ? rodada.resumo : undefined;
   return (
     <>
-      <CabecalhoInterno voltar={{ rotulo: 'Mais', link: { to: '/mais' } }} titulo="Sincronização" />
+      <CabecalhoInterno
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
+        titulo="Sincronização"
+      />
       {!situacao ? (
         <Carregando />
       ) : !situacao.ligada ? (
@@ -607,7 +610,7 @@ export function TelaSincronizacao() {
           </section>
           {situacao.conflitos > 0 && (
             <Link
-              to="/mais/conflitos"
+              to="/configuracoes/conflitos"
               className="flex items-center gap-2 border-b border-borda bg-aviso-fundo px-4 py-3 text-sm text-aviso no-underline"
             >
               <TriangleAlert size={16} aria-hidden />
@@ -733,7 +736,7 @@ export function TelaConflitos() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Sincronização', link: { to: '/mais/sincronizacao' } }}
+        voltar={{ rotulo: 'Sincronização', link: { to: '/configuracoes/sincronizacao' } }}
         titulo="Textos em conflito"
       />
       {lista === undefined ? (

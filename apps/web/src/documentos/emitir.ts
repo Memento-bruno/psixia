@@ -9,7 +9,7 @@ import { declaracao, documentoDoModelo, recibo, relatorio, type TipoDocumento } 
 
 export class FaltaProfissional extends Error {
   constructor() {
-    super('Preencha seu nome e CRP em Mais › Dados profissionais.');
+    super('Preencha seu nome e CRP em Configurações › Dados profissionais.');
     this.name = 'FaltaProfissional';
   }
 }

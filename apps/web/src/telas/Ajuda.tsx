@@ -1,4 +1,4 @@
-// Mais › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, senha
+// Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, senha
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
 import { Botao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
@@ -82,7 +82,7 @@ export function TelaAjuda() {
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Mais', link: { to: '/mais' } }}
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Ajuda e suporte"
       />
       <h2 className="m-0 px-4 pt-4 pb-1 text-sm font-semibold">Dúvidas comuns</h2>
@@ -90,7 +90,7 @@ export function TelaAjuda() {
         <p>
           No computador onde está o PsiEasy antigo, abra o Psixia, crie a senha e, na lista de
           pacientes vazia (ou em{' '}
-          <Link to="/mais" className={linkInterno}>
+          <Link to="/configuracoes" className={linkInterno}>
             Mais
           </Link>
           , no fim), toque em <strong>Importar do PsiEasy antigo</strong>.
@@ -116,8 +116,8 @@ export function TelaAjuda() {
       <Pergunta titulo="Perdi o celular ou o computador">
         <p>
           Em outro aparelho, abra{' '}
-          <Link to="/mais/sincronizacao" className={linkInterno}>
-            Mais › Sincronização
+          <Link to="/configuracoes/sincronizacao" className={linkInterno}>
+            Configurações › Sincronização
           </Link>{' '}
           e desligue o aparelho perdido. Ele para de receber os dados novos. Sem a senha, quem achou
           o aparelho não abre nada.
@@ -133,8 +133,8 @@ export function TelaAjuda() {
       <Pergunta titulo="Como faço backup?">
         <p>
           Em{' '}
-          <Link to="/mais" className={linkInterno}>
-            Mais › Backup
+          <Link to="/configuracoes" className={linkInterno}>
+            Configurações › Backup
           </Link>
           , toque em fazer backup e guarde o arquivo <code>.psieasy</code> num pen drive ou na
           nuvem. Ele só abre com a senha que valia quando foi feito.

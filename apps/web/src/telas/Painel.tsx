@@ -399,7 +399,7 @@ const COR_NIVEL = {
   baixo: 'text-texto-suave',
 } as const;
 
-export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
+export function Painel({ titulo = 'Início' }: { titulo?: string }) {
   const { pacientes, carregado } = useSessao();
   const hoje = hojeLocal();
   const [filtro, setFiltroCru] = useState<FiltroPainel>(() => filtroInicial(hoje));
@@ -1072,7 +1072,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         )}
         <p className="m-0 text-xs text-texto-fraco">
           Cada palavra conta uma vez por sessão. Palavras comuns ("que", "para") ficam de fora;
-          outras podem ser ignoradas em Mais.
+          outras podem ser ignoradas em Configurações.
         </p>
       </Cartao>
     ),

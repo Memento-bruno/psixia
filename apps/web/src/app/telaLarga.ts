@@ -2,17 +2,20 @@
 import { useSyncExternalStore } from 'react';
 
 const CONSULTA = '(min-width: 1024px)';
+/** A partir de 768 px: menu no alto, como no computador. Abaixo disso, barra embaixo (celular). */
+const CONSULTA_MEDIA = '(min-width: 768px)';
 
-function assinar(avisar: () => void) {
-  const m = window.matchMedia(CONSULTA);
-  m.addEventListener('change', avisar);
-  return () => m.removeEventListener('change', avisar);
-}
-
-export function useTelaLarga(): boolean {
+function useConsulta(consulta: string): boolean {
   return useSyncExternalStore(
-    assinar,
-    () => window.matchMedia(CONSULTA).matches,
+    (avisar) => {
+      const m = window.matchMedia(consulta);
+      m.addEventListener('change', avisar);
+      return () => m.removeEventListener('change', avisar);
+    },
+    () => window.matchMedia(consulta).matches,
     () => false,
   );
 }
+
+export const useTelaLarga = (): boolean => useConsulta(CONSULTA);
+export const useTelaMedia = (): boolean => useConsulta(CONSULTA_MEDIA);

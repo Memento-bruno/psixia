@@ -1,4 +1,4 @@
-// Mais > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
+// Configurações > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
 // vários pacientes de uma vez a partir de uma planilha (Configurações do app antigo, §6.11).
 import { Botao } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
@@ -148,7 +148,10 @@ export function TelaPlanilhas() {
   const select = 'h-10 w-full rounded-ui border border-borda bg-superficie px-2 text-sm';
   return (
     <>
-      <CabecalhoInterno voltar={{ rotulo: 'Mais', link: { to: '/mais' } }} titulo="Planilhas" />
+      <CabecalhoInterno
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
+        titulo="Planilhas"
+      />
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Exportar para o Excel</h2>
         {planilha.aviso}
