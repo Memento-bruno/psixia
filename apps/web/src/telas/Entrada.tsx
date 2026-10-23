@@ -167,3 +167,17 @@ export function TelaDesbloquear() {
     </Moldura>
   );
 }
+
+/** O banco não abriu: em geral, o app já está aberto em outra aba. */
+export function TelaNaoAbriu({ mensagem }: { mensagem: string }) {
+  return (
+    <Moldura titulo="O PsiEasy não abriu">
+      <p className="m-0 text-center text-sm" role="alert">
+        {mensagem}
+      </p>
+      <Botao variante="primaria" onClick={() => window.location.reload()}>
+        Tentar de novo
+      </Botao>
+    </Moldura>
+  );
+}

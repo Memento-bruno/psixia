@@ -16,7 +16,7 @@ import {
 import { CalendarDays, ChartColumn, Ellipsis, Users, Wallet } from 'lucide-react';
 import { useSessao } from './app/sessao';
 import { useTelaLarga } from './app/telaLarga';
-import { TelaCriarSenha, TelaDesbloquear } from './telas/Entrada';
+import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
@@ -41,7 +41,8 @@ const NAVEGACAO = [
 ] as const;
 
 function Raiz() {
-  const { situacao } = useSessao();
+  const { situacao, erroAoAbrir } = useSessao();
+  if (erroAoAbrir) return <TelaNaoAbriu mensagem={erroAoAbrir} />;
   if (situacao === 'carregando') return null;
   if (situacao === 'novo') return <TelaCriarSenha />;
   if (situacao === 'bloqueado') return <TelaDesbloquear />;

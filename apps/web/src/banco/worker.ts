@@ -127,7 +127,18 @@ let kitNaTela: Uint8Array | null = null;
 
 const pronto = (async () => {
   sqlite3 = await iniciarSqlite3mc();
-  pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL, initialCapacity: 6 });
+  try {
+    pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL, initialCapacity: 6 });
+  } catch (erro) {
+    // Os arquivos do banco só abrem numa aba por vez: outra aba (ou janela) já está com eles.
+    if ((erro as Error)?.name === 'NoModificationAllowedError') {
+      throw new ErroApp(
+        'outra_aba',
+        'O PsiEasy já está aberto em outra aba ou janela deste navegador. Feche a outra e toque em Tentar de novo.',
+      );
+    }
+    throw erro;
+  }
   const capi = sqlite3.capi as unknown as { sqlite3mc_vfs_create(vfs: string, p: number): number };
   const rc = capi.sqlite3mc_vfs_create(POOL, 0);
   if (rc !== 0) throw new Error(`sqlite3mc_vfs_create falhou com código ${rc}`);
