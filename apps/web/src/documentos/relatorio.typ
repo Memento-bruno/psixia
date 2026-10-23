@@ -5,7 +5,7 @@
 #let d = json(bytes(sys.inputs.dados))
 #let tem-logo = sys.inputs.at("logo", default: "") != ""
 #let tem-assinatura = sys.inputs.at("assinatura", default: "") != ""
-#let azul = rgb("#2549b8")
+#let azul = rgb(d.at("cor", default: "#2549b8"))
 #let suave = rgb("#555a66")
 
 #set document(title: d.titulo + " · " + d.paciente.nome, author: d.profissional.nome)

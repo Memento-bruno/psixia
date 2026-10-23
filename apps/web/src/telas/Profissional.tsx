@@ -141,12 +141,27 @@ export function TelaProfissional() {
   );
 }
 
-function EscolherImagem({ tipo, rotulo }: { tipo: TipoImagem; rotulo: string }) {
+/** Avisa o resto do app (o logo na barra lateral, a cor do logo) que a imagem mudou. */
+export const EVENTO_IMAGEM = 'psixia:imagem';
+
+export function EscolherImagem({
+  tipo,
+  rotulo,
+  aoMudar,
+}: {
+  tipo: TipoImagem;
+  rotulo: string;
+  aoMudar?: (imagem: Imagem | null) => void;
+}) {
   const [imagem, setImagem] = useState<Imagem | null>();
   const [erro, setErro] = useState<string>();
   const [url, setUrl] = useState<string>();
 
-  const carregar = () => pedir('obterImagens', {}).then((imgs) => setImagem(imgs[tipo] ?? null));
+  const carregar = () =>
+    pedir('obterImagens', {}).then((imgs) => {
+      setImagem(imgs[tipo] ?? null);
+      return imgs[tipo] ?? null;
+    });
   // biome-ignore lint/correctness/useExhaustiveDependencies: carrega uma vez por tipo
   useEffect(() => {
     void carregar();
@@ -165,7 +180,8 @@ function EscolherImagem({ tipo, rotulo }: { tipo: TipoImagem; rotulo: string }) 
     try {
       const bytes = new Uint8Array(await arquivo.arrayBuffer());
       await pedir('salvarImagem', { tipo, imagem: { mime: arquivo.type, bytes } }, [bytes.buffer]);
-      await carregar();
+      aoMudar?.(await carregar());
+      window.dispatchEvent(new Event(EVENTO_IMAGEM));
     } catch (e) {
       setErro((e as Error).message);
     }
@@ -173,7 +189,8 @@ function EscolherImagem({ tipo, rotulo }: { tipo: TipoImagem; rotulo: string }) 
 
   async function remover() {
     await pedir('removerImagem', { tipo });
-    await carregar();
+    aoMudar?.(await carregar());
+    window.dispatchEvent(new Event(EVENTO_IMAGEM));
   }
 
   return (

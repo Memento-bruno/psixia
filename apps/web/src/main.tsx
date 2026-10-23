@@ -1,4 +1,4 @@
-import { aplicarTema, lerTema } from '@psieasy/ui';
+import { aplicarCorClinica, aplicarTema, lerCorClinicaGuardada, lerTema } from '@psieasy/ui';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,6 +8,7 @@ import { roteador } from './rotas';
 import './estilo.css';
 
 aplicarTema(lerTema());
+aplicarCorClinica(lerCorClinicaGuardada());
 
 // Sem internet, o app abre do cache do service worker (src/sw/sw.js). Só no build.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
