@@ -11,9 +11,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Expand,
   GripVertical,
   Plus,
   RotateCcw,
+  Shrink,
   SlidersHorizontal,
   X,
 } from 'lucide-react';
@@ -47,8 +49,12 @@ import {
   devedoresPainel,
   type FiltroPainel,
   type IdWidget,
+  LARGURAS,
+  type Largura,
+  larguraDe,
   MESES,
   moverWidget,
+  mudarLargura,
   nomeParte,
   noPeriodo,
   normalizarArrumacao,
@@ -262,12 +268,50 @@ const Destaque = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
   </>
 );
 
-const TAMANHO: Record<(typeof WIDGETS)[IdWidget]['tamanho'], string> = {
-  numero: 'col-span-1',
-  pequeno: 'col-span-2',
-  grafico: 'col-span-2 @6xl:col-span-3',
-  grande: 'col-span-full @6xl:col-span-4',
+/** Colunas de cada largura: 6 no painel largo, 4 no médio e 2 no estreito (aí tudo ocupa a linha). */
+const COLUNAS: Record<Largura, string> = {
+  2: 'col-span-2',
+  3: 'col-span-2 @6xl:col-span-3',
+  4: 'col-span-full @6xl:col-span-4',
+  6: 'col-span-full',
 };
+
+/**
+ * Redimensionar puxando a borda direita do gráfico: a largura pula para 1/3, metade, 2/3 ou a
+ * linha toda, a que ficar mais perto de onde o ponteiro soltou.
+ */
+function useRedimensionar(soltar: (id: IdWidget, largura: Largura) => void) {
+  const [previa, setPrevia] = useState<{ id: IdWidget; largura: Largura }>();
+  const iniciar = (e: React.PointerEvent, id: IdWidget) => {
+    e.preventDefault();
+    const el = (e.currentTarget as HTMLElement).closest<HTMLElement>('[data-widget]');
+    const grade = el?.parentElement;
+    if (!el || !grade) return;
+    const estilo = getComputedStyle(grade);
+    const colunas = estilo.gridTemplateColumns.split(' ').length;
+    const vao = Number.parseFloat(estilo.columnGap) || 0;
+    const coluna = (grade.clientWidth - vao * (colunas - 1)) / colunas;
+    const esquerda = el.getBoundingClientRect().left;
+    let escolhida: Largura | undefined;
+    const mover = (ev: PointerEvent) => {
+      const nestaGrade = (ev.clientX - esquerda + vao) / (coluna + vao);
+      const emSeis = (nestaGrade * 6) / colunas;
+      escolhida = LARGURAS.reduce((a, b) => (Math.abs(b - emSeis) < Math.abs(a - emSeis) ? b : a));
+      setPrevia({ id, largura: escolhida });
+    };
+    const fim = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', fim);
+      window.removeEventListener('pointercancel', fim);
+      setPrevia(undefined);
+      if (escolhida) soltar(id, escolhida);
+    };
+    window.addEventListener('pointermove', mover);
+    window.addEventListener('pointerup', fim);
+    window.addEventListener('pointercancel', fim);
+  };
+  return { previa, iniciar };
+}
 
 /** Arrastar pela alça, com o mouse ou o dedo: o alvo é o widget sob o ponteiro. */
 function useArrasteWidgets(soltar: (id: IdWidget, antesDe: IdWidget | null) => void) {
@@ -388,6 +432,9 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   }, []);
   const { arraste, iniciar } = useArrasteWidgets((id, antesDe) =>
     guardar(moverWidget(arrumacao, id, antesDe)),
+  );
+  const { previa: redimensionando, iniciar: redimensionar } = useRedimensionar((id, l) =>
+    guardar(mudarLargura(arrumacao, id, l)),
   );
 
   const visivel = (id: IdWidget) => arrumacao.some((w) => w.id === id && w.visivel);
@@ -1212,6 +1259,9 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
   const widget = (w: (typeof visiveis)[number], grupo: typeof visiveis) => {
     const i = grupo.indexOf(w);
     const alvo = arraste && arraste.antesDe === w.id && arraste.id !== w.id;
+    const numero = WIDGETS[w.id].tamanho === 'numero';
+    const largura = redimensionando?.id === w.id ? redimensionando.largura : larguraDe(w);
+    const passo = LARGURAS.indexOf(largura);
     return (
       // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
       <div
@@ -1219,7 +1269,7 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
         data-widget={w.id}
         aria-label={WIDGETS[w.id].nome}
         role="group"
-        className={`relative flex flex-col ${TAMANHO[WIDGETS[w.id].tamanho]} ${
+        className={`relative flex flex-col ${numero ? '' : COLUNAS[largura]} ${
           arraste?.id === w.id ? 'opacity-50' : ''
         } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''}`}
       >
@@ -1254,6 +1304,34 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
             >
               <ChevronRight size={16} aria-hidden />
             </button>
+            {!numero && (
+              <>
+                <button
+                  type="button"
+                  aria-label={`Diminuir ${WIDGETS[w.id].nome}`}
+                  title="Mais estreito"
+                  disabled={passo === 0}
+                  onClick={() =>
+                    guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo - 1] ?? largura))
+                  }
+                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                >
+                  <Shrink size={15} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Aumentar ${WIDGETS[w.id].nome}`}
+                  title="Mais largo"
+                  disabled={passo === LARGURAS.length - 1}
+                  onClick={() =>
+                    guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo + 1] ?? largura))
+                  }
+                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                >
+                  <Expand size={15} aria-hidden />
+                </button>
+              </>
+            )}
             <button
               type="button"
               aria-label={`Remover ${WIDGETS[w.id].nome}`}
@@ -1265,6 +1343,18 @@ export function Painel({ titulo = 'Painel' }: { titulo?: string }) {
           </div>
         )}
         <div className="min-h-0 flex-1">{conteudo[w.id]()}</div>
+        {arrumando && !numero && (
+          // Puxar para os lados muda a largura (os botões acima fazem o mesmo, um passo por vez).
+          <button
+            type="button"
+            aria-label={`Redimensionar ${WIDGETS[w.id].nome}`}
+            title="Puxe para os lados para mudar a largura"
+            onPointerDown={(e) => redimensionar(e, w.id)}
+            className="absolute top-1/2 -right-2.5 flex h-14 w-3.5 -translate-y-1/2 cursor-ew-resize touch-none items-center justify-center rounded-full border border-borda bg-superficie-elevada text-texto-fraco shadow-ui hover:border-primaria hover:text-primaria"
+          >
+            <GripVertical size={12} aria-hidden />
+          </button>
+        )}
       </div>
     );
   };

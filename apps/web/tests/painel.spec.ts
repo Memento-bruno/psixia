@@ -97,6 +97,27 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   await page.mouse.up();
   await expect.poll(async () => (await ordem(false))[0]).toBe('nuvem');
 
+  // Mudar a largura: pelos botões e puxando a borda direita.
+  const nuvem = painel.getByRole('group', { name: 'Palavras mais frequentes' });
+  const antes = (await nuvem.boundingBox())?.width ?? 0;
+  await page.getByRole('button', { name: 'Aumentar Palavras mais frequentes' }).click();
+  await expect
+    .poll(async () => (await nuvem.boundingBox())?.width ?? 0)
+    .toBeGreaterThanOrEqual(antes);
+  // No celular a grade tem 2 colunas e tudo ocupa a linha: puxar a borda só muda no computador.
+  if (!test.info().project.name.startsWith('celular')) {
+    const borda = page.getByRole('button', { name: 'Redimensionar Palavras mais frequentes' });
+    await borda.scrollIntoViewIfNeeded();
+    const b = await borda.boundingBox();
+    const g = await painel.boundingBox();
+    await page.mouse.move((b?.x ?? 0) + 4, (b?.y ?? 0) + 10);
+    await page.mouse.down();
+    await page.mouse.move((g?.x ?? 0) + 40, (b?.y ?? 0) + 10, { steps: 8 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await nuvem.boundingBox())?.width ?? 0)
+      .toBeLessThan((g?.width ?? 0) * 0.6);
+  }
   await page.getByRole('button', { name: 'Pronto' }).click();
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
   await page.getByRole('button', { name: 'Adicionar Faturado' }).click();
