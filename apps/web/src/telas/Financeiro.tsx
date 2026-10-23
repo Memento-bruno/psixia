@@ -5,7 +5,7 @@
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
 import { Cabecalho } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
   comparacao,
@@ -36,6 +36,7 @@ import {
   textoDelta,
 } from './Blocos';
 import { BarrasDeitadas, GraficoMensal, Legenda, marcaBarra, marcaLinha } from './GraficosPainel';
+import { baixarPlanilha } from './Planilhas';
 
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -213,6 +214,31 @@ export function TelaFinanceiro() {
 
   const maiorFaixa = Math.max(1, ...faixas.map((f) => f.centavos));
 
+  // Para a contabilidade (pedido do Bruno): o mês fechado mais recente do ano escolhido.
+  const mesesDoAno = MESES.map((_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(
+    (k) => k <= mesHoje,
+  );
+  const mesPadrao =
+    ano === anoAtual ? (mesesDoAno.at(-2) ?? mesesDoAno.at(-1) ?? mesHoje) : `${ano}-12`;
+  const [mesContador, setMesContador] = useState<string>();
+  const mesEscolhido = mesContador && mesesDoAno.includes(mesContador) ? mesContador : mesPadrao;
+  const doMes = useMemo(
+    () => indicadores(pacientes, null, (d) => !!d?.startsWith(mesEscolhido)),
+    [pacientes, mesEscolhido],
+  );
+  const [baixando, setBaixando] = useState(false);
+  const baixarContabilidade = async () => {
+    setBaixando(true);
+    try {
+      await baixarPlanilha('contabilidade', {
+        ano: mesEscolhido.slice(0, 4),
+        mes: mesEscolhido.slice(5, 7),
+      });
+    } finally {
+      setBaixando(false);
+    }
+  };
+
   return (
     <>
       <Cabecalho
@@ -257,6 +283,48 @@ export function TelaFinanceiro() {
         >
           {numeros}
         </div>
+
+        <section
+          aria-label="Para a contabilidade"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3"
+        >
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0 text-[15px] font-semibold">Para a contabilidade</h2>
+            <p className="m-0 text-xs text-texto-suave">
+              As sessões de um mês: data, paciente, CPF, situação e valor, com os totais. Sem
+              evolução nem nada clínico.
+            </p>
+          </div>
+          <select
+            aria-label="Mês para a contabilidade"
+            value={mesEscolhido}
+            onChange={(e) => setMesContador(e.target.value)}
+            className="h-10 rounded-ui border border-borda bg-superficie px-2 text-sm"
+          >
+            {mesesDoAno.map((k) => {
+              const nome = MESES[Number(k.slice(5, 7)) - 1] ?? '';
+              return (
+                <option key={k} value={k}>
+                  {nome.charAt(0).toUpperCase() + nome.slice(1)} de {ano}
+                </option>
+              );
+            })}
+          </select>
+          <span className="text-xs text-texto-suave tabular-nums" aria-live="polite">
+            {doMes.sessoes} {doMes.sessoes === 1 ? 'sessão' : 'sessões'} · recebido{' '}
+            {formatarReais(doMes.recebidoCentavos)}
+            {doMes.aReceberCentavos ? ` · a receber ${formatarReais(doMes.aReceberCentavos)}` : ''}
+          </span>
+          <button
+            type="button"
+            disabled={baixando || doMes.sessoes === 0}
+            onClick={() => void baixarContabilidade()}
+            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte disabled:opacity-50"
+          >
+            <Download size={16} aria-hidden />
+            Baixar planilha do mês
+          </button>
+        </section>
 
         <div className="grid grid-cols-1 gap-3 @4xl:grid-cols-3">
           <div className="@4xl:col-span-2">

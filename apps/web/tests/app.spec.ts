@@ -130,6 +130,18 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Exportar: Quem está devendo/ }).click();
   expect((await download).suggestedFilename()).toBe('psixia-quem-deve.csv');
+  // Para a contabilidade: a planilha de um mês, sem nada clínico.
+  const contador = page.getByRole('region', { name: 'Para a contabilidade' });
+  const mes = await contador
+    .getByLabel('Mês para a contabilidade')
+    .locator('option')
+    .last()
+    .getAttribute('value');
+  await contador.getByLabel('Mês para a contabilidade').selectOption(mes ?? '');
+  await expect(contador).toContainText(/\d+ sess/);
+  const planilha = page.waitForEvent('download');
+  await contador.getByRole('button', { name: 'Baixar planilha do mês' }).click();
+  expect((await planilha).suggestedFilename()).toBe(`Psixia contabilidade ${mes}.csv`);
   // Mês a mês do ano: 12 meses e o total.
   const meses = page.getByRole('region', { name: /Mês a mês/ }).getByRole('row');
   await expect(meses).toHaveCount(14);

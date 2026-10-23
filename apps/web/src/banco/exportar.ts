@@ -5,7 +5,7 @@ import { dataBr, formatarCpf, type Presenca, situacaoFinanceira } from '@psieasy
 import type { Banco } from '@psieasy/db';
 import { obterFormulario, type TipoFormulario } from './formularios';
 
-export type TipoPlanilha = 'pacientes' | 'sessoes' | 'anamnese' | 'historico';
+export type TipoPlanilha = 'pacientes' | 'sessoes' | 'anamnese' | 'historico' | 'contabilidade';
 export type FiltroPlanilha = {
   ano?: string;
   /** `01` a `12`; vale para as sessões, com ou sem ano. */
@@ -114,6 +114,8 @@ export function exportarPlanilha(
     return { nome, csv: montarCsv(cab, linhas), linhas: linhas.length };
   }
 
+  if (tipo === 'contabilidade') return contabilidade(banco, filtro, nome);
+
   if (tipo === 'sessoes') {
     const onde = ['s.excluido_em IS NULL', 'p.excluido_em IS NULL'];
     const params: string[] = [];
@@ -200,4 +202,57 @@ export function exportarPlanilha(
     ]);
   }
   return { nome, csv: montarCsv(cab, linhas), linhas: linhas.length };
+}
+
+const NOME_SITUACAO: Record<string, string> = {
+  recebido: 'Paga',
+  a_receber: 'A receber',
+  nao_cobrada: 'Não cobrada',
+  a_marcar: 'Presença a marcar',
+};
+
+/**
+ * Para a contabilidade (pedido do Bruno, 2026-10-23): as sessões de um mês, só com o que o
+ * contador usa (data, paciente, CPF, situação e valor) e os totais no fim. Nunca leva texto
+ * clínico. Sem mês no filtro, sai vazia: a planilha é sempre de um mês.
+ */
+function contabilidade(
+  banco: Banco,
+  filtro: FiltroPlanilha,
+  nome: string,
+): { nome: string; csv: string; linhas: number } {
+  const cab = ['Data', 'Paciente', 'CPF do paciente', 'Presença', 'Situação', 'Valor (R$)'];
+  if (!filtro.ano || !filtro.mes) return { nome, csv: montarCsv(cab, []), linhas: 0 };
+  const ss = banco.all<Record<string, string | number | null>>(
+    `SELECT p.nome, p.cpf, s.data, s.presenca, s.paga, s.valor_centavos
+       FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id
+      WHERE s.excluido_em IS NULL AND p.excluido_em IS NULL AND s.data LIKE ?
+      ORDER BY s.data, s.hora_inicio, p.nome COLLATE NOCASE`,
+    [`${filtro.ano}-${filtro.mes}-%`],
+  );
+  const total: Record<string, number> = { recebido: 0, a_receber: 0 };
+  const linhas = ss.map((s) => {
+    const valor = s.valor_centavos === null ? null : Number(s.valor_centavos);
+    const situacao = situacaoFinanceira({
+      presenca: (s.presenca as Presenca | null) ?? null,
+      paga: s.paga === null ? null : Number(s.paga) === 1,
+      valor_centavos: valor,
+    });
+    if (situacao in total) total[situacao] = (total[situacao] ?? 0) + (valor ?? 0);
+    return [
+      data(s.data as string | null),
+      s.nome,
+      s.cpf ? formatarCpf(String(s.cpf)) : '',
+      s.presenca ? NOME_PRESENCA[String(s.presenca)] : 'A marcar',
+      NOME_SITUACAO[situacao],
+      // Sessão não cobrada não soma: o valor fica em branco para não confundir.
+      situacao === 'nao_cobrada' ? '' : reais(valor),
+    ];
+  });
+  const rodape = [
+    [],
+    ['Total recebido', '', '', '', '', reais(total.recebido ?? 0)],
+    ['Total a receber', '', '', '', '', reais(total.a_receber ?? 0)],
+  ];
+  return { nome, csv: montarCsv(cab, [...linhas, ...rodape]), linhas: linhas.length };
 }

@@ -40,6 +40,29 @@ describe('planilhas', () => {
     expect(exportarPlanilha(b, 'sessoes', { ano: '1999' }).linhas).toBe(0);
   });
 
+  it('para a contabilidade: só as sessões do mês, sem texto clínico, com os totais', () => {
+    const b = comExemplo();
+    const meses = new Map<string, number>();
+    for (const p of listarPacientes(b))
+      for (const s of p.sessoes)
+        if (s.data) meses.set(s.data.slice(0, 7), (meses.get(s.data.slice(0, 7)) ?? 0) + 1);
+    const [mes, n] = [...meses].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    const c = exportarPlanilha(b, 'contabilidade', { ano: mes.slice(0, 4), mes: mes.slice(5, 7) });
+    expect(c.linhas).toBe(n);
+    expect(c.nome).toBe(`Psixia contabilidade ${mes}.csv`);
+    expect(c.csv.startsWith('﻿Data;Paciente;CPF do paciente;Presença;Situação;Valor (R$)')).toBe(
+      true,
+    );
+    expect(c.csv).toContain('Total recebido;');
+    expect(c.csv).toContain('Total a receber;');
+    expect(c.csv).not.toMatch(/Evolução|Objetivo/);
+    // Todas as datas são do mês pedido.
+    const datas = [...c.csv.matchAll(/^(\d\d)\/(\d\d)\/(\d{4});/gm)].map((m) => `${m[3]}-${m[2]}`);
+    expect(new Set(datas)).toEqual(new Set([mes]));
+    expect(levaTextoClinico('contabilidade')).toBe(false);
+    expect(exportarPlanilha(b, 'contabilidade', { ano: '2026' }).linhas).toBe(0);
+  });
+
   it('exporta a anamnese só de quem tem, com uma coluna por pergunta', () => {
     const b = comExemplo();
     const ana = listarPacientes(b)[0];
