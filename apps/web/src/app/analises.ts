@@ -370,9 +370,15 @@ export function prever(
  * O mês corrente na receita: o que já foi faturado mais a previsão para os dias que faltam.
  * Para taxas (ticket, presença), o mês corrente é só a previsão.
  */
-export function mesCorrenteSomado(c: Cenarios, realizado: number, hoje: string): Cenarios {
+export function mesCorrenteSomado(
+  c: Cenarios,
+  realizado: number,
+  hoje: string,
+  /** A parte do mês que ainda falta; sem ela, conta pelos dias do calendário. */
+  faltaNoMes?: number,
+): Cenarios {
   const total = ultimoDia(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)));
-  const falta = (total - Number(hoje.slice(8, 10))) / total;
+  const falta = faltaNoMes ?? (total - Number(hoje.slice(8, 10))) / total;
   return {
     pior: realizado + c.pior * falta,
     medio: realizado + c.medio * falta,
