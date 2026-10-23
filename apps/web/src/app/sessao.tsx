@@ -10,6 +10,8 @@ export const BLOQUEIO_MINUTOS = 10;
 
 type Sessao = {
   situacao: Situacao | 'carregando';
+  /** O banco não abriu (por exemplo, o app já está aberto em outra aba). */
+  erroAoAbrir: string | undefined;
   pacientes: PacienteLista[];
   definirSituacao: (s: Situacao) => void;
   recarregar: () => Promise<void>;
@@ -31,6 +33,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [situacao, setSituacao] = useState<Situacao | 'carregando'>('carregando');
   const [pacientes, setPacientes] = useState<PacienteLista[]>([]);
   const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
+  const [erroAoAbrir, setErroAoAbrir] = useState<string>();
 
   const recarregar = useCallback(async () => {
     setPacientes(await pedir('listarPacientes', {}));
@@ -42,7 +45,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    pedir('situacao', {}).then(setSituacao);
+    pedir('situacao', {}).then(setSituacao, (e: Error) => setErroAoAbrir(e.message));
   }, []);
 
   useEffect(() => {
@@ -70,6 +73,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     <Contexto.Provider
       value={{
         situacao,
+        erroAoAbrir,
         pacientes,
         definirSituacao: setSituacao,
         recarregar,
