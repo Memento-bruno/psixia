@@ -194,13 +194,18 @@ test('financeiro do paciente: tabela com pagar em lote, valor e presença na lin
 
   await page.getByRole('radio', { name: 'Todas' }).click();
   await expect(tabela.getByRole('row')).toHaveCount(4);
-  const valor = tabela.getByLabel(/Valor de .*14\/10\/2026/);
+  // A sessão de 7 dias atrás (os dados de exemplo contam a partir de hoje).
+  const semana = new Date(Date.now() - 7 * 86_400_000).toLocaleDateString('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+  });
+  const valor = tabela.getByLabel(new RegExp(`Valor de .*${semana}`));
   await valor.fill('200');
   await valor.press('Enter');
   await expect(page.getByText('R$ 500,00', { exact: true })).toBeVisible();
 
-  await tabela.getByLabel(/Presença de .*14\/10\/2026/).selectOption('falta_justificada');
-  await expect(tabela.getByLabel(/Presença de .*14\/10\/2026/)).toHaveValue('falta_justificada');
+  const presenca = tabela.getByLabel(new RegExp(`Presença de .*${semana}`));
+  await presenca.selectOption('falta_justificada');
+  await expect(presenca).toHaveValue('falta_justificada');
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await expect(

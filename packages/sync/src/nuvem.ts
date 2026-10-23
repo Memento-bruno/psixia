@@ -31,9 +31,25 @@ export class NuvemSemAcesso extends Error {
   }
 }
 
+/** A conta entrou, mas não tem onde guardar: conta Microsoft de empresa sem OneDrive. */
+export class NuvemSemEspaco extends Error {
+  constructor() {
+    super(
+      'Esta conta Microsoft é de empresa e não tem OneDrive. Entre com uma conta pessoal (Outlook, Hotmail ou Live).',
+    );
+    this.name = 'NuvemSemEspaco';
+  }
+}
+
 async function conferir(r: Response, oQue: string): Promise<Response> {
   if (r.status === 401) throw new NuvemSemAcesso(oQue);
-  if (!r.ok) throw new Error(`${oQue}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+  if (!r.ok) {
+    const texto = (await r.text()).slice(0, 300);
+    if (/SPO license|mysite not found/i.test(texto)) throw new NuvemSemEspaco();
+    throw new Error(
+      `A nuvem recusou o pedido (${oQue}, código ${r.status}). Tente de novo daqui a pouco. Detalhe: ${texto}`,
+    );
+  }
   return r;
 }
 

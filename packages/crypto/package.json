@@ -10,8 +10,7 @@
     "./backup": "./src/backup.ts",
     "./caixa": "./src/caixa.ts",
     "./kit": "./src/kit.ts",
-    "./embrulho": "./src/embrulho.ts",
-    "./mestra": "./src/mestra.ts"
+    "./embrulho": "./src/embrulho.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",

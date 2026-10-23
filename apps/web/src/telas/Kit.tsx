@@ -12,7 +12,6 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { Seguranca, Situacao } from '../banco/protocolo';
 import { SecaoBiometria } from './Biometria';
 import { CabecalhoInterno, Carregando } from './comum';
-import { SecaoSuporte } from './Suporte';
 
 const normalizar = (s: string) => s.normalize('NFKD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 
@@ -179,7 +178,7 @@ export function FazerKit({ aoTerminar }: { aoTerminar: () => void }) {
   );
 }
 
-export function CamposSenhaNova({
+function CamposSenhaNova({
   senha,
   confirmar,
   setSenha,
@@ -216,7 +215,7 @@ export function CamposSenhaNova({
   );
 }
 
-export const senhaNovaOk = (senha: string, confirmar: string) =>
+const senhaNovaOk = (senha: string, confirmar: string) =>
   [...senha].length >= SENHA_MINIMA && senha === confirmar;
 
 /** As 24 palavras e uma senha nova. Serve à tela de bloqueio e à entrada pela nuvem. */
@@ -408,7 +407,6 @@ export function TelaSeguranca() {
         )}
       </section>
       <SecaoBiometria />
-      <SecaoSuporte />
       <section className="flex flex-col gap-3 px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Trocar a senha</h2>
         <p className="m-0 text-xs text-texto-suave">

@@ -4,6 +4,7 @@ export {
   type ArquivoRemoto,
   GoogleDrive,
   NuvemSemAcesso,
+  NuvemSemEspaco,
   OneDrive,
   PastaMemoria,
   type PastaRemota,
