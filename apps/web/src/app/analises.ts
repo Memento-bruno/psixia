@@ -146,7 +146,8 @@ export const noIntervalo = (data: string | null, i: Intervalo) =>
 // ─── Indicadores (os números do painel) ────────────────────────────────────────────────────
 
 /** Atendimento = sessão em que o paciente veio (presente, ou sem presença marcada, como no app antigo). */
-const veio = (s: SessaoResumo) => s.presenca !== 'falta' && s.presenca !== 'falta_justificada';
+export const veio = (s: SessaoResumo) =>
+  s.presenca !== 'falta' && s.presenca !== 'falta_justificada';
 
 export type Indicadores = {
   atendidos: number;
@@ -271,7 +272,7 @@ export function historicoMensal(
 export type Cenarios = { melhor: number; medio: number; pior: number };
 
 /** Percentil simples (interpolado) de uma lista já ordenada. */
-function percentil(ordenada: readonly number[], p: number): number {
+export function percentil(ordenada: readonly number[], p: number): number {
   if (ordenada.length === 0) return Number.NaN;
   const pos = (ordenada.length - 1) * p;
   const i = Math.floor(pos);

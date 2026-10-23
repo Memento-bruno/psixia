@@ -39,3 +39,12 @@ Números do ano numa linha comparados com o ano anterior até o mesmo dia; recei
 ## Etapa 4: Agenda (PR #50 e seguinte)
 
 "Hoje" virou Agenda (`/hoje` redireciona): dia (presença num toque e o que ficou sem marcar), semana (grade de horários; tocar num horário vazio abre a sessão nova com dia e hora) e mês. Cópia para o Google Agenda e o Outlook: ver ADR 0016.
+
+## Ajustes depois do primeiro teste (23/10, noite)
+
+- **Pior cenário com racional** (antes podia dar zero: meses parados no histórico puxavam a oscilação para 0). Agora é a carteira de hoje: só os pacientes em atendimento (ativos, com vinda nos últimos 60 dias e sem ter parado), no ritmo e no valor dos últimos 3 meses completos e do mês de hoje, nenhum paciente novo, e a cada mês sai a parte que saiu num mês ruim do último ano (pior que 8 em cada 10 meses). Nunca passa do médio nem da agenda cheia. `carteiraAtual` em `app/capacidade.ts`.
+- **Comparar em botões** (como na proposta): Não, Mês, Trimestre, Semestre, Ano (até hoje). O botão escolhe o tamanho do período e liga a comparação; com mês, trimestre ou semestre aparece "período anterior" ou "mesmo período do ano anterior".
+- **Gráficos com o ano inteiro**: com um mês, trimestre ou semestre escolhido, os gráficos mensais e o de entradas e saídas continuam com os 12 meses, com o período em destaque e os outros apagados. Tocar num mês do gráfico passa o filtro para ele.
+- **Ranking de palavras** com a mesma altura da nuvem (rola por dentro), para não esticar o cartão nem os vizinhos.
+- **Atalhos no alto** de todas as telas: Novo paciente e Nova sessão (escolhe o paciente; no celular, numa barra fina no alto).
+- **Adicionar e Arrumar** viraram ícones na linha dos filtros; o painel não filtra mais por paciente.

@@ -133,6 +133,8 @@ html {
   color: var(--texto);
   font-family: var(--font-sans);
   -webkit-text-size-adjust: 100%;
+  /* A barra fixa no alto não cobre o que se rola para a vista (foco do teclado, âncoras). */
+  scroll-padding-top: 4rem;
 }
 
 body {

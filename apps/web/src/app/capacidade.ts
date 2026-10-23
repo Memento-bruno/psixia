@@ -4,7 +4,20 @@
 // cenário passa da agenda cheia. A agenda é lida do próprio histórico do consultório.
 import { resumoFinanceiro } from '@psieasy/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
-import { type Cenarios, type Mes, type Previsao, prever, somarDias } from './analises';
+import {
+  type Cenarios,
+  DIAS_SAIU,
+  dataDeSaida,
+  diasEntre,
+  fluxoMensal,
+  type Mes,
+  type Previsao,
+  percentil,
+  prever,
+  somarDias,
+  somarMeses,
+  veio,
+} from './analises';
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -119,6 +132,66 @@ export function agendaDoConsultorio(
   };
 }
 
+/**
+ * A carteira de hoje, base do pior cenário (pedido do Bruno, 2026-10-23: "o pior cenário não
+ * pode ser zero, preciso de um racional"). O pior cenário é: só os pacientes que já estão em
+ * atendimento continuam vindo, no ritmo e no valor dos últimos 3 meses, nenhum paciente novo
+ * chega, e a cada mês sai a mesma parte que saiu num mês ruim do último ano.
+ */
+export type Carteira = {
+  /** Pacientes em atendimento hoje: ativos, com vinda nos últimos 60 dias e sem ter parado. */
+  pacientes: number;
+  /** O que só esses pacientes faturaram por dia de atendimento nos últimos 3 meses e neste mês até hoje. */
+  porDia: number;
+  /** A parte dos pacientes que sai num mês ruim: pior que 8 em cada 10 meses do último ano. */
+  saidaMensal: number;
+};
+
+/** Sem histórico de saídas para medir, conta que 1 em cada 10 sai por mês. */
+const SAIDA_PADRAO = 0.1;
+
+export function carteiraAtual(
+  pacientes: readonly PacienteLista[],
+  agenda: Agenda | null,
+  hoje: string,
+): Carteira | null {
+  const dias = agenda?.dias ?? new Set([1, 2, 3, 4, 5]);
+  const mesHoje = hoje.slice(0, 7);
+  const de = somarMeses(`${mesHoje}-01`, -3);
+  // Os 3 meses completos e o mês de hoje até hoje: quem começou há pouco também entra.
+  const ate = hoje;
+  let n = 0;
+  const ss: SessaoResumo[] = [];
+  for (const p of pacientes) {
+    if (p.status !== 'ativo' || dataDeSaida(p, hoje) !== null) continue;
+    const ultima = p.sessoes
+      .filter((s) => !!s.data && s.data <= hoje && veio(s))
+      .reduce<string | null>((u, s) => (!u || (s.data as string) > u ? s.data : u), null);
+    if (!ultima || diasEntre(ultima, hoje) > DIAS_SAIU) continue;
+    n++;
+    for (const s of p.sessoes) if (s.data && s.data >= de && s.data <= ate) ss.push(s);
+  }
+  if (!n) return null;
+  let diasBase = 0;
+  for (let k = de.slice(0, 7); k < mesHoje; k = somarMeses(`${k}-01`, 1).slice(0, 7))
+    diasBase += diasDeAtendimento(k, dias).length;
+  diasBase +=
+    diasDeAtendimento(mesHoje, dias).length - diasDeAtendimento(mesHoje, dias, hoje).length;
+  const f = resumoFinanceiro(ss);
+  const meses = Array.from({ length: 12 }, (_, i) =>
+    somarMeses(`${mesHoje}-01`, i - 12).slice(0, 7),
+  );
+  const taxas = fluxoMensal(pacientes, meses, hoje)
+    .filter((m) => m.ativosNoInicio > 0)
+    .map((m) => Math.min(1, m.saidas / m.ativosNoInicio))
+    .sort((a, b) => a - b);
+  return {
+    pacientes: n,
+    porDia: diasBase ? (f.recebidoCentavos + f.aReceberCentavos) / diasBase : 0,
+    saidaMensal: taxas.length >= 3 ? percentil(taxas, 0.8) : SAIDA_PADRAO,
+  };
+}
+
 export type PrevisaoReceita = Previsao & {
   /** Do mês de hoje, a parte dos dias de atendimento que ainda falta (depois de hoje). */
   faltaNoMes: number;
@@ -126,6 +199,8 @@ export type PrevisaoReceita = Previsao & {
   teto: Map<string, number> | null;
   /** Feriados em dia de atendimento, de hoje até dezembro. */
   feriadosNoResto: number;
+  /** A carteira que deu o pior cenário; `null` = pior pela oscilação do histórico. */
+  carteira: Carteira | null;
 };
 
 /**
@@ -138,6 +213,8 @@ export function preverReceita(
   historico: readonly Mes[],
   agenda: Agenda | null,
   hoje: string,
+  /** Com a carteira, o pior cenário é o dela (ver `Carteira`), nunca acima do médio. */
+  carteira: Carteira | null = null,
 ): PrevisaoReceita | null {
   const dias = agenda?.dias ?? new Set([1, 2, 3, 4, 5]);
   const nDias = (m: string) => diasDeAtendimento(m, dias).length;
@@ -151,13 +228,22 @@ export function preverReceita(
   const teto = agenda ? new Map<string, number>() : null;
   const meses = new Map<string, Cenarios>();
   let feriadosNoResto = 0;
+  const usaCarteira = !!carteira && carteira.porDia > 0;
+  let mesesAFrente = 0;
   for (const [k, c] of p.meses) {
     const n = nDias(k);
     const limite = agenda ? agenda.faturadoPorDia * n : Number.POSITIVE_INFINITY;
     teto?.set(k, limite);
+    const medio = Math.min(limite, c.medio * n);
+    // Carteira: o mês de hoje inteiro com os pacientes de hoje; a cada mês seguinte, menos os que saem.
+    const pior =
+      usaCarteira && carteira
+        ? carteira.porDia * n * (1 - carteira.saidaMensal) ** mesesAFrente
+        : c.pior * n;
+    mesesAFrente++;
     meses.set(k, {
-      pior: Math.min(limite, c.pior * n),
-      medio: Math.min(limite, c.medio * n),
+      pior: Math.min(limite, medio, pior),
+      medio,
       melhor: Math.min(limite, c.melhor * n),
     });
     const f = feriados(Number(k.slice(0, 4)));
@@ -166,7 +252,14 @@ export function preverReceita(
   }
   const doMes = nDias(mesHoje);
   const faltaNoMes = doMes ? diasDeAtendimento(mesHoje, dias, hoje).length / doMes : 0;
-  return { ...p, meses, teto, faltaNoMes, feriadosNoResto };
+  return {
+    ...p,
+    meses,
+    teto,
+    faltaNoMes,
+    feriadosNoResto,
+    carteira: usaCarteira ? carteira : null,
+  };
 }
 
 /** Para a legenda: "seg a sex", "seg, qua e sex". */

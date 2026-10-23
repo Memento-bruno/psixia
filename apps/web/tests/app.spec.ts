@@ -138,7 +138,7 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
 
 test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ page }) => {
   await usarExemplo(page);
-  await page.getByRole('link', { name: 'Novo' }).click();
+  await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
   await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
@@ -318,7 +318,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
 
   // Depois do backup, um paciente novo...
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-  await page.getByRole('link', { name: 'Novo' }).click();
+  await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Feito Depois Do Backup');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
