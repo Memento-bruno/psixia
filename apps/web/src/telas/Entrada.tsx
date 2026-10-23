@@ -1,5 +1,5 @@
 // Primeira abertura (criar a senha) e abertura com senha. Nada do banco aparece antes daqui.
-import { SENHA_MINIMA } from '@psieasy/crypto/regras';
+import { fraquezaDaSenha, SENHA_MINIMA } from '@psieasy/crypto/regras';
 import { Botao, CampoTexto } from '@psieasy/ui';
 import { Lock } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -7,7 +7,7 @@ import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import { RestaurarBackup } from './Backup';
 import { EntrarComBiometria } from './Biometria';
-import { FazerKit, RecuperarComKit } from './Kit';
+import { avisoDaSenha, FazerKit, RecuperarComKit } from './Kit';
 import { EntrarPelaNuvem } from './Sincronizacao';
 
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
@@ -32,12 +32,12 @@ export function TelaCriarSenha() {
   const [criando, setCriando] = useState(false);
   const [kit, setKit] = useState(false);
 
-  const curta = [...senha].length < SENHA_MINIMA;
+  const fraca = fraquezaDaSenha(senha) !== null;
   const diferente = confirmar !== '' && confirmar !== senha;
 
   async function criar(e: FormEvent) {
     e.preventDefault();
-    if (curta || senha !== confirmar) return;
+    if (fraca || senha !== confirmar) return;
     setCriando(true);
     setErro(undefined);
     try {
@@ -74,6 +74,7 @@ export function TelaCriarSenha() {
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
           ajuda={`Pelo menos ${SENHA_MINIMA} caracteres. Uma frase curta é fácil de lembrar.`}
+          erro={avisoDaSenha(senha)}
           required
         />
         <CampoTexto
@@ -88,7 +89,7 @@ export function TelaCriarSenha() {
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
           Ninguém consegue recuperar esta senha, nem o suporte do Psixia. Anote num lugar seguro.
         </p>
-        <Botao type="submit" variante="primaria" disabled={curta || senha !== confirmar || criando}>
+        <Botao type="submit" variante="primaria" disabled={fraca || senha !== confirmar || criando}>
           {criando ? 'Criando…' : 'Criar e entrar'}
         </Botao>
       </form>

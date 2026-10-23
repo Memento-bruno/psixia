@@ -444,7 +444,10 @@ const tratadores: {
     const cofre = lerCofre();
     if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
     try {
-      banco ??= abrirBancoCifrado(await abrirCofre(cofre, senha));
+      // A senha é conferida sempre, mesmo com o banco já aberto: "aberto" só sai com a senha certa.
+      const chave = await abrirCofre(cofre, senha);
+      if (banco) esquecer(chave);
+      else banco = abrirBancoCifrado(chave);
     } catch (erro) {
       if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
       throw erro;
@@ -499,7 +502,9 @@ const tratadores: {
     }
     const chave = await chaveDaPasskey(new Uint8Array(prf));
     try {
-      banco ??= abrirBancoCifrado(await desembrulhar(passkey.chaveEmbrulhada, chave));
+      const chaveDados = await desembrulhar(passkey.chaveEmbrulhada, chave);
+      if (banco) esquecer(chaveDados);
+      else banco = abrirBancoCifrado(chaveDados);
     } catch (erro) {
       if (erro instanceof EmbrulhoErrado) {
         throw new ErroApp('passkey_errada', 'Não deu para abrir com a digital. Use a senha.');

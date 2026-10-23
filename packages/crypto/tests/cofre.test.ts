@@ -49,3 +49,13 @@ describe('cofre de chaves', () => {
     expect(hex(await abrirCofre(cofre, decomposta))).toBe(hex(chaveDados));
   });
 });
+
+describe('cofre mexido', () => {
+  it('recusa parâmetros do Argon2id fora dos limites antes de gastar memória', async () => {
+    const { cofre } = await criarCofre('senha boa 123', LEVE);
+    const pesado = { ...cofre, kdf: { ...cofre.kdf, mem: 4 * 1024 * 1024 * 1024 } };
+    await expect(abrirCofre(pesado, 'senha boa 123')).rejects.toThrow('fora do esperado');
+    const fracionado = { ...cofre, kdf: { ...cofre.kdf, ops: 1.5 } };
+    await expect(abrirCofre(fracionado, 'senha boa 123')).rejects.toThrow('fora do esperado');
+  });
+});

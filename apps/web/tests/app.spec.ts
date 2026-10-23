@@ -35,10 +35,15 @@ test('primeira abertura: cria a senha e cai na lista vazia, com a importação o
   await expect(page.getByText('Importar do PsiEasy antigo')).toBeVisible();
 });
 
-test('senha curta ou repetida errado não deixa criar', async ({ page }) => {
+test('senha curta, fácil de adivinhar ou repetida errado não deixa criar', async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Senha', { exact: true }).fill('curta');
   await page.getByLabel('Repita a senha').fill('curta');
+  await expect(page.getByRole('button', { name: 'Criar e entrar' })).toBeDisabled();
+  // Fácil de adivinhar: explica por quê e não deixa criar.
+  await page.getByLabel('Senha', { exact: true }).fill('15031985');
+  await page.getByLabel('Repita a senha').fill('15031985');
+  await expect(page.getByText('Só números é fácil de adivinhar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Criar e entrar' })).toBeDisabled();
   await page.getByLabel('Senha', { exact: true }).fill(SENHA);
   await page.getByLabel('Repita a senha').fill(`${SENHA}x`);

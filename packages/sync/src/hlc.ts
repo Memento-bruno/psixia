@@ -9,6 +9,7 @@ export type Carimbo = string;
 
 const MS = 15;
 const CONT = 6;
+const CONTADOR_MAXIMO = 10 ** CONT - 1;
 
 export function formatarCarimbo(ms: number, contador: number, aparelho: string): Carimbo {
   return `${String(ms).padStart(MS, '0')}-${String(contador).padStart(CONT, '0')}-${aparelho}`;
@@ -28,6 +29,9 @@ export function proximoCarimbo(
   if (!ultimo) return formatarCarimbo(agoraMs, 0, aparelho);
   const u = lerCarimbo(ultimo);
   if (agoraMs > u.ms) return formatarCarimbo(agoraMs, 0, aparelho);
+  // O contador tem 6 dígitos: passar de 999999 quebraria a ordem do texto. Com um relógio muito
+  // adiantado em outro aparelho, o contador sobe a cada alteração; aí o carimbo anda 1 ms.
+  if (u.contador >= CONTADOR_MAXIMO) return formatarCarimbo(u.ms + 1, 0, aparelho);
   return formatarCarimbo(u.ms, u.contador + 1, aparelho);
 }
 
