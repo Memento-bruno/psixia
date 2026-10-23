@@ -506,8 +506,11 @@ test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async (
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Mais' }).click();
   await page.getByRole('link', { name: /Planilhas/ }).click();
-  const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Sessões' }).click();
+  // A planilha de sessões leva texto clínico: o app avisa antes de baixar.
+  await expect(page.getByRole('alertdialog')).toContainText('texto clínico');
+  const baixando = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar com o texto clínico' }).click();
   const arquivo = await baixando;
   expect(arquivo.suggestedFilename()).toBe('Psixia sessoes.csv');
   await expect(page.getByText(/Sessões: \d+ linhas\./)).toBeVisible();

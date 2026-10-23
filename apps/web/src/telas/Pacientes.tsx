@@ -74,7 +74,7 @@ export function TelaPacientes() {
 
 /** Busca, filtro e lista. `lateral`: a coluna fixa do computador, mais compacta. */
 export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
-  const { pacientes } = useSessao();
+  const { pacientes, carregado } = useSessao();
   const linhas = useLinhasPacientes();
   const selecionado = (useParams({ strict: false }) as { id?: string }).id;
   const [termo, setTermoLocal] = useState(lembrado.termo);
@@ -171,7 +171,8 @@ export function ListaPacientes({ lateral = false }: { lateral?: boolean }) {
       </Cabecalho>
       <NumerosPacientes linhas={linhas} />
       <AvisoImportacao />
-      {pacientes.length === 0 ? <ImportarDados /> : lista}
+      {/* Antes da lista chegar, não oferecer a importação para quem já tem pacientes. */}
+      {!carregado ? null : pacientes.length === 0 ? <ImportarDados /> : lista}
     </>
   );
 }

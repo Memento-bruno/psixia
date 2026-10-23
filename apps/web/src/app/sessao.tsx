@@ -15,6 +15,8 @@ type Sessao = {
   /** O banco não abriu (por exemplo, o app já está aberto em outra aba). */
   erroAoAbrir: string | undefined;
   pacientes: PacienteLista[];
+  /** A lista de pacientes já veio do banco depois de abrir (até lá, `pacientes` está vazia). */
+  carregado: boolean;
   definirSituacao: (s: Situacao) => void;
   recarregar: () => Promise<void>;
   bloquear: () => Promise<void>;
@@ -34,6 +36,7 @@ export function useSessao(): Sessao {
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [situacao, setSituacao] = useState<Situacao | 'carregando'>('carregando');
   const [pacientes, setPacientes] = useState<PacienteLista[]>([]);
+  const [carregado, setCarregado] = useState(false);
   const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
   const [erroAoAbrir, setErroAoAbrir] = useState<string>();
 
@@ -45,12 +48,14 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       pedir('obterIdentidade', {}),
     ]);
     setPacientes(lista);
+    setCarregado(true);
     aplicarCorClinica(identidade.cor ? paletaClinica(identidade.cor) : null);
   }, []);
 
   const bloquear = useCallback(async () => {
     setSituacao(await pedir('bloquear', {}));
     setPacientes([]);
+    setCarregado(false);
   }, []);
 
   useEffect(() => {
@@ -84,6 +89,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         situacao,
         erroAoAbrir,
         pacientes,
+        carregado,
         definirSituacao: setSituacao,
         recarregar,
         bloquear,

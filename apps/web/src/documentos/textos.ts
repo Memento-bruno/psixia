@@ -32,7 +32,8 @@ export type TipoDocumento = 'recibo' | 'declaracao';
 
 /** Tudo que o molde do PDF precisa, já pronto. Também é a "foto" guardada em documentos_emitidos. */
 export type DadosDocumento = {
-  tipo: TipoDocumento;
+  /** `documento` = um modelo novo, feito pela psicóloga (atestado, encaminhamento…). */
+  tipo: TipoDocumento | 'documento';
   titulo: string;
   texto: string;
   profissional: {
@@ -80,8 +81,6 @@ function lista(itens: string[]): string {
 const quem = (p: PacienteDocumento) =>
   p.cpf ? `${p.nome}, CPF nº ${formatarCpf(p.cpf)},` : `${p.nome}`;
 
-const eu = (p: Profissional) => `Eu, ${p.nome}, psicólogo(a), CRP ${p.crp},`;
-
 function localData(p: Profissional, emissao: string): string {
   const lugar = p.cidade ? `${p.cidade}${p.uf ? `/${p.uf}` : ''}, ` : '';
   return `${lugar}${dataPorExtenso(emissao)}`;
@@ -107,28 +106,135 @@ function base(p: Profissional) {
   };
 }
 
+export type TipoModelo = TipoDocumento | 'documento';
+
+/**
+ * Campos que um modelo de documento pode usar, entre chaves: `{paciente}`. Os de sessão só valem
+ * no recibo e na declaração (que nascem de sessões escolhidas). Alguns já trazem a gramática
+ * pronta ("à sessão" ou "às 3 sessões"), para o texto padrão sair igual ao que o app sempre gerou.
+ */
+export const CAMPOS: readonly { campo: string; rotulo: string; sessao?: true }[] = [
+  { campo: 'profissional', rotulo: 'Seu nome' },
+  { campo: 'crp', rotulo: 'CRP' },
+  { campo: 'cpf_profissional', rotulo: 'Seu CPF' },
+  { campo: 'cnpj', rotulo: 'CNPJ' },
+  { campo: 'paciente', rotulo: 'Nome do paciente' },
+  { campo: 'cpf_paciente', rotulo: 'CPF do paciente' },
+  { campo: 'paciente_e_cpf', rotulo: 'Paciente e CPF (com vírgulas)' },
+  { campo: 'nascimento_paciente', rotulo: 'Nascimento do paciente' },
+  { campo: 'cidade', rotulo: 'Cidade/UF' },
+  { campo: 'data_emissao', rotulo: 'Data de hoje por extenso' },
+  { campo: 'datas', rotulo: 'Datas das sessões', sessao: true },
+  { campo: 'quando', rotulo: 'Dia, hora e duração', sessao: true },
+  { campo: 'quantidade', rotulo: 'Número de sessões', sessao: true },
+  { campo: 'as_sessoes', rotulo: '"à sessão" ou "às N sessões"', sessao: true },
+  { campo: 'realizadas', rotulo: '"realizada" ou "realizadas"', sessao: true },
+  { campo: 'hora', rotulo: 'Hora da sessão', sessao: true },
+  { campo: 'duracao', rotulo: 'Duração da sessão', sessao: true },
+  { campo: 'valor', rotulo: 'Valor', sessao: true },
+  { campo: 'valor_extenso', rotulo: 'Valor por extenso', sessao: true },
+];
+
+/** O texto que o Psixia usa quando a psicóloga não personalizou o modelo. */
+export const MODELOS_PADRAO: Record<TipoDocumento, { titulo: string; texto: string }> = {
+  recibo: {
+    titulo: 'Recibo',
+    texto:
+      'Eu, {profissional}, psicólogo(a), CRP {crp}, declaro que recebi de {paciente_e_cpf} a quantia de {valor} ({valor_extenso}), referente {as_sessoes} de psicoterapia {realizadas} em {datas}.',
+  },
+  declaracao: {
+    titulo: 'Declaração de comparecimento',
+    texto:
+      'Eu, {profissional}, psicólogo(a), CRP {crp}, declaro, para os devidos fins, que {paciente_e_cpf} esteve em atendimento psicológico {quando}.',
+  },
+};
+
+export type PacienteCampos = PacienteDocumento & { nascimento?: string | null };
+
+export function valoresCampos(
+  p: Profissional,
+  paciente: PacienteCampos,
+  sessoes: readonly SessaoDocumento[],
+  emissao: string,
+): Record<string, string> {
+  const todas = [...sessoes].sort((a, b) => a.data.localeCompare(b.data));
+  const [primeira] = todas;
+  const n = todas.length;
+  const total = todas.reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
+  const datas = lista(todas.map((s) => dataBr(s.data)));
+  let quando = '';
+  if (n === 1 && primeira) {
+    const hora = primeira.hora_inicio ? `, às ${primeira.hora_inicio.replace(':', 'h')}` : '';
+    const duracao = primeira.duracao_min ? `, com duração de ${primeira.duracao_min} minutos` : '';
+    quando = `no dia ${datas}${hora}${duracao}`;
+  } else if (n > 1) {
+    quando = `nos dias ${datas}, em ${n} sessões`;
+  }
+  const b = base(p);
+  return {
+    profissional: p.nome,
+    crp: p.crp,
+    cpf_profissional: b.cpf ?? '',
+    cnpj: b.cnpj ?? '',
+    paciente: paciente.nome,
+    cpf_paciente: paciente.cpf ? formatarCpf(paciente.cpf) : '',
+    paciente_e_cpf: quem(paciente),
+    nascimento_paciente: paciente.nascimento ? dataBr(paciente.nascimento) : '',
+    cidade: [p.cidade, p.uf].filter(Boolean).join('/'),
+    data_emissao: dataPorExtenso(emissao),
+    datas,
+    quando,
+    quantidade: n ? String(n) : '',
+    as_sessoes: n === 1 ? 'à sessão' : n > 1 ? `às ${n} sessões` : '',
+    realizadas: n === 1 ? 'realizada' : n > 1 ? 'realizadas' : '',
+    hora: n === 1 && primeira?.hora_inicio ? primeira.hora_inicio.replace(':', 'h') : '',
+    duracao: n === 1 && primeira?.duracao_min ? `${primeira.duracao_min} minutos` : '',
+    valor: n ? formatarReais(total) : '',
+    valor_extenso: n ? reaisPorExtenso(total) : '',
+  };
+}
+
+/** Campos entre chaves que não existem (erro de digitação), para a tela avisar antes de salvar. */
+export function camposDesconhecidos(texto: string): string[] {
+  const conhecidos = new Set(CAMPOS.map((c) => c.campo));
+  return [...new Set([...texto.matchAll(/\{([^{}]*)\}/g)].map((m) => (m[1] ?? '').trim()))].filter(
+    (c) => !conhecidos.has(c),
+  );
+}
+
+/** Troca cada `{campo}` pelo valor; campo desconhecido fica como está, para ninguém perder texto. */
+export function preencher(texto: string, valores: Record<string, string>): string {
+  return texto.replace(/\{([^{}]*)\}/g, (todo, c: string) => valores[c.trim()] ?? todo);
+}
+
+/** Um modelo (padrão ou da psicóloga) já preenchido, pronto para o molde do PDF. */
+export function documentoDoModelo(
+  tipo: TipoModelo,
+  modelo: { titulo: string; texto: string },
+  profissional: Profissional,
+  paciente: PacienteCampos,
+  sessoes: readonly SessaoDocumento[],
+  emissao: string,
+): DadosDocumento {
+  const valores = valoresCampos(profissional, paciente, sessoes, emissao);
+  return {
+    tipo,
+    titulo: preencher(modelo.titulo, valores),
+    texto: preencher(modelo.texto, valores),
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
+
 export function recibo(
   profissional: Profissional,
   paciente: PacienteDocumento,
   sessoes: readonly SessaoDocumento[],
   emissao: string,
+  modelo: { titulo: string; texto: string } = MODELOS_PADRAO.recibo,
 ): DadosDocumento {
   if (sessoes.length === 0) throw new Error('Escolha ao menos uma sessão.');
-  const total = sessoes.reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
-  const datas = lista(
-    [...sessoes].sort((a, b) => a.data.localeCompare(b.data)).map((s) => dataBr(s.data)),
-  );
-  const referente =
-    sessoes.length === 1
-      ? `referente à sessão de psicoterapia realizada em ${datas}`
-      : `referente às ${sessoes.length} sessões de psicoterapia realizadas em ${datas}`;
-  return {
-    tipo: 'recibo',
-    titulo: 'Recibo',
-    texto: `${eu(profissional)} declaro que recebi de ${quem(paciente)} a quantia de ${formatarReais(total)} (${reaisPorExtenso(total)}), ${referente}.`,
-    profissional: base(profissional),
-    localData: localData(profissional, emissao),
-  };
+  return documentoDoModelo('recibo', modelo, profissional, paciente, sessoes, emissao);
 }
 
 export function declaracao(
@@ -136,27 +242,11 @@ export function declaracao(
   paciente: PacienteDocumento,
   sessoes: SessaoDocumento | readonly SessaoDocumento[],
   emissao: string,
+  modelo: { titulo: string; texto: string } = MODELOS_PADRAO.declaracao,
 ): DadosDocumento {
-  const todas = [...(Array.isArray(sessoes) ? sessoes : [sessoes])].sort((a, b) =>
-    a.data.localeCompare(b.data),
-  ) as SessaoDocumento[];
-  const [sessao] = todas;
-  if (!sessao) throw new Error('Escolha ao menos uma sessão.');
-  let quando: string;
-  if (todas.length === 1) {
-    const hora = sessao.hora_inicio ? `, às ${sessao.hora_inicio.replace(':', 'h')}` : '';
-    const duracao = sessao.duracao_min ? `, com duração de ${sessao.duracao_min} minutos` : '';
-    quando = `no dia ${dataBr(sessao.data)}${hora}${duracao}`;
-  } else {
-    quando = `nos dias ${lista(todas.map((s) => dataBr(s.data)))}, em ${todas.length} sessões`;
-  }
-  return {
-    tipo: 'declaracao',
-    titulo: 'Declaração de comparecimento',
-    texto: `${eu(profissional)} declaro, para os devidos fins, que ${quem(paciente)} esteve em atendimento psicológico ${quando}.`,
-    profissional: base(profissional),
-    localData: localData(profissional, emissao),
-  };
+  const todas = Array.isArray(sessoes) ? sessoes : [sessoes as SessaoDocumento];
+  if (todas.length === 0) throw new Error('Escolha ao menos uma sessão.');
+  return documentoDoModelo('declaracao', modelo, profissional, paciente, todas, emissao);
 }
 
 /** Relatório de um formulário (anamnese, histórico…). Também é a "foto" em documentos_emitidos. */

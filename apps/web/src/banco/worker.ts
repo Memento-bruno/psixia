@@ -68,6 +68,13 @@ import { obterIdentidade, salvarIdentidade } from './identidade';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
+  arquivarModeloDocumento,
+  listarModelosDocumento,
+  modeloAtivo,
+  obterModeloDocumento,
+  salvarModeloDocumento,
+} from './modelosDocumento';
+import {
   arquivarPaciente,
   criarPaciente,
   ErroValidacao,
@@ -795,6 +802,14 @@ const tratadores: {
     salvarArrumacao(aberto(), arrumacao);
     return true;
   },
+  listarModelosDocumento: async () => listarModelosDocumento(aberto()),
+  obterModeloDocumento: async ({ id }) => obterModeloDocumento(aberto(), id),
+  modeloDocumentoAtivo: async ({ tipo }) => modeloAtivo(aberto(), tipo),
+  salvarModeloDocumento: async ({ dados, id }) => salvarModeloDocumento(aberto(), dados, id),
+  arquivarModeloDocumento: async ({ id, arquivar }) => {
+    arquivarModeloDocumento(aberto(), id, arquivar);
+    return true;
+  },
   obterIdentidade: async () => obterIdentidade(aberto()),
   salvarIdentidade: async (id) => {
     salvarIdentidade(aberto(), id);
@@ -809,8 +824,8 @@ const tratadores: {
     removerImagem(aberto(), tipo);
     return true;
   },
-  registrarDocumento: async ({ pacienteId, dados }) =>
-    registrarDocumento(aberto(), pacienteId, dados),
+  registrarDocumento: async ({ pacienteId, dados, modelo }) =>
+    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo),
   syncSituacao: async () => situacaoSync(aberto()),
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar('v1/cofres/')).length > 0,

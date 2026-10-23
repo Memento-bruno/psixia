@@ -1,9 +1,10 @@
 import { aplicarMigracoes, type Banco } from '@psieasy/db';
 import { abrirBancoNode } from '@psieasy/db/node';
 import { describe, expect, it } from 'vitest';
+import { numerosPainel } from '../app/painel';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';
-import { exportarPlanilha } from './exportar';
+import { exportarPlanilha, levaTextoClinico } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { importarPlanilhaPacientes, lerCsv } from './planilhaPacientes';
 
@@ -76,5 +77,40 @@ describe('planilhas', () => {
       [7, 'Valor inválido. Ex.: 150,00'],
     ]);
     expect(listarPacientes(b).some((p) => p.nome === 'Pessoa Inventada Um')).toBe(true);
+  });
+
+  it('a planilha de cada card tem as mesmas linhas que o número do card', () => {
+    const b = comExemplo();
+    const ps = listarPacientes(b);
+    const ano = new Date().toISOString().slice(0, 4);
+    const f = { ano, mes: null, pacienteId: null };
+    const n = numerosPainel(ps, f);
+    expect(exportarPlanilha(b, 'pacientes').linhas).toBe(n.pacientes);
+    expect(exportarPlanilha(b, 'pacientes', { status: 'ativo' }).linhas).toBe(n.ativos);
+    expect(exportarPlanilha(b, 'sessoes', { ano }).linhas).toBe(n.sessoes);
+    expect(exportarPlanilha(b, 'sessoes', { ano, situacao: 'a_receber' }).linhas).toBe(
+      n.sessoesAReceber,
+    );
+    const pagas = ps.flatMap((p) => p.sessoes).filter((s) => s.paga && s.data?.startsWith(ano));
+    expect(exportarPlanilha(b, 'sessoes', { ano, situacao: 'recebido' }).linhas).toBe(pagas.length);
+    const mes = pagas[0]?.data?.slice(5, 7) ?? '01';
+    expect(exportarPlanilha(b, 'sessoes', { ano, mes }).linhas).toBe(
+      numerosPainel(ps, { ano, mes, pacienteId: null }).sessoes,
+    );
+  });
+
+  it('sem texto clínico: as colunas de evolução saem da planilha de sessões', () => {
+    const b = comExemplo();
+    const com = exportarPlanilha(b, 'sessoes');
+    const sem = exportarPlanilha(b, 'sessoes', { semClinico: true });
+    expect(com.csv).toContain('Evolução');
+    expect(sem.csv).not.toContain('Evolução');
+    expect(sem.csv).not.toContain('Objetivo');
+    expect(sem.linhas).toBe(com.linhas);
+    expect(sem.nome).toBe('Psixia sessoes sem texto clinico.csv');
+    expect(levaTextoClinico('sessoes')).toBe(true);
+    expect(levaTextoClinico('sessoes', { semClinico: true })).toBe(false);
+    expect(levaTextoClinico('anamnese')).toBe(true);
+    expect(levaTextoClinico('pacientes')).toBe(false);
   });
 });

@@ -29,7 +29,8 @@ import {
   NOME_PRESENCA,
 } from './comum';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
-import { baixarPlanilha } from './Planilhas';
+import { DocumentosDoPaciente } from './ModelosDocumento';
+import { usePlanilha } from './Planilhas';
 import { FormularioClinico } from './Prontuario';
 
 type Aba = 'sessoes' | 'financeiro' | 'anamnese' | 'historico' | 'outros' | 'dados';
@@ -259,41 +260,48 @@ function ResumoFicha({ ficha }: { ficha: FichaPaciente }) {
 function AbaSessoes({ ficha }: { ficha: FichaPaciente }) {
   if (ficha.sessoes.length === 0)
     return (
-      <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhuma sessão registrada.</p>
+      <>
+        <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhuma sessão registrada.</p>
+        <DocumentosDoPaciente ficha={ficha} />
+      </>
     );
   return (
-    <ul className="m-0 list-none p-0" aria-label="Sessões">
-      {ficha.sessoes.map((s) => (
-        <li key={s.id} className="border-b border-borda-suave">
-          <Link
-            to="/pacientes/$id/sessoes/$sessao"
-            params={{ id: ficha.id, sessao: s.id }}
-            className="flex min-h-11 items-center gap-2.5 px-4 py-2.5 text-texto no-underline hover:bg-superficie"
-          >
-            <div className="flex min-w-0 flex-1 flex-col gap-px">
-              <span className="text-[15px] font-semibold tabular-nums">
-                {s.data ? dataComDia(s.data) : 'Sem data'}
-                {s.hora_inicio && <span className="font-normal"> · {s.hora_inicio}</span>}
-              </span>
-              <span className="truncate text-xs text-texto-suave">
-                {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença não marcada'}
-                {s.evolucao && ` · ${s.evolucao}`}
-              </span>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              {s.valor_centavos !== null && (
-                <span className="text-xs tabular-nums">{formatarReais(s.valor_centavos)}</span>
-              )}
-              <EtiquetaSituacao situacao={situacaoFinanceira(s)} />
-            </div>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="m-0 list-none p-0" aria-label="Sessões">
+        {ficha.sessoes.map((s) => (
+          <li key={s.id} className="border-b border-borda-suave">
+            <Link
+              to="/pacientes/$id/sessoes/$sessao"
+              params={{ id: ficha.id, sessao: s.id }}
+              className="flex min-h-11 items-center gap-2.5 px-4 py-2.5 text-texto no-underline hover:bg-superficie"
+            >
+              <div className="flex min-w-0 flex-1 flex-col gap-px">
+                <span className="text-[15px] font-semibold tabular-nums">
+                  {s.data ? dataComDia(s.data) : 'Sem data'}
+                  {s.hora_inicio && <span className="font-normal"> · {s.hora_inicio}</span>}
+                </span>
+                <span className="truncate text-xs text-texto-suave">
+                  {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença não marcada'}
+                  {s.evolucao && ` · ${s.evolucao}`}
+                </span>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-1">
+                {s.valor_centavos !== null && (
+                  <span className="text-xs tabular-nums">{formatarReais(s.valor_centavos)}</span>
+                )}
+                <EtiquetaSituacao situacao={situacaoFinanceira(s)} />
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <DocumentosDoPaciente ficha={ficha} />
+    </>
   );
 }
 
 function AbaDados({ ficha }: { ficha: FichaPaciente }) {
+  const planilha = usePlanilha();
   const navegar = useNavigate();
   const sessao = useSessao();
   const linhas: [string, string | null][] = [
@@ -346,7 +354,8 @@ function AbaDados({ ficha }: { ficha: FichaPaciente }) {
         ))}
       </dl>
       <div className="flex flex-wrap gap-2 px-4 py-4">
-        <Botao onClick={() => void baixarPlanilha('sessoes', { pacienteId: ficha.id })}>
+        {planilha.aviso}
+        <Botao onClick={() => planilha.baixar('sessoes', { pacienteId: ficha.id })}>
           <Download size={16} aria-hidden />
           Sessões em planilha
         </Botao>
