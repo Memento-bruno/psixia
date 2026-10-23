@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -79,8 +80,22 @@ const serviceWorker: Plugin = {
   },
 };
 
+// Versão que aparece em Mais › Ajuda e no texto para o suporte: o commit publicado e o dia do build.
+function versaoDoApp(): string {
+  let commit = process.env.WORKERS_CI_COMMIT_SHA ?? '';
+  if (!commit) {
+    try {
+      commit = execSync('git rev-parse HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    } catch {
+      commit = 'local';
+    }
+  }
+  return `2.0.0-beta+${commit.trim().slice(0, 7)} (${new Date().toISOString().slice(0, 10)})`;
+}
+
 export default defineConfig({
   base: './',
+  define: { __VERSAO_APP__: JSON.stringify(versaoDoApp()) },
   plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, serviceWorker],
   optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],

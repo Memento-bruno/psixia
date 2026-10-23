@@ -12,7 +12,7 @@ test('as quatro provas do site funcionam no site publicado, com CSP e isolamento
   page.on('pageerror', (e) => erros.push(e.message));
 
   await page.goto('/');
-  await expect(page.getByRole('link')).toHaveCount(6);
+  await expect(page.getByRole('link')).toHaveCount(7);
 
   await page.goto('/prova-1/');
   await page.waitForFunction(() => 'prova1' in window);
@@ -159,5 +159,18 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
     timeout: 30_000,
   });
   expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/retratos/'))).toBe(true);
+  expect(erros).toEqual([]);
+});
+
+test('site do Psixia: início, privacidade e termos, sem erro de CSP', async ({ page }) => {
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  await page.goto('/sobre/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('dados só seus');
+  await page.getByRole('link', { name: 'Privacidade' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Política de privacidade' })).toBeVisible();
+  await expect(page.getByText('drive.appdata')).toBeVisible();
+  await page.getByRole('link', { name: 'Termos de uso' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
   expect(erros).toEqual([]);
 });

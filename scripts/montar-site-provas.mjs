@@ -29,6 +29,11 @@ const PROVAS = [
     titulo: 'Verificador do banco do PsiEasy atual (Fase 1)',
   },
   {
+    pasta: 'sobre',
+    origem: 'apps/sobre',
+    titulo: 'Site do Psixia, política de privacidade e termos de uso (rascunho, Fase 6)',
+  },
+  {
     pasta: 'app',
     origem: 'apps/web/dist',
     titulo: 'Psixia: o app em construção (Fase 2, dados inventados)',
@@ -95,6 +100,7 @@ ${regra('/prova-2/*', csp('', ' https:'))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
+${regra('/sobre/*', csp(''))}
 ${regra('/app/*', csp('', ' https://www.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://*.livefilestore.com'))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);
