@@ -18,9 +18,12 @@ import {
   semanasDoMes,
   type Visao,
 } from '../app/agenda';
+import { useSituacaoAgenda } from '../app/agendaExterna';
 import { useSessao } from '../app/sessao';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
+import { NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
+import { Situacao } from './AgendaExterna';
 import { NOME_PRESENCA } from './comum';
 
 const DIA_LONGO = new Intl.DateTimeFormat('pt-BR', {
@@ -135,6 +138,7 @@ export function TelaAgenda() {
           >
             {titulo}
           </p>
+          <LigacaoAgenda />
           <div className="w-full sm:w-64">
             <Segmentado<Visao>
               rotulo="Visão da agenda"
@@ -645,5 +649,20 @@ function EscolherPaciente({
         </ul>
       </div>
     </dialog>
+  );
+}
+
+/** Com o Google Agenda ou o Outlook ligado, mostra se está em dia (e leva às configurações). */
+function LigacaoAgenda() {
+  const s = useSituacaoAgenda();
+  if (s.tipo === 'desligada') return null;
+  return (
+    <Link
+      to="/configuracoes/agenda"
+      className="flex h-9 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-2.5 text-xs text-texto no-underline hover:bg-superficie"
+    >
+      <span className="font-semibold">{NOME_AGENDA_EXTERNA[s.config.provedor]}</span>
+      <Situacao />
+    </Link>
   );
 }

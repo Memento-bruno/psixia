@@ -6,6 +6,9 @@
 //
 // O acesso dá permissão só à pasta do app na nuvem (Drive: drive.appdata; OneDrive:
 // Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só nesta aba (sessionStorage).
+// A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
+// (Google: calendar.app.created; Microsoft: Calendars.ReadWrite): dá para guardar os dados no
+// Drive e a agenda no Outlook, ou só um dos dois.
 import type { Provedor } from '../banco/protocolo';
 
 export type Acesso = {
@@ -22,11 +25,24 @@ const ID = {
   google: '488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com',
   microsoft: '977b9d38-27c7-4a94-95bf-40ed054935f4',
 } as const;
-const ESCOPO_GOOGLE = 'https://www.googleapis.com/auth/drive.appdata';
-const ESCOPO_MICROSOFT = 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access';
+/** Para que é o acesso: os dados cifrados na nuvem, ou a agenda. */
+export type Finalidade = 'nuvem' | 'agenda';
+const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
+  nuvem: {
+    google: 'https://www.googleapis.com/auth/drive.appdata',
+    microsoft: 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access',
+  },
+  agenda: {
+    google: 'https://www.googleapis.com/auth/calendar.app.created',
+    microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
+  },
+};
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const CANAL = 'psieasy-entrar';
-const CHAVE_ACESSO = 'psieasy.nuvem.acesso';
+const CHAVE_ACESSO: Record<Finalidade, string> = {
+  nuvem: 'psieasy.nuvem.acesso',
+  agenda: 'psieasy.agenda.acesso',
+};
 const CHAVE_PROVEDOR = 'psieasy.nuvem.provedor';
 const CHAVE_VOLTA = 'psieasy.nuvem.volta';
 const pedidoGuardado = (estado: string) => `psieasy.entrar.${estado}`;
@@ -68,19 +84,31 @@ function gravar(armazenamento: Storage, chave: string, v: unknown) {
 }
 
 export const provedorLembrado = () => lerJson<Provedor>(localStorage, CHAVE_PROVEDOR);
-export const esquecerAcesso = () => gravar(sessionStorage, CHAVE_ACESSO, null);
+export const esquecerAcesso = (finalidade: Finalidade = 'nuvem') =>
+  gravar(sessionStorage, CHAVE_ACESSO[finalidade], null);
 
-type Pedido = { provedor: Provedor; verificador?: string; modo: 'janela' | 'aqui' };
+type Pedido = {
+  provedor: Provedor;
+  verificador?: string;
+  modo: 'janela' | 'aqui';
+  /** Sem ela (pedidos de antes da Agenda), é a nuvem. */
+  finalidade?: Finalidade;
+};
 export type Resposta = { estado: string; acesso?: Acesso; erro?: string };
 
-async function montarLogin(provedor: Provedor, modo: Pedido['modo'], reconectar: boolean) {
+async function montarLogin(
+  provedor: Provedor,
+  modo: Pedido['modo'],
+  reconectar: boolean,
+  finalidade: Finalidade,
+) {
   const estado = aleatorio();
-  const pedido: Pedido = { provedor, modo };
+  const pedido: Pedido = { provedor, modo, finalidade };
   let url: URL;
   if (provedor === 'google') {
     url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('response_type', 'token');
-    url.searchParams.set('scope', ESCOPO_GOOGLE);
+    url.searchParams.set('scope', ESCOPOS[finalidade].google);
   } else {
     pedido.verificador = aleatorio();
     const desafio = base64url(
@@ -91,7 +119,7 @@ async function montarLogin(provedor: Provedor, modo: Pedido['modo'], reconectar:
     url = new URL(`${MS}/authorize`);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('response_mode', 'query');
-    url.searchParams.set('scope', ESCOPO_MICROSOFT);
+    url.searchParams.set('scope', ESCOPOS[finalidade].microsoft);
     url.searchParams.set('code_challenge', desafio);
     url.searchParams.set('code_challenge_method', 'S256');
   }
@@ -109,8 +137,12 @@ async function montarLogin(provedor: Provedor, modo: Pedido['modo'], reconectar:
  * Abre o login numa janela e espera o acesso. Precisa ser chamado direto de um toque (o navegador
  * bloqueia janelas abertas sozinhas).
  */
-export async function entrarNaNuvem(provedor: Provedor, reconectar = false): Promise<Acesso> {
-  const { url, estado } = await montarLogin(provedor, 'janela', reconectar);
+export async function entrarNaNuvem(
+  provedor: Provedor,
+  reconectar = false,
+  finalidade: Finalidade = 'nuvem',
+): Promise<Acesso> {
+  const { url, estado } = await montarLogin(provedor, 'janela', reconectar, finalidade);
   const canal = new BroadcastChannel(CANAL);
   const janela = window.open(url, 'psieasy-entrar', 'popup,width=480,height=680');
   if (!janela) {
@@ -127,7 +159,7 @@ export async function entrarNaNuvem(provedor: Provedor, reconectar = false): Pro
       window.clearTimeout(desistir);
       canal.close();
       if (ev.data.acesso) {
-        guardarAcesso(ev.data.acesso);
+        guardarAcesso(ev.data.acesso, finalidade);
         ok(ev.data.acesso);
       } else {
         falhar(new Error(ev.data.erro ?? 'O login não terminou.'));
@@ -137,18 +169,22 @@ export async function entrarNaNuvem(provedor: Provedor, reconectar = false): Pro
 }
 
 /** Vai ao login nesta mesma janela (o app recarrega na volta e pede a senha do Psixia). */
-export async function entrarNestaJanela(provedor: Provedor, reconectar = false): Promise<void> {
-  const { url } = await montarLogin(provedor, 'aqui', reconectar);
+export async function entrarNestaJanela(
+  provedor: Provedor,
+  reconectar = false,
+  finalidade: Finalidade = 'nuvem',
+): Promise<void> {
+  const { url } = await montarLogin(provedor, 'aqui', reconectar, finalidade);
   gravar(sessionStorage, CHAVE_VOLTA, location.hash);
   location.assign(url);
 }
 
-export function guardarAcesso(acesso: Acesso) {
-  gravar(sessionStorage, CHAVE_ACESSO, acesso);
-  gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
+export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') {
+  gravar(sessionStorage, CHAVE_ACESSO[finalidade], acesso);
+  if (finalidade === 'nuvem') gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
 }
 
-async function renovarMicrosoft(renovacao: string): Promise<Acesso | null> {
+async function renovarMicrosoft(renovacao: string, finalidade: Finalidade): Promise<Acesso | null> {
   const r = await fetch(`${MS}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -156,7 +192,7 @@ async function renovarMicrosoft(renovacao: string): Promise<Acesso | null> {
       client_id: ID.microsoft,
       grant_type: 'refresh_token',
       refresh_token: renovacao,
-      scope: ESCOPO_MICROSOFT,
+      scope: ESCOPOS[finalidade].microsoft,
     }),
   });
   if (!r.ok) return null;
@@ -164,15 +200,15 @@ async function renovarMicrosoft(renovacao: string): Promise<Acesso | null> {
 }
 
 /** Acesso ainda válido (renovado se der), ou null: aí é preciso entrar de novo. */
-export async function acessoValido(): Promise<Acesso | null> {
-  const a = lerJson<Acesso>(sessionStorage, CHAVE_ACESSO);
+export async function acessoValido(finalidade: Finalidade = 'nuvem'): Promise<Acesso | null> {
+  const a = lerJson<Acesso>(sessionStorage, CHAVE_ACESSO[finalidade]);
   if (!a) return null;
   if (a.expiraEm - 120_000 > Date.now()) return a;
   if (a.provedor === 'microsoft' && a.renovacao) {
     try {
-      const novo = await renovarMicrosoft(a.renovacao);
+      const novo = await renovarMicrosoft(a.renovacao, finalidade);
       if (novo) {
-        guardarAcesso(novo);
+        guardarAcesso(novo, finalidade);
         return novo;
       }
     } catch {
@@ -180,7 +216,7 @@ export async function acessoValido(): Promise<Acesso | null> {
       return null;
     }
   }
-  esquecerAcesso();
+  esquecerAcesso(finalidade);
   return null;
 }
 
@@ -242,7 +278,7 @@ export async function concluirLogin(): Promise<string> {
           code: resposta.get('code') ?? '',
           redirect_uri: enderecoDeVolta(),
           code_verifier: pedido.verificador ?? '',
-          scope: ESCOPO_MICROSOFT,
+          scope: ESCOPOS[pedido.finalidade ?? 'nuvem'].microsoft,
         }),
       });
       const j = (await t.json()) as RespostaToken;
@@ -255,7 +291,7 @@ export async function concluirLogin(): Promise<string> {
   }
 
   if (pedido.modo === 'aqui') {
-    if (r.acesso) guardarAcesso(r.acesso);
+    if (r.acesso) guardarAcesso(r.acesso, pedido.finalidade ?? 'nuvem');
     const volta = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
     location.replace(`../${volta}`);

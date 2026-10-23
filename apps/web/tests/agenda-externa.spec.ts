@@ -1,0 +1,130 @@
+// Agenda do Psixia copiada para o Google Agenda (redesign, 2026-10-23), contra uma imitação em
+// memória da API do Google Calendar: cria a agenda "Psixia", um evento por sessão com horário,
+// sem o nome do paciente, e acompanha as mudanças.
+import { expect, type Page, test } from '@playwright/test';
+import { nav, usarExemplo } from './apoio';
+
+type Evento = {
+  id: string;
+  summary: string;
+  start: { dateTime: string };
+  end: { dateTime: string };
+  extendedProperties?: { private?: Record<string, string> };
+};
+
+class GoogleAgendaFalsa {
+  agendas = new Map<string, Map<string, Evento>>();
+  private n = 1;
+  atender(metodo: string, url: URL, corpo: string): { status: number; json?: unknown } {
+    const p = url.pathname.replace('/calendar/v3', '');
+    if (metodo === 'POST' && p === '/calendars') {
+      const id = `agenda${this.n++}@group.calendar.google.com`;
+      this.agendas.set(id, new Map());
+      return { status: 200, json: { id, summary: JSON.parse(corpo).summary } };
+    }
+    const m = p.match(/^\/calendars\/([^/]+)(?:\/events(?:\/([^/]+))?)?$/);
+    const agenda = m ? this.agendas.get(decodeURIComponent(m[1] ?? '')) : undefined;
+    if (!m || !agenda) return { status: 404, json: { error: { message: 'Not Found' } } };
+    const eventoId = m[2] ? decodeURIComponent(m[2]) : undefined;
+    if (!p.includes('/events')) return { status: 200, json: { id: m[1] } };
+    if (metodo === 'GET')
+      return {
+        status: 200,
+        json: {
+          items: [...agenda.values()].filter((e) => e.extendedProperties?.private?.psixia === '1'),
+        },
+      };
+    if (metodo === 'POST') {
+      const e = { ...JSON.parse(corpo), id: `ev${this.n++}` } as Evento;
+      agenda.set(e.id, e);
+      return { status: 200, json: e };
+    }
+    if (!eventoId || !agenda.has(eventoId)) return { status: 404 };
+    if (metodo === 'PATCH') {
+      agenda.set(eventoId, { ...(agenda.get(eventoId) as Evento), ...JSON.parse(corpo) });
+      return { status: 200, json: agenda.get(eventoId) };
+    }
+    if (metodo === 'DELETE') {
+      agenda.delete(eventoId);
+      return { status: 204 };
+    }
+    return { status: 400 };
+  }
+  eventos() {
+    return [...this.agendas.values()].flatMap((a) => [...a.values()]);
+  }
+}
+
+async function simular(page: Page, falsa: GoogleAgendaFalsa) {
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': '*',
+    'Access-Control-Allow-Methods': '*',
+  };
+  await page.context().route('https://accounts.google.com/**', (route) => {
+    const u = new URL(route.request().url());
+    expect(u.searchParams.get('scope')).toBe(
+      'https://www.googleapis.com/auth/calendar.app.created',
+    );
+    const volta = `${u.searchParams.get('redirect_uri')}#access_token=token-agenda&token_type=Bearer&expires_in=3599&state=${u.searchParams.get('state')}`;
+    return route.fulfill({ status: 302, headers: { Location: volta } });
+  });
+  await page.context().route('https://www.googleapis.com/calendar/**', (route) => {
+    const req = route.request();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    expect(req.headers().authorization).toBe('Bearer token-agenda');
+    const r = falsa.atender(req.method(), new URL(req.url()), req.postData() ?? '');
+    return route.fulfill({
+      status: r.status,
+      headers: { ...cors, 'Content-Type': 'application/json' },
+      ...(r.json === undefined ? {} : { body: JSON.stringify(r.json) }),
+    });
+  });
+}
+
+test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e acompanha mudanças', async ({
+  page,
+}) => {
+  const falsa = new GoogleAgendaFalsa();
+  await simular(page, falsa);
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+
+  const janela = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Google Agenda' }).click();
+  await (await janela).waitForEvent('close');
+  await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(falsa.agendas.size).toBe(1);
+  const antes = falsa.eventos();
+  expect(antes.length).toBeGreaterThan(0);
+  // Só "Sessão" e as iniciais: o nome nunca vai para a agenda de fora.
+  for (const e of antes) expect(e.summary).toMatch(/^Sessão · ([A-Z]\. ?)+$/);
+  expect(antes.some((e) => e.summary === 'Sessão · A. B. L.')).toBe(true);
+
+  // Uma sessão nova na Agenda aparece lá sozinha.
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('button', { name: 'Nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
+  await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
+  await page.getByLabel('Hora').fill('07:15');
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect
+    .poll(() => falsa.eventos().filter((e) => e.start.dateTime.includes('T07:15')).length, {
+      timeout: 20_000,
+    })
+    .toBe(1);
+
+  // Só "Sessão": todos os eventos mudam.
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  await page.getByRole('radio', { name: 'Só “Sessão”' }).click();
+  await expect
+    .poll(() => falsa.eventos().every((e) => e.summary === 'Sessão'), { timeout: 20_000 })
+    .toBe(true);
+  expect(falsa.eventos()).toHaveLength(antes.length + 1);
+  expect(falsa.agendas.size).toBe(1);
+});

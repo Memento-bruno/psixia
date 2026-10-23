@@ -118,11 +118,3 @@ export function arrumarNoDia(cs: readonly Compromisso[]): NaGrade[] {
   if (grupo.length) fechar();
   return r;
 }
-
-/** Iniciais para o calendário de fora (Google, Outlook), que não é cifrado: "Ana Beatriz Lopes" → "A. B. L." */
-export const iniciais = (nome: string) =>
-  nome
-    .split(/\s+/)
-    .filter((p) => p && !/^(da|de|do|das|dos|e)$/i.test(p))
-    .map((p) => `${p[0]?.toUpperCase()}.`)
-    .join(' ');
