@@ -120,9 +120,16 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
   // Carlos: sessão presente não paga + falta não paga (falta é cobrada por padrão) = R$ 300,00
-  await expect(page.getByRole('listitem').filter({ hasText: 'Carlos' })).toContainText('R$ 300,00');
+  const devendo = page.getByRole('list', { name: 'Pacientes com valor a receber' });
+  await expect(devendo.getByRole('listitem').filter({ hasText: 'Carlos' })).toContainText(
+    'R$ 300,00',
+  );
   // Lucas: falta justificada nunca é cobrada
-  await expect(page.getByRole('listitem').filter({ hasText: 'Lucas' })).toHaveCount(0);
+  await expect(devendo.getByRole('listitem').filter({ hasText: 'Lucas' })).toHaveCount(0);
+  // Cada caixa baixa a sua planilha.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Exportar: Quem está devendo/ }).click();
+  expect((await download).suggestedFilename()).toBe('psixia-quem-deve.csv');
   // Mês a mês do ano: 12 meses e o total.
   const meses = page.getByRole('region', { name: /Mês a mês/ }).getByRole('row');
   await expect(meses).toHaveCount(14);
