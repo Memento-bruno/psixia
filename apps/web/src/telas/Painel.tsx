@@ -10,7 +10,6 @@ import { Link } from '@tanstack/react-router';
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   Expand,
   GripVertical,
   Plus,
@@ -64,8 +63,22 @@ import {
 } from '../app/painel';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
-import { type FiltroPlanilha, montarCsv } from '../banco/exportar';
-import { entregar } from '../documentos/emitir';
+import type { FiltroPlanilha } from '../banco/exportar';
+import {
+  baixarMensal,
+  baixarTabela,
+  Cartao,
+  celulaReais,
+  celulaTaxa,
+  type Delta,
+  Destaque,
+  decimal,
+  Numero,
+  porcento,
+  reais,
+  reaisCurtos,
+  textoDelta,
+} from './Blocos';
 import { Colunas } from './Graficos';
 import {
   BarrasDeitadas,
@@ -81,66 +94,7 @@ import {
 } from './GraficosPainel';
 import { usePlanilha } from './Planilhas';
 
-const reaisCurtos = (c: number) =>
-  Math.abs(c) >= 100_000
-    ? `${(c / 100_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil`
-    : String(Math.round(c / 100));
-const reais = (c: number) => formatarReais(Math.round(c));
-const porcento = (v: number | null) =>
-  v === null ? '–' : `${(Math.round(v * 1000) / 10).toLocaleString('pt-BR')}%`;
-const decimal = (v: number | null, casas = 1) =>
-  v === null ? '–' : v.toLocaleString('pt-BR', { maximumFractionDigits: casas });
-
 const CHAVE_FILTRO = 'psieasy.painel.filtro';
-
-/** Números para planilha: reais e taxas como o Excel brasileiro lê (vírgula decimal). */
-const celulaReais = (c: number | null | undefined) =>
-  c === null || c === undefined
-    ? ''
-    : (Math.round(c) / 100).toLocaleString('pt-BR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-const celulaTaxa = (v: number | null | undefined) =>
-  v === null || v === undefined ? '' : `${(Math.round(v * 1000) / 10).toLocaleString('pt-BR')}%`;
-
-/** Baixa (computador) ou compartilha (celular) a tabela do que um gráfico mostra. */
-function baixarTabela(nome: string, cabecalho: string[], linhas: unknown[][]) {
-  void entregar(
-    new File([montarCsv(cabecalho, linhas)], `psixia-${nome}.csv`, { type: 'text/csv' }),
-  );
-}
-
-/** A tabela de um gráfico mês a mês: realizado, pago, comparado e os três cenários. */
-function baixarMensal(
-  nome: string,
-  titulo: string,
-  pontos: readonly PontoMensal[],
-  celula: (v: number | null | undefined) => string,
-) {
-  const temPago = pontos.some((p) => p.pago !== undefined);
-  const temComparado = pontos.some((p) => p.comparado !== undefined && p.comparado !== null);
-  const temPrevisao = pontos.some((p) => p.previsao);
-  baixarTabela(
-    nome,
-    [
-      'Mês',
-      titulo,
-      ...(temPago ? ['Pago'] : []),
-      ...(temComparado ? ['Período comparado'] : []),
-      ...(temPrevisao ? ['Previsão: pior', 'Previsão: média', 'Previsão: melhor'] : []),
-    ],
-    pontos.map((p) => [
-      p.longo,
-      celula(p.valor),
-      ...(temPago ? [celula(p.pago)] : []),
-      ...(temComparado ? [celula(p.comparado)] : []),
-      ...(temPrevisao
-        ? [celula(p.previsao?.pior), celula(p.previsao?.medio), celula(p.previsao?.melhor)]
-        : []),
-    ]),
-  );
-}
 
 /** O filtro fica lembrado neste aparelho (só a escolha, nenhum dado). */
 function filtroInicial(hoje: string): FiltroPainel {
@@ -157,116 +111,6 @@ function filtroInicial(hoje: string): FiltroPainel {
     return padrao;
   }
 }
-
-type Delta = { texto: string; bom: boolean | null; contra: string };
-
-function Numero({
-  rotulo,
-  valor,
-  detalhe,
-  delta,
-  tom,
-  baixar,
-}: {
-  rotulo: string;
-  valor: string | number;
-  detalhe?: string | undefined;
-  delta?: Delta | null | undefined;
-  tom?: 'perigo' | undefined;
-  /** Baixa a planilha com as linhas que o card conta (como os cards do app antigo). */
-  baixar?: (() => void) | undefined;
-}) {
-  return (
-    <div className="relative flex h-full min-w-0 flex-col gap-1 rounded-2xl border border-borda bg-superficie-elevada px-3 py-3">
-      {baixar && (
-        <button
-          type="button"
-          onClick={baixar}
-          aria-label={`Exportar: ${rotulo}`}
-          title="Baixar a planilha destas linhas"
-          className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
-        >
-          <Download size={14} aria-hidden />
-        </button>
-      )}
-      <span className={`truncate text-xs font-medium text-texto-suave ${baixar ? 'pr-7' : ''}`}>
-        {rotulo}
-      </span>
-      <span
-        className={`truncate text-lg leading-tight font-bold tracking-tight tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
-      >
-        {valor}
-      </span>
-      {delta && (
-        <span className="flex min-w-0 items-center gap-1.5 text-xs" title={`vs. ${delta.contra}`}>
-          <span
-            className={`shrink-0 rounded-full px-1.5 py-px font-semibold tabular-nums ${
-              delta.bom === null
-                ? 'bg-superficie text-texto-suave'
-                : delta.bom
-                  ? 'bg-sucesso-fundo text-sucesso'
-                  : 'bg-perigo-fundo text-perigo'
-            }`}
-          >
-            {delta.texto}
-          </span>
-          <span className="min-w-0 truncate text-texto-fraco">vs. {delta.contra}</span>
-        </span>
-      )}
-      {detalhe && !delta && <span className="truncate text-xs text-texto-fraco">{detalhe}</span>}
-    </div>
-  );
-}
-
-/** Caixa dos gráficos e listas. */
-function Cartao({
-  titulo,
-  sub,
-  destaque,
-  baixar,
-  children,
-}: {
-  titulo: string;
-  sub?: string | undefined;
-  destaque?: ReactNode;
-  /** Baixa a tabela com o que o cartão mostra. */
-  baixar?: (() => void) | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={titulo}
-      className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
-    >
-      <header className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="m-0 text-[15px] font-semibold">{titulo}</h2>
-          {sub && <p className="m-0 text-xs text-texto-suave">{sub}</p>}
-        </div>
-        {destaque && <div className="shrink-0 text-right">{destaque}</div>}
-        {baixar && (
-          <button
-            type="button"
-            onClick={baixar}
-            aria-label={`Exportar: ${titulo}`}
-            title="Baixar a tabela deste gráfico"
-            className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
-          >
-            <Download size={14} aria-hidden />
-          </button>
-        )}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-const Destaque = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
-  <>
-    <div className="text-lg font-bold tabular-nums">{valor}</div>
-    <div className="text-xs text-texto-suave">{rotulo}</div>
-  </>
-);
 
 /** Colunas de cada largura: 6 no painel largo, 4 no médio e 2 no estreito (aí tudo ocupa a linha). */
 const COLUNAS: Record<Largura, string> = {
@@ -380,16 +224,6 @@ const COMPARAVEIS: Partial<
   sessoesPorPaciente: { valor: (i) => i.sessoesPorPaciente, tipo: 'quantidade', subirEBom: true },
   inadimplencia: { valor: (i) => i.inadimplencia, tipo: 'taxa', subirEBom: false },
 };
-
-function textoDelta(v: number, tipo: 'quantidade' | 'taxa'): string {
-  const seta = v > 0 ? '▲' : v < 0 ? '▼' : '=';
-  if (tipo === 'taxa') {
-    const pp = Math.round(Math.abs(v) * 1000) / 10;
-    return `${seta} ${pp.toLocaleString('pt-BR')} p.p.`;
-  }
-  const pc = Math.abs(v) * 100;
-  return `${seta} ${pc.toLocaleString('pt-BR', { maximumFractionDigits: pc < 10 ? 1 : 0 })}%`;
-}
 
 const NOME_NIVEL = { saiu: 'Parou de vir', alto: 'Alto', medio: 'Médio', baixo: 'Baixo' } as const;
 const COR_NIVEL = {

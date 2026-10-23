@@ -699,3 +699,63 @@ export function saidasNoPeriodo(
   }
   return n;
 }
+
+// ─── Financeiro: há quanto tempo cada valor está em aberto ─────────────────────────────────
+
+export const IDADES_DIVIDA = [
+  { ate: 30, nome: 'até 30 dias' },
+  { ate: 60, nome: '31 a 60 dias' },
+  { ate: 90, nome: '61 a 90 dias' },
+  { ate: 180, nome: '91 a 180 dias' },
+  { ate: Number.POSITIVE_INFINITY, nome: 'mais de 180 dias' },
+] as const;
+
+export type FaixaDivida = { nome: string; centavos: number; sessoes: number };
+export type Devedor = {
+  id: string;
+  nome: string;
+  codigo: string;
+  centavos: number;
+  sessoes: number;
+  /** A sessão em aberto mais antiga. */
+  desde: string;
+};
+
+/**
+ * O que está a receber (de todos os anos), separado pela idade de cada sessão em aberto, e quem
+ * deve, do maior valor para o menor. Dívida antiga é a que mais corre risco de não entrar.
+ */
+export function dividas(
+  pacientes: readonly PacienteLista[],
+  hoje: string,
+): { faixas: FaixaDivida[]; devedores: Devedor[] } {
+  const faixas: FaixaDivida[] = IDADES_DIVIDA.map((f) => ({
+    nome: f.nome,
+    centavos: 0,
+    sessoes: 0,
+  }));
+  const devedores: Devedor[] = [];
+  for (const p of pacientes) {
+    let centavos = 0;
+    let sessoes = 0;
+    let desde = '';
+    for (const s of p.sessoes) {
+      if (!s.data || situacaoFinanceira(s) !== 'a_receber') continue;
+      const v = s.valor_centavos ?? 0;
+      const dias = Math.max(0, diasEntre(s.data, hoje));
+      const i = IDADES_DIVIDA.findIndex((f) => dias <= f.ate);
+      const f = faixas[i];
+      if (f) {
+        f.centavos += v;
+        f.sessoes++;
+      }
+      centavos += v;
+      sessoes++;
+      if (!desde || s.data < desde) desde = s.data;
+    }
+    if (sessoes)
+      devedores.push({ id: p.id, nome: p.nome, codigo: p.codigo, centavos, sessoes, desde });
+  }
+  devedores.sort((a, b) => b.centavos - a.centavos || a.nome.localeCompare(b.nome, 'pt-BR'));
+  return { faixas, devedores };
+}

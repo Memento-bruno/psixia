@@ -5,6 +5,7 @@ import {
   comparacao,
   concentracao,
   dataDeSaida,
+  dividas,
   faixasEtarias,
   fluxoMensal,
   historicoMensal,
@@ -303,5 +304,38 @@ describe('aniversários, perfil, horários', () => {
     const c = concentracao(ps, () => true, 1);
     expect(c.parte).toBeCloseTo(0.75);
     expect(c.maiores[0]?.id).toBe('1');
+  });
+});
+
+describe('dividas', () => {
+  it('separa o que está em aberto pela idade e lista quem deve, do maior para o menor', () => {
+    const hoje = '2026-10-23';
+    const r = dividas(
+      [
+        paciente('a', [
+          sessao('2026-10-20', { paga: false }),
+          sessao('2026-07-01', { paga: false }),
+          sessao('2026-10-01'),
+        ]),
+        paciente('b', [
+          sessao('2025-01-10', { paga: false, valor_centavos: 50000 }),
+          sessao('2026-10-22', { paga: false, presenca: 'falta_justificada' }),
+          sessao('2026-10-22', { paga: false, presenca: null }),
+        ]),
+        paciente('c', [sessao('2026-09-01')]),
+      ],
+      hoje,
+    );
+    expect(r.faixas.map((f) => [f.centavos, f.sessoes])).toEqual([
+      [15000, 1],
+      [0, 0],
+      [0, 0],
+      [15000, 1],
+      [50000, 1],
+    ]);
+    expect(r.devedores.map((d) => [d.id, d.centavos, d.sessoes, d.desde])).toEqual([
+      ['b', 50000, 1, '2025-01-10'],
+      ['a', 30000, 2, '2026-07-01'],
+    ]);
   });
 });
