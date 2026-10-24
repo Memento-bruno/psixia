@@ -178,14 +178,18 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
 test('registra sessão sem presença marcada e depois marca presente e paga', async ({ page }) => {
   await usarExemplo(page);
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  // A nova sessão fica no meio da ficha, na seção Atendimento.
   // Presença e pagamento começam em branco (no app antigo começavam em "Faltou").
   await expect(page.locator('form').getByRole('radio', { checked: true })).toHaveCount(0);
   await page.getByLabel('Data').fill('2026-01-05');
   await page.getByLabel('Valor').fill('150');
   await page.getByLabel('Evolução').fill('Texto inventado de teste.');
   await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(page.getByText('Sessão registrada.')).toBeVisible();
+  // O formulário volta ao começo para a próxima.
+  await expect(page.getByLabel('Evolução')).toHaveValue('');
 
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   const sessoes = page.getByRole('list', { name: 'Sessões' });
   const nova = sessoes.getByRole('link').filter({ hasText: '05/01/2026' });
   await expect(nova).toContainText('Presença não marcada');
@@ -195,11 +199,13 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   await page.getByRole('radio', { name: 'Presente' }).click();
   await page.getByRole('radio', { name: 'Paga', exact: true }).click();
   await page.getByRole('button', { name: 'Salvar sessão' }).click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toContainText('Paga');
 
   await sessoes.getByRole('link').filter({ hasText: '05/01/2026' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Lixeira' }).click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toHaveCount(0);
 });
 
@@ -250,7 +256,7 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
   await page.locator('form').getByRole('radio', { name: 'Alta' }).click();
   await page.getByRole('button', { name: 'Salvar alterações' }).click();
   await expect(page.getByText(/· Alta/)).toBeVisible();
-  await page.getByRole('tab', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Cadastro' }).click();
   await expect(page.locator('dl').getByText('Professora', { exact: true }).last()).toBeVisible();
 
   page.once('dialog', (d) => void d.accept());
@@ -278,6 +284,7 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
     .first()
     .click();
   // A sessão mais antiga do Carlos está paga e com presença.
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
   await page.getByRole('button', { name: 'Recibo' }).click();
   await expect(page.getByRole('alert')).toContainText('Preencha seu nome e CRP');
@@ -381,9 +388,9 @@ test('agenda, dia: marca presença num toque e lista o que ficou sem marcar', as
   await usarExemplo(page);
   // Uma sessão antiga sem presença, para aparecer em "Presença a marcar".
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
   await page.getByLabel('Data').fill('2026-01-05');
   await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('05/01/2026');
 
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
@@ -404,7 +411,6 @@ test('agenda, dia: marca presença num toque e lista o que ficou sem marcar', as
 test('rascunho da evolução volta depois de recarregar e some ao salvar', async ({ page }) => {
   await usarExemplo(page);
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
   await page.getByLabel('Evolução').fill('Texto inventado que não pode se perder.');
   await page.waitForTimeout(1_500);
 
@@ -413,22 +419,20 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   await page.getByRole('button', { name: 'Entrar' }).click();
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
   await expect(page.getByText(/Rascunho recuperado/)).toBeVisible();
   await expect(page.getByLabel('Evolução')).toHaveValue('Texto inventado que não pode se perder.');
   await page.getByLabel('Data').fill('2026-01-06');
   await page.getByRole('button', { name: 'Registrar sessão' }).click();
-  await expect(page.getByRole('list', { name: 'Sessões' })).toContainText('06/01/2026');
-
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await expect(page.getByText('Sessão registrada.')).toBeVisible();
   await expect(page.getByLabel('Evolução')).toHaveValue('');
   await page.waitForTimeout(500);
   await expect(page.getByText(/Rascunho recuperado/)).toHaveCount(0);
 
   // Descartar devolve o formulário ao começo e apaga o rascunho.
   await page.getByLabel('Evolução').fill('Outro texto inventado.');
-  await page.getByRole('link', { name: 'Juliana Castro', exact: true }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  // Sai da seção e volta: o rascunho continua lá.
+  await page.getByRole('tab', { name: 'Financeiro' }).click();
+  await page.getByRole('tab', { name: 'Atendimento' }).click();
   await expect(page.getByLabel('Evolução')).toHaveValue('Outro texto inventado.');
   await page.getByRole('button', { name: 'Descartar rascunho' }).click();
   await expect(page.getByLabel('Evolução')).toHaveValue('');
@@ -441,7 +445,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
     .getByRole('link', { name: /Carlos Eduardo Nunes/ })
     .first()
     .click();
-  await page.getByRole('tab', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Cadastro' }).click();
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
   // No computador a lista fica sempre à mostra: espera a ficha fechar de verdade.
@@ -460,6 +464,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
     .getByRole('link', { name: /Carlos Eduardo Nunes/ })
     .first()
     .click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(page.getByRole('list', { name: 'Sessões' }).getByRole('link')).toHaveCount(3);
 });
 
@@ -487,7 +492,7 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await expect(page.locator('header').getByText('💊 Toma medicação')).toBeVisible();
 
   // Campo sensível: ao voltar, fica escondido até um toque.
-  await page.getByRole('tab', { name: 'Dados' }).click();
+  await page.getByRole('tab', { name: 'Cadastro' }).click();
   await page.getByRole('tab', { name: 'Histórico' }).click();
   await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveCount(0);
   await page.getByRole('button', { name: /Mostrar comportamentos de risco/ }).click();
@@ -495,13 +500,14 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
     'Texto sensível inventado.',
   );
 
-  // O plano fica sempre à vista ao lado das abas, para relembrar antes de atender.
+  // O plano fica à vista no Atendimento, para relembrar antes de atender.
+  await page.getByRole('tab', { name: 'Atendimento' }).click();
   await expect(page.getByRole('region', { name: 'Plano terapêutico' })).toContainText(
     'Plano inventado de teste.',
   );
 
   // Ao reabrir a anamnese, o que foi salvo está lá.
-  await page.getByRole('tab', { name: 'Sessões' }).click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await page.getByRole('tab', { name: 'Anamnese' }).click();
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
 });
@@ -523,7 +529,7 @@ test('no computador, a gaveta de pacientes abre em qualquer tela e guarda a busc
     'aria-current',
     'page',
   );
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(gaveta.getByLabel('Buscar paciente')).toHaveValue('helena');
   // Fecha pelo botão e continua fechada ao recarregar.
   await page.getByRole('button', { name: 'Fechar a lista de pacientes' }).first().click();
@@ -605,8 +611,8 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   // Ana tem sessão hoje nos pacientes de exemplo.
   await expect(page.getByRole('link', { name: /Ana Beatriz Lopes/ }).first()).toBeVisible();
 
-  const hoje = new Date();
-  const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+  // O "hoje" do navegador (fuso de São Paulo), não o da máquina que roda o teste.
+  const iso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const br = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
   await page
     .getByRole('button', { name: `Marcar sessão em ${br} às 07:00` })

@@ -67,6 +67,7 @@ test('modelos de documento: recibo com texto próprio e um atestado novo emitido
     .getByRole('link', { name: /Juliana Castro/ })
     .first()
     .click();
+  await page.getByRole('tab', { name: 'Documentos' }).click();
   const outros = page.getByRole('region', { name: 'Outros documentos' });
   await outros.getByRole('button', { name: 'Atestado' }).click();
   await expect(outros.getByText(/Documento nº 2026-0001 pronto/)).toBeVisible({ timeout: 60_000 });

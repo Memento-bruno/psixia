@@ -84,6 +84,7 @@ async function editarEvolucao(page: Page, data: string, texto: string) {
     .getByRole('link', { name: /Juliana Castro/ })
     .first()
     .click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await page
     .getByRole('list', { name: 'Sessões' })
     .getByRole('link')
@@ -91,7 +92,7 @@ async function editarEvolucao(page: Page, data: string, texto: string) {
     .click();
   await page.getByLabel('Evolução').fill(texto);
   await page.getByRole('button', { name: 'Salvar sessão' }).click();
-  await expect(page.getByRole('list', { name: 'Sessões' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Linha do tempo' })).toBeVisible();
 }
 
 test('PC liga a sincronização, o celular entra, os dois trocam edições e resolvem um conflito', async ({
@@ -146,10 +147,10 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
 
   // Celular registra uma sessão; o PC recebe.
   await cel.page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await cel.page.getByRole('link', { name: 'Nova sessão' }).click();
   await cel.page.getByLabel('Data').fill('2026-01-06');
   await cel.page.getByLabel('Evolução').fill('Escrita no celular.');
   await cel.page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await cel.page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(cel.page.getByRole('list', { name: 'Sessões' })).toContainText('06/01/2026');
   await sincronizarAgora(cel.page);
   await sincronizarAgora(pc.page);
@@ -159,6 +160,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
     .getByRole('link', { name: /Juliana Castro/ })
     .first()
     .click();
+  await pc.page.getByRole('tab', { name: /Sessões/ }).click();
   await expect(pc.page.getByRole('list', { name: 'Sessões' })).toContainText('06/01/2026');
 
   // Os dois escrevem a mesma evolução sem sincronizar: as duas versões ficam.
@@ -256,6 +258,7 @@ async function editarEvolucaoConferir(page: Page) {
     .getByRole('link', { name: /Juliana Castro/ })
     .first()
     .click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await page
     .getByRole('list', { name: 'Sessões' })
     .getByRole('link')

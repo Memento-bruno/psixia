@@ -14,9 +14,8 @@ type Evento = {
   extendedProperties?: { private?: Record<string, string> };
 };
 
-const doisDigitos = (n: number) => String(n).padStart(2, '0');
-const agora = new Date();
-const HOJE = `${agora.getFullYear()}-${doisDigitos(agora.getMonth() + 1)}-${doisDigitos(agora.getDate())}`;
+// O "hoje" do navegador dos testes (fuso de São Paulo), não o da máquina que roda o teste.
+const HOJE = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 class GoogleAgendaFalsa {
   agendas = new Map<string, Map<string, Evento>>([

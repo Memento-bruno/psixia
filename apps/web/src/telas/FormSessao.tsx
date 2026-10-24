@@ -16,10 +16,10 @@ import type { TipoDocumento } from '../documentos/textos';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { IANoRegistro } from './IA';
 
-type Pago = 'sim' | 'nao';
+export type Pago = 'sim' | 'nao';
 
 /** O que está digitado no formulário, como fica guardado no rascunho. */
-type Campos = {
+export type Campos = {
   data: string;
   hora: string;
   duracao: string;
@@ -31,7 +31,8 @@ type Campos = {
   observacoes: string;
 };
 
-const reais = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','));
+export const reais = (c: number | null) =>
+  c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
 
 export function TelaSessao({
   id,
@@ -62,74 +63,49 @@ export function TelaSessao({
   );
 }
 
-function FormSessao({
-  ficha,
-  sessao,
-  inicial,
-}: {
-  ficha: FichaPaciente;
-  sessao?: SessaoCompleta;
-  inicial?: { data?: string; hora?: string } | undefined;
-}) {
-  const navegar = useNavigate();
+/**
+ * Os campos de uma sessão (nova ou existente), com rascunho e validação: usado na tela da sessão
+ * e no "Nova sessão" da ficha. `gravar` devolve `true` quando salvou.
+ */
+export function useCamposSessao(
+  ficha: FichaPaciente,
+  sessao?: SessaoCompleta,
+  inicial?: { data?: string; hora?: string },
+) {
   const app = useSessao();
   // Sessão nova: mesmo horário e duração da última, valor do cadastro (ou da última).
   const ultima = ficha.sessoes[0];
-  const [data, setData] = useState(sessao ? (sessao.data ?? '') : (inicial?.data ?? hojeLocal()));
-  const [hora, setHora] = useState(
-    sessao ? (sessao.hora_inicio ?? '') : (inicial?.hora ?? ultima?.hora_inicio ?? ''),
-  );
-  const [duracao, setDuracao] = useState(
-    String(sessao ? (sessao.duracao_min ?? '') : (ultima?.duracao_min ?? 50)),
-  );
-  const [presenca, setPresenca] = useState<Presenca | null>(sessao?.presenca ?? null);
-  const [paga, setPaga] = useState<Pago | null>(
-    sessao?.paga === undefined || sessao.paga === null ? null : sessao.paga ? 'sim' : 'nao',
-  );
-  const [valor, setValor] = useState(
-    reais(
+  const comeco = (): Campos => ({
+    data: sessao ? (sessao.data ?? '') : (inicial?.data ?? hojeLocal()),
+    hora: sessao ? (sessao.hora_inicio ?? '') : (inicial?.hora ?? ultima?.hora_inicio ?? ''),
+    duracao: String(sessao ? (sessao.duracao_min ?? '') : (ultima?.duracao_min ?? 50)),
+    presenca: sessao?.presenca ?? null,
+    paga: sessao?.paga === undefined || sessao.paga === null ? null : sessao.paga ? 'sim' : 'nao',
+    valor: reais(
       sessao
         ? sessao.valor_centavos
         : (ficha.valor_sessao_centavos ?? ultima?.valor_centavos ?? null),
     ),
-  );
-  const [evolucao, setEvolucao] = useState(sessao?.evolucao ?? '');
-  const [objetivo, setObjetivo] = useState(sessao?.objetivo ?? '');
-  const [observacoes, setObservacoes] = useState(sessao?.observacoes ?? '');
+    evolucao: sessao?.evolucao ?? '',
+    objetivo: sessao?.objetivo ?? '',
+    observacoes: sessao?.observacoes ?? '',
+  });
+  const [campos, setCampos] = useState<Campos>(comeco);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
-
-  const campos: Campos = {
-    data,
-    hora,
-    duracao,
-    presenca,
-    paga,
-    valor,
-    evolucao,
-    objetivo,
-    observacoes,
-  };
   const rascunho = useRascunho(
     sessao ? `sessao:${sessao.id}` : `nova:${ficha.id}`,
     campos,
-    (c: Campos) => {
-      setData(c.data);
-      setHora(c.hora);
-      setDuracao(c.duracao);
-      setPresenca(c.presenca);
-      setPaga(c.paga);
-      setValor(c.valor);
-      setEvolucao(c.evolucao);
-      setObjetivo(c.objetivo);
-      setObservacoes(c.observacoes);
-    },
+    setCampos,
   );
+  const mudar =
+    <K extends keyof Campos>(k: K) =>
+    (v: Campos[K]) =>
+      setCampos((c) => ({ ...c, [k]: v }));
 
-  const voltar = () => navegar({ to: '/pacientes/$id', params: { id: ficha.id } });
-
-  async function salvar(e: FormEvent) {
-    e.preventDefault();
+  /** Valida e grava. `continuar`: o formulário fica aberto e volta ao começo (na ficha). */
+  async function gravar(continuar = false): Promise<boolean> {
+    const { data, hora, duracao, presenca, paga, valor, evolucao, objetivo, observacoes } = campos;
     const e2: Record<string, string> = {};
     if (!data) e2.data = 'Escolha a data.';
     const centavos = valor.trim() ? lerReais(valor) : null;
@@ -138,7 +114,7 @@ function FormSessao({
     if (min !== null && !(Number.isInteger(min) && min > 0 && min <= 600))
       e2.duracao = 'Duração em minutos.';
     setErros(e2);
-    if (Object.keys(e2).length) return;
+    if (Object.keys(e2).length) return false;
     const dados: DadosSessao = {
       data,
       hora_inicio: hora || null,
@@ -154,12 +130,59 @@ function FormSessao({
     try {
       if (sessao) await pedir('editarSessao', { id: sessao.id, dados });
       else await pedir('criarSessao', { pacienteId: ficha.id, dados });
-      await rascunho.salvo();
+      if (continuar) {
+        // A próxima sessão nova começa com o horário e o valor desta.
+        const nova: Campos = {
+          ...comeco(),
+          hora,
+          duracao,
+          valor,
+        };
+        await rascunho.salvo(nova);
+        setCampos(nova);
+      } else await rascunho.salvo();
       await app.recarregar();
-      await voltar();
+      return true;
     } finally {
       setGravando(false);
     }
+  }
+
+  return { campos, mudar, erros, gravando, rascunho, gravar };
+}
+
+function FormSessao({
+  ficha,
+  sessao,
+  inicial,
+}: {
+  ficha: FichaPaciente;
+  sessao?: SessaoCompleta;
+  inicial?: { data?: string; hora?: string } | undefined;
+}) {
+  const navegar = useNavigate();
+  const app = useSessao();
+  const { campos, mudar, erros, gravando, rascunho, gravar } = useCamposSessao(
+    ficha,
+    sessao,
+    inicial,
+  );
+  const { data, hora, duracao, presenca, paga, valor, evolucao, objetivo, observacoes } = campos;
+  const setData = mudar('data');
+  const setHora = mudar('hora');
+  const setDuracao = mudar('duracao');
+  const setPresenca = mudar('presenca');
+  const setPaga = mudar('paga');
+  const setValor = mudar('valor');
+  const setEvolucao = mudar('evolucao');
+  const setObjetivo = mudar('objetivo');
+  const setObservacoes = mudar('observacoes');
+
+  const voltar = () => navegar({ to: '/pacientes/$id', params: { id: ficha.id } });
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (await gravar()) await voltar();
   }
 
   async function mandarParaLixeira() {
