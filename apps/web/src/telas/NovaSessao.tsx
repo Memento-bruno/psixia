@@ -24,7 +24,7 @@ const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).ma
 async function abrirJanela(): Promise<Window | null> {
   const api = pip();
   if (!api) return null;
-  const janela = await api.requestWindow({ width: 420, height: 560 });
+  const janela = await api.requestWindow({ width: 340, height: 230 });
   const doc = janela.document;
   for (const el of document.querySelectorAll('style, link[rel="stylesheet"]')) {
     const copia = el.cloneNode(true) as HTMLElement;
@@ -202,23 +202,43 @@ export function NovaSessaoNaFicha({
       </form>
       {janela &&
         createPortal(
-          <Flutuante nome={ficha.nome} janela={janela}>
-            {presenca}
+          <Flutuante
+            nome={ficha.nome}
+            topo={
+              <>
+                <select
+                  aria-label="Presença"
+                  value={campos.presenca ?? ''}
+                  onChange={(e) => mudar('presenca')(e.target.value as Presenca)}
+                  className="h-7 shrink-0 rounded-ui border border-borda/60 bg-superficie-elevada px-1 text-xs text-texto"
+                >
+                  <option value="" disabled>
+                    Presença
+                  </option>
+                  {OPCOES_PRESENCA.map((o) => (
+                    <option key={o.valor} value={o.valor}>
+                      {o.rotulo}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={gravando}
+                  onClick={() => void registrar()}
+                  className="h-7 shrink-0 rounded-ui bg-primaria px-2.5 text-xs font-semibold text-white disabled:opacity-60"
+                >
+                  Registrar
+                </button>
+              </>
+            }
+          >
             <textarea
               aria-label="Anotações da sessão"
               value={campos.evolucao}
               onChange={(e) => mudar('evolucao')(e.target.value)}
-              placeholder="Anote enquanto conversa…"
-              className="min-h-0 flex-1 resize-none rounded-ui border border-borda/60 bg-transparent px-3 py-2.5 text-[15px] leading-relaxed text-texto outline-none focus:border-primaria"
+              placeholder="Anote enquanto conversa… (salvo sozinho; tudo continua na ficha)"
+              className="min-h-0 flex-1 resize-none rounded-ui border border-borda/60 bg-transparent px-2.5 py-2 text-sm leading-relaxed text-texto outline-none focus:border-primaria"
             />
-            <Botao
-              type="button"
-              variante="primaria"
-              disabled={gravando}
-              onClick={() => void registrar()}
-            >
-              Registrar sessão
-            </Botao>
           </Flutuante>,
           janela.document.body,
         )}
@@ -227,112 +247,27 @@ export function NovaSessaoNaFicha({
 }
 
 /**
- * A janelinha por cima da chamada. O Chrome não deixa janela transparente; então, se a psicóloga
- * quiser ver o rosto do paciente, ela compartilha a janela da chamada com o próprio Psixia e o
- * vídeo aparece no fundo, atrás das anotações, com a transparência que escolher. O vídeo fica só
- * na tela deste computador: não é gravado nem enviado.
+ * A janelinha por cima da chamada: pequena e discreta, para tapar o mínimo do vídeo. Só o nome,
+ * a presença, o botão de registrar e as anotações; o resto fica na ficha.
  */
 function Flutuante({
   nome,
-  janela,
+  topo,
   children,
 }: {
   nome: string;
-  janela: Window;
+  topo: ReactNode;
   children: ReactNode;
 }) {
-  const [video, setVideo] = useState<MediaStream | null>(null);
-  const [cobertura, setCobertura] = useState(55);
-  const [erro, setErro] = useState<string>();
-  useEffect(() => {
-    if (!video) return;
-    const parou = () => setVideo(null);
-    for (const t of video.getVideoTracks()) t.addEventListener('ended', parou);
-    return () => {
-      for (const t of video.getTracks()) {
-        t.removeEventListener('ended', parou);
-        t.stop();
-      }
-    };
-  }, [video]);
-
-  async function verChamada() {
-    setErro(undefined);
-    try {
-      setVideo(await janela.navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }));
-    } catch {
-      setErro('Não deu para mostrar a chamada. Tente de novo e escolha a janela do Meet ou Zoom.');
-    }
-  }
-
-  const fundo = video
-    ? {
-        backgroundColor: `color-mix(in srgb, var(--superficie-elevada) ${cobertura}%, transparent)`,
-      }
-    : undefined;
   return (
-    <div className="relative h-dvh overflow-hidden font-sans">
-      {video && (
-        <video
-          ref={(v) => {
-            if (v && v.srcObject !== video) v.srcObject = video;
-          }}
-          autoPlay
-          muted
-          playsInline
-          className="absolute inset-0 size-full bg-black object-cover"
-        />
-      )}
-      <div
-        className={`relative flex h-full flex-col gap-3 p-3 ${video ? '' : 'bg-superficie-elevada'}`}
-        style={fundo}
-      >
-        <p className="m-0 truncate text-sm font-semibold">
-          <span className="text-primaria">Psixia</span> · {nome}
+    <div className="flex h-dvh flex-col gap-2 bg-superficie-elevada p-2 font-sans">
+      <div className="flex items-center gap-1.5">
+        <p className="m-0 min-w-0 flex-1 truncate text-xs font-semibold" title={nome}>
+          {nome}
         </p>
-        {video ? (
-          <div className="flex items-center gap-2 text-xs">
-            <label htmlFor="cobertura" className="shrink-0">
-              Anotações
-            </label>
-            <input
-              id="cobertura"
-              type="range"
-              min={10}
-              max={95}
-              value={cobertura}
-              onChange={(e) => setCobertura(Number(e.target.value))}
-              aria-label="Quanto as anotações cobrem o vídeo"
-              className="min-w-0 flex-1 accent-primaria"
-            />
-            <button
-              type="button"
-              onClick={() => setVideo(null)}
-              className="shrink-0 font-medium text-primaria"
-            >
-              Tirar o vídeo
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void verChamada()}
-            className="w-fit text-xs font-medium text-primaria"
-          >
-            Ver o paciente por trás das anotações
-          </button>
-        )}
-        {erro && (
-          <p className="m-0 text-xs text-perigo" role="alert">
-            {erro}
-          </p>
-        )}
-        {children}
-        <p className="m-0 text-[11px] text-texto-suave">
-          Salvo sozinho como rascunho. Ao fechar esta janela, tudo continua na ficha.
-          {video && ' O vídeo fica só nesta tela: nada é gravado.'}
-        </p>
+        {topo}
       </div>
+      {children}
     </div>
   );
 }
