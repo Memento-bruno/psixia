@@ -98,6 +98,7 @@ test('o app da Fase 2 abre no site publicado, sem erros e sem mandar nada para f
   await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
   await nav.getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: /Carlos Eduardo Nunes/ }).click();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
   await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
   await page.getByRole('button', { name: 'Recibo' }).click();
   await expect(page.getByText(/Documento nº \d{4}-0001 pronto/)).toBeVisible({ timeout: 60_000 });
