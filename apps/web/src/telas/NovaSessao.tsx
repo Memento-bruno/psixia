@@ -202,7 +202,7 @@ export function NovaSessaoNaFicha({
       </form>
       {janela &&
         createPortal(
-          <Flutuante nome={ficha.nome} janela={janela}>
+          <Flutuante nome={ficha.nome}>
             {presenca}
             <textarea
               aria-label="Anotações da sessão"
@@ -226,113 +226,17 @@ export function NovaSessaoNaFicha({
   );
 }
 
-/**
- * A janelinha por cima da chamada. O Chrome não deixa janela transparente; então, se a psicóloga
- * quiser ver o rosto do paciente, ela compartilha a janela da chamada com o próprio Psixia e o
- * vídeo aparece no fundo, atrás das anotações, com a transparência que escolher. O vídeo fica só
- * na tela deste computador: não é gravado nem enviado.
- */
-function Flutuante({
-  nome,
-  janela,
-  children,
-}: {
-  nome: string;
-  janela: Window;
-  children: ReactNode;
-}) {
-  const [video, setVideo] = useState<MediaStream | null>(null);
-  const [cobertura, setCobertura] = useState(55);
-  const [erro, setErro] = useState<string>();
-  useEffect(() => {
-    if (!video) return;
-    const parou = () => setVideo(null);
-    for (const t of video.getVideoTracks()) t.addEventListener('ended', parou);
-    return () => {
-      for (const t of video.getTracks()) {
-        t.removeEventListener('ended', parou);
-        t.stop();
-      }
-    };
-  }, [video]);
-
-  async function verChamada() {
-    setErro(undefined);
-    try {
-      setVideo(await janela.navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }));
-    } catch {
-      setErro('Não deu para mostrar a chamada. Tente de novo e escolha a janela do Meet ou Zoom.');
-    }
-  }
-
-  const fundo = video
-    ? {
-        backgroundColor: `color-mix(in srgb, var(--superficie-elevada) ${cobertura}%, transparent)`,
-      }
-    : undefined;
+/** A janelinha por cima da chamada: só as anotações, com a cara do app. */
+function Flutuante({ nome, children }: { nome: string; children: ReactNode }) {
   return (
-    <div className="relative h-dvh overflow-hidden font-sans">
-      {video && (
-        <video
-          ref={(v) => {
-            if (v && v.srcObject !== video) v.srcObject = video;
-          }}
-          autoPlay
-          muted
-          playsInline
-          className="absolute inset-0 size-full bg-black object-cover"
-        />
-      )}
-      <div
-        className={`relative flex h-full flex-col gap-3 p-3 ${video ? '' : 'bg-superficie-elevada'}`}
-        style={fundo}
-      >
-        <p className="m-0 truncate text-sm font-semibold">
-          <span className="text-primaria">Psixia</span> · {nome}
-        </p>
-        {video ? (
-          <div className="flex items-center gap-2 text-xs">
-            <label htmlFor="cobertura" className="shrink-0">
-              Anotações
-            </label>
-            <input
-              id="cobertura"
-              type="range"
-              min={10}
-              max={95}
-              value={cobertura}
-              onChange={(e) => setCobertura(Number(e.target.value))}
-              aria-label="Quanto as anotações cobrem o vídeo"
-              className="min-w-0 flex-1 accent-primaria"
-            />
-            <button
-              type="button"
-              onClick={() => setVideo(null)}
-              className="shrink-0 font-medium text-primaria"
-            >
-              Tirar o vídeo
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void verChamada()}
-            className="w-fit text-xs font-medium text-primaria"
-          >
-            Ver o paciente por trás das anotações
-          </button>
-        )}
-        {erro && (
-          <p className="m-0 text-xs text-perigo" role="alert">
-            {erro}
-          </p>
-        )}
-        {children}
-        <p className="m-0 text-[11px] text-texto-suave">
-          Salvo sozinho como rascunho. Ao fechar esta janela, tudo continua na ficha.
-          {video && ' O vídeo fica só nesta tela: nada é gravado.'}
-        </p>
-      </div>
+    <div className="flex h-dvh flex-col gap-3 bg-superficie-elevada p-3 font-sans">
+      <p className="m-0 truncate text-sm font-semibold">
+        <span className="text-primaria">Psixia</span> · {nome}
+      </p>
+      {children}
+      <p className="m-0 text-[11px] text-texto-suave">
+        Salvo sozinho como rascunho. Ao fechar esta janela, tudo continua na ficha.
+      </p>
     </div>
   );
 }
