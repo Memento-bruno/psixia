@@ -2,9 +2,9 @@
 // (resumir as últimas sessões, revisar o plano). A resposta aparece como sugestão, com aviso de
 // conferir; no registro só entra se a psicóloga tocar em "Usar este texto".
 import { Botao } from '@psieasy/ui';
-import { Check, Copy, Sparkles, X } from 'lucide-react';
+import { Check, Copy, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { pedirIA, type TarefaIA, useSituacaoIA } from '../app/ia';
+import { pedirIA, type TarefaIA, textoDosRegistros, useSituacaoIA } from '../app/ia';
 
 type Estado =
   | { tipo: 'parado' }
@@ -219,5 +219,122 @@ export function IANaFicha({
         </section>
       )}
     </div>
+  );
+}
+
+const QUANTAS = [4, 8, 12] as const;
+
+/**
+ * Antes de registrar a nova sessão: um botão discreto que, só quando a psicóloga toca, abre um
+ * quadro e pede à IA um resumo das últimas 4, 8 ou 12 sessões escritas (pedido do Bruno,
+ * 2026-10-24). O resumo não fica salvo.
+ */
+export function ResumoIA({
+  sessoes,
+}: {
+  sessoes: readonly { data: string | null; evolucao: string | null }[];
+}) {
+  const { situacao, estado, rodar, limpar } = useTarefaIA();
+  const [quantas, setQuantas] = useState<number>();
+  const [copiado, setCopiado] = useState(false);
+  const escritas = sessoes.filter((s) => s.evolucao?.trim()).length;
+  if (situacao === undefined || situacao === 'indisponivel' || escritas < 2) return null;
+  const gerar = (n: number) => {
+    setQuantas(n);
+    setCopiado(false);
+    void rodar('resumir', textoDosRegistros(sessoes, n));
+  };
+  if (quantas === undefined)
+    return (
+      <button
+        type="button"
+        onClick={() => gerar(4)}
+        className="flex min-h-9 w-full flex-wrap items-center justify-center gap-x-2 rounded-ui border border-dashed border-primaria/40 bg-info-fundo/60 px-3 py-1.5 text-sm font-semibold text-primaria hover:bg-info-fundo"
+      >
+        <Sparkles size={15} aria-hidden />
+        Resumir as últimas sessões com IA
+        <span className="text-xs font-normal text-texto-suave">só gera se você tocar</span>
+      </button>
+    );
+  return (
+    <section
+      aria-label="Resumo das últimas sessões"
+      className="flex flex-col gap-3 rounded-2xl border border-primaria/30 bg-info-fundo/60 p-3"
+    >
+      <header className="flex flex-wrap items-center gap-2">
+        <h3 className="m-0 flex flex-1 items-center gap-1.5 text-sm font-semibold text-primaria">
+          <Sparkles size={15} aria-hidden />
+          Resumo das últimas sessões
+        </h3>
+        <div
+          role="radiogroup"
+          aria-label="Quantas sessões"
+          className="flex gap-0.5 rounded-ui bg-superficie p-[3px]"
+        >
+          {QUANTAS.map((n) => (
+            // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como segmento
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={quantas === n}
+              disabled={estado.tipo === 'pensando'}
+              onClick={() => gerar(n)}
+              className={`h-7 rounded-[6px] px-2.5 text-xs ${quantas === n ? 'bg-segmento font-semibold text-texto shadow-ui' : 'text-texto-suave'}`}
+            >
+              Últimas {n}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          aria-label="Fechar o resumo"
+          onClick={() => {
+            limpar();
+            setQuantas(undefined);
+          }}
+          className="flex size-7 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+        >
+          <X size={15} aria-hidden />
+        </button>
+      </header>
+      {estado.tipo === 'pensando' && <Andamento estado={estado} />}
+      {estado.tipo === 'erro' && (
+        <p className="m-0 text-xs text-perigo" role="alert">
+          {estado.texto}
+        </p>
+      )}
+      {estado.tipo === 'pronto' && (
+        <>
+          <p className="m-0 rounded-xl bg-superficie-elevada p-3 text-sm leading-relaxed whitespace-pre-wrap">
+            {estado.texto}
+          </p>
+          <div className="flex flex-wrap items-center gap-3 text-xs">
+            <span className="flex-1 text-texto-suave">
+              Feito pela IA do Chrome neste computador, nada sai dele. Confira antes de usar; não
+              fica salvo.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                void navigator.clipboard.writeText(estado.texto).then(() => setCopiado(true))
+              }
+              className="flex items-center gap-1 font-medium text-primaria"
+            >
+              <Copy size={13} aria-hidden />
+              {copiado ? 'Copiado' : 'Copiar'}
+            </button>
+            <button
+              type="button"
+              onClick={() => quantas && gerar(quantas)}
+              className="flex items-center gap-1 font-medium text-primaria"
+            >
+              <RefreshCw size={13} aria-hidden />
+              Gerar de novo
+            </button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

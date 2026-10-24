@@ -16,7 +16,6 @@ test('IA no registro: organiza as anotações, a psicóloga aceita e pode desfaz
   });
   await usarExemplo(page);
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
   await page.getByLabel('Evolução').fill('anotacoes soltas inventadas');
   await page.getByRole('button', { name: 'Organizar com IA' }).click();
   const sugestao = page.getByRole('region', { name: 'Sugestão da IA' });
@@ -34,7 +33,6 @@ test('IA no registro: organiza as anotações, a psicóloga aceita e pode desfaz
 test('sem a IA do Chrome (celular, outro navegador), só uma linha explica', async ({ page }) => {
   await usarExemplo(page);
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
-  await page.getByRole('link', { name: 'Nova sessão' }).click();
   await expect(page.getByText('IA do Chrome: não disponível neste navegador')).toBeVisible({
     timeout: 10_000,
   });
