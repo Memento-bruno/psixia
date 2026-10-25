@@ -24,7 +24,7 @@ export function Etiqueta({
   return (
     <span
       title={titulo}
-      className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONS[tom]}`}
+      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${TONS[tom]}`}
     >
       {children}
       {titulo && <span className="sr-only">: {titulo}</span>}

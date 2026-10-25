@@ -27,7 +27,7 @@ import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { TipoCampo, ValorCampo } from '../banco/formularios';
 import type { CampoEditor, DadosCampo, ModeloEditor, ResumoModelo } from '../banco/modelos';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, IconeAlerta } from './comum';
 import { CampoResposta } from './Prontuario';
 
 export const NOME_TIPO: Record<TipoCampo, string> = {
@@ -629,7 +629,12 @@ function LinhaCampo({
         <span className="flex flex-wrap items-center gap-1 text-xs text-texto-suave">
           {NOME_TIPO[c.tipo]}
           {c.arquivado && <Etiqueta>Arquivada</Etiqueta>}
-          {c.alerta && <Etiqueta tom="info">Alerta: {c.alerta}</Etiqueta>}
+          {c.alerta && (
+            <Etiqueta tom="info">
+              <IconeAlerta alerta={c.alerta} />
+              {/\p{Extended_Pictographic}/u.test(c.alerta) ? 'Alerta' : `Alerta: ${c.alerta}`}
+            </Etiqueta>
+          )}
           {c.sensivel && <Etiqueta tom="aviso">Sensível</Etiqueta>}
           {c.mostrarSe && <Etiqueta>Condicional</Etiqueta>}
           {c.respostas > 0 && <span>· {c.respostas} resposta(s)</span>}

@@ -9,6 +9,7 @@ import { riscoDeAbandono } from '../app/analises';
 import { MESES } from '../app/painel';
 import { useSessao } from '../app/sessao';
 import type { StatusPaciente } from '../banco/consultas';
+import { IconeAlerta } from './comum';
 import type { LinhaPaciente } from './Pacientes';
 
 const STATUS: Record<StatusPaciente, { texto: string; tom: 'sucesso' | 'neutro' | 'info' }> = {
@@ -114,6 +115,7 @@ const CartaoPaciente = memo(function CartaoPaciente({
           )}
           {p.alertas.slice(0, 2).map((a) => (
             <Etiqueta key={a.campoId} tom="info" titulo={a.rotulo}>
+              <IconeAlerta alerta={a.alerta} />
               {a.curto}
             </Etiqueta>
           ))}

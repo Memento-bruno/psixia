@@ -2,9 +2,28 @@
 import type { Presenca, SituacaoFinanceira } from '@psieasy/core';
 import { Botao, Etiqueta } from '@psieasy/ui';
 import { Link, type LinkProps } from '@tanstack/react-router';
-import { ChevronLeft } from 'lucide-react';
+import {
+  Accessibility,
+  BellRing,
+  ChevronLeft,
+  HeartPulse,
+  type LucideIcon,
+  Pill,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { quandoRascunho } from '../app/rascunho';
+
+/** Os alertas do app antigo eram emojis; aqui viram ícones. Os criados pela psicóloga, um sino. */
+const ICONE_ALERTA: Record<string, LucideIcon> = {
+  '💊': Pill,
+  '♿': Accessibility,
+  '❤️‍🩹': HeartPulse,
+};
+
+export function IconeAlerta({ alerta, tamanho = 13 }: { alerta: string; tamanho?: number }) {
+  const Icone = ICONE_ALERTA[alerta] ?? BellRing;
+  return <Icone size={tamanho} strokeWidth={2.2} aria-hidden className="shrink-0" />;
+}
 
 export const NOME_PRESENCA: Record<Presenca, string> = {
   presente: 'Presente',

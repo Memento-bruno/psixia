@@ -1,7 +1,25 @@
 import { aplicarTema, Botao, Cabecalho, lerTema, Segmentado, type Tema } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { ChevronRight, Lock } from 'lucide-react';
-import { useState } from 'react';
+import {
+  BadgeCheck,
+  CalendarSync,
+  ChevronRight,
+  ClipboardList,
+  FileText,
+  HardDriveDownload,
+  History,
+  LifeBuoy,
+  Lock,
+  type LucideIcon,
+  Palette,
+  RefreshCw,
+  Sheet,
+  ShieldCheck,
+  SunMoon,
+  TextSearch,
+  Trash2,
+} from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
 import { FazerBackup, RestaurarBackup } from './Backup';
@@ -26,120 +44,39 @@ export function TelaMais() {
           </Botao>
         }
       />
-      <Link
-        to="/configuracoes/sincronizacao"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Sincronização</span>
-          <span className="text-xs text-texto-suave">
-            {sync.situacao?.ligada
-              ? sync.situacao.conflitos > 0
-                ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-                : 'Ligada: computador e celular com os mesmos dados'
-              : 'Usar os mesmos dados no computador e no celular'}
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/agenda"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Google Agenda e Outlook</span>
-          <span className="text-xs text-texto-suave">
-            As sessões da Agenda também na agenda do celular
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/profissional"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Dados profissionais</span>
-          <span className="text-xs text-texto-suave">
-            Nome, CRP, logo e assinatura dos documentos
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/identidade"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Identidade da clínica</span>
-          <span className="text-xs text-texto-suave">
-            A cor e o logo da clínica no app e nos documentos
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/documentos"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Modelos de documento</span>
-          <span className="text-xs text-texto-suave">
-            O texto do recibo e da declaração, e documentos novos como atestado
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/formularios"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Formulários</span>
-          <span className="text-xs text-texto-suave">
-            Montar a anamnese, o histórico e formulários novos do seu jeito
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/lixeira"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Lixeira</span>
-          <span className="text-xs text-texto-suave">
-            Pacientes e sessões apagados, para restaurar
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/planilhas"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Planilhas</span>
-          <span className="text-xs text-texto-suave">
-            Exportar para o Excel e cadastrar pacientes de uma planilha
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
-      <Link
-        to="/configuracoes/palavras"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Palavras ignoradas</span>
-          <span className="text-xs text-texto-suave">
-            As que não contam nas palavras mais frequentes do painel
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
+      <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+        {sync.situacao?.ligada
+          ? sync.situacao.conflitos > 0
+            ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+            : 'Ligada: computador e celular com os mesmos dados'
+          : 'Usar os mesmos dados no computador e no celular'}
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/agenda" icone={CalendarSync} titulo="Google Agenda e Outlook">
+        As sessões da Agenda também na agenda do celular
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/profissional" icone={BadgeCheck} titulo="Dados profissionais">
+        Nome, CRP, logo e assinatura dos documentos
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
+        A cor e o logo da clínica no app e nos documentos
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
+        O texto do recibo e da declaração, e documentos novos como atestado
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
+        Montar a anamnese, o histórico e formulários novos do seu jeito
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
+        Pacientes e sessões apagados, para restaurar
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/planilhas" icone={Sheet} titulo="Planilhas">
+        Exportar para o Excel e cadastrar pacientes de uma planilha
+      </ItemConfig>
+      <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
+        As que não contam nas palavras mais frequentes do painel
+      </ItemConfig>
       <section className="flex flex-col gap-2 border-b border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Aparência</h2>
+        <TituloSecao icone={SunMoon}>Aparência</TituloSecao>
         <Segmentado<Tema>
           rotulo="Tema"
           valor={tema}
@@ -154,21 +91,12 @@ export function TelaMais() {
           Automático segue o tema do celular ou do computador.
         </p>
       </section>
-      <Link
-        to="/configuracoes/seguranca"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Segurança</span>
-          <span className="text-xs text-texto-suave">
-            Kit de recuperação e troca de senha. O app se bloqueia sozinho depois de{' '}
-            {BLOQUEIO_MINUTOS} minutos sem uso.
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
+      <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+        Kit de recuperação e troca de senha. O app se bloqueia sozinho depois de {BLOQUEIO_MINUTOS}{' '}
+        minutos sem uso.
+      </ItemConfig>
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Backup</h2>
+        <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>
         <FazerBackup />
         <details className="mt-1">
           <summary className="cursor-pointer text-sm text-primaria">Restaurar um backup</summary>
@@ -183,22 +111,62 @@ export function TelaMais() {
           </div>
         </details>
       </section>
-      <Link
-        to="/configuracoes/ajuda"
-        className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
-      >
-        <span className="flex flex-1 flex-col gap-px">
-          <span className="text-sm font-semibold">Ajuda e suporte</span>
-          <span className="text-xs text-texto-suave">
-            Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
-          </span>
-        </span>
-        <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-      </Link>
+      <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
+        Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+      </ItemConfig>
       <section>
-        <h2 className="m-0 px-4 pt-4 text-sm font-semibold">Dados do PsiEasy antigo</h2>
+        <div className="px-4 pt-4">
+          <TituloSecao icone={History}>Dados do PsiEasy antigo</TituloSecao>
+        </div>
         <ImportarDados mostrarExemplo={false} />
       </section>
     </>
+  );
+}
+
+/** O ícone de cada item, num quadradinho da cor da clínica. */
+function Selo({ icone: Icone }: { icone: LucideIcon }) {
+  return (
+    <span
+      aria-hidden
+      className="flex size-9 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+    >
+      <Icone size={18} />
+    </span>
+  );
+}
+
+function ItemConfig({
+  to,
+  icone,
+  titulo,
+  children,
+}: {
+  to: string;
+  icone: LucideIcon;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+    >
+      <Selo icone={icone} />
+      <span className="flex flex-1 flex-col gap-px">
+        <span className="text-sm font-semibold">{titulo}</span>
+        <span className="text-xs text-texto-suave">{children}</span>
+      </span>
+      <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+    </Link>
+  );
+}
+
+function TituloSecao({ icone, children }: { icone: LucideIcon; children: ReactNode }) {
+  return (
+    <h2 className="m-0 flex items-center gap-3 text-sm font-semibold">
+      <Selo icone={icone} />
+      {children}
+    </h2>
   );
 }
