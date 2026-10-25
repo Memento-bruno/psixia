@@ -3,6 +3,7 @@
 // Diferente do antigo, cada mudança grava na hora e o recibo sai do que está gravado.
 import {
   formatarReais,
+  hojeLocal,
   lerReais,
   linkWhatsApp,
   mensagemCobranca,
@@ -10,10 +11,10 @@ import {
   resumoFinanceiro,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
+import { Botao, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { FileText, MessageCircle, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -21,10 +22,63 @@ import type { SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
 import { dataComDia, EtiquetaSituacao } from './comum';
+import { camposDe, dadosDe } from './FormPaciente';
+import { GraficoMensal, Legenda, marcaBarra, type PontoMensal } from './GraficosPainel';
+import { usePlanilha } from './Planilhas';
 
 type Filtro = 'todas' | 'a_receber' | 'pagas';
 
 const reais = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','));
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const MESES_LONGOS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/** "R$ 600" no rótulo do gráfico: sem centavos, para caber em cima da barra. */
+const curto = (c: number) => `R$ ${Math.round(c / 100).toLocaleString('pt-BR')}`;
+
+const diasDesde = (data: string, hoje: string) =>
+  Math.round(
+    (Date.UTC(+hoje.slice(0, 4), +hoje.slice(5, 7) - 1, +hoje.slice(8, 10)) -
+      Date.UTC(+data.slice(0, 4), +data.slice(5, 7) - 1, +data.slice(8, 10))) /
+      86_400_000,
+  );
+
+/** Os 12 meses até o mês de hoje: o faturado (pago + a receber) e, dentro dele, o pago. */
+function ultimos12(sessoes: readonly SessaoCompleta[], hoje: string): PontoMensal[] {
+  const ano = Number(hoje.slice(0, 4));
+  const mes = Number(hoje.slice(5, 7)) - 1;
+  return Array.from({ length: 12 }, (_, k) => {
+    const d = new Date(ano, mes - 11 + k, 1);
+    const chave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    let faturado = 0;
+    let pago = 0;
+    for (const s of sessoes) {
+      if (!s.data?.startsWith(chave)) continue;
+      const sit = situacaoFinanceira(s);
+      if (sit === 'recebido') pago += s.valor_centavos ?? 0;
+      if (sit === 'recebido' || sit === 'a_receber') faturado += s.valor_centavos ?? 0;
+    }
+    return {
+      curto: MESES[d.getMonth()] ?? '',
+      longo: `${MESES_LONGOS[d.getMonth()]} de ${d.getFullYear()}`,
+      valor: faturado,
+      pago,
+    };
+  });
+}
 
 export function FinanceiroPaciente({
   ficha,
@@ -34,8 +88,12 @@ export function FinanceiroPaciente({
   recarregar: () => Promise<void>;
 }) {
   const app = useSessao();
+  const planilha = usePlanilha();
+  const hoje = hojeLocal();
+  const anoHoje = hoje.slice(0, 4);
   const resumo = resumoFinanceiro(ficha.sessoes);
   const [filtro, setFiltro] = useState<Filtro>(resumo.aReceberCentavos > 0 ? 'a_receber' : 'todas');
+  const [ano, setAno] = useState<string>('');
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [gravando, setGravando] = useState(false);
   const [documento, setDocumento] = useState<
@@ -45,13 +103,29 @@ export function FinanceiroPaciente({
   >();
   const mensagem = mensagemCobranca(ficha.nome, ficha.sessoes);
 
+  const anos = [
+    ...new Set(ficha.sessoes.map((s) => s.data?.slice(0, 4)).filter((a): a is string => !!a)),
+  ];
   const visiveis = ficha.sessoes.filter((s) => {
+    if (ano && !s.data?.startsWith(ano)) return false;
     const sit = situacaoFinanceira(s);
     return filtro === 'todas' || (filtro === 'pagas' ? sit === 'recebido' : sit === 'a_receber');
   });
   const selecionadas = ficha.sessoes.filter((s) => marcadas.has(s.id));
   const total = selecionadas.reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
   const todasMarcadas = visiveis.length > 0 && visiveis.every((s) => marcadas.has(s.id));
+
+  // Os números do ano corrente.
+  const doAno = ficha.sessoes.filter((s) => s.data?.startsWith(anoHoje) && s.data <= hoje);
+  const resumoAno = resumoFinanceiro(doAno);
+  const faltas = doAno.filter((s) => s.presenca === 'falta').length;
+  const justificadas = doAno.filter((s) => s.presenca === 'falta_justificada').length;
+  const devidas = ficha.sessoes.filter((s) => situacaoFinanceira(s) === 'a_receber');
+  const maisAntiga = devidas
+    .map((s) => s.data)
+    .filter((d): d is string => !!d)
+    .sort()[0];
+  const pontos = useMemo(() => ultimos12(ficha.sessoes, hoje), [ficha.sessoes, hoje]);
 
   async function gravar(acao: () => Promise<unknown>) {
     setGravando(true);
@@ -71,10 +145,10 @@ export function FinanceiroPaciente({
       return n;
     });
 
-  async function emitir(tipo: TipoDocumento) {
+  async function emitir(tipo: TipoDocumento, sessoes = selecionadas) {
     setDocumento({ gerando: tipo });
     try {
-      setDocumento(await emitirDocumento(tipo, ficha, selecionadas));
+      setDocumento(await emitirDocumento(tipo, ficha, sessoes));
     } catch (e) {
       setDocumento({
         erro: (e as Error).message,
@@ -93,107 +167,196 @@ export function FinanceiroPaciente({
   const podeRecibo = selecionadas.length > 0 && selecionadas.every((s) => s.paga === true);
   const podeDeclaracao =
     selecionadas.length > 0 && selecionadas.every((s) => s.presenca === 'presente');
+  const gerando = documento !== undefined && 'gerando' in documento;
+  const cartao = 'flex flex-col gap-1 rounded-2xl border border-borda bg-superficie-elevada p-4';
 
   return (
-    <>
-      <FaixaDeNumeros
-        itens={[
-          { rotulo: 'Recebido', valor: formatarReais(resumo.recebidoCentavos) },
-          {
-            rotulo: 'A receber',
-            valor: formatarReais(resumo.aReceberCentavos),
-            tom: resumo.aReceberCentavos ? 'perigo' : 'normal',
-          },
-          {
-            rotulo: 'Presença',
-            valor: resumo.presenca === null ? '–' : `${Math.round(resumo.presenca * 100)}%`,
-          },
-        ]}
-      />
-      <div className="flex flex-wrap items-center gap-2 px-4 pt-3">
-        <div className="w-full sm:w-80">
-          <Segmentado<Filtro>
-            rotulo="Mostrar"
-            valor={filtro}
-            aoMudar={(f) => {
-              setFiltro(f);
-              setMarcadas(new Set());
-            }}
-            opcoes={[
-              { valor: 'a_receber', rotulo: 'A receber', contagem: resumo.sessoesAReceber },
-              { valor: 'pagas', rotulo: 'Pagas' },
-              { valor: 'todas', rotulo: 'Todas' },
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section aria-label={`Recebido em ${anoHoje}`} className={cartao}>
+          <span className="text-xs text-texto-suave">Recebido em {anoHoje}</span>
+          <span className="text-2xl font-bold tabular-nums">
+            {formatarReais(resumoAno.recebidoCentavos)}
+          </span>
+          <span className="text-xs text-texto-suave">
+            {resumoAno.sessoesRecebidas}{' '}
+            {resumoAno.sessoesRecebidas === 1 ? 'sessão paga' : 'sessões pagas'}
+          </span>
+        </section>
+        <section aria-label="A receber" className={cartao}>
+          <span className="text-xs text-texto-suave">A receber</span>
+          <span
+            className={`text-2xl font-bold tabular-nums ${resumo.aReceberCentavos ? 'text-perigo' : ''}`}
+          >
+            {formatarReais(resumo.aReceberCentavos)}
+          </span>
+          <span className="text-xs text-texto-suave">
+            {devidas.length === 0
+              ? 'Tudo em dia'
+              : `${devidas.length} ${devidas.length === 1 ? 'sessão' : 'sessões'}${maisAntiga ? ` · a mais antiga há ${diasDesde(maisAntiga, hoje)} dias` : ''}`}
+          </span>
+          {mensagem &&
+            (ficha.celular_e164 ? (
+              <a
+                href={linkWhatsApp(ficha.celular_e164, mensagem)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-1 inline-flex h-8 w-fit items-center gap-1.5 rounded-ui bg-superficie px-2.5 text-xs font-semibold text-texto no-underline hover:bg-borda"
+              >
+                <MessageCircle size={14} aria-hidden />
+                Cobrar no WhatsApp
+              </a>
+            ) : (
+              <span className="mt-1 text-xs text-texto-fraco">
+                Cadastre o celular para cobrar pelo WhatsApp.
+              </span>
+            ))}
+        </section>
+        <ValorDaSessao ficha={ficha} gravar={gravar} cartao={cartao} />
+        <section aria-label="Presença no ano" className={cartao}>
+          <span className="text-xs text-texto-suave">Presença no ano</span>
+          <span className="text-2xl font-bold tabular-nums">
+            {resumoAno.presenca === null ? '–' : `${Math.round(resumoAno.presenca * 100)}%`}
+          </span>
+          <span className="text-xs text-texto-suave">
+            {faltas} {faltas === 1 ? 'falta' : 'faltas'}, {justificadas}{' '}
+            {justificadas === 1 ? 'justificada' : 'justificadas'}
+          </span>
+        </section>
+      </div>
+
+      <section
+        aria-labelledby="grafico-financeiro"
+        className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="grafico-financeiro" className="m-0 text-base font-semibold">
+            Últimos 12 meses
+          </h3>
+          <Legenda
+            itens={[
+              { nome: 'Pago', marca: marcaBarra('var(--primaria)') },
+              { nome: 'Faturado', marca: marcaBarra('var(--primaria)', 0.35) },
             ]}
           />
         </div>
-        {ficha.celular_e164 && mensagem && (
-          <a
-            href={linkWhatsApp(ficha.celular_e164, mensagem)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium text-texto no-underline hover:bg-borda"
-          >
-            <MessageCircle size={16} aria-hidden />
-            Cobrar no WhatsApp
-          </a>
-        )}
-      </div>
-      {!ficha.celular_e164 && mensagem && (
-        <p className="m-0 px-4 pt-2 text-xs text-texto-suave">
-          Cadastre o celular para mandar a cobrança pelo WhatsApp.
-        </p>
-      )}
+        <GraficoMensal
+          titulo="Faturado e pago nos últimos 12 meses"
+          pontos={pontos}
+          tipo="barras"
+          formatar={formatarReais}
+          formatarEixo={curto}
+          rotuloBarra={(q) =>
+            q.pago != null && q.valor !== null && q.pago < q.valor
+              ? `${curto(q.pago)} / ${curto(q.valor)}`
+              : curto(q.valor ?? 0)
+          }
+          pontilhado
+        />
+      </section>
 
-      {visiveis.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-texto-suave">
-          {filtro === 'a_receber' ? 'Nada a receber.' : 'Nenhuma sessão.'}
-        </p>
-      ) : (
-        <div className="overflow-x-auto px-4 pt-3 pb-4">
-          <table className="w-full border-collapse text-sm" aria-label="Sessões do financeiro">
-            <thead>
-              <tr className="border-b border-borda text-left text-xs text-texto-suave">
-                <th className="w-8 py-2 font-normal">
-                  <input
-                    type="checkbox"
-                    aria-label="Marcar todas"
-                    className="size-4 accent-primaria"
-                    checked={todasMarcadas}
-                    onChange={() =>
-                      setMarcadas(todasMarcadas ? new Set() : new Set(visiveis.map((s) => s.id)))
-                    }
-                  />
-                </th>
-                <th className="py-2 font-normal">Data</th>
-                <th className="w-28 py-2 font-normal">Valor</th>
-                <th className="py-2 font-normal">Presença</th>
-                <th className="hidden py-2 font-normal sm:table-cell">Pagamento</th>
-                <th className="hidden py-2 font-normal md:table-cell">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visiveis.map((s) => (
-                <LinhaFinanceiro
-                  key={`${s.id}:${s.valor_centavos}`}
-                  sessao={s}
-                  pacienteId={ficha.id}
-                  marcada={marcadas.has(s.id)}
-                  alternar={() => alternar(s.id)}
-                  gravar={gravar}
-                  bloqueado={gravando}
-                />
-              ))}
-            </tbody>
-          </table>
+      <section
+        aria-label="Sessões e pagamentos"
+        className="overflow-hidden rounded-2xl border border-borda bg-superficie-elevada"
+      >
+        <div className="flex flex-wrap items-center gap-2 px-4 pt-4 md:px-5">
+          <div className="w-full sm:w-80">
+            <Segmentado<Filtro>
+              rotulo="Mostrar"
+              valor={filtro}
+              aoMudar={(f) => {
+                setFiltro(f);
+                setMarcadas(new Set());
+              }}
+              opcoes={[
+                { valor: 'a_receber', rotulo: 'A receber', contagem: resumo.sessoesAReceber },
+                { valor: 'pagas', rotulo: 'Pagas' },
+                { valor: 'todas', rotulo: 'Todas' },
+              ]}
+            />
+          </div>
+          <select
+            aria-label="Ano"
+            value={ano}
+            onChange={(e) => {
+              setAno(e.target.value);
+              setMarcadas(new Set());
+            }}
+            className="h-10 rounded-ui border border-borda bg-fundo px-2 text-sm"
+          >
+            <option value="">Todos os anos</option>
+            {anos.map((a) => (
+              <option key={a}>{a}</option>
+            ))}
+          </select>
+          <span className="flex-1" />
+          {planilha.aviso}
+          <Botao onClick={() => planilha.baixar('sessoes', { pacienteId: ficha.id })}>
+            <Sheet size={16} aria-hidden />
+            Planilha
+          </Botao>
         </div>
-      )}
+        <p className="m-0 px-4 pt-2 text-xs text-texto-suave md:px-5">
+          Tudo se edita na tabela (valor, presença e pagamento). Marque várias sessões para um
+          recibo ou declaração só, ou para dar baixa de uma vez.
+        </p>
+
+        {visiveis.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-texto-suave">
+            {filtro === 'a_receber' ? 'Nada a receber.' : 'Nenhuma sessão.'}
+          </p>
+        ) : (
+          <div className="overflow-x-auto px-4 pt-3 pb-4 md:px-5">
+            <table className="w-full border-collapse text-sm" aria-label="Sessões do financeiro">
+              <thead>
+                <tr className="border-b border-borda text-left text-xs text-texto-suave">
+                  <th className="w-8 py-2 font-normal">
+                    <input
+                      type="checkbox"
+                      aria-label="Marcar todas"
+                      className="size-4 accent-primaria"
+                      checked={todasMarcadas}
+                      onChange={() =>
+                        setMarcadas(todasMarcadas ? new Set() : new Set(visiveis.map((s) => s.id)))
+                      }
+                    />
+                  </th>
+                  <th className="py-2 font-normal">Data</th>
+                  <th className="w-28 py-2 font-normal">Valor</th>
+                  <th className="py-2 font-normal">Presença</th>
+                  <th className="hidden py-2 font-normal sm:table-cell">Pagamento</th>
+                  <th className="hidden py-2 font-normal md:table-cell">Situação</th>
+                  <th className="hidden py-2 font-normal lg:table-cell">
+                    <span className="sr-only">Documento</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiveis.map((s) => (
+                  <LinhaFinanceiro
+                    key={`${s.id}:${s.valor_centavos}`}
+                    sessao={s}
+                    pacienteId={ficha.id}
+                    marcada={marcadas.has(s.id)}
+                    alternar={() => alternar(s.id)}
+                    gravar={gravar}
+                    bloqueado={gravando}
+                    recibo={() => void emitir('recibo', [s])}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {(selecionadas.length > 0 || documento) && (
-        <div className="sticky bottom-20 z-10 border-t border-borda bg-superficie-elevada px-4 py-3 shadow-ui md:bottom-0">
+        <div className="sticky bottom-20 z-10 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui md:bottom-3">
           {selecionadas.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto text-sm font-semibold tabular-nums">
-                {selecionadas.length} {selecionadas.length === 1 ? 'sessão' : 'sessões'} ·{' '}
+                {selecionadas.length}{' '}
+                {selecionadas.length === 1 ? 'sessão escolhida' : 'sessões escolhidas'} ·{' '}
                 {formatarReais(total)}
               </span>
               <Botao
@@ -203,7 +366,8 @@ export function FinanceiroPaciente({
                   void gravar(() => pedir('marcarPagas', { ids: [...marcadas], paga: true }))
                 }
               >
-                Marcar pagas
+                <Check size={16} aria-hidden />
+                Marcar como pagas
               </Botao>
               <Botao
                 disabled={gravando}
@@ -214,26 +378,29 @@ export function FinanceiroPaciente({
                 Não pagas
               </Botao>
               <Botao
-                disabled={!podeRecibo || (documento !== undefined && 'gerando' in documento)}
+                disabled={!podeRecibo || gerando}
                 onClick={() => void emitir('recibo')}
                 title={podeRecibo ? undefined : 'Recibo só de sessões pagas'}
               >
-                <FileText size={16} aria-hidden />
+                <Receipt size={16} aria-hidden />
                 Recibo
               </Botao>
               <Botao
-                disabled={!podeDeclaracao || (documento !== undefined && 'gerando' in documento)}
+                disabled={!podeDeclaracao || gerando}
                 onClick={() => void emitir('declaracao')}
                 title={
                   podeDeclaracao ? undefined : 'Declaração só de sessões com o paciente presente'
                 }
               >
-                <FileText size={16} aria-hidden />
+                <CalendarCheck size={16} aria-hidden />
                 Declaração
               </Botao>
               <Botao variante="perigo" disabled={gravando} onClick={() => void lixeira()}>
                 <Trash2 size={16} aria-hidden />
                 <span className="sr-only md:not-sr-only">Lixeira</span>
+              </Botao>
+              <Botao variante="fantasma" onClick={() => setMarcadas(new Set())}>
+                Limpar
               </Botao>
             </div>
           )}
@@ -273,7 +440,88 @@ export function FinanceiroPaciente({
           )}
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+/** O valor do cadastro, que já vem em cada sessão nova; "Mudar" edita ali mesmo. */
+function ValorDaSessao({
+  ficha,
+  gravar,
+  cartao,
+}: {
+  ficha: FichaPaciente;
+  gravar: (acao: () => Promise<unknown>) => Promise<void>;
+  cartao: string;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [erro, setErro] = useState(false);
+
+  function abrir() {
+    setTexto(reais(ficha.valor_sessao_centavos));
+    setErro(false);
+    setEditando(true);
+  }
+
+  async function salvar() {
+    const dados = dadosDe({ ...camposDe(ficha), valor: texto });
+    if (!dados) {
+      setErro(true);
+      return;
+    }
+    await gravar(() => pedir('editarPaciente', { id: ficha.id, dados }));
+    setEditando(false);
+  }
+
+  return (
+    <section aria-label="Valor da sessão" className={cartao}>
+      <span className="text-xs text-texto-suave">Valor da sessão</span>
+      {editando ? (
+        <form
+          className="flex flex-wrap items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void salvar();
+          }}
+        >
+          <input
+            inputMode="decimal"
+            aria-label="Novo valor da sessão"
+            aria-invalid={erro || undefined}
+            value={texto}
+            placeholder="150,00"
+            onChange={(e) => setTexto(e.target.value)}
+            className={`h-9 w-28 rounded-ui border bg-fundo px-2 text-right tabular-nums outline-none focus:border-primaria ${erro ? 'border-perigo' : 'border-borda'}`}
+          />
+          <Botao type="submit" variante="primaria">
+            Salvar
+          </Botao>
+          <Botao variante="fantasma" onClick={() => setEditando(false)}>
+            Cancelar
+          </Botao>
+          <span className="w-full text-xs text-texto-suave">
+            {erro ? 'Valor inválido. Ex.: 150,00' : 'Vale para as sessões novas.'}
+          </span>
+        </form>
+      ) : (
+        <>
+          <span className="text-2xl font-bold tabular-nums">
+            {ficha.valor_sessao_centavos === null
+              ? '–'
+              : formatarReais(ficha.valor_sessao_centavos)}
+          </span>
+          <button
+            type="button"
+            onClick={abrir}
+            className="inline-flex h-7 w-fit items-center gap-1 rounded-ui text-xs font-semibold text-primaria hover:underline"
+          >
+            <PenLine size={13} aria-hidden />
+            {ficha.valor_sessao_centavos === null ? 'Definir' : 'Mudar'}
+          </button>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -284,6 +532,7 @@ function LinhaFinanceiro({
   alternar,
   gravar,
   bloqueado,
+  recibo,
 }: {
   sessao: SessaoCompleta;
   pacienteId: string;
@@ -291,6 +540,7 @@ function LinhaFinanceiro({
   alternar: () => void;
   gravar: (acao: () => Promise<unknown>) => Promise<void>;
   bloqueado: boolean;
+  recibo: () => void;
 }) {
   const [valor, setValor] = useState(reais(s.valor_centavos));
   const [erroValor, setErroValor] = useState(false);
@@ -387,6 +637,19 @@ function LinhaFinanceiro({
       <td className="hidden py-1.5 pr-2 sm:table-cell">{pagamento}</td>
       <td className="hidden py-1.5 md:table-cell">
         <EtiquetaSituacao situacao={situacaoFinanceira(s)} />
+      </td>
+      <td className="hidden py-1.5 text-right lg:table-cell">
+        {s.paga && (
+          <button
+            type="button"
+            onClick={recibo}
+            aria-label={`Recibo de ${data}`}
+            className="inline-flex h-8 items-center gap-1 rounded-ui px-2 text-xs font-semibold text-primaria hover:bg-superficie"
+          >
+            <Receipt size={14} aria-hidden />
+            Recibo
+          </button>
+        )}
       </td>
     </tr>
   );

@@ -82,3 +82,15 @@ Desenho no mesmo canvas da ficha (https://claude.ai/artifact/16Q2DcnPpZLDpPaeLXm
   pela psicóloga usam um sino. Itens de Configurações ganharam ícones.
 - Em desenho: Sessões (lista à esquerda, sessão aberta à direita), Financeiro (rótulos e eixos
   pontilhados), Documentos e Cadastro (blocos na ordem em que se conhece a pessoa).
+
+### Abas Sessões, Financeiro, Documentos e Cadastro (25/10)
+
+- **Sessões:** lista à esquerda (busca, filtros Todas/Sem registro/Faltas, meses no alto) e a sessão
+  aberta à direita, editável no lugar, com ‹ › e ↑ ↓. No celular a sessão abre no lugar da lista.
+- **Financeiro:** quatro números (recebido no ano, a receber com cobrança no WhatsApp, valor da
+  sessão com "Mudar", presença no ano), gráfico de 12 meses com rótulos e eixos pontilhados,
+  filtros, planilha, barra de seleção e tabela editável com recibo por linha.
+- **Documentos:** cartões para emitir (recibo, declaração, relatório, modelos próprios, novo
+  modelo) e a lista dos emitidos com "Baixar de novo", que refaz o PDF com o texto guardado.
+- **Cadastro:** seis blocos numerados na ordem em que se conhece a pessoa, cada um com Editar
+  próprio, e a barra de ações (alta, inativo, planilha, lixeira).

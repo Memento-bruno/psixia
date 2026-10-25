@@ -142,7 +142,6 @@ export function TelaFicha({ id }: { id: string }) {
 
   const hoje = hojeLocal();
   const c = contas(ficha, hoje);
-  const caixa = 'overflow-hidden rounded-2xl border border-borda bg-superficie-elevada';
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
       <Link
@@ -190,11 +189,7 @@ export function TelaFicha({ id }: { id: string }) {
           />
         )}
         {secao === 'sessoes' && <AbaSessoes ficha={ficha} hoje={hoje} recarregar={recarregar} />}
-        {secao === 'financeiro' && (
-          <div className={caixa}>
-            <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />
-          </div>
-        )}
+        {secao === 'financeiro' && <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />}
         {secao === 'anamnese' && (
           <FormularioClinico pacienteId={id} modelo="anamnese" aoSalvar={() => void recarregar()} />
         )}

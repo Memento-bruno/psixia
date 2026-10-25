@@ -221,8 +221,8 @@ test('financeiro do paciente: tabela com pagar em lote, valor e presença na lin
   const tabela = page.getByRole('table', { name: 'Sessões do financeiro' });
   await expect(tabela.getByRole('row')).toHaveCount(3);
   await tabela.getByLabel('Marcar todas').check();
-  await expect(page.getByText('2 sessões · R$ 300,00')).toBeVisible();
-  await page.getByRole('button', { name: 'Marcar pagas' }).click();
+  await expect(page.getByText('2 sessões escolhidas · R$ 300,00')).toBeVisible();
+  await page.getByRole('button', { name: 'Marcar como pagas' }).click();
   await expect(page.getByText('Nada a receber.')).toBeVisible();
 
   await page.getByRole('radio', { name: 'Todas' }).click();

@@ -120,6 +120,8 @@ export function GraficoMensal({
   rotuloComparado,
   aoEscolher,
   formatarRotulo,
+  rotuloBarra,
+  pontilhado = false,
 }: {
   titulo: string;
   pontos: readonly PontoMensal[];
@@ -135,6 +137,10 @@ export function GraficoMensal({
   aoEscolher?: (i: number) => void;
   /** O rótulo de dados em cima de cada barra ou ponto, curto (padrão: o mesmo do eixo). */
   formatarRotulo?: (v: number) => string;
+  /** Barras: o rótulo inteiro de cada mês (ex.: "R$ 300 / R$ 600" quando só parte foi paga). */
+  rotuloBarra?: (q: PontoMensal) => string;
+  /** Grade e eixos X e Y em linhas pontilhadas (financeiro do paciente). */
+  pontilhado?: boolean;
 }) {
   const rotulo = formatarRotulo ?? formatarEixo;
   const [foco, setFoco] = useState<number>();
@@ -246,7 +252,16 @@ export function GraficoMensal({
         )}
         {eixo.map((m) => (
           <g key={m}>
-            <line x1={ESQ} x2={L - DIR} y1={y(m)} y2={y(m)} stroke="var(--borda)" strokeWidth={1} />
+            <line
+              x1={ESQ}
+              x2={L - DIR}
+              y1={y(m)}
+              y2={y(m)}
+              stroke={pontilhado && m === lo ? 'var(--texto-fraco)' : 'var(--borda)'}
+              strokeWidth={1}
+              strokeDasharray={pontilhado ? '2 4' : undefined}
+              strokeLinecap="round"
+            />
             <text
               x={ESQ - 8}
               y={y(m)}
@@ -259,6 +274,18 @@ export function GraficoMensal({
             </text>
           </g>
         ))}
+        {pontilhado && (
+          <line
+            x1={ESQ}
+            x2={ESQ}
+            y1={TOPO}
+            y2={BASE}
+            stroke="var(--texto-fraco)"
+            strokeWidth={1}
+            strokeDasharray="2 4"
+            strokeLinecap="round"
+          />
+        )}
         {comPrevisao && ultimoReal && (
           <g>
             <line
@@ -309,7 +336,12 @@ export function GraficoMensal({
                     opacity={q.parcial ? 0.6 : 1}
                   />
                 )}
-                <RotuloDeDados x={x(i)} y={topo} largura={largura} texto={rotulo(q.valor)} />
+                <RotuloDeDados
+                  x={x(i)}
+                  y={topo}
+                  largura={largura}
+                  texto={rotuloBarra ? rotuloBarra(q) : rotulo(q.valor)}
+                />
               </g>
             );
           })}
