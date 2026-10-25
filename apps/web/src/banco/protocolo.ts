@@ -14,7 +14,7 @@ import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
-import type { DadosProfissional, Imagem, TipoImagem } from './profissional';
+import type { DadosProfissional, DocumentoEmitido, Imagem, TipoImagem } from './profissional';
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
@@ -153,6 +153,11 @@ export type Pedidos = {
       modelo?: { id: string; versao: number };
     };
     resposta: string;
+  };
+  listarDocumentosEmitidos: { pedido: { pacienteId: string }; resposta: DocumentoEmitido[] };
+  obterDocumentoEmitido: {
+    pedido: { id: string };
+    resposta: { numero: string | null; dados: DadosDocumento | DadosRelatorio } | null;
   };
   conteudoRelatorio: {
     pedido: { pacienteId: string; modelo: QualModelo; opcoes: OpcoesRelatorio };

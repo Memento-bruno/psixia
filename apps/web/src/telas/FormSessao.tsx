@@ -91,6 +91,8 @@ export function useCamposSessao(
     observacoes: sessao?.observacoes ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
+  // O que veio do banco: serve para saber se há mudança sem salvar.
+  const [base] = useState(campos);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
   const rascunho = useRascunho(
@@ -148,7 +150,8 @@ export function useCamposSessao(
     }
   }
 
-  return { campos, mudar, erros, gravando, rascunho, gravar };
+  const mudou = JSON.stringify(campos) !== JSON.stringify(base);
+  return { campos, mudar, erros, gravando, rascunho, gravar, mudou };
 }
 
 function FormSessao({
@@ -288,7 +291,13 @@ function FormSessao({
 }
 
 /** Recibo (sessão paga) e declaração de comparecimento (paciente presente), em PDF. */
-function DocumentosSessao({ ficha, sessao }: { ficha: FichaPaciente; sessao: SessaoCompleta }) {
+export function DocumentosSessao({
+  ficha,
+  sessao,
+}: {
+  ficha: FichaPaciente;
+  sessao: SessaoCompleta;
+}) {
   const [gerando, setGerando] = useState<TipoDocumento>();
   const [pronto, setPronto] = useState<{ numero: string; arquivo: File }>();
   const [erro, setErro] = useState<{ texto: string; semProfissional: boolean }>();

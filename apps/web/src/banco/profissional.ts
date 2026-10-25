@@ -201,3 +201,85 @@ export function registrarDocumento(
   });
   return numero;
 }
+
+export type DocumentoEmitido = {
+  id: string;
+  /** `null` nos recibos que vieram do app antigo. */
+  numero: string | null;
+  tipo: string;
+  titulo: string;
+  emitido_em: string | null;
+  /** Uma linha sobre o conteúdo: as sessões, o formulário… */
+  detalhe: string;
+  /** Falso nos do app antigo, que não guardavam o texto: não dá para refazer o PDF igual. */
+  podeBaixar: boolean;
+};
+
+const TITULO_TIPO: Record<string, string> = {
+  recibo: 'Recibo',
+  declaracao: 'Declaração de comparecimento',
+  relatorio: 'Relatório',
+  documento: 'Documento',
+};
+
+/** O texto numa linha só, cortado se for comprido. */
+function linhaDoTexto(texto: string): string {
+  const t = texto.replace(/\s+/g, ' ').trim();
+  return t.length > 110 ? `${t.slice(0, 107).trimEnd()}…` : t;
+}
+
+/** Os documentos emitidos para o paciente, do mais novo para o mais antigo. */
+export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): DocumentoEmitido[] {
+  return banco
+    .all<{
+      id: string;
+      numero: string | null;
+      tipo: string;
+      emitido_em: string | null;
+      dados: string;
+    }>(
+      `SELECT id, numero, tipo, emitido_em, dados FROM documentos_emitidos
+        WHERE paciente_id = ? AND excluido_em IS NULL
+        ORDER BY emitido_em DESC, numero DESC`,
+      [pacienteId],
+    )
+    .map((d) => {
+      let dados: Record<string, unknown> = {};
+      try {
+        dados = JSON.parse(d.dados) as Record<string, unknown>;
+      } catch {
+        // Linha estragada: aparece na lista, mas sem o detalhe.
+      }
+      const podeBaixar = typeof dados.titulo === 'string';
+      let detalhe = '';
+      if (typeof dados.sobre === 'string') detalhe = dados.sobre;
+      else if (typeof dados.texto === 'string') detalhe = linhaDoTexto(dados.texto);
+      else if (typeof dados.data_sessao === 'string') {
+        const [a, m, dia] = dados.data_sessao.split('-');
+        detalhe = `Do PsiEasy antigo · sessão de ${dia}/${m}/${a}`;
+      }
+      return {
+        id: d.id,
+        numero: d.numero,
+        tipo: d.tipo,
+        titulo: podeBaixar ? String(dados.titulo) : (TITULO_TIPO[d.tipo] ?? d.tipo),
+        emitido_em: d.emitido_em,
+        detalhe,
+        podeBaixar,
+      };
+    });
+}
+
+/** A "foto" guardada de um documento, para gerar o mesmo PDF de novo. */
+export function obterDocumentoEmitido(
+  banco: Banco,
+  id: string,
+): { numero: string | null; dados: DadosDocumento | DadosRelatorio } | null {
+  const d = banco.all<{ numero: string | null; dados: string }>(
+    'SELECT numero, dados FROM documentos_emitidos WHERE id = ? AND excluido_em IS NULL',
+    [id],
+  )[0];
+  if (!d) return null;
+  const dados = JSON.parse(d.dados) as DadosDocumento | DadosRelatorio;
+  return typeof dados.titulo === 'string' ? { numero: d.numero, dados } : null;
+}

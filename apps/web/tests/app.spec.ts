@@ -191,22 +191,22 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
 
   await page.getByRole('tab', { name: /Sessões/ }).click();
   const sessoes = page.getByRole('list', { name: 'Sessões' });
-  const nova = sessoes.getByRole('link').filter({ hasText: '05/01/2026' });
+  const nova = sessoes.getByRole('button').filter({ hasText: '05/01/2026' });
   await expect(nova).toContainText('Presença não marcada');
   await expect(nova).toContainText('A marcar');
 
+  // A sessão abre ao lado da lista (no celular, por cima) e salva ali mesmo.
   await nova.click();
   await page.getByRole('radio', { name: 'Presente' }).click();
   await page.getByRole('radio', { name: 'Paga', exact: true }).click();
+  await expect(page.getByText('Alterações não salvas')).toBeVisible();
   await page.getByRole('button', { name: 'Salvar sessão' }).click();
-  await page.getByRole('tab', { name: /Sessões/ }).click();
-  await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toContainText('Paga');
+  await expect(nova).toContainText('Paga');
 
-  await sessoes.getByRole('link').filter({ hasText: '05/01/2026' }).click();
+  await nova.click();
   page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Lixeira' }).click();
-  await page.getByRole('tab', { name: /Sessões/ }).click();
-  await expect(sessoes.getByRole('link').filter({ hasText: '05/01/2026' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
+  await expect(nova).toHaveCount(0);
 });
 
 test('financeiro do paciente: tabela com pagar em lote, valor e presença na linha', async ({
@@ -285,7 +285,7 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
     .click();
   // A sessão mais antiga do Carlos está paga e com presença.
   await page.getByRole('tab', { name: /Sessões/ }).click();
-  await page.getByRole('list', { name: 'Sessões' }).getByRole('link').last().click();
+  await page.getByRole('list', { name: 'Sessões' }).getByRole('button').last().click();
   await page.getByRole('button', { name: 'Recibo' }).click();
   await expect(page.getByRole('alert')).toContainText('Preencha seu nome e CRP');
   await page.getByRole('link', { name: 'Preencher agora' }).click();
@@ -299,6 +299,8 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
 
   await page.goBack();
   await page.goBack();
+  await page.getByRole('tab', { name: /Sessões/ }).click();
+  await page.getByRole('list', { name: 'Sessões' }).getByRole('button').last().click();
   await page.getByRole('button', { name: 'Recibo' }).click();
   await expect(page.getByText('Documento nº 2026-0001 pronto.')).toBeVisible({ timeout: 60_000 });
   const download = page.waitForEvent('download');
@@ -465,7 +467,7 @@ test('lixeira: o paciente apagado volta com as sessões', async ({ page }) => {
     .first()
     .click();
   await page.getByRole('tab', { name: /Sessões/ }).click();
-  await expect(page.getByRole('list', { name: 'Sessões' }).getByRole('link')).toHaveCount(3);
+  await expect(page.getByRole('list', { name: 'Sessões' }).getByRole('button')).toHaveCount(3);
 });
 
 test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na ficha', async ({

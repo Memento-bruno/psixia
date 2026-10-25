@@ -7,7 +7,6 @@
 import {
   dataBr,
   fazAniversario,
-  formatarCpf,
   formatarReais,
   hojeLocal,
   idade,
@@ -15,10 +14,9 @@ import {
   mensagemCobranca,
   type Presenca,
   resumoFinanceiro,
-  situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, Etiqueta } from '@psieasy/ui';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Etiqueta } from '@psieasy/ui';
+import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,
   Cake,
@@ -27,7 +25,6 @@ import {
   ChevronRight,
   ClipboardList,
   Clock,
-  Download,
   FileText,
   FolderOpen,
   History,
@@ -36,7 +33,6 @@ import {
   Minus,
   NotebookPen,
   Pencil,
-  Trash2,
   UserRound,
   Wallet,
   X,
@@ -50,21 +46,14 @@ import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
-import type { SessaoCompleta } from '../banco/sessoes';
-import {
-  Carregando,
-  dataComDia,
-  EtiquetaSituacao,
-  IconeAlerta,
-  NaoEncontrado,
-  NOME_PRESENCA,
-} from './comum';
+import { AbaCadastro } from './CadastroPaciente';
+import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
+import { AbaDocumentos } from './DocumentosPaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
-import { DocumentosDoPaciente } from './ModelosDocumento';
 import { NovaSessaoNaFicha } from './NovaSessao';
-import { usePlanilha } from './Planilhas';
 import { FormularioClinico } from './Prontuario';
+import { AbaSessoes } from './SessoesPaciente';
 
 type Secao =
   | 'atendimento'
@@ -91,7 +80,7 @@ const MESES_CURTOS = [
   'nov',
   'dez',
 ];
-const MESES_LONGOS = [
+const _MESES_LONGOS = [
   'janeiro',
   'fevereiro',
   'março',
@@ -200,11 +189,7 @@ export function TelaFicha({ id }: { id: string }) {
             aoRegistrar={() => void recarregar()}
           />
         )}
-        {secao === 'sessoes' && (
-          <div className={caixa}>
-            <AbaSessoes ficha={ficha} hoje={hoje} />
-          </div>
-        )}
+        {secao === 'sessoes' && <AbaSessoes ficha={ficha} hoje={hoje} recarregar={recarregar} />}
         {secao === 'financeiro' && (
           <div className={caixa}>
             <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />
@@ -215,16 +200,8 @@ export function TelaFicha({ id }: { id: string }) {
         )}
         {secao === 'historico' && <FormularioClinico pacienteId={id} modelo="historico" />}
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
-        {secao === 'documentos' && (
-          <div className={`${caixa} [&>section]:border-t-0`}>
-            <DocumentosDoPaciente ficha={ficha} />
-          </div>
-        )}
-        {secao === 'cadastro' && (
-          <div className={caixa}>
-            <AbaDados ficha={ficha} />
-          </div>
-        )}
+        {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
       </div>
     </div>
   );
@@ -849,167 +826,3 @@ const ICONE_PRESENCA = {
   falta: { icone: X, classe: 'bg-perigo-fundo text-perigo' },
   falta_justificada: { icone: Minus, classe: 'bg-superficie text-texto-suave' },
 } as const;
-
-/** Sessões em ordem: as marcadas para frente no alto, depois as feitas, mês a mês. */
-function AbaSessoes({ ficha, hoje }: { ficha: FichaPaciente; hoje: string }) {
-  if (ficha.sessoes.length === 0)
-    return (
-      <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-        <CalendarDays size={28} aria-hidden className="text-texto-fraco" />
-        <p className="m-0 text-sm text-texto-suave">
-          Nenhuma sessão ainda. Registre a primeira em “Nova sessão”, na seção Atendimento.
-        </p>
-      </div>
-    );
-  const futuras = ficha.sessoes.filter((s) => s.data !== null && s.data > hoje).reverse();
-  const resto = ficha.sessoes.filter((s) => !(s.data !== null && s.data > hoje));
-  const grupos: { titulo: string; sessoes: SessaoCompleta[] }[] = [];
-  if (futuras.length) grupos.push({ titulo: 'Próximas', sessoes: futuras });
-  for (const s of resto) {
-    const titulo = s.data
-      ? `${MESES_LONGOS[Number(s.data.slice(5, 7)) - 1]} de ${s.data.slice(0, 4)}`
-      : 'Sem data';
-    const ultimo = grupos.at(-1);
-    if (ultimo && ultimo.titulo === titulo) ultimo.sessoes.push(s);
-    else grupos.push({ titulo, sessoes: [s] });
-  }
-  return (
-    <ul className="m-0 list-none p-0 pb-2" aria-label="Sessões">
-      {grupos.map((g) => (
-        <li key={g.titulo}>
-          <h3 className="sticky top-0 m-0 bg-superficie-elevada/95 px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-texto-suave uppercase backdrop-blur">
-            {g.titulo}
-          </h3>
-          <ul className="m-0 list-none p-0">
-            {g.sessoes.map((s) => (
-              <LinhaSessao
-                key={s.id}
-                s={s}
-                pacienteId={ficha.id}
-                futura={g.titulo === 'Próximas'}
-              />
-            ))}
-          </ul>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function LinhaSessao({
-  s,
-  pacienteId,
-  futura,
-}: {
-  s: SessaoCompleta;
-  pacienteId: string;
-  futura: boolean;
-}) {
-  const p = s.presenca ? ICONE_PRESENCA[s.presenca] : null;
-  const Icone = p?.icone ?? Clock;
-  const registro = s.evolucao?.trim();
-  return (
-    <li>
-      <Link
-        to="/pacientes/$id/sessoes/$sessao"
-        params={{ id: pacienteId, sessao: s.id }}
-        className="mx-2 flex min-h-14 items-start gap-3 rounded-xl px-2 py-2.5 text-texto no-underline hover:bg-superficie"
-      >
-        <span
-          aria-hidden
-          className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${p?.classe ?? 'bg-info-fundo text-primaria'}`}
-        >
-          <Icone size={16} strokeWidth={2.4} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[15px] font-semibold tabular-nums">
-            {s.data ? dataComDia(s.data) : 'Sem data'}
-            {s.hora_inicio && <span className="font-normal"> · {s.hora_inicio}</span>}
-          </span>
-          <span className="text-xs font-medium text-texto-suave">
-            {s.presenca ? NOME_PRESENCA[s.presenca] : futura ? 'Marcada' : 'Presença não marcada'}
-          </span>
-          {registro ? (
-            <span className="line-clamp-2 text-sm text-texto-suave">{registro}</span>
-          ) : (
-            !futura && <span className="text-xs text-texto-fraco italic">Sem registro escrito</span>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          {s.valor_centavos !== null && (
-            <span className="text-sm tabular-nums">{formatarReais(s.valor_centavos)}</span>
-          )}
-          <EtiquetaSituacao situacao={situacaoFinanceira(s)} />
-        </div>
-      </Link>
-    </li>
-  );
-}
-
-function AbaDados({ ficha }: { ficha: FichaPaciente }) {
-  const planilha = usePlanilha();
-  const navegar = useNavigate();
-  const sessao = useSessao();
-  const linhas: [string, string | null][] = [
-    [
-      'Nascimento',
-      ficha.nascimento
-        ? `${dataBr(ficha.nascimento)}${ficha.nascimento_confirmado ? '' : ' (padrão do app antigo, confira)'}`
-        : null,
-    ],
-    ['CPF', ficha.cpf ? formatarCpf(ficha.cpf) : null],
-    ['Celular', ficha.celular],
-    ['E-mail', ficha.email],
-    ['Sexo', ficha.sexo],
-    ['Escolaridade', ficha.escolaridade],
-    ['Formação', ficha.formacao],
-    ['Profissão', ficha.profissao],
-    ['Nacionalidade', ficha.nacionalidade],
-    ['Naturalidade', ficha.naturalidade],
-    [
-      'Valor da sessão',
-      ficha.valor_sessao_centavos !== null ? formatarReais(ficha.valor_sessao_centavos) : null,
-    ],
-    [
-      'Contato de emergência',
-      [ficha.contato_nome, ficha.contato_telefone].filter(Boolean).join(' · ') || null,
-    ],
-    ['Cadastrado em', ficha.cadastrado_em ? dataBr(ficha.cadastrado_em) : null],
-  ];
-
-  async function mandarParaLixeira() {
-    if (!window.confirm(`Mandar ${ficha.nome} para a lixeira? Nada é apagado de verdade.`)) return;
-    await pedir('arquivarPaciente', { id: ficha.id });
-    await sessao.recarregar();
-    await navegar({ to: '/pacientes' });
-  }
-
-  return (
-    <>
-      <dl className="m-0 px-4 py-2">
-        {linhas.map(([rotulo, valor]) => (
-          <div
-            key={rotulo}
-            className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3 border-b border-borda-suave py-2.5"
-          >
-            <dt className="text-sm text-texto-suave">{rotulo}</dt>
-            <dd className="m-0 text-sm break-words">
-              {valor ?? <span className="text-texto-fraco">Não informado</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex flex-wrap gap-2 px-4 py-4">
-        {planilha.aviso}
-        <Botao onClick={() => planilha.baixar('sessoes', { pacienteId: ficha.id })}>
-          <Download size={16} aria-hidden />
-          Sessões em planilha
-        </Botao>
-        <Botao variante="perigo" onClick={() => void mandarParaLixeira()}>
-          <Trash2 size={16} aria-hidden />
-          Mandar para a lixeira
-        </Botao>
-      </div>
-    </>
-  );
-}

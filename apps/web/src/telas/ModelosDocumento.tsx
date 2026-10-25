@@ -8,9 +8,8 @@ import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-re
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModeloDocumento } from '../banco/modelosDocumento';
-import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosProfissional } from '../banco/profissional';
-import { corDocumento, emitirDoModelo, entregar, FaltaProfissional } from '../documentos/emitir';
+import { corDocumento, entregar } from '../documentos/emitir';
 import {
   CAMPOS,
   documentoDoModelo,
@@ -346,75 +345,5 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
         )}
       </div>
     </>
-  );
-}
-
-/** Na ficha: emitir um documento de modelo novo (atestado, encaminhamento…) para o paciente. */
-export function DocumentosDoPaciente({ ficha }: { ficha: FichaPaciente }) {
-  const [modelos, setModelos] = useState<ModeloDocumento[]>([]);
-  const [gerando, setGerando] = useState<string>();
-  const [pronto, setPronto] = useState<{ numero: string; arquivo: File }>();
-  const [erro, setErro] = useState<{ texto: string; semProfissional: boolean }>();
-  useEffect(() => {
-    pedir('listarModelosDocumento', {}).then((ms) =>
-      setModelos(ms.filter((m) => m.tipo === 'documento' && !m.arquivado)),
-    );
-  }, []);
-
-  async function emitir(m: ModeloDocumento) {
-    setGerando(m.id);
-    setErro(undefined);
-    setPronto(undefined);
-    try {
-      setPronto(await emitirDoModelo(m.id, ficha));
-    } catch (e) {
-      setErro({ texto: (e as Error).message, semProfissional: e instanceof FaltaProfissional });
-    } finally {
-      setGerando(undefined);
-    }
-  }
-
-  return (
-    <section
-      aria-label="Outros documentos"
-      className="flex flex-col gap-2 border-t border-borda px-4 py-4"
-    >
-      <h2 className="m-0 text-sm font-semibold">Outros documentos</h2>
-      {modelos.length === 0 ? (
-        <p className="m-0 text-xs text-texto-suave">
-          Atestado, encaminhamento e outros documentos seus saem daqui.{' '}
-          <Link to="/configuracoes/documentos" className="text-primaria">
-            Criar um modelo
-          </Link>
-        </p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {modelos.map((m) => (
-            <Botao key={m.id} disabled={gerando !== undefined} onClick={() => void emitir(m)}>
-              <FileText size={16} aria-hidden />
-              {gerando === m.id ? 'Gerando…' : m.nome}
-            </Botao>
-          ))}
-        </div>
-      )}
-      {pronto && (
-        <div className="flex flex-wrap items-center gap-2" role="status">
-          <span className="text-sm">Documento nº {pronto.numero} pronto.</span>
-          <Botao variante="primaria" onClick={() => void entregar(pronto.arquivo)}>
-            Abrir o PDF
-          </Botao>
-        </div>
-      )}
-      {erro && (
-        <p className="m-0 text-sm text-perigo" role="alert">
-          {erro.texto}{' '}
-          {erro.semProfissional && (
-            <Link to="/configuracoes/profissional" className="text-primaria">
-              Preencher agora
-            </Link>
-          )}
-        </p>
-      )}
-    </section>
   );
 }

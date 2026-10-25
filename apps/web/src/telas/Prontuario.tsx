@@ -433,16 +433,18 @@ export function FormularioClinico({
 }
 
 /** Relatório do formulário em PDF, com o que já está salvo, na ordem do formulário. */
-function RelatorioPdf({
+export function RelatorioPdf({
   pacienteId,
   modelo,
   temSensivel,
   mudouSemSalvar,
+  aoEmitir,
 }: {
   pacienteId: string;
   modelo: QualModelo;
   temSensivel: boolean;
   mudouSemSalvar: boolean;
+  aoEmitir?: () => void;
 }) {
   const [soRespondidas, setSoRespondidas] = useState(true);
   const [incluirSensiveis, setIncluirSensiveis] = useState(false);
@@ -460,6 +462,7 @@ function RelatorioPdf({
     setPronto(undefined);
     try {
       setPronto(await emitirRelatorio(pacienteId, modelo, { soRespondidas, incluirSensiveis }));
+      aoEmitir?.();
     } catch (e) {
       setErro({ texto: (e as Error).message, semProfissional: e instanceof FaltaProfissional });
     } finally {
