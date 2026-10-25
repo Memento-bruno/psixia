@@ -20,6 +20,8 @@ import {
 import { Botao, Etiqueta } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
+  ArrowRight,
+  Cake,
   CalendarDays,
   Check,
   ChevronRight,
@@ -49,7 +51,14 @@ import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { SessaoCompleta } from '../banco/sessoes';
-import { Carregando, dataComDia, EtiquetaSituacao, NaoEncontrado, NOME_PRESENCA } from './comum';
+import {
+  Carregando,
+  dataComDia,
+  EtiquetaSituacao,
+  IconeAlerta,
+  NaoEncontrado,
+  NOME_PRESENCA,
+} from './comum';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { DocumentosDoPaciente } from './ModelosDocumento';
@@ -303,11 +312,13 @@ function CabecalhoFicha({
           )}
           {aniversario && (
             <Etiqueta tom="aviso" titulo="Faz aniversário hoje">
-              🎂 Aniversário hoje
+              <Cake size={13} aria-hidden />
+              Aniversário hoje
             </Etiqueta>
           )}
           {daLista?.alertas.map((a) => (
             <Etiqueta key={a.campoId} tom="info">
+              <IconeAlerta alerta={a.alerta} />
               {a.rotulo}
             </Etiqueta>
           ))}
@@ -683,7 +694,9 @@ function Evolucao({ ficha, hoje }: { ficha: FichaPaciente; hoje: string }) {
         <div className="flex flex-col gap-1.5">
           <div className="flex justify-between text-xs text-texto-suave">
             <span>Últimas {e.ultimas.length} sessões</span>
-            <span>mais recente →</span>
+            <span className="inline-flex items-center gap-1">
+              mais recente <ArrowRight size={12} aria-hidden />
+            </span>
           </div>
           <ol aria-label="Presença nas últimas sessões" className="m-0 flex list-none gap-1 p-0">
             {e.ultimas.map((p, i) => (

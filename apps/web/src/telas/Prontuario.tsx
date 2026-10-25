@@ -19,7 +19,7 @@ import {
   type ValorCampo,
 } from '../banco/formularios';
 import { emitirRelatorio, entregar, FaltaProfissional } from '../documentos/emitir';
-import { AvisoRascunho, Carregando } from './comum';
+import { AvisoRascunho, Carregando, IconeAlerta } from './comum';
 
 type Valores = Record<string, ValorCampo>;
 type SimNao = 'sim' | 'nao';
@@ -315,7 +315,11 @@ const ROTULO_CLASSE = 'text-sm font-medium';
 function Rotulo({ campo, id }: { campo: CampoFormulario; id?: string }) {
   return (
     <span id={id} className={ROTULO_CLASSE}>
-      {campo.alerta && <span aria-hidden>{campo.alerta} </span>}
+      {campo.alerta && (
+        <span className="mr-1 inline-flex align-[-2px] text-primaria">
+          <IconeAlerta alerta={campo.alerta} tamanho={15} />
+        </span>
+      )}
       {campo.rotulo}
     </span>
   );
@@ -571,7 +575,11 @@ function ListaMedicamentos({
   return (
     <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
       <legend className={`${ROTULO_CLASSE} mb-1.5 p-0`}>
-        {c.alerta && <span aria-hidden>{c.alerta} </span>}
+        {c.alerta && (
+          <span className="mr-1 inline-flex align-[-2px] text-primaria">
+            <IconeAlerta alerta={c.alerta} tamanho={15} />
+          </span>
+        )}
         {c.rotulo}
       </legend>
       <Ajuda texto={c.ajuda} />

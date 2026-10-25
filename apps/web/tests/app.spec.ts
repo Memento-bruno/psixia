@@ -489,7 +489,7 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await page.getByLabel('Comportamentos de risco/autolesivos').fill('Texto sensível inventado.');
   await page.getByRole('button', { name: 'Salvar histórico' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
-  await expect(page.locator('header').getByText('💊 Toma medicação')).toBeVisible();
+  await expect(page.locator('header').getByText('Toma medicação')).toBeVisible();
 
   // Campo sensível: ao voltar, fica escondido até um toque.
   await page.getByRole('tab', { name: 'Cadastro' }).click();

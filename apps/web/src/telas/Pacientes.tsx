@@ -16,6 +16,7 @@ import { useSessao } from '../app/sessao';
 import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { CartoesPacientes } from './CartoesPacientes';
+import { IconeAlerta } from './comum';
 import { ImportarDados, ResultadoImportacao } from './Importar';
 
 type Filtro = StatusPaciente | 'todos';
@@ -235,6 +236,7 @@ const LinhaLista = memo(function LinhaLista({
           )}
           {p.alertas.slice(0, 3).map((a) => (
             <Etiqueta key={a.campoId} tom="info" titulo={a.rotulo}>
+              <IconeAlerta alerta={a.alerta} />
               {a.curto}
             </Etiqueta>
           ))}

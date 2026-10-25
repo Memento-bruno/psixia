@@ -33,8 +33,10 @@ export type AlertaPaciente = {
   campoId: string;
   /** Na lista de pacientes (ex.: "Med."). */
   curto: string;
-  /** No topo da ficha (ex.: "💊 Toma medicação"). */
+  /** No topo da ficha (ex.: "Toma medicação"). */
   rotulo: string;
+  /** O que a psicóloga marcou como alerta (no app antigo, um emoji); vira ícone na tela. */
+  alerta: string;
 };
 
 /** Os três alertas do app antigo guardam o ícone; na lista aparecem com o texto curto de sempre. */
@@ -129,7 +131,8 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       p.alertas.push({
         campoId: a.campo_id,
         curto: textoCurtoAlerta(a.alerta),
-        rotulo: CURTO_LEGADO[a.alerta] ? `${a.alerta} ${a.rotulo}` : a.rotulo,
+        rotulo: a.rotulo,
+        alerta: a.alerta,
       });
   }
   return [...porPaciente.values()];
