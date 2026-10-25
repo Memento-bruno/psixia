@@ -130,11 +130,11 @@ test('relatório do histórico em PDF, sem o campo sensível, sem sair do site',
   await abrirPaciente(page, /Juliana Castro/);
   await page.getByRole('tab', { name: 'Histórico' }).click();
   await page.getByLabel('Sintomas', { exact: true }).fill('Texto inventado.');
-  await page.getByText('História Psicológica').click();
   await page.getByLabel('Comportamentos de risco/autolesivos').fill('Sensível inventado.');
   await page.getByRole('button', { name: 'Salvar histórico' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Relatório em PDF' }).click();
   const relatorio = page.getByRole('region', { name: 'Relatório em PDF' });
   await expect(relatorio.getByLabel('Incluir os campos sensíveis')).not.toBeChecked();
   await relatorio.getByRole('button', { name: 'Gerar relatório' }).click();

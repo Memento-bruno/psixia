@@ -475,7 +475,6 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
   await page.getByRole('tab', { name: 'Anamnese' }).click();
   await page.getByLabel('Plano para as sessões de terapia').fill('Plano inventado de teste.');
-  await page.getByText('História de Vida').click();
   await page.getByLabel('Mora com quem?').fill('Texto inventado.');
   await page.getByRole('button', { name: 'Salvar anamnese' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
@@ -485,7 +484,6 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
     .getByRole('radiogroup', { name: 'Toma medicação' })
     .getByRole('radio', { name: 'Sim' })
     .click();
-  await page.getByText('História Psicológica').click();
   await page.getByLabel('Comportamentos de risco/autolesivos').fill('Texto sensível inventado.');
   await page.getByRole('button', { name: 'Salvar histórico' }).first().click();
   await expect(page.getByText('Salvo.')).toBeVisible();
@@ -496,9 +494,7 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await page.getByRole('tab', { name: 'Histórico' }).click();
   await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveCount(0);
   await page.getByRole('button', { name: /Mostrar comportamentos de risco/ }).click();
-  await expect(page.getByLabel('Comportamentos de risco/autolesivos')).toHaveValue(
-    'Texto sensível inventado.',
-  );
+  await expect(page.getByText('Texto sensível inventado.')).toBeVisible();
 
   // O plano fica à vista no Atendimento, para relembrar antes de atender.
   await page.getByRole('tab', { name: 'Atendimento' }).click();
@@ -506,10 +502,16 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
     'Plano inventado de teste.',
   );
 
-  // Ao reabrir a anamnese, o que foi salvo está lá.
+  // Ao reabrir a anamnese, o que foi salvo está lá, para ler; "Editar" abre só aquela parte.
   await page.getByRole('tab', { name: /Sessões/ }).click();
   await page.getByRole('tab', { name: 'Anamnese' }).click();
+  await expect(page.getByText('Texto inventado.')).toBeVisible();
+  await page.getByRole('button', { name: 'Editar História de Vida' }).click();
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
+  await page.getByLabel('Mora com quem?').fill('Outro texto inventado.');
+  await page.getByRole('button', { name: 'Salvar esta parte' }).click();
+  await expect(page.getByText('Outro texto inventado.')).toBeVisible();
+  await expect(page.getByLabel('Mora com quem?')).toHaveCount(0);
 });
 
 test('no computador, a gaveta de pacientes abre em qualquer tela e guarda a busca', async ({

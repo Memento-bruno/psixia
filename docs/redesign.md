@@ -66,3 +66,19 @@ O Bruno pediu para repensar a ficha pela história de uma consulta: abrir o paci
 - Sem "próxima sessão": a agenda não tem todas as sessões futuras. No lugar, "costuma vir" (o dia e a hora da maioria das últimas 8 sessões).
 - A nova sessão usa o mesmo rascunho e as mesmas regras da tela da sessão (`useCamposSessao`); depois de registrar, o formulário volta ao começo com o horário e o valor da sessão registrada. A tela da sessão continua para editar uma sessão e para as vindas da Agenda.
 - No celular, a mesma ordem empilhada; as seções rolam de lado.
+
+## Abas da ficha (25/10)
+
+Desenho no mesmo canvas da ficha (https://claude.ai/artifact/16Q2DcnPpZLDpPaeLXmvLw). Aprovadas por partes:
+
+- **Anamnese e Histórico** (aprovadas 20:40): abrem lendo, como prontuário, só com o que foi
+  respondido. Cada parte tem "Editar" e "Salvar esta parte"; "Editar tudo" abre todas com uma
+  barra de salvar fixa. Formulário vazio ou com rascunho a recuperar já abre todo para preencher.
+  À esquerda (no computador), as partes com barra de progresso, "Relatório em PDF" e
+  "Personalizar formulário" (vai ao editor daquele formulário). No Histórico, os alertas
+  preenchidos aparecem num cartão no topo.
+- **Ícones no lugar de emojis**: os alertas do app antigo (💊, ♿, ❤️‍🩹) continuam gravados como
+  estão no banco, mas a tela mostra ícones (remédio, acessibilidade, coração); alertas criados
+  pela psicóloga usam um sino. Itens de Configurações ganharam ícones.
+- Em desenho: Sessões (lista à esquerda, sessão aberta à direita), Financeiro (rótulos e eixos
+  pontilhados), Documentos e Cadastro (blocos na ordem em que se conhece a pessoa).

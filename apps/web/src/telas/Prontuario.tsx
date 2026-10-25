@@ -3,10 +3,10 @@
 // seções que abrem e fecham, campos sensíveis escondidos até um toque e as respostas de campos
 // arquivados mantidas à parte.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoTexto, Etiqueta, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { Eye, FileText, Plus, Trash2 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useEffect, useId, useState } from 'react';
+import { Eye, FileDown, FileText, PenLine, Plus, Trash2 } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -38,6 +38,15 @@ export const preenchido = (v: ValorCampo | undefined) =>
 export const nomeDoBotao = (tipo: string) =>
   tipo === 'anamnese' ? 'anamnese' : tipo === 'historico' ? 'histórico' : 'formulário';
 
+type Secao = Formulario['secoes'][number];
+
+const respondiveis = (campos: CampoFormulario[]) => campos.filter((c) => c.tipo !== 'instrucao');
+
+/**
+ * Abre lendo, como um prontuário: só o que foi respondido. Cada parte tem o seu "Editar" e
+ * "Salvar"; formulário ainda vazio (ou com rascunho a recuperar) já abre todo para preencher.
+ * À esquerda, as partes com o quanto já foi preenchido, o relatório em PDF e o editor de campos.
+ */
 export function FormularioClinico({
   pacienteId,
   modelo,
@@ -50,18 +59,27 @@ export function FormularioClinico({
   const app = useSessao();
   const [form, setForm] = useState<Formulario>();
   const [valores, setValores] = useState<Valores>({});
+  const [salvos, setSalvos] = useState<Valores>({});
   const [gravando, setGravando] = useState(false);
   const [salvoEm, setSalvoEm] = useState<string>();
+  /** Partes abertas para editar; `tudo` abre todas. */
+  const [editando, setEditando] = useState<Set<string> | 'tudo'>(new Set());
+  const [verPdf, setVerPdf] = useState(false);
 
   useEffect(() => {
     setForm(undefined);
     pedir('obterFormulario', { pacienteId, modelo }).then((f) => {
       setValores(f.valores);
+      setSalvos(f.valores);
+      setEditando(Object.values(f.valores).some(preenchido) ? new Set() : 'tudo');
       setForm(f);
     });
   }, [pacienteId, modelo]);
 
   const rascunho = useRascunho(`${modelo}:${pacienteId}`, valores, setValores, form !== undefined);
+  useEffect(() => {
+    if (rascunho.recuperado !== undefined) setEditando('tudo');
+  }, [rascunho.recuperado]);
 
   if (!form) return <Carregando />;
 
@@ -70,14 +88,24 @@ export function FormularioClinico({
     setSalvoEm(undefined);
     setValores((atual) => ({ ...atual, [id]: { ...(atual[id] ?? VAZIO), ...v } }));
   };
+  const emEdicao = (id: string) => editando === 'tudo' || editando.has(id);
+  const abrir = (id: string) => setEditando((e) => (e === 'tudo' ? e : new Set([...e, id])));
+  const fechar = (id: string) =>
+    setEditando((e) => {
+      if (e === 'tudo') return e;
+      const n = new Set(e);
+      n.delete(id);
+      return n;
+    });
 
-  async function salvar(e: FormEvent) {
-    e.preventDefault();
+  async function salvar(depois: () => void) {
     setGravando(true);
     try {
       await pedir('salvarFormulario', { pacienteId, modelo, valores });
       await rascunho.salvo(valores);
+      setSalvos(valores);
       setSalvoEm(new Date().toISOString());
+      depois();
       await app.recarregar();
       aoSalvar?.();
     } finally {
@@ -85,99 +113,322 @@ export function FormularioClinico({
     }
   }
 
-  const respondiveis = (campos: CampoFormulario[]) => campos.filter((c) => c.tipo !== 'instrucao');
+  function cancelar(secao: Secao) {
+    setValores((atual) => {
+      const n = { ...atual };
+      for (const c of secao.campos) {
+        if (salvos[c.id]) n[c.id] = salvos[c.id] as ValorCampo;
+        else delete n[c.id];
+      }
+      return n;
+    });
+    fechar(secao.id);
+  }
+
   const preenchidos = (campos: CampoFormulario[]) =>
     respondiveis(campos).filter((c) => preenchido(valor(c.id))).length;
-  const textoBotao = gravando ? 'Salvando…' : `Salvar ${nomeDoBotao(form.tipo)}`;
+  const nome = nomeDoBotao(form.tipo);
+  const alertas = form.secoes
+    .flatMap((s) => s.campos)
+    .filter(
+      (c) =>
+        c.alerta && (valor(c.id).sim === true || (c.tipo !== 'sim_nao' && preenchido(valor(c.id)))),
+    );
+  const temSensivel = [...form.secoes.flatMap((s) => s.campos), ...form.arquivados].some(
+    (c) => c.sensivel && preenchido(valor(c.id)),
+  );
 
   return (
-    <form onSubmit={(e) => void salvar(e)} className="flex flex-col gap-3 px-4 py-4">
-      <AvisoRascunho rascunho={rascunho} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Botao type="submit" variante="primaria" disabled={gravando}>
-          {textoBotao}
-        </Botao>
-        <span className="text-xs text-texto-suave" role="status">
-          {salvoEm
-            ? 'Salvo.'
-            : form.preenchidoEm
-              ? `Atualizado em ${dataBr(form.preenchidoEm)}`
-              : 'Ainda não preenchido.'}
+    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start">
+      <aside className="flex flex-col gap-1 lg:sticky lg:top-3 lg:rounded-2xl lg:border lg:border-borda lg:bg-superficie-elevada lg:p-3">
+        <span className="hidden px-2 pb-1 text-xs font-semibold tracking-wide text-texto-suave uppercase lg:block">
+          Partes{' '}
+          {form.tipo === 'anamnese'
+            ? 'da anamnese'
+            : form.tipo === 'historico'
+              ? 'do histórico'
+              : 'do formulário'}
         </span>
-      </div>
-      {form.secoes.length === 0 && (
-        <p className="m-0 text-sm text-texto-suave">
-          Este formulário ainda não tem perguntas. Monte em Configurações › Formulários.
-        </p>
-      )}
-      {form.secoes.map((secao, i) => (
-        <details
-          key={secao.id}
-          open={i === 0 || preenchidos(secao.campos) > 0}
-          className="rounded-ui border border-borda"
-        >
-          <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold">
-            {secao.titulo}
-            <span className="text-xs font-normal text-texto-suave">
-              {preenchidos(secao.campos)} de {respondiveis(secao.campos).length}
-            </span>
-          </summary>
-          <div className="grid gap-3 border-t border-borda px-3 py-3 lg:grid-cols-2">
-            {secao.campos.map((c) => {
-              if (c.mostrarSe && valor(c.mostrarSe).sim !== true) return null;
-              const largo =
-                c.tipo === 'instrucao' ||
-                c.tipo === 'lista_medicamentos' ||
-                c.tipo === 'escala' ||
-                c.chave === 'plano_terapia';
-              return (
-                <div key={c.id} className={largo ? 'lg:col-span-2' : ''}>
-                  <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor={preenchido(valor(c.id))}>
-                    <CampoResposta campo={c} valor={valor(c.id)} aoMudar={(v) => mudar(c.id, v)} />
-                  </Sensivel>
-                </div>
-              );
-            })}
-          </div>
-        </details>
-      ))}
-      {form.arquivados.length > 0 && (
-        <details className="rounded-ui border border-dashed border-borda">
-          <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold text-texto-suave">
-            Campos arquivados com resposta ({form.arquivados.length})
-          </summary>
-          <dl className="m-0 flex flex-col gap-3 border-t border-borda px-3 py-3">
-            <p className="m-0 text-xs text-texto-suave">
-              Estas perguntas saíram do formulário, mas as respostas continuam guardadas. Para
-              trazê-las de volta, restaure o campo em Configurações › Formulários.
-            </p>
-            {form.arquivados.map((c) => (
-              <div key={c.id}>
-                <dt className="text-xs text-texto-suave">{c.rotulo}</dt>
-                <dd className="m-0 text-sm whitespace-pre-wrap">
-                  <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor>
-                    {textoDoValor(c, valor(c.id))}
-                  </Sensivel>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
-        {textoBotao}
-      </Botao>
-      {(form.preenchidoEm || salvoEm) && (
-        <RelatorioPdf
-          pacienteId={pacienteId}
-          modelo={modelo}
-          temSensivel={[...form.secoes.flatMap((s) => s.campos), ...form.arquivados].some(
-            (c) => c.sensivel && preenchido(valor(c.id)),
+        <nav aria-label="Partes do formulário" className="hidden flex-col gap-1 lg:flex">
+          {form.secoes.map((secao) => {
+            const feito = preenchidos(secao.campos);
+            const total = respondiveis(secao.campos).length;
+            return (
+              <a
+                key={secao.id}
+                href={`#parte-${secao.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document
+                    .getElementById(`parte-${secao.id}`)
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="flex flex-col gap-1.5 rounded-ui px-2 py-2 text-texto no-underline hover:bg-superficie"
+              >
+                <span className="flex items-baseline gap-2 text-sm font-medium">
+                  <span className="flex-1">{secao.titulo}</span>
+                  <span className="text-xs font-normal text-texto-suave">
+                    {feito} de {total}
+                  </span>
+                </span>
+                <span className="h-1 overflow-hidden rounded-full bg-borda">
+                  <span
+                    className={`block h-full rounded-full ${feito === total && total > 0 ? 'bg-sucesso' : 'bg-primaria'}`}
+                    style={{ width: `${total ? (feito / total) * 100 : 0}%` }}
+                  />
+                </span>
+              </a>
+            );
+          })}
+        </nav>
+        <div className="flex flex-wrap gap-2 lg:mt-2 lg:flex-col lg:border-t lg:border-borda-suave lg:pt-3">
+          {(form.preenchidoEm || salvoEm) && (
+            <Botao type="button" onClick={() => setVerPdf((v) => !v)} aria-expanded={verPdf}>
+              <FileDown size={16} aria-hidden />
+              Relatório em PDF
+            </Botao>
           )}
-          mudouSemSalvar={!salvoEm && rascunho.recuperado !== undefined}
-        />
-      )}
-    </form>
+          <Link
+            to="/configuracoes/formularios/$id"
+            params={{ id: form.modeloId }}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-ui bg-superficie px-4 text-sm font-semibold text-texto no-underline hover:bg-borda-suave"
+          >
+            <PenLine size={16} aria-hidden />
+            Personalizar formulário
+          </Link>
+          <p className="m-0 hidden text-xs text-texto-suave lg:block">
+            Incluir, renomear ou arquivar perguntas. As respostas antigas ficam guardadas.
+          </p>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-col gap-3">
+        <AvisoRascunho rascunho={rascunho} />
+        <div className="flex flex-wrap items-center gap-3 text-xs text-texto-suave">
+          <span className="flex-1" role="status">
+            {salvoEm
+              ? 'Salvo.'
+              : form.preenchidoEm
+                ? `Atualizado em ${dataBr(form.preenchidoEm)}`
+                : 'Ainda não preenchido.'}
+          </span>
+          {editando === 'tudo' ? (
+            Object.values(salvos).some(preenchido) && (
+              <Botao
+                type="button"
+                onClick={() => {
+                  setValores(salvos);
+                  setEditando(new Set());
+                }}
+              >
+                Só ler
+              </Botao>
+            )
+          ) : (
+            <Botao type="button" onClick={() => setEditando('tudo')}>
+              <PenLine size={16} aria-hidden />
+              Editar tudo
+            </Botao>
+          )}
+        </div>
+        {verPdf && (
+          <RelatorioPdf
+            pacienteId={pacienteId}
+            modelo={modelo}
+            temSensivel={temSensivel}
+            mudouSemSalvar={!salvoEm && rascunho.recuperado !== undefined}
+          />
+        )}
+        {alertas.length > 0 && (
+          <section
+            aria-label="Alertas"
+            className="flex flex-wrap items-center gap-2 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3"
+          >
+            <h3 className="m-0 mr-1 text-sm font-semibold">Alertas</h3>
+            {alertas.map((c) => (
+              <Etiqueta key={c.id} tom="info">
+                <IconeAlerta alerta={c.alerta ?? ''} />
+                {c.rotulo}
+              </Etiqueta>
+            ))}
+            <span className="ml-auto text-xs text-texto-suave">
+              Aparecem também no alto da ficha
+            </span>
+          </section>
+        )}
+        {form.secoes.length === 0 && (
+          <p className="m-0 text-sm text-texto-suave">
+            Este formulário ainda não tem perguntas. Monte em Configurações › Formulários.
+          </p>
+        )}
+        {form.secoes.map((secao) => {
+          const feito = preenchidos(secao.campos);
+          const total = respondiveis(secao.campos).length;
+          const edita = emEdicao(secao.id);
+          const visiveis = secao.campos.filter(
+            (c) => !(c.mostrarSe && valor(c.mostrarSe).sim !== true),
+          );
+          const respondidos = visiveis.filter(
+            (c) => c.tipo !== 'instrucao' && preenchido(salvos[c.id] ?? VAZIO),
+          );
+          return (
+            <section
+              key={secao.id}
+              id={`parte-${secao.id}`}
+              aria-label={secao.titulo}
+              className={`flex scroll-mt-3 flex-col gap-3 rounded-2xl bg-superficie-elevada p-4 md:p-5 ${edita && editando !== 'tudo' ? 'border-2 border-primaria' : 'border border-borda'}`}
+            >
+              <header className="flex items-center gap-2">
+                <h3 className="m-0 flex-1 text-base font-semibold">{secao.titulo}</h3>
+                <Etiqueta
+                  tom={feito === total && total > 0 ? 'sucesso' : feito === 0 ? 'neutro' : 'aviso'}
+                >
+                  {feito === total && total > 0 ? 'Completo' : `${feito} de ${total}`}
+                </Etiqueta>
+                {!edita && (
+                  <button
+                    type="button"
+                    onClick={() => abrir(secao.id)}
+                    aria-label={`Editar ${secao.titulo}`}
+                    className="inline-flex h-8 items-center gap-1 rounded-ui px-2 text-sm font-semibold text-primaria hover:bg-superficie"
+                  >
+                    <PenLine size={14} aria-hidden />
+                    Editar
+                  </button>
+                )}
+              </header>
+              {edita ? (
+                <div className="grid gap-3 lg:grid-cols-2">
+                  {visiveis.map((c) => {
+                    const largo =
+                      c.tipo === 'instrucao' ||
+                      c.tipo === 'lista_medicamentos' ||
+                      c.tipo === 'escala' ||
+                      c.chave === 'plano_terapia';
+                    return (
+                      <div key={c.id} className={largo ? 'lg:col-span-2' : ''}>
+                        <Sensivel
+                          ativo={c.sensivel}
+                          rotulo={c.rotulo}
+                          temValor={preenchido(valor(c.id))}
+                        >
+                          <CampoResposta
+                            campo={c}
+                            valor={valor(c.id)}
+                            aoMudar={(v) => mudar(c.id, v)}
+                          />
+                        </Sensivel>
+                      </div>
+                    );
+                  })}
+                  {editando !== 'tudo' && (
+                    <div className="flex justify-end gap-2 lg:col-span-2">
+                      <Botao type="button" onClick={() => cancelar(secao)} disabled={gravando}>
+                        Cancelar
+                      </Botao>
+                      <Botao
+                        type="button"
+                        variante="primaria"
+                        disabled={gravando}
+                        onClick={() => void salvar(() => fechar(secao.id))}
+                      >
+                        {gravando ? 'Salvando…' : 'Salvar esta parte'}
+                      </Botao>
+                    </div>
+                  )}
+                </div>
+              ) : respondidos.length === 0 ? (
+                <p className="m-0 text-sm text-texto-suave">
+                  Nada preenchido ainda.{' '}
+                  <button
+                    type="button"
+                    onClick={() => abrir(secao.id)}
+                    className="font-semibold text-primaria"
+                  >
+                    Preencher
+                  </button>
+                </p>
+              ) : (
+                <>
+                  <dl className="m-0 grid gap-x-6 gap-y-3 lg:grid-cols-2">
+                    {respondidos.map((c) => (
+                      <div
+                        key={c.id}
+                        className={`min-w-0 ${c.tipo === 'lista_medicamentos' || c.chave === 'plano_terapia' || c.tipo === 'texto_longo' ? 'lg:col-span-2' : ''}`}
+                      >
+                        <dt className="flex items-center gap-1 text-xs text-texto-suave">
+                          {c.alerta && <IconeAlerta alerta={c.alerta} tamanho={12} />}
+                          {c.rotulo}
+                        </dt>
+                        <dd className="m-0 mt-0.5 text-sm whitespace-pre-wrap break-words">
+                          <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor>
+                            {textoDoValor(c, salvos[c.id] ?? VAZIO)}
+                          </Sensivel>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {total - feito > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => abrir(secao.id)}
+                      className="w-fit text-sm font-semibold text-primaria"
+                    >
+                      Preencher{' '}
+                      {total - feito === 1
+                        ? 'o campo que falta'
+                        : `os ${total - feito} campos que faltam`}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+        {form.arquivados.length > 0 && (
+          <details className="rounded-2xl border border-dashed border-borda bg-superficie-elevada">
+            <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-texto-suave">
+              Campos arquivados com resposta ({form.arquivados.length})
+            </summary>
+            <dl className="m-0 flex flex-col gap-3 border-t border-borda px-4 py-3">
+              <p className="m-0 text-xs text-texto-suave">
+                Estas perguntas saíram do formulário, mas as respostas continuam guardadas. Para
+                trazê-las de volta, restaure o campo em Configurações › Formulários.
+              </p>
+              {form.arquivados.map((c) => (
+                <div key={c.id}>
+                  <dt className="text-xs text-texto-suave">{c.rotulo}</dt>
+                  <dd className="m-0 text-sm whitespace-pre-wrap">
+                    <Sensivel ativo={c.sensivel} rotulo={c.rotulo} temValor>
+                      {textoDoValor(c, valor(c.id))}
+                    </Sensivel>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        )}
+        {editando === 'tudo' && form.secoes.length > 0 && (
+          <div className="sticky bottom-3 z-10 flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada/95 px-4 py-3 shadow-lg backdrop-blur">
+            <span className="flex-1 text-xs text-texto-suave">
+              O rascunho é guardado sozinho enquanto você escreve.
+            </span>
+            <Botao
+              type="button"
+              variante="primaria"
+              disabled={gravando}
+              onClick={() =>
+                void salvar(() =>
+                  setEditando(Object.values(valores).some(preenchido) ? new Set() : 'tudo'),
+                )
+              }
+            >
+              {gravando ? 'Salvando…' : `Salvar ${nome}`}
+            </Botao>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
 

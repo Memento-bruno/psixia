@@ -211,24 +211,10 @@ export function TelaFicha({ id }: { id: string }) {
           </div>
         )}
         {secao === 'anamnese' && (
-          <div className={caixa}>
-            <FormularioClinico
-              pacienteId={id}
-              modelo="anamnese"
-              aoSalvar={() => void recarregar()}
-            />
-          </div>
+          <FormularioClinico pacienteId={id} modelo="anamnese" aoSalvar={() => void recarregar()} />
         )}
-        {secao === 'historico' && (
-          <div className={caixa}>
-            <FormularioClinico pacienteId={id} modelo="historico" />
-          </div>
-        )}
-        {secao === 'outros' && (
-          <div className={caixa}>
-            <AbaOutros pacienteId={id} modelos={outros} />
-          </div>
-        )}
+        {secao === 'historico' && <FormularioClinico pacienteId={id} modelo="historico" />}
+        {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'documentos' && (
           <div className={`${caixa} [&>section]:border-t-0`}>
             <DocumentosDoPaciente ficha={ficha} />
@@ -833,9 +819,9 @@ function AbaOutros({ pacienteId, modelos }: { pacienteId: string; modelos: Resum
   const atual = modelos.find((m) => m.id === escolhido) ?? modelos[0];
   if (!atual) return null;
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-3">
       {modelos.length > 1 && (
-        <div className="px-4 pt-4">
+        <div className="max-w-sm">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             Formulário
             <select
@@ -852,9 +838,7 @@ function AbaOutros({ pacienteId, modelos }: { pacienteId: string; modelos: Resum
           </label>
         </div>
       )}
-      {modelos.length === 1 && (
-        <h2 className="m-0 px-4 pt-4 text-base font-semibold">{atual.nome}</h2>
-      )}
+      {modelos.length === 1 && <h2 className="m-0 text-base font-semibold">{atual.nome}</h2>}
       <FormularioClinico key={atual.id} pacienteId={pacienteId} modelo={atual.id} />
     </div>
   );
