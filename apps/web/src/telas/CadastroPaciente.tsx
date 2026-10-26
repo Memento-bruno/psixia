@@ -138,7 +138,8 @@ export function AbaCadastro({
         Na ordem em que a gente conhece a pessoa: quem é, de onde vem, o que faz, como falar com ela
         e, por fim, o atendimento.
       </p>
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* Em colunas, como num mural: o bloco curto não deixa vão embaixo (pedido do Bruno, 26/10). */}
+      <div className="gap-4 md:columns-2 xl:columns-3 -mb-4 [&>section]:mb-4 [&>section]:break-inside-avoid">
         {BLOCOS_CADASTRO.map((b, i) => (
           <BlocoCadastro
             key={b.id}
