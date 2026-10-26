@@ -1,6 +1,7 @@
 // Mantém a agenda "Psixia" do Google Agenda ou do Outlook igual à Agenda do app (redesign,
 // 2026-10-23). Roda sozinha quando as sessões mudam e a cada 10 minutos, enquanto houver acesso
-// nesta aba; o acesso do Google dura 1 hora, então de vez em quando é preciso entrar de novo.
+// nesta aba. O acesso do Google dura 1 hora; com a ponte do Cloudflare (26/10), a renovação fica
+// no banco cifrado e o app renova sozinho, nesta aba, nas outras e nos outros aparelhos.
 import { hojeLocal } from '@psieasy/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
@@ -16,7 +17,13 @@ import {
   eventosDesejados,
   planejar,
 } from '../nuvem/calendario';
-import { acessoValido, esquecerAcesso } from '../nuvem/conta';
+import {
+  type Acesso,
+  acessoValido,
+  esquecerAcesso,
+  guardarAcesso,
+  renovarGoogle,
+} from '../nuvem/conta';
 import { somarDias } from './analises';
 import { useSessao } from './sessao';
 
@@ -45,6 +52,35 @@ export const useSituacaoAgenda = () =>
     () => situacao,
   );
 
+/** Salva a renovação no banco e na própria config (quem salvar a config depois não volta a velha). */
+async function guardarRenovacao(config: AgendaExterna, renovacao: string | null) {
+  await pedir('salvarAgendaExterna', { agenda: { ...config, renovacao } });
+  if (renovacao) config.renovacao = renovacao;
+  else delete config.renovacao;
+}
+
+/**
+ * O acesso à agenda: o desta aba ou, sem ele, o renovado com a renovação guardada no banco. Guarda
+ * no banco a renovação nova que vier do login (assim outro aparelho também não precisa entrar).
+ */
+async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
+  let acesso = await acessoValido('agenda');
+  if (acesso && acesso.provedor !== config.provedor) acesso = null;
+  if (!acesso && config.provedor === 'google' && config.renovacao) {
+    try {
+      acesso = await renovarGoogle(config.renovacao);
+    } catch {
+      return null; // Sem internet: tenta na próxima rodada.
+    }
+    if (acesso) guardarAcesso(acesso, 'agenda');
+    // O Google recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
+    else await guardarRenovacao(config, null);
+  }
+  if (acesso?.provedor === 'google' && acesso.renovacao && acesso.renovacao !== config.renovacao)
+    await guardarRenovacao(config, acesso.renovacao);
+  return acesso;
+}
+
 let rodando: Promise<void> | null = null;
 /** Sessões que mudaram durante uma rodada: roda de novo logo depois, com elas. */
 let pendente: readonly PacienteLista[] | null = null;
@@ -58,8 +94,8 @@ export function sincronizarAgenda(pacientes: readonly PacienteLista[]): Promise<
   rodando = (async () => {
     const config = await pedir('obterAgendaExterna', {});
     if (!config) return mudar({ tipo: 'desligada' });
-    const acesso = await acessoValido('agenda');
-    if (!acesso || acesso.provedor !== config.provedor) return mudar({ tipo: 'entrar', config });
+    const acesso = await acessoDaAgenda(config);
+    if (!acesso) return mudar({ tipo: 'entrar', config });
     const hoje = hojeLocal();
     try {
       const cal = calendario(config.provedor, acesso.token);
@@ -122,7 +158,8 @@ export function useAgendaExternaAutomatica() {
 
 // ─── Os compromissos das outras agendas, para ver na Agenda (pedido do Bruno, 2026-10-23) ────
 
-const VALIDADE_MS = 5 * 60_000;
+// Um evento novo no Google aparece em até 1 minuto (e na hora, ao voltar para o app).
+const VALIDADE_MS = 60_000;
 const guardados = new Map<string, { quando: number; itens: CompromissoExterno[] }>();
 
 /**
@@ -142,8 +179,12 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
       if (g && Date.now() - g.quando < VALIDADE_MS) return setItens(g.itens);
       const config = await pedir('obterAgendaExterna', {});
       if (!config?.compromissos) return vivo && setItens([]);
-      const acesso = await acessoValido('agenda');
-      if (!acesso || acesso.provedor !== config.provedor) return;
+      const acesso = await acessoDaAgenda(config);
+      // Sem acesso (o do Google sem ponte dura 1 hora): avisa na Agenda, em vez de sumir com os eventos.
+      if (!acesso) {
+        if (situacao.tipo !== 'entrar') mudar({ tipo: 'entrar', config });
+        return;
+      }
       try {
         const lista = await calendario(config.provedor, acesso.token).compromissos(
           `${de}T00:00`,
@@ -166,9 +207,19 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
     setItens(guardados.get(chave)?.itens ?? []);
     void buscar();
     const i = window.setInterval(() => void buscar(), VALIDADE_MS);
+    // Voltou para o app (talvez depois de marcar algo no Google): busca de novo na hora.
+    const aoVoltar = () => {
+      if (document.visibilityState !== 'visible') return;
+      guardados.delete(chave);
+      void buscar();
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
     return () => {
       vivo = false;
       window.clearInterval(i);
+      document.removeEventListener('visibilitychange', aoVoltar);
+      window.removeEventListener('focus', aoVoltar);
     };
   }, [chave, de, ate, conectada]);
   return itens;

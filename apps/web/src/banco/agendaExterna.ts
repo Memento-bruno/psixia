@@ -1,6 +1,7 @@
 // A agenda de fora (Google Agenda ou Outlook) ligada à Agenda do Psixia (redesign, 2026-10-23).
 // Fica em `configuracoes`, então sincroniza: ligada no computador, o celular sabe qual é a agenda
-// "Psixia" e não cria outra. O acesso (token) nunca fica no banco: é de cada aba.
+// "Psixia" e não cria outra. O acesso (token de 1 hora) é de cada aba; só a renovação do Google
+// (pela ponte, 26/10) fica aqui, no banco cifrado, para não precisar entrar de novo toda hora.
 import { type Banco, uuidv7, valor } from '@psieasy/db';
 import type { Provedor } from './protocolo';
 
@@ -16,6 +17,11 @@ export type AgendaExterna = {
   titulo: TituloEvento;
   /** Mostrar na Agenda do Psixia os compromissos das outras agendas da conta (só leitura). */
   compromissos: boolean;
+  /**
+   * Só Google, pela ponte do Cloudflare: renova o acesso sem abrir o login. Ao salvar, `undefined`
+   * mantém a que já estava e `null` apaga.
+   */
+  renovacao?: string | null;
 };
 
 export function obterAgendaExterna(banco: Banco): AgendaExterna | null {
@@ -32,6 +38,9 @@ export function obterAgendaExterna(banco: Banco): AgendaExterna | null {
     calendarioId: typeof a.calendarioId === 'string' ? a.calendarioId : null,
     titulo: a.titulo === 'sessao' ? 'sessao' : 'iniciais',
     compromissos: a.compromissos !== false,
+    ...(typeof a.renovacao === 'string' && a.provedor === 'google'
+      ? { renovacao: a.renovacao }
+      : {}),
   };
 }
 
@@ -49,6 +58,13 @@ export function salvarAgendaExterna(
     );
     return;
   }
+  const antes = a.renovacao === undefined ? obterAgendaExterna(banco) : null;
+  const renovacao =
+    a.renovacao === undefined
+      ? antes?.provedor === a.provedor
+        ? antes.renovacao
+        : undefined
+      : (a.renovacao ?? undefined);
   banco.run(
     `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em,
@@ -63,6 +79,7 @@ export function salvarAgendaExterna(
         calendarioId: a.calendarioId,
         titulo: a.titulo,
         compromissos: a.compromissos,
+        ...(renovacao ? { renovacao } : {}),
       }),
     ],
   );

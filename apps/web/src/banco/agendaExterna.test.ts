@@ -38,4 +38,24 @@ describe('agenda de fora', () => {
     });
     expect(obterAgendaExterna(b)?.provedor).toBe('microsoft');
   });
+
+  it('guarda a renovação do Google: mantém ao salvar sem ela e apaga com null', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    const base = {
+      provedor: 'google' as const,
+      calendarioId: 'abc',
+      titulo: 'iniciais' as const,
+      compromissos: true,
+    };
+    salvarAgendaExterna(b, { ...base, renovacao: 'r1' });
+    expect(obterAgendaExterna(b)?.renovacao).toBe('r1');
+    salvarAgendaExterna(b, { ...base, titulo: 'sessao' });
+    expect(obterAgendaExterna(b)?.renovacao).toBe('r1');
+    salvarAgendaExterna(b, { ...base, renovacao: null });
+    expect(obterAgendaExterna(b)?.renovacao).toBeUndefined();
+    salvarAgendaExterna(b, { ...base, renovacao: 'r2' });
+    salvarAgendaExterna(b, { ...base, provedor: 'microsoft' });
+    expect(obterAgendaExterna(b)?.renovacao).toBeUndefined();
+  });
 });
