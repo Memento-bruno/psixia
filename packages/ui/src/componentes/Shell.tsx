@@ -33,7 +33,10 @@ export function Shell({
   children,
 }: {
   itens: readonly ItemNavegacao[];
-  /** Logo da clínica, no alto à direita. O do Psixia, à esquerda, não muda. */
+  /**
+   * Logo da clínica: no alto à esquerda, e o selo do Psixia vai para a direita (pedido do Bruno,
+   * 26/10). Sem logo da clínica, o Psixia fica à esquerda.
+   */
   marca?: ReactNode;
   /** Índice do item que fica em evidência no meio da barra do celular. */
   destaque?: number;
@@ -65,10 +68,14 @@ export function Shell({
               <PanelLeft size={18} aria-hidden />
             </button>
           )}
-          <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <SeloPsixia />
-            Psixia
-          </span>
+          {marca ? (
+            <span className="flex shrink-0 items-center">{marca}</span>
+          ) : (
+            <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
+              <SeloPsixia />
+              Psixia
+            </span>
+          )}
         </div>
         <nav
           aria-label="Principal"
@@ -90,17 +97,29 @@ export function Shell({
         </nav>
         <div className="flex flex-1 items-center justify-end gap-2">
           {atalhos}
-          {marca && <span className="ml-1 flex shrink-0 items-center">{marca}</span>}
+          {marca && (
+            <span className="ml-1 flex shrink-0 items-center" title="Psixia">
+              <SeloPsixia />
+            </span>
+          )}
         </div>
       </header>
       {atalhos && (
         <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-borda bg-fundo/90 px-3 backdrop-blur md:hidden">
           <span className="flex flex-1 items-center gap-2 text-base font-bold tracking-tight">
-            <SeloPsixia />
-            Psixia
+            {marca ?? (
+              <>
+                <SeloPsixia />
+                Psixia
+              </>
+            )}
           </span>
           {atalhos}
-          {marca && <span className="flex shrink-0 items-center">{marca}</span>}
+          {marca && (
+            <span className="flex shrink-0 items-center" title="Psixia">
+              <SeloPsixia />
+            </span>
+          )}
         </header>
       )}
       <div className="flex min-h-0 flex-1">

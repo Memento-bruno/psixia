@@ -9,6 +9,7 @@ import {
   mensagemCobranca,
   type Presenca,
   resumoFinanceiro,
+  type SituacaoFinanceira,
   situacaoFinanceira,
 } from '@psieasy/core';
 import { Botao, Segmentado } from '@psieasy/ui';
@@ -21,7 +22,7 @@ import type { FichaPaciente } from '../banco/pacientes';
 import type { SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
-import { dataComDia, EtiquetaSituacao } from './comum';
+import { dataComDia } from './comum';
 import { camposDe, dadosDe } from './FormPaciente';
 import { GraficoMensal, Legenda, marcaBarra, type PontoMensal } from './GraficosPainel';
 import { usePlanilha } from './Planilhas';
@@ -325,7 +326,6 @@ export function FinanceiroPaciente({
                   <th className="w-28 py-2 font-normal">Valor</th>
                   <th className="py-2 font-normal">Presença</th>
                   <th className="hidden py-2 font-normal sm:table-cell">Pagamento</th>
-                  <th className="hidden py-2 font-normal md:table-cell">Situação</th>
                   <th className="hidden py-2 font-normal lg:table-cell">
                     <span className="sr-only">Documento</span>
                   </th>
@@ -525,6 +525,13 @@ function ValorDaSessao({
   );
 }
 
+const PAGAMENTO: Record<SituacaoFinanceira, { texto: string; classe: string }> = {
+  recebido: { texto: 'Paga', classe: 'bg-sucesso-fundo text-sucesso' },
+  a_receber: { texto: 'A receber', classe: 'bg-perigo-fundo text-perigo' },
+  nao_cobrada: { texto: 'Não cobrada', classe: 'bg-superficie text-texto-suave' },
+  a_marcar: { texto: 'A marcar', classe: 'bg-aviso-fundo text-aviso' },
+};
+
 function LinhaFinanceiro({
   sessao: s,
   pacienteId,
@@ -558,17 +565,18 @@ function LinhaFinanceiro({
     void gravar(() => pedir('definirValor', { ids: [s.id], centavos }));
   }
 
+  // Pagamento e situação numa coluna só: o botão mostra a situação e troca pago/não pago.
+  const sit = PAGAMENTO[situacaoFinanceira(s)];
   const pagamento = (
     <button
       type="button"
       disabled={bloqueado}
-      aria-label={`Pagamento de ${data}: ${s.paga ? 'paga' : 'não paga'}. Trocar`}
+      aria-label={`Pagamento de ${data}: ${sit.texto.toLowerCase()}. ${s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
+      title={s.paga ? 'Marcar como não paga' : 'Marcar como paga'}
       onClick={() => void gravar(() => pedir('marcarPagas', { ids: [s.id], paga: !s.paga }))}
-      className={`h-8 rounded-ui px-2.5 text-xs font-semibold whitespace-nowrap ${
-        s.paga ? 'bg-sucesso-fundo text-sucesso' : 'bg-superficie text-texto-suave'
-      }`}
+      className={`h-8 rounded-ui px-2.5 text-xs font-semibold whitespace-nowrap ${sit.classe}`}
     >
-      {s.paga ? 'Paga' : 'Não paga'}
+      {sit.texto}
     </button>
   );
 
@@ -635,9 +643,6 @@ function LinhaFinanceiro({
         </select>
       </td>
       <td className="hidden py-1.5 pr-2 sm:table-cell">{pagamento}</td>
-      <td className="hidden py-1.5 md:table-cell">
-        <EtiquetaSituacao situacao={situacaoFinanceira(s)} />
-      </td>
       <td className="hidden py-1.5 text-right lg:table-cell">
         {s.paga && (
           <button

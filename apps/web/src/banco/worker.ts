@@ -66,6 +66,7 @@ import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
+import { inativarAusentes } from './inativacao';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -635,6 +636,7 @@ const tratadores: {
     return true;
   },
   listarPacientes: async () => listarPacientes(aberto()),
+  inativarAusentes: async ({ hoje }) => inativarAusentes(aberto(), hoje),
   exportarBackup: async () => {
     const b = aberto();
     const cofre = lerCofre();

@@ -114,6 +114,9 @@ export function TelaFinanceiro() {
     const chave = `${ano}-${String(i + 1).padStart(2, '0')}`;
     const m = porMes.get(chave);
     const anterior = porMes.get(`${Number(ano) - 1}${chave.slice(4)}`);
+    // O mês de antes (em janeiro, o dezembro do ano anterior), para ver o crescimento.
+    const chaveAntes = i === 0 ? `${Number(ano) - 1}-12` : `${ano}-${String(i).padStart(2, '0')}`;
+    const antes = porMes.get(chaveAntes);
     const futuro = chave > mesHoje;
     return {
       nome,
@@ -126,6 +129,7 @@ export function TelaFinanceiro() {
       ticket: m?.ticketMedioCentavos ?? null,
       presenca: m?.presenca ?? null,
       anterior: anterior?.faturadoCentavos ?? null,
+      mesAnterior: antes?.faturadoCentavos ?? null,
     };
   });
   const pontos = meses.map((m) => ({
@@ -487,6 +491,7 @@ export function TelaFinanceiro() {
                     'Recebido (R$)',
                     'A receber (R$)',
                     'Valor médio pago (R$)',
+                    'Faturado no mês anterior (R$)',
                     `Faturado em ${Number(ano) - 1} (R$)`,
                   ],
                   meses.map((m) => [
@@ -497,13 +502,14 @@ export function TelaFinanceiro() {
                     celulaReais(m.recebido),
                     celulaReais(m.aReceber),
                     celulaReais(m.ticket),
+                    celulaReais(m.mesAnterior),
                     celulaReais(m.anterior),
                   ]),
                 )
               }
             >
               <div className="-mx-4 overflow-x-auto px-4">
-                <table className="w-full min-w-[34rem] border-collapse text-sm tabular-nums">
+                <table className="w-full min-w-[40rem] border-collapse text-sm tabular-nums">
                   <thead>
                     <tr className="border-b border-borda text-left text-xs text-texto-suave">
                       <th className="py-2 font-medium">Mês</th>
@@ -512,6 +518,12 @@ export function TelaFinanceiro() {
                       <th className="py-2 text-right font-medium">Faturado</th>
                       <th className="py-2 text-right font-medium">Recebido</th>
                       <th className="py-2 text-right font-medium">A receber</th>
+                      <th
+                        className="py-2 text-right font-medium"
+                        title="Faturado contra o mês anterior"
+                      >
+                        vs. mês anterior
+                      </th>
                       <th className="hidden py-2 text-right font-medium @3xl:table-cell">
                         vs. {Number(ano) - 1}
                       </th>
@@ -520,6 +532,9 @@ export function TelaFinanceiro() {
                   <tbody>
                     {meses.map((m) => {
                       const v = m.futuro ? null : variacao(m.faturado, m.anterior, 'quantidade');
+                      const vm = m.futuro
+                        ? null
+                        : variacao(m.faturado, m.mesAnterior, 'quantidade');
                       return (
                         <tr
                           key={m.nome}
@@ -536,6 +551,12 @@ export function TelaFinanceiro() {
                           </td>
                           <td className={`py-2 text-right ${m.aReceber ? 'text-perigo' : ''}`}>
                             {m.aReceber ? reais(m.aReceber) : '–'}
+                          </td>
+                          <td
+                            className={`py-2 text-right text-xs ${vm === null ? 'text-texto-fraco' : vm >= 0 ? 'text-sucesso' : 'text-perigo'}`}
+                            title={m.chave === mesHoje ? 'Mês ainda em andamento' : undefined}
+                          >
+                            {vm === null ? '–' : textoDelta(vm, 'quantidade')}
                           </td>
                           <td
                             className={`hidden py-2 text-right text-xs @3xl:table-cell ${v === null ? 'text-texto-fraco' : v >= 0 ? 'text-sucesso' : 'text-perigo'}`}
@@ -556,6 +577,7 @@ export function TelaFinanceiro() {
                       <td className="py-2 text-right text-perigo">
                         {reais(doAno.aReceberCentavos)}
                       </td>
+                      <td className="py-2" />
                       <td className="hidden py-2 @3xl:table-cell" />
                     </tr>
                   </tfoot>

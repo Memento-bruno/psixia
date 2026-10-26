@@ -11,11 +11,11 @@ export function LogoPsixia({ className }: { className?: string }) {
   );
 }
 
-/** O logo branco num quadrado arredondado da cor da clínica: a "marca" no alto das telas. */
+/** O logo branco num círculo da cor da clínica (sempre redondo, pedido do Bruno em 26/10). */
 export function SeloPsixia({ tamanho = 32 }: { tamanho?: number }) {
   return (
     <span
-      className="inline-flex shrink-0 items-center justify-center rounded-[30%] bg-primaria text-sobre-primaria"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-primaria text-sobre-primaria"
       style={{ width: tamanho, height: tamanho }}
     >
       <LogoPsixia className="h-[62%]" />

@@ -58,6 +58,9 @@ async function arquivo(pedido) {
 
 self.addEventListener('fetch', (e) => {
   const pedido = e.request;
-  if (pedido.method !== 'GET' || new URL(pedido.url).origin !== self.location.origin) return;
+  const url = new URL(pedido.url);
+  // /api/ é a ponte do Google (servidor/ponte.ts): sempre direto ao servidor.
+  if (pedido.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith('/api/')) return;
   e.respondWith(pedido.mode === 'navigate' ? pagina(pedido) : arquivo(pedido));
 });

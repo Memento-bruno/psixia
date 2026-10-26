@@ -12,6 +12,7 @@ import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@ps
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
 import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
@@ -72,9 +73,9 @@ const lembrado = { termo: '', filtro: 'ativo' as Filtro };
 const BOTAO_NOVO =
   'inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte';
 
+// Cartões no computador e no celular (pedido do Bruno, 26/10); a gaveta lateral segue em lista.
 export function TelaPacientes() {
-  const larga = useTelaLarga();
-  return <ListaPacientes cartoes={larga} />;
+  return <ListaPacientes cartoes />;
 }
 
 /**
@@ -192,6 +193,7 @@ export function ListaPacientes({
       </Cabecalho>
       <NumerosPacientes linhas={linhas} />
       <AvisoImportacao />
+      <AvisoInativados aoVer={() => setFiltro('inativo')} />
       {/* Antes da lista chegar, não oferecer a importação para quem já tem pacientes. */}
       {!carregado ? null : pacientes.length === 0 ? <ImportarDados /> : lista}
     </>
@@ -282,6 +284,38 @@ function NumerosPacientes({ linhas }: { linhas: LinhaPaciente[] }) {
         { rotulo: 'Aniversário', valor: linhas.filter((p) => p.aniversario).length },
       ]}
     />
+  );
+}
+
+/** A regra dos 90 dias mudou alguém de ativo para inativo ao abrir o app: avisa uma vez. */
+function AvisoInativados({ aoVer }: { aoVer: () => void }) {
+  const { inativadosAgora } = useSessao();
+  const [fechado, setFechado] = useState(false);
+  if (inativadosAgora === 0 || fechado) return null;
+  const um = inativadosAgora === 1;
+  return (
+    <div
+      role="status"
+      className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-ui bg-info-fundo px-3 py-2 text-sm lg:mx-6"
+    >
+      <span className="flex-1">
+        {inativadosAgora} {um ? 'paciente passou' : 'pacientes passaram'} para Inativos por não
+        {um ? ' vir' : ' virem'} há mais de {DIAS_PARA_INATIVAR} dias.
+      </span>
+      <button
+        type="button"
+        className="font-semibold text-primaria"
+        onClick={() => {
+          aoVer();
+          setFechado(true);
+        }}
+      >
+        Ver
+      </button>
+      <button type="button" className="text-texto-suave" onClick={() => setFechado(true)}>
+        Fechar
+      </button>
+    </div>
   );
 }
 

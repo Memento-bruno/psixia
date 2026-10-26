@@ -138,7 +138,7 @@ function AppAberto() {
               <img
                 src={logo}
                 alt="Logo da clínica"
-                className="h-8 max-w-24 rounded-ui object-contain"
+                className="h-9 max-w-32 rounded-ui object-contain"
               />
             ),
           }

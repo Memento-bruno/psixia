@@ -6,6 +6,8 @@
 //
 // O acesso dá permissão só à pasta do app na nuvem (Drive: drive.appdata; OneDrive:
 // Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só nesta aba (sessionStorage).
+// Exceção (26/10): para a Agenda do Google, se a ponte do Cloudflare (servidor/ponte.ts) tiver a
+// chave secreta, o login troca o código por uma renovação, e o acesso se renova sozinho.
 // A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
 // (Google: calendar.app.created; Microsoft: Calendars.ReadWrite): dá para guardar os dados no
 // Drive e a agenda no Outlook, ou só um dos dois.
@@ -16,7 +18,10 @@ export type Acesso = {
   token: string;
   /** ms desde 1970. */
   expiraEm: number;
-  /** Só Microsoft: renova o acesso sem abrir o login de novo (vale 24 horas). */
+  /**
+   * Renova o acesso sem abrir o login de novo. Microsoft: vale 24 horas. Google (só a Agenda, pela
+   * ponte): vale até a psicóloga tirar a permissão (7 dias enquanto o app estiver "em teste").
+   */
   renovacao?: string;
 };
 
@@ -40,6 +45,15 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   },
 };
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
+const PONTE = '/api/google';
+let ponte: Promise<boolean> | null = null;
+/** A ponte do Google existe neste site e já tem a chave secreta? (Sem ela, login de 1 hora.) */
+export function pontePronta(): Promise<boolean> {
+  ponte ??= fetch(`${PONTE}/estado`, { cache: 'no-store' })
+    .then(async (r) => r.ok && ((await r.json()) as { pronto?: boolean }).pronto === true)
+    .catch(() => false);
+  return ponte;
+}
 const CANAL = 'psieasy-entrar';
 const CHAVE_ACESSO: Record<Finalidade, string> = {
   nuvem: 'psieasy.nuvem.acesso',
@@ -107,7 +121,9 @@ async function montarLogin(
   const estado = aleatorio();
   const pedido: Pedido = { provedor, modo, finalidade };
   let url: URL;
-  if (provedor === 'google') {
+  const comPonte = provedor === 'google' && finalidade === 'agenda' && (await pontePronta());
+  const prompt: string[] = [];
+  if (provedor === 'google' && !comPonte) {
     url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('response_type', 'token');
     url.searchParams.set('scope', ESCOPOS[finalidade].google);
@@ -118,16 +134,25 @@ async function montarLogin(
         await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pedido.verificador)),
       ),
     );
-    url = new URL(`${MS}/authorize`);
+    if (comPonte) {
+      url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+      url.searchParams.set('scope', ESCOPOS[finalidade].google);
+      url.searchParams.set('access_type', 'offline');
+      // Sem "consent", o Google só manda a renovação no primeiro login.
+      prompt.push('consent');
+    } else {
+      url = new URL(`${MS}/authorize`);
+      url.searchParams.set('response_mode', 'query');
+      url.searchParams.set('scope', ESCOPOS[finalidade].microsoft);
+    }
     url.searchParams.set('response_type', 'code');
-    url.searchParams.set('response_mode', 'query');
-    url.searchParams.set('scope', ESCOPOS[finalidade].microsoft);
     url.searchParams.set('code_challenge', desafio);
     url.searchParams.set('code_challenge_method', 'S256');
   }
   // Na primeira vez, sempre mostra a lista de contas (no celular a Microsoft entrava sozinha com
   // uma conta de trabalho antiga). Para renovar, deixa o provedor entrar direto.
-  if (!reconectar) url.searchParams.set('prompt', 'select_account');
+  if (!reconectar) prompt.push('select_account');
+  if (prompt.length) url.searchParams.set('prompt', prompt.join(' '));
   url.searchParams.set('client_id', ID[provedor]);
   url.searchParams.set('redirect_uri', enderecoDeVolta());
   url.searchParams.set('state', estado);
@@ -201,14 +226,52 @@ async function renovarMicrosoft(renovacao: string, finalidade: Finalidade): Prom
   return lerTokenMicrosoft((await r.json()) as RespostaToken);
 }
 
+/** Pede à ponte o acesso do Google (troca do código, ou renovação). Lança se não der para falar. */
+async function pedirPonte(
+  corpo:
+    | { tipo: 'codigo'; codigo: string; verificador: string; volta: string }
+    | { tipo: 'renovar'; renovacao: string },
+): Promise<RespostaToken & { status: number }> {
+  const r = await fetch(`${PONTE}/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo),
+  });
+  return { ...((await r.json().catch(() => ({}))) as RespostaToken), status: r.status };
+}
+
+function lerTokenGoogle(j: RespostaToken, renovacao?: string): Acesso | null {
+  if (!j.access_token) return null;
+  const nova = j.refresh_token ?? renovacao;
+  return {
+    provedor: 'google',
+    token: j.access_token,
+    expiraEm: Date.now() + (j.expires_in ?? 3600) * 1000,
+    ...(nova ? { renovacao: nova } : {}),
+  };
+}
+
+/**
+ * Renova o acesso do Google pela ponte. `null` quando o Google recusou (permissão tirada, ou a
+ * renovação venceu): aí é preciso entrar de novo. Lança sem internet.
+ */
+export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
+  const j = await pedirPonte({ tipo: 'renovar', renovacao });
+  if (j.status >= 500 && j.status !== 503) throw new Error('A ponte do Google falhou.');
+  return lerTokenGoogle(j, renovacao);
+}
+
 /** Acesso ainda válido (renovado se der), ou null: aí é preciso entrar de novo. */
 export async function acessoValido(finalidade: Finalidade = 'nuvem'): Promise<Acesso | null> {
   const a = lerJson<Acesso>(sessionStorage, CHAVE_ACESSO[finalidade]);
   if (!a) return null;
   if (a.expiraEm - 120_000 > Date.now()) return a;
-  if (a.provedor === 'microsoft' && a.renovacao) {
+  if (a.renovacao) {
     try {
-      const novo = await renovarMicrosoft(a.renovacao, finalidade);
+      const novo =
+        a.provedor === 'microsoft'
+          ? await renovarMicrosoft(a.renovacao, finalidade)
+          : await renovarGoogle(a.renovacao);
       if (novo) {
         guardarAcesso(novo, finalidade);
         return novo;
@@ -226,6 +289,7 @@ type RespostaToken = {
   access_token?: string;
   expires_in?: number;
   refresh_token?: string;
+  error?: string;
   error_description?: string;
 };
 
@@ -260,6 +324,20 @@ export async function concluirLogin(): Promise<string> {
       erro === 'access_denied'
         ? 'A permissão não foi dada.'
         : `O login recusou: ${resposta.get('error_description') ?? erro}`;
+  } else if (pedido.provedor === 'google' && resposta.has('code')) {
+    try {
+      const j = await pedirPonte({
+        tipo: 'codigo',
+        codigo: resposta.get('code') ?? '',
+        verificador: pedido.verificador ?? '',
+        volta: enderecoDeVolta(),
+      });
+      const acesso = lerTokenGoogle(j);
+      if (acesso) r.acesso = acesso;
+      else r.erro = `O Google recusou: ${j.error_description ?? j.error ?? j.status}`;
+    } catch (e) {
+      r = { estado, erro: `Não deu para falar com o Google: ${(e as Error).message}` };
+    }
   } else if (pedido.provedor === 'google') {
     const token = resposta.get('access_token');
     if (token) {

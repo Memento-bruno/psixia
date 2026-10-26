@@ -1,12 +1,16 @@
 // Publicação das páginas das provas da Fase 0 no Cloudflare (Workers com arquivos estáticos).
-// Só serve os arquivos de site/ (pnpm build:provas); não há código rodando no servidor.
+// Serve os arquivos de site/ (pnpm build:provas). O único código no servidor é a ponte do Google
+// (servidor/ponte.ts, em /api/): troca o código de login por um acesso que se renova sozinho.
 // O nome tem de ser igual ao do Worker criado no painel do Cloudflare.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "psieasy-provas",
   "compatibility_date": "2026-10-01",
+  "main": "./servidor/ponte.ts",
   "assets": {
-    "directory": "./site"
+    "directory": "./site",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
   },
   // As prévias dos PRs rodam "npx wrangler preview", que exige este bloco (mesmo vazio).
   // Sem ele, a verificação "Workers Builds" de todo PR falhava.
