@@ -67,6 +67,8 @@ export type Pedidos = {
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   listarPacientes: { pedido: Record<string, never>; resposta: PacienteLista[] };
+  /** Regra dos 90 dias sem vir: devolve quantos passaram para inativo. */
+  inativarAusentes: { pedido: { hoje: string }; resposta: number };
   exportarBackup: {
     pedido: Record<string, never>;
     resposta: { bytes: ArrayBuffer; criadoEm: string };

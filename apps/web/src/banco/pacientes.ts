@@ -1,8 +1,9 @@
 // Cadastro de pacientes: ficha completa, criar, editar e mandar para a lixeira.
-import { cpfValido, digitos, emailValido, normalizarCelular } from '@psieasy/core';
+import { cpfValido, digitos, emailValido, hojeLocal, normalizarCelular } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
 import type { StatusPaciente } from './consultas';
 import { planoTerapeutico } from './formularios';
+import { marcarReativado } from './inativacao';
 import type { SessaoCompleta } from './sessoes';
 
 export type DadosPaciente = {
@@ -135,6 +136,10 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
   const c = colunasPaciente(d);
   emTransacao(banco, () => {
     conferirCpfUnico(banco, d.cpf, id);
+    const antes = valor<string>(banco, 'SELECT status FROM pacientes WHERE id = ?', [id]);
+    // Posto de volta em ativo à mão: a regra dos 90 dias recomeça a contar de hoje.
+    if (antes && antes !== 'ativo' && d.status === 'ativo')
+      marcarReativado(banco, id, hojeLocal(agora), agora);
     banco.run(
       `UPDATE pacientes SET nome = ?, nascimento = ?, nascimento_confirmado = ?, sexo = ?,
          escolaridade = ?, formacao = ?, profissao = ?, nacionalidade = ?, naturalidade = ?,

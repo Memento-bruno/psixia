@@ -1,6 +1,6 @@
 // Estado do app aberto: situação do banco (novo, bloqueado, aberto), pacientes carregados e o
 // bloqueio automático por inatividade.
-import { paletaClinica } from '@psieasy/core';
+import { hojeLocal, paletaClinica } from '@psieasy/core';
 import { aplicarCorClinica } from '@psieasy/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
@@ -19,6 +19,8 @@ type Sessao = {
   carregado: boolean;
   definirSituacao: (s: Situacao) => void;
   recarregar: () => Promise<void>;
+  /** Quantos pacientes a regra dos 90 dias passou para inativo ao abrir o app. */
+  inativadosAgora: number;
   bloquear: () => Promise<void>;
   /** Resultado da última importação, mostrado até o usuário fechar o aviso. */
   ultimaImportacao: ResumoImportacao | undefined;
@@ -39,6 +41,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [carregado, setCarregado] = useState(false);
   const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
   const [erroAoAbrir, setErroAoAbrir] = useState<string>();
+  const [inativadosAgora, setInativadosAgora] = useState(0);
 
   // Junto com os pacientes vem a cor da clínica: escolhida em outro aparelho, chega pela
   // sincronização e vale aqui na próxima recarga.
@@ -62,8 +65,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     pedir('situacao', {}).then(setSituacao, (e: Error) => setErroAoAbrir(e.message));
   }, []);
 
+  // Ao abrir: a regra dos 90 dias sem vir (vai para inativo) e depois a lista.
   useEffect(() => {
-    if (situacao === 'aberto') void recarregar();
+    if (situacao !== 'aberto') return;
+    void pedir('inativarAusentes', { hoje: hojeLocal() })
+      .then(setInativadosAgora, () => {})
+      .finally(() => void recarregar());
   }, [situacao, recarregar]);
 
   // Bloqueio por inatividade: qualquer toque, tecla ou rolagem reinicia a contagem.
@@ -95,6 +102,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         bloquear,
         ultimaImportacao,
         definirUltimaImportacao,
+        inativadosAgora,
       }}
     >
       {children}
