@@ -44,7 +44,7 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   await expect.poll(() => primaria(page)).toBe('#2549b8');
 });
 
-test('logo da clínica: aparece no alto à direita e o do Psixia continua', async ({ page }) => {
+test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a direita', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Identidade da clínica/ }).click();
@@ -60,5 +60,9 @@ test('logo da clínica: aparece no alto à direita e o do Psixia continua', asyn
   });
   const topo = page.locator('header:visible');
   await expect(topo.getByRole('img', { name: 'Logo da clínica' })).toBeVisible();
-  await expect(topo.getByText('Psixia', { exact: true })).toBeVisible();
+  const psixia = topo.getByTitle('Psixia');
+  await expect(psixia).toBeVisible();
+  const clinica = await topo.getByRole('img', { name: 'Logo da clínica' }).boundingBox();
+  const selo = await psixia.boundingBox();
+  expect(clinica && selo && clinica.x < selo.x).toBe(true);
 });
