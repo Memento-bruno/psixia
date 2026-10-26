@@ -210,7 +210,7 @@ export function FinanceiroPaciente({
                 Cobrar no WhatsApp
               </a>
             ) : (
-              <span className="mt-1 text-xs text-texto-fraco">
+              <span className="mt-1 flex min-h-8 items-center text-xs text-texto-fraco">
                 Cadastre o celular para cobrar pelo WhatsApp.
               </span>
             ))}

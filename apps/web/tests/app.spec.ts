@@ -224,14 +224,23 @@ test('financeiro do paciente: marcar paga ou não paga não mexe no layout', asy
   await expect(tabela.getByRole('button', { name: /Marcar como paga$/ })).toHaveCount(0);
   const valor = tabela.getByLabel(/^Valor de /).first();
   const cartao = page.getByRole('region', { name: 'Presença no ano' });
-  const antes = { valor: await valor.boundingBox(), cartao: await cartao.boundingBox() };
+  // Espera o layout assentar (a lista recarrega depois de pagar em lote).
+  const caixa = async () => JSON.stringify([await valor.boundingBox(), await cartao.boundingBox()]);
+  let antes = '';
+  await expect
+    .poll(async () => {
+      const agora = await caixa();
+      const igual = agora === antes;
+      antes = agora;
+      return igual;
+    })
+    .toBe(true);
   await tabela
     .getByRole('button', { name: /Marcar como não paga$/ })
     .first()
     .click();
   await expect(tabela.getByRole('button', { name: /a receber\./ })).toHaveCount(1);
-  expect(await valor.boundingBox()).toEqual(antes.valor);
-  expect((await cartao.boundingBox())?.height).toBe(antes.cartao?.height);
+  await expect.poll(caixa).toBe(antes);
 });
 
 test('financeiro do paciente: tabela com pagar em lote, valor e presença na linha', async ({
