@@ -68,10 +68,17 @@ test('modelos de documento: recibo com texto próprio e um atestado novo emitido
     .first()
     .click();
   await page.getByRole('tab', { name: 'Documentos' }).click();
-  const outros = page.getByRole('region', { name: 'Outros documentos' });
-  await outros.getByRole('button', { name: 'Atestado' }).click();
+  await page.getByRole('button', { name: /^Atestado/ }).click();
+  const outros = page.getByRole('region', { name: 'Atestado' });
   await expect(outros.getByText(/Documento nº 2026-0001 pronto/)).toBeVisible({ timeout: 60_000 });
   const baixando = page.waitForEvent('download');
   await outros.getByRole('button', { name: 'Abrir o PDF' }).click();
   expect((await baixando).suggestedFilename()).toMatch(/^Atestado 2026-0001 P\d+\.pdf$/);
+
+  // Fica na lista dos emitidos e baixa o mesmo PDF de novo.
+  const emitidos = page.getByRole('list', { name: 'Documentos emitidos' });
+  await expect(emitidos.getByRole('listitem')).toHaveCount(1);
+  const deNovo = page.waitForEvent('download');
+  await emitidos.getByRole('button', { name: /Baixar de novo/ }).click();
+  expect((await deNovo).suggestedFilename()).toMatch(/2026-0001\.pdf$/);
 });

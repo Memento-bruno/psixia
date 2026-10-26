@@ -10,9 +10,9 @@ import type { StatusPaciente } from '../banco/consultas';
 import type { DadosPaciente, FichaPaciente } from '../banco/pacientes';
 import { CabecalhoInterno, Carregando, NaoEncontrado } from './comum';
 
-const SEXOS = ['Feminino', 'Masculino', 'Não-binário', 'Outro', 'Prefere não dizer'];
+export const SEXOS = ['Feminino', 'Masculino', 'Não-binário', 'Outro', 'Prefere não dizer'];
 // As mesmas do app antigo.
-const ESCOLARIDADES = [
+export const ESCOLARIDADES = [
   'Fundamental',
   'Médio',
   'Superior',
@@ -22,14 +22,18 @@ const ESCOLARIDADES = [
 ];
 
 /** Tudo como texto, do jeito que está nos campos. */
-type Campos = Record<Exclude<keyof DadosPaciente, 'status' | 'valor_sessao_centavos'>, string> & {
+export type Campos = Record<
+  Exclude<keyof DadosPaciente, 'status' | 'valor_sessao_centavos'>,
+  string
+> & {
   valor: string;
   status: StatusPaciente;
 };
 
-const reais = (c: number | null) => (c === null ? '' : (c / 100).toFixed(2).replace('.', ','));
+export const reais = (c: number | null) =>
+  c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
 
-function camposDe(f?: FichaPaciente): Campos {
+export function camposDe(f?: FichaPaciente): Campos {
   return {
     nome: f?.nome ?? '',
     // O 01/01/2000 padrão do app antigo não aparece como se fosse a data certa.
@@ -50,13 +54,192 @@ function camposDe(f?: FichaPaciente): Campos {
   };
 }
 
-const opcoes = (lista: string[], atual: string) => [
+export const opcoes = (lista: string[], atual: string) => [
   { valor: '', rotulo: 'Não informado' },
   ...[...lista, ...(atual && !lista.includes(atual) ? [atual] : [])].map((v) => ({
     valor: v,
     rotulo: v,
   })),
 ];
+
+/** Os campos de texto viram dados para gravar; `null` quando o valor da sessão não é número. */
+export function dadosDe(c: Campos): DadosPaciente | null {
+  const valor = c.valor.trim() ? lerReais(c.valor) : null;
+  if (c.valor.trim() && valor === null) return null;
+  const { valor: _, ...resto } = c;
+  return { ...resto, nascimento: c.nascimento || null, valor_sessao_centavos: valor };
+}
+
+/**
+ * Os blocos do cadastro, na ordem em que se conhece a pessoa (pedido do Bruno, 25/10): quem é,
+ * de onde vem, o que faz, como falar com ela, quem chamar numa emergência e o atendimento.
+ */
+export const BLOCOS_CADASTRO = [
+  { id: 'identificacao', titulo: 'Identificação', campos: ['nome', 'nascimento', 'sexo', 'cpf'] },
+  { id: 'origem', titulo: 'Origem', campos: ['nacionalidade', 'naturalidade'] },
+  {
+    id: 'formacao',
+    titulo: 'Formação e trabalho',
+    campos: ['escolaridade', 'formacao', 'profissao'],
+  },
+  { id: 'contato', titulo: 'Contato', campos: ['celular', 'email'] },
+  {
+    id: 'emergencia',
+    titulo: 'Contato de emergência',
+    campos: ['contato_nome', 'contato_telefone'],
+  },
+  { id: 'atendimento', titulo: 'Atendimento', campos: ['status', 'valor'] },
+] as const satisfies readonly { id: string; titulo: string; campos: readonly (keyof Campos)[] }[];
+
+/** Um campo do cadastro, do jeito certo para cada tipo. */
+export function CampoCadastro({
+  k,
+  c,
+  setC,
+  erros,
+  ficha,
+}: {
+  k: keyof Campos;
+  c: Campos;
+  setC: (f: (atual: Campos) => Campos) => void;
+  erros: Record<string, string>;
+  ficha?: FichaPaciente | undefined;
+}) {
+  const mudar = (e: { target: { value: string } }) =>
+    setC((atual) => ({ ...atual, [k]: e.target.value }));
+  switch (k) {
+    case 'nome':
+      return (
+        <CampoTexto
+          rotulo="Nome completo"
+          value={c.nome}
+          onChange={mudar}
+          erro={erros.nome}
+          autoComplete="off"
+          required
+        />
+      );
+    case 'nascimento':
+      return (
+        <CampoTexto
+          rotulo="Nascimento"
+          type="date"
+          value={c.nascimento}
+          onChange={mudar}
+          erro={erros.nascimento}
+          {...(ficha?.nascimento && !ficha.nascimento_confirmado
+            ? { ajuda: 'O app antigo guardava 01/01/2000 quando ficava em branco.' }
+            : {})}
+        />
+      );
+    case 'sexo':
+      return (
+        <CampoEscolha
+          rotulo="Sexo"
+          value={c.sexo}
+          onChange={mudar}
+          opcoes={opcoes(SEXOS, c.sexo)}
+        />
+      );
+    case 'cpf':
+      return (
+        <CampoTexto
+          rotulo="CPF"
+          inputMode="numeric"
+          value={c.cpf}
+          onChange={mudar}
+          erro={erros.cpf}
+          placeholder="000.000.000-00"
+        />
+      );
+    case 'nacionalidade':
+      return <CampoTexto rotulo="Nacionalidade" value={c.nacionalidade} onChange={mudar} />;
+    case 'naturalidade':
+      return <CampoTexto rotulo="Naturalidade" value={c.naturalidade} onChange={mudar} />;
+    case 'escolaridade':
+      return (
+        <CampoEscolha
+          rotulo="Escolaridade"
+          value={c.escolaridade}
+          onChange={mudar}
+          opcoes={opcoes(ESCOLARIDADES, c.escolaridade)}
+        />
+      );
+    case 'formacao':
+      return <CampoTexto rotulo="Formação" value={c.formacao} onChange={mudar} />;
+    case 'profissao':
+      return <CampoTexto rotulo="Profissão" value={c.profissao} onChange={mudar} />;
+    case 'celular':
+      return (
+        <CampoTexto
+          rotulo="Celular (WhatsApp)"
+          type="tel"
+          inputMode="tel"
+          value={c.celular}
+          onChange={mudar}
+          erro={erros.celular}
+          placeholder="(11) 98888-7777"
+        />
+      );
+    case 'email':
+      return (
+        <CampoTexto
+          rotulo="E-mail"
+          type="email"
+          value={c.email}
+          onChange={mudar}
+          erro={erros.email}
+        />
+      );
+    case 'contato_nome':
+      return (
+        <CampoTexto
+          rotulo="Contato de emergência"
+          value={c.contato_nome}
+          onChange={mudar}
+          placeholder="Nome"
+        />
+      );
+    case 'contato_telefone':
+      return (
+        <CampoTexto
+          rotulo="Telefone do contato"
+          type="tel"
+          inputMode="tel"
+          value={c.contato_telefone}
+          onChange={mudar}
+        />
+      );
+    case 'valor':
+      return (
+        <CampoTexto
+          rotulo="Valor da sessão"
+          inputMode="decimal"
+          value={c.valor}
+          onChange={mudar}
+          erro={erros.valor_sessao_centavos}
+          placeholder="150,00"
+          ajuda="Já vem preenchido em cada sessão nova."
+        />
+      );
+    case 'status':
+      return (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">Situação</span>
+          <Segmentado<StatusPaciente>
+            rotulo="Situação"
+            valor={c.status}
+            aoMudar={(status) => setC((atual) => ({ ...atual, status }))}
+            opcoes={[
+              { valor: 'ativo', rotulo: 'Ativo' },
+              { valor: 'inativo', rotulo: 'Inativo' },
+              { valor: 'alta', rotulo: 'Alta' },
+            ]}
+          />
+        </div>
+      );
+  }
+}
 
 export function TelaNovoPaciente() {
   return (
@@ -91,22 +274,14 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
   const [c, setC] = useState<Campos>(() => camposDe(ficha));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
-  const mudar = (k: keyof Campos) => (e: { target: { value: string } }) =>
-    setC((atual) => ({ ...atual, [k]: e.target.value }));
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
-    const valor = c.valor.trim() ? lerReais(c.valor) : null;
-    if (c.valor.trim() && valor === null) {
+    const dados = dadosDe(c);
+    if (!dados) {
       setErros({ valor_sessao_centavos: 'Valor inválido. Ex.: 150,00' });
       return;
     }
-    const { valor: _, ...resto } = c;
-    const dados: DadosPaciente = {
-      ...resto,
-      nascimento: c.nascimento || null,
-      valor_sessao_centavos: valor,
-    };
     setGravando(true);
     try {
       let id = ficha?.id;
@@ -123,108 +298,19 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
   }
 
   return (
-    <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
-      <CampoTexto
-        rotulo="Nome completo"
-        value={c.nome}
-        onChange={mudar('nome')}
-        erro={erros.nome}
-        autoComplete="off"
-        required
-      />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <CampoTexto
-          rotulo="Celular (WhatsApp)"
-          type="tel"
-          inputMode="tel"
-          value={c.celular}
-          onChange={mudar('celular')}
-          erro={erros.celular}
-          placeholder="(11) 98888-7777"
-        />
-        <CampoTexto
-          rotulo="Nascimento"
-          type="date"
-          value={c.nascimento}
-          onChange={mudar('nascimento')}
-          erro={erros.nascimento}
-          {...(ficha?.nascimento && !ficha.nascimento_confirmado
-            ? { ajuda: 'O app antigo guardava 01/01/2000 quando ficava em branco.' }
-            : {})}
-        />
-        <CampoTexto
-          rotulo="CPF"
-          inputMode="numeric"
-          value={c.cpf}
-          onChange={mudar('cpf')}
-          erro={erros.cpf}
-          placeholder="000.000.000-00"
-        />
-        <CampoTexto
-          rotulo="E-mail"
-          type="email"
-          value={c.email}
-          onChange={mudar('email')}
-          erro={erros.email}
-        />
-        <CampoTexto
-          rotulo="Valor da sessão"
-          inputMode="decimal"
-          value={c.valor}
-          onChange={mudar('valor')}
-          erro={erros.valor_sessao_centavos}
-          placeholder="150,00"
-          ajuda="Já vem preenchido em cada sessão nova."
-        />
-        <CampoEscolha
-          rotulo="Sexo"
-          value={c.sexo}
-          onChange={mudar('sexo')}
-          opcoes={opcoes(SEXOS, c.sexo)}
-        />
-        <CampoEscolha
-          rotulo="Escolaridade"
-          value={c.escolaridade}
-          onChange={mudar('escolaridade')}
-          opcoes={opcoes(ESCOLARIDADES, c.escolaridade)}
-        />
-        <CampoTexto rotulo="Profissão" value={c.profissao} onChange={mudar('profissao')} />
-        <CampoTexto rotulo="Formação" value={c.formacao} onChange={mudar('formacao')} />
-        <CampoTexto
-          rotulo="Nacionalidade"
-          value={c.nacionalidade}
-          onChange={mudar('nacionalidade')}
-        />
-        <CampoTexto rotulo="Naturalidade" value={c.naturalidade} onChange={mudar('naturalidade')} />
-        <CampoTexto
-          rotulo="Contato de emergência"
-          value={c.contato_nome}
-          onChange={mudar('contato_nome')}
-          placeholder="Nome"
-        />
-        <CampoTexto
-          rotulo="Telefone do contato"
-          type="tel"
-          inputMode="tel"
-          value={c.contato_telefone}
-          onChange={mudar('contato_telefone')}
-        />
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium" id="rotulo-situacao">
-          Situação
-        </span>
-        <Segmentado<StatusPaciente>
-          rotulo="Situação"
-          valor={c.status}
-          aoMudar={(status) => setC((atual) => ({ ...atual, status }))}
-          opcoes={[
-            { valor: 'ativo', rotulo: 'Ativo' },
-            { valor: 'inativo', rotulo: 'Inativo' },
-            { valor: 'alta', rotulo: 'Alta' },
-          ]}
-        />
-      </div>
+    <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-5 px-4 py-4">
+      {BLOCOS_CADASTRO.map((b) => (
+        <fieldset key={b.id} className="m-0 flex flex-col gap-3 border-0 p-0">
+          <legend className="mb-1 p-0 text-sm font-semibold text-texto-suave">{b.titulo}</legend>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {b.campos.map((k) => (
+              <div key={k} className={k === 'nome' || k === 'status' ? 'sm:col-span-2' : ''}>
+                <CampoCadastro k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+              </div>
+            ))}
+          </div>
+        </fieldset>
+      ))}
       <Botao type="submit" variante="primaria" disabled={gravando} className="mt-2">
         {ficha ? 'Salvar alterações' : 'Cadastrar paciente'}
       </Botao>

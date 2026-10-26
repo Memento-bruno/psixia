@@ -86,6 +86,8 @@ import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
+  listarDocumentosEmitidos,
+  obterDocumentoEmitido,
   obterImagens,
   obterProfissional,
   registrarDocumento,
@@ -837,6 +839,9 @@ const tratadores: {
   },
   registrarDocumento: async ({ pacienteId, dados, modelo }) =>
     registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo),
+  listarDocumentosEmitidos: async ({ pacienteId }) =>
+    listarDocumentosEmitidos(aberto(), pacienteId),
+  obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
   syncSituacao: async () => situacaoSync(aberto()),
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar('v1/cofres/')).length > 0,

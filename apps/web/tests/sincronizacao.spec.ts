@@ -87,12 +87,14 @@ async function editarEvolucao(page: Page, data: string, texto: string) {
   await page.getByRole('tab', { name: /Sessões/ }).click();
   await page
     .getByRole('list', { name: 'Sessões' })
-    .getByRole('link')
+    .getByRole('button')
     .filter({ hasText: data })
     .click();
   await page.getByLabel('Evolução').fill(texto);
   await page.getByRole('button', { name: 'Salvar sessão' }).click();
-  await expect(page.getByRole('region', { name: 'Linha do tempo' })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Sessões' }).getByRole('button').filter({ hasText: data }),
+  ).toContainText(texto.slice(0, 20));
 }
 
 test('PC liga a sincronização, o celular entra, os dois trocam edições e resolvem um conflito', async ({
@@ -261,7 +263,7 @@ async function editarEvolucaoConferir(page: Page) {
   await page.getByRole('tab', { name: /Sessões/ }).click();
   await page
     .getByRole('list', { name: 'Sessões' })
-    .getByRole('link')
+    .getByRole('button')
     .filter({ hasText: '06/01/2026' })
     .click();
   await expect(page.getByLabel('Evolução')).toHaveValue('Versão final juntando as duas.');

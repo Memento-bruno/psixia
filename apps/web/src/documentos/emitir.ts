@@ -117,6 +117,16 @@ export async function emitirRelatorio(
   };
 }
 
+/** O mesmo documento de antes, com o texto guardado na hora da emissão (logo e assinatura de hoje). */
+export async function baixarDeNovo(id: string): Promise<File> {
+  const doc = await pedir('obterDocumentoEmitido', { id });
+  if (!doc) throw new Error('Esse documento não guardou o texto e não dá para refazer.');
+  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const pdf = await gerarPdf(doc.dados, imagens);
+  const nome = nomeArquivo(`${[doc.dados.titulo, doc.numero].filter(Boolean).join(' ')}.pdf`);
+  return new File([pdf as BlobPart], nome, { type: 'application/pdf' });
+}
+
 /** Baixa (computador) ou abre a folha de compartilhar (celular, para mandar pelo WhatsApp). */
 export async function entregar(arquivo: File): Promise<void> {
   const celular = window.matchMedia('(pointer: coarse)').matches;
