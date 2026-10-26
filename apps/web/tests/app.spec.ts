@@ -209,6 +209,40 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   await expect(nova).toHaveCount(0);
 });
 
+test('financeiro do paciente: marcar paga ou não paga não mexe no layout', async ({ page }) => {
+  await usarExemplo(page);
+  await page
+    .getByRole('link', { name: /Carlos Eduardo Nunes/ })
+    .first()
+    .click();
+  await page.getByRole('tab', { name: 'Financeiro' }).click();
+  // Tudo pago, como no print do Bruno; depois uma volta a "a receber".
+  const tabela = page.getByRole('table', { name: 'Sessões do financeiro' });
+  await tabela.getByLabel('Marcar todas').check();
+  await page.getByRole('button', { name: 'Marcar como pagas' }).click();
+  await page.getByRole('radio', { name: 'Todas' }).click();
+  await expect(tabela.getByRole('button', { name: /Marcar como paga$/ })).toHaveCount(0);
+  const valor = tabela.getByLabel(/^Valor de /).first();
+  const cartao = page.getByRole('region', { name: 'Presença no ano' });
+  // Espera o layout assentar (a lista recarrega depois de pagar em lote).
+  const caixa = async () => JSON.stringify([await valor.boundingBox(), await cartao.boundingBox()]);
+  let antes = '';
+  await expect
+    .poll(async () => {
+      const agora = await caixa();
+      const igual = agora === antes;
+      antes = agora;
+      return igual;
+    })
+    .toBe(true);
+  await tabela
+    .getByRole('button', { name: /Marcar como não paga$/ })
+    .first()
+    .click();
+  await expect(tabela.getByRole('button', { name: /a receber\./ })).toHaveCount(1);
+  await expect.poll(caixa).toBe(antes);
+});
+
 test('financeiro do paciente: tabela com pagar em lote, valor e presença na linha', async ({
   page,
 }) => {
