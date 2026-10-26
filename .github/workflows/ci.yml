@@ -15,7 +15,8 @@ concurrency:
 jobs:
   verificar:
     name: Lint, tipos e testes
-    runs-on: ubuntu-latest
+    # Fixo em 24.04: o ubuntu-latest virou 26.04, que o Playwright 1.56 ainda não instala.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
