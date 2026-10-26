@@ -1,5 +1,5 @@
 // A aba Sessões da ficha (redesenho de 25/10): a lista à esquerda e a sessão aberta à direita,
-// editável ali mesmo. Um clique no cartão abre a sessão; os meses no alto pulam para o período;
+// editável ali mesmo. Um clique no cartão abre a sessão; um mês escolhido no alto filtra a lista;
 // ‹ › e as setas do teclado passam de uma para outra. No celular a lista ocupa a tela e a sessão
 // abre no lugar dela.
 import { type Presenca, situacaoFinanceira } from '@psieasy/core';
@@ -86,7 +86,10 @@ export function AbaSessoes({
     return [...futuras, ...resto];
   }, [ficha.sessoes, hoje]);
 
-  const visiveis = useMemo(() => {
+  // Um mês escolhido no alto: a lista mostra só ele (pedido do Bruno, 26/10).
+  const [mes, setMes] = useState<string>();
+
+  const filtradas = useMemo(() => {
     const termo = simples(busca.trim());
     return ordem.filter((s) => {
       if (filtro === 'sem' && !semRegistro(s, hoje)) return false;
@@ -98,6 +101,11 @@ export function AbaSessoes({
       return simples(texto).includes(termo);
     });
   }, [ordem, filtro, busca, hoje]);
+
+  const visiveis = useMemo(
+    () => (mes ? filtradas.filter((s) => s.data?.startsWith(mes)) : filtradas),
+    [filtradas, mes],
+  );
 
   const grupos = useMemo(() => {
     const g: { chave: string; titulo: string; sessoes: SessaoCompleta[] }[] = [];
@@ -116,16 +124,23 @@ export function AbaSessoes({
     return g;
   }, [visiveis, hoje]);
 
-  // Os meses no alto: os do ano escolhido que têm sessão na lista.
-  const anos = [
-    ...new Set(grupos.filter((g) => /^\d{4}-/.test(g.chave)).map((g) => g.chave.slice(0, 4))),
-  ];
+  // Os meses no alto: os do ano escolhido que têm sessão (já feita) com a busca e o filtro.
+  const feitas = filtradas.filter((s) => s.data !== null && s.data <= hoje);
+  const anos = [...new Set(feitas.map((s) => s.data?.slice(0, 4) ?? ''))];
   const [ano, setAno] = useState<string>();
   const anoAtual = ano && anos.includes(ano) ? ano : anos[0];
-  const meses = grupos
-    .filter((g) => g.chave.startsWith(`${anoAtual}-`))
-    .map((g) => g.chave)
-    .reverse();
+  const meses = [
+    ...new Set(
+      feitas
+        .filter((s) => s.data?.startsWith(`${anoAtual}-`))
+        .map((s) => s.data?.slice(0, 7) ?? ''),
+    ),
+  ].reverse();
+
+  function escolherMes(m: string | undefined) {
+    setMes(m);
+    if (lista.current) lista.current.scrollTop = 0;
+  }
 
   const sessao = ficha.sessoes.find((s) => s.id === aberta);
   const posicao = sessao ? visiveis.indexOf(sessao) : -1;
@@ -151,10 +166,6 @@ export function AbaSessoes({
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     e.preventDefault();
     andar(e.key === 'ArrowDown' ? 1 : -1, true);
-  }
-
-  function pularPara(mes: string) {
-    lista.current?.querySelector(`#mes-${mes}`)?.scrollIntoView({ block: 'start' });
   }
 
   if (ficha.sessoes.length === 0)
@@ -218,8 +229,7 @@ export function AbaSessoes({
                   value={anoAtual}
                   onChange={(e) => {
                     setAno(e.target.value);
-                    const primeiro = grupos.find((g) => g.chave.startsWith(`${e.target.value}-`));
-                    if (primeiro) pularPara(primeiro.chave);
+                    escolherMes(undefined);
                   }}
                   className="h-7 rounded-ui border border-borda bg-fundo px-1 text-xs font-semibold"
                 >
@@ -230,14 +240,15 @@ export function AbaSessoes({
               ) : (
                 <span className="px-1 text-xs font-semibold text-texto-suave">{anoAtual}</span>
               )}
-              {meses.map((m) => (
+              {[undefined, ...meses].map((m) => (
                 <button
-                  key={m}
+                  key={m ?? 'todos'}
                   type="button"
-                  onClick={() => pularPara(m)}
-                  className="h-7 shrink-0 rounded-full px-2 text-xs text-texto-suave hover:bg-superficie hover:text-texto"
+                  aria-pressed={mes === m}
+                  onClick={() => escolherMes(m)}
+                  className={`h-7 shrink-0 rounded-full px-2 text-xs ${mes === m ? 'bg-primaria font-semibold text-sobre-primaria' : 'text-texto-suave hover:bg-superficie hover:text-texto'}`}
                 >
-                  {MESES[Number(m.slice(5, 7)) - 1]}
+                  {m ? MESES[Number(m.slice(5, 7)) - 1] : 'Todos'}
                 </button>
               ))}
             </div>

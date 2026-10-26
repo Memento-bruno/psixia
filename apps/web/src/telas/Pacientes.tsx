@@ -72,9 +72,9 @@ const lembrado = { termo: '', filtro: 'ativo' as Filtro };
 const BOTAO_NOVO =
   'inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte';
 
+// Cartões no computador e no celular (pedido do Bruno, 26/10); a gaveta lateral segue em lista.
 export function TelaPacientes() {
-  const larga = useTelaLarga();
-  return <ListaPacientes cartoes={larga} />;
+  return <ListaPacientes cartoes />;
 }
 
 /**
