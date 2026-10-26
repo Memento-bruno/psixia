@@ -196,6 +196,8 @@ export function FinanceiroPaciente({
               ? 'Tudo em dia'
               : `${devidas.length} ${devidas.length === 1 ? 'sessão' : 'sessões'}${maisAntiga ? ` · a mais antiga há ${diasDesde(maisAntiga, hoje)} dias` : ''}`}
           </span>
+          {/* Sem nada a cobrar, guarda o lugar do botão: os cartões não mudam de altura. */}
+          {!mensagem && <span aria-hidden className="mt-1 hidden h-8 sm:block" />}
           {mensagem &&
             (ficha.celular_e164 ? (
               <a
@@ -308,7 +310,11 @@ export function FinanceiroPaciente({
           </p>
         ) : (
           <div className="overflow-x-auto px-4 pt-3 pb-4 md:px-5">
-            <table className="w-full border-collapse text-sm" aria-label="Sessões do financeiro">
+            {/* Larguras fixas: trocar pago/não pago não mexe nas colunas (Bruno, 26/10). */}
+            <table
+              className="w-full border-collapse text-sm sm:table-fixed"
+              aria-label="Sessões do financeiro"
+            >
               <thead>
                 <tr className="border-b border-borda text-left text-xs text-texto-suave">
                   <th className="w-8 py-2 font-normal">
@@ -324,9 +330,9 @@ export function FinanceiroPaciente({
                   </th>
                   <th className="py-2 font-normal">Data</th>
                   <th className="w-28 py-2 font-normal">Valor</th>
-                  <th className="py-2 font-normal">Presença</th>
-                  <th className="hidden py-2 font-normal sm:table-cell">Pagamento</th>
-                  <th className="hidden py-2 font-normal lg:table-cell">
+                  <th className="w-36 py-2 font-normal">Presença</th>
+                  <th className="hidden w-32 py-2 font-normal sm:table-cell">Pagamento</th>
+                  <th className="hidden w-24 py-2 font-normal lg:table-cell">
                     <span className="sr-only">Documento</span>
                   </th>
                 </tr>
@@ -574,7 +580,7 @@ function LinhaFinanceiro({
       aria-label={`Pagamento de ${data}: ${sit.texto.toLowerCase()}. ${s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
       title={s.paga ? 'Marcar como não paga' : 'Marcar como paga'}
       onClick={() => void gravar(() => pedir('marcarPagas', { ids: [s.id], paga: !s.paga }))}
-      className={`h-8 rounded-ui px-2.5 text-xs font-semibold whitespace-nowrap ${sit.classe}`}
+      className={`h-8 w-26 rounded-ui px-2 text-center text-xs font-semibold whitespace-nowrap ${sit.classe}`}
     >
       {sit.texto}
     </button>
