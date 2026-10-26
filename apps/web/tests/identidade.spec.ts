@@ -44,7 +44,9 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   await expect.poll(() => primaria(page)).toBe('#2549b8');
 });
 
-test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a direita', async ({ page }) => {
+test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a direita', async ({
+  page,
+}) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Identidade da clínica/ }).click();
