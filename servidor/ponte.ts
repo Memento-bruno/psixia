@@ -24,8 +24,14 @@ const json = (corpo: unknown, status = 200) =>
   });
 
 async function token(req: Request, env: Env, url: URL): Promise<Response> {
-  // Só o próprio site pode pedir (outro site não usa a chave do Psixia).
-  if (req.headers.get('Origin') !== url.origin) return json({ error: 'origem' }, 403);
+  // Só o próprio site pode pedir (outro site não usa a chave do Psixia). O site usa
+  // "Referrer-Policy: no-referrer", e com ela o navegador manda "Origin: null" num POST do próprio
+  // site; por isso vale também o Sec-Fetch-Site, que o navegador preenche e uma página não forja.
+  const origem = req.headers.get('Origin');
+  const doSite =
+    origem === url.origin ||
+    (req.headers.get('Sec-Fetch-Site') === 'same-origin' && (origem === null || origem === 'null'));
+  if (!doSite) return json({ error: 'origem' }, 403);
   if (!env.GOOGLE_CLIENT_SECRET) return json({ error: 'sem_chave' }, 503);
   let p: {
     tipo?: string;
@@ -58,8 +64,21 @@ async function token(req: Request, env: Env, url: URL): Promise<Response> {
     body: form,
   });
   const j = (await r.json()) as Record<string, unknown>;
-  const { access_token, expires_in, refresh_token, error, error_description } = j;
-  return json({ access_token, expires_in, refresh_token, error, error_description }, r.status);
+  const { access_token, expires_in, refresh_token, scope, error, error_description } = j;
+  // Só o resultado, para achar problemas nos logs do Worker (nunca os tokens).
+  console.log(
+    JSON.stringify({
+      tipo: p.tipo,
+      status: r.status,
+      error,
+      renovacao: Boolean(refresh_token),
+      scope,
+    }),
+  );
+  return json(
+    { access_token, expires_in, refresh_token, scope, error, error_description },
+    r.status,
+  );
 }
 
 export default {

@@ -289,6 +289,8 @@ type RespostaToken = {
   access_token?: string;
   expires_in?: number;
   refresh_token?: string;
+  /** As permissões que a pessoa deu (no Google dá para desmarcar algumas na tela de login). */
+  scope?: string;
   error?: string;
   error_description?: string;
 };
@@ -301,6 +303,19 @@ function lerTokenMicrosoft(j: RespostaToken): Acesso | null {
     expiraEm: Date.now() + (j.expires_in ?? 3600) * 1000,
     ...(j.refresh_token ? { renovacao: j.refresh_token } : {}),
   };
+}
+
+/**
+ * No Google, a tela de login deixa desmarcar permissões. Sem a de ler as agendas, os compromissos
+ * não aparecem na Agenda do Psixia (Bruno, 27/10): avisa já no login, em vez de falhar calado.
+ */
+function faltaPermissao(dadas: string | undefined, finalidade: Finalidade | undefined) {
+  if (dadas === undefined) return undefined;
+  const faltam = ESCOPOS[finalidade ?? 'nuvem'].google.split(' ').filter((e) => !dadas.includes(e));
+  if (!faltam.length) return undefined;
+  return finalidade === 'agenda'
+    ? 'Faltou marcar uma permissão na tela do Google. Entre de novo e marque as duas caixas (criar a agenda do Psixia e ver suas agendas).'
+    : 'Faltou marcar a permissão na tela do Google. Entre de novo e marque a caixa.';
 }
 
 /**
@@ -333,14 +348,18 @@ export async function concluirLogin(): Promise<string> {
         volta: enderecoDeVolta(),
       });
       const acesso = lerTokenGoogle(j);
-      if (acesso) r.acesso = acesso;
-      else r.erro = `O Google recusou: ${j.error_description ?? j.error ?? j.status}`;
+      const falta = faltaPermissao(j.scope, pedido.finalidade);
+      if (!acesso) r.erro = `O Google recusou: ${j.error_description ?? j.error ?? j.status}`;
+      else if (falta) r.erro = falta;
+      else r.acesso = acesso;
     } catch (e) {
       r = { estado, erro: `Não deu para falar com o Google: ${(e as Error).message}` };
     }
   } else if (pedido.provedor === 'google') {
     const token = resposta.get('access_token');
-    if (token) {
+    const falta = faltaPermissao(resposta.get('scope') ?? undefined, pedido.finalidade);
+    if (falta) r.erro = falta;
+    else if (token) {
       r.acesso = {
         provedor: 'google',
         token,

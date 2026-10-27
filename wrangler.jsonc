@@ -14,5 +14,7 @@
   },
   // As prévias dos PRs rodam "npx wrangler preview", que exige este bloco (mesmo vazio).
   // Sem ele, a verificação "Workers Builds" de todo PR falhava.
-  "previews": {}
+  "previews": {},
+  // Logs do Worker (plano gratuito): só a ponte do Google escreve neles, e nunca os tokens.
+  "observability": { "enabled": true }
 }
