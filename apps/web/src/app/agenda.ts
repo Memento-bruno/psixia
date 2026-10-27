@@ -89,7 +89,9 @@ export type ExternoNoDia = { e: CompromissoExterno; inicio: number; fim: number 
 
 /**
  * Os compromissos de fora que tocam o dia: os de dia inteiro à parte; os com hora, em minutos
- * do dia (cortados na meia-noite quando passam de um dia para o outro). Os "livres" ficam fora.
+ * do dia (cortados na meia-noite quando passam de um dia para o outro). Os marcados como "livre"
+ * também entram (Bruno, 27/10: no Google, o evento de dia inteiro já nasce "disponível" e sumia);
+ * a tela mostra a diferença.
  */
 export function externosDoDia(
   lista: readonly CompromissoExterno[],
@@ -100,7 +102,7 @@ export function externosDoDia(
   const meiaNoite = `${d}T00:00`;
   const fimDoDia = `${somarDias(d, 1)}T00:00`;
   for (const e of lista) {
-    if (e.livre || e.inicio >= fimDoDia || e.fim <= meiaNoite) continue;
+    if (e.inicio >= fimDoDia || e.fim <= meiaNoite) continue;
     if (e.diaInteiro) diaInteiro.push(e);
     else
       comHora.push({

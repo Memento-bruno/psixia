@@ -186,15 +186,23 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
         return;
       }
       try {
-        const lista = await calendario(config.provedor, acesso.token).compromissos(
-          `${de}T00:00`,
-          `${somarDias(ate, 1)}T00:00`,
-          config.calendarioId,
-        );
+        const { agendas, itens: lista } = await calendario(
+          config.provedor,
+          acesso.token,
+        ).compromissos(`${de}T00:00`, `${somarDias(ate, 1)}T00:00`, config.calendarioId);
         guardados.set(chave, { quando: Date.now(), itens: lista });
+        mudarLeitura({ quando: Date.now(), de, ate, agendas, total: lista.length });
         if (vivo) setItens(lista);
       } catch (e) {
-        if (!(e instanceof ErroAgenda)) return; // Sem internet: tenta de novo daqui a pouco.
+        // Sem internet: tenta de novo daqui a pouco.
+        if (/Failed to fetch|NetworkError|Load failed/i.test((e as Error).message)) return;
+        if (!(e instanceof ErroAgenda)) {
+          return mudar({
+            tipo: 'erro',
+            config,
+            mensagem: `Seus compromissos não vieram: ${(e as Error).message}`,
+          });
+        }
         if (e.status === 401) {
           esquecerAcesso('agenda');
           return mudar({ tipo: 'entrar', config });
@@ -230,6 +238,29 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
   }, [chave, de, ate, conectada]);
   return itens;
 }
+
+/** A última leitura das outras agendas, para a psicóloga conferir o que o app enxerga. */
+export type LeituraAgendas = {
+  quando: number;
+  de: string;
+  ate: string;
+  agendas: string[];
+  total: number;
+};
+let leitura: LeituraAgendas | null = null;
+const ouvintesLeitura = new Set<() => void>();
+function mudarLeitura(l: LeituraAgendas) {
+  leitura = l;
+  for (const o of ouvintesLeitura) o();
+}
+export const useLeituraAgendas = () =>
+  useSyncExternalStore(
+    (o) => {
+      ouvintesLeitura.add(o);
+      return () => ouvintesLeitura.delete(o);
+    },
+    () => leitura,
+  );
 
 /** Esquece os compromissos guardados (ao desligar ou mudar de conta). */
 export function esquecerCompromissos() {

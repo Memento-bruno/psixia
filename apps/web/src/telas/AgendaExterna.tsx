@@ -1,10 +1,19 @@
 // Configurações › Google Agenda e Outlook (redesign, 2026-10-23): liga a Agenda do Psixia a uma
 // agenda "Psixia" na conta Google ou Microsoft da psicóloga. Só sai "Sessão" e, se ela quiser, as
 // iniciais do paciente; a agenda de fora não é cifrada.
+
+import { hojeLocal } from '@psieasy/core';
 import { Botao, Segmentado } from '@psieasy/ui';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { esquecerCompromissos, sincronizarAgenda, useSituacaoAgenda } from '../app/agendaExterna';
+import {
+  esquecerCompromissos,
+  sincronizarAgenda,
+  useCompromissosExternos,
+  useLeituraAgendas,
+  useSituacaoAgenda,
+} from '../app/agendaExterna';
+import { somarDias } from '../app/analises';
 import { useSessao } from '../app/sessao';
 import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
@@ -166,6 +175,7 @@ export function TelaAgendaExterna() {
                   { valor: 'nao', rotulo: 'Não mostrar' },
                 ]}
               />
+              {config.compromissos && conectado && <LeituraCompromissos />}
             </div>
             <div className="flex flex-wrap gap-2">
               {conectado && (
@@ -233,5 +243,28 @@ export function Situacao() {
     <span role="status" className={`text-xs font-medium ${tom}`}>
       {texto}
     </span>
+  );
+}
+
+const DIA = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
+const diaCurto = (d: string) => DIA.format(new Date(`${d}T12:00`));
+
+/**
+ * O que o app enxerga das outras agendas (Bruno, 27/10: os eventos do Google não apareciam e não
+ * dava para saber por quê). Lê os próximos 30 dias e mostra quais agendas vieram e quantos eventos.
+ */
+function LeituraCompromissos() {
+  const hoje = hojeLocal();
+  useCompromissosExternos(hoje, somarDias(hoje, 30));
+  const l = useLeituraAgendas();
+  if (!l) return <p className="m-0 text-xs text-texto-suave">Lendo suas agendas…</p>;
+  return (
+    <p className="m-0 text-xs text-texto-suave">
+      {l.agendas.length === 0
+        ? 'Nenhuma outra agenda encontrada nesta conta.'
+        : `${l.agendas.length === 1 ? 'Agenda lida' : 'Agendas lidas'}: ${l.agendas.join(', ')}. `}
+      {l.agendas.length > 0 &&
+        `${l.total} ${l.total === 1 ? 'compromisso' : 'compromissos'} entre ${diaCurto(l.de)} e ${diaCurto(l.ate)}.`}
+    </p>
   );
 }

@@ -329,7 +329,7 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
 function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
   return (
     <li
-      aria-label={`${hora || 'Dia todo'}, ocupado: ${e.titulo} (${e.agenda})`}
+      aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.agenda})`}
       className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 text-texto-suave first:border-t-0"
     >
       <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
@@ -569,10 +569,11 @@ function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boo
   return (
     <div
       role="note"
-      aria-label={`${hora}, ocupado: ${e.titulo} (${e.agenda})`}
-      title={`${hora} · ${e.titulo} · ${e.agenda}`}
-      className={`flex flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-[11px] leading-tight text-texto-suave ${cheio ? 'h-full' : ''}`}
-      style={{ backgroundImage: LISTRAS }}
+      aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.agenda})`}
+      title={`${hora} · ${e.titulo} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
+      className={`flex flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-[11px] leading-tight text-texto-suave ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
+      // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
+      style={e.livre ? undefined : { backgroundImage: LISTRAS }}
     >
       <span className="truncate font-semibold">{e.titulo}</span>
       {!e.diaInteiro && <span className="truncate tabular-nums opacity-75">{hora}</span>}

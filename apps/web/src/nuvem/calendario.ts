@@ -169,11 +169,23 @@ export type Calendario = {
   criar(id: string, e: EventoDesejado): Promise<void>;
   atualizar(id: string, eventoId: string, e: EventoDesejado): Promise<void>;
   apagar(id: string, eventoId: string): Promise<void>;
-  /** Os compromissos de todas as outras agendas da conta (menos a "Psixia"). */
-  compromissos(de: Local, ate: Local, psixiaId: string | null): Promise<CompromissoExterno[]>;
+  /** Os compromissos de todas as outras agendas da conta (menos a "Psixia"), e quais foram lidas. */
+  compromissos(
+    de: Local,
+    ate: Local,
+    psixiaId: string | null,
+  ): Promise<{ agendas: string[]; itens: CompromissoExterno[] }>;
 };
 
 const GOOGLE = 'https://www.googleapis.com/calendar/v3';
+
+/** O nome que a pessoa vê na lista de agendas do Google ou do Outlook. */
+const NOME_DA_AGENDA = (a: {
+  id: string;
+  summary?: string;
+  summaryOverride?: string;
+  name?: string;
+}) => a.summaryOverride ?? a.summary ?? a.name ?? a.id;
 
 function google(token: string): Calendario {
   const corpo = (e: EventoDesejado) =>
@@ -307,7 +319,7 @@ function google(token: string): Calendario {
           return r;
         }),
       );
-      return porAgenda.flat();
+      return { agendas: agendas.map((a) => NOME_DA_AGENDA(a)), itens: porAgenda.flat() };
     },
   };
 }
@@ -444,7 +456,7 @@ function microsoft(token: string): Calendario {
           return r;
         }),
       );
-      return porAgenda.flat();
+      return { agendas: agendas.map((a) => NOME_DA_AGENDA(a)), itens: porAgenda.flat() };
     },
   };
 }
