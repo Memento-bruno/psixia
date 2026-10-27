@@ -194,14 +194,20 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
         guardados.set(chave, { quando: Date.now(), itens: lista });
         if (vivo) setItens(lista);
       } catch (e) {
-        // Acesso de antes, sem permissão de ler as agendas: pede para entrar de novo.
-        if (
-          e instanceof ErroAgenda &&
-          (e.status === 401 || (e.status === 403 && /insufficient|scope/i.test(e.message)))
-        ) {
+        if (!(e instanceof ErroAgenda)) return; // Sem internet: tenta de novo daqui a pouco.
+        if (e.status === 401) {
           esquecerAcesso('agenda');
-          mudar({ tipo: 'entrar', config });
+          return mudar({ tipo: 'entrar', config });
         }
+        // Acesso sem a permissão de ler as agendas (de antes, ou a caixa ficou desmarcada no
+        // login): esquece também a renovação, senão ela devolve o mesmo acesso sem permissão.
+        if (e.status === 403 && /insufficient|scope/i.test(e.message)) {
+          esquecerAcesso('agenda');
+          await guardarRenovacao(config, null);
+          return mudar({ tipo: 'entrar', config });
+        }
+        // Qualquer outro erro aparece na Agenda, em vez de os compromissos sumirem calados.
+        mudar({ tipo: 'erro', config, mensagem: `Seus compromissos não vieram: ${e.message}` });
       }
     };
     setItens(guardados.get(chave)?.itens ?? []);
