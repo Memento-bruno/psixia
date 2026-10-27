@@ -141,6 +141,8 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
     timeout: 20_000,
   });
+  // A tela mostra o que o app enxerga das outras agendas.
+  await expect(page.getByText(/Agenda lida: Pessoal\. \d+ compromissos? entre/)).toBeVisible();
   expect(falsa.agendas.size).toBe(2);
   const antes = falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia);
   expect(antes.length).toBeGreaterThan(0);
@@ -148,10 +150,11 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   for (const e of antes) expect(e.summary).toMatch(/^Sessão · ([A-Z]\. ?)+$/);
   expect(antes.some((e) => e.summary === 'Sessão · A. B. L.')).toBe(true);
 
-  // O compromisso da agenda pessoal aparece na Agenda do Psixia; o marcado como livre, não.
+  // Os compromissos da agenda pessoal aparecem na Agenda do Psixia; o marcado como livre também,
+  // sem as listras de ocupado.
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByLabel(/ocupado: Dentista \(Pessoal\)/)).toBeVisible();
-  await expect(page.getByLabel(/Lembrete livre/)).toHaveCount(0);
+  await expect(page.getByLabel(/livre: Lembrete livre \(Pessoal\)/)).toBeVisible();
 
   // Uma sessão nova na Agenda aparece lá sozinha.
   await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();

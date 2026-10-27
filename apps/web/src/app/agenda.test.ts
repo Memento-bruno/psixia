@@ -98,7 +98,7 @@ describe('grade do dia', () => {
     ]);
   });
 
-  it('compromissos de fora: dia inteiro à parte, livres fora, cortados na meia-noite', () => {
+  it('compromissos de fora: dia inteiro à parte, livres também, cortados na meia-noite', () => {
     const e = (id: string, inicio: string, fim: string, extra = {}) => ({
       id,
       titulo: id,
@@ -120,6 +120,7 @@ describe('grade do dia', () => {
     expect(d.diaInteiro.map((x) => x.id)).toEqual(['viagem']);
     expect(d.comHora.map((x) => [x.e.id, x.inicio, x.fim])).toEqual([
       ['reuniao', 540, 630],
+      ['livre', 720, 780],
       ['plantao', 1320, 1440],
     ]);
     expect(
