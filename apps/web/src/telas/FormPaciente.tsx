@@ -7,6 +7,7 @@ import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { StatusPaciente } from '../banco/consultas';
+import { TIPO_PADRAO, type TipoPaciente } from '../banco/convenios';
 import type { DadosPaciente, FichaPaciente } from '../banco/pacientes';
 import { CabecalhoInterno, Carregando, NaoEncontrado } from './comum';
 
@@ -51,6 +52,8 @@ export function camposDe(f?: FichaPaciente): Campos {
     status: f?.status ?? 'ativo',
     contato_nome: f?.contato_nome ?? '',
     contato_telefone: f?.contato_telefone ?? '',
+    tipo: f?.tipo ?? '',
+    convenio_id: f?.convenio_id ?? '',
   };
 }
 
@@ -88,8 +91,85 @@ export const BLOCOS_CADASTRO = [
     titulo: 'Contato de emergência',
     campos: ['contato_nome', 'contato_telefone'],
   },
-  { id: 'atendimento', titulo: 'Atendimento', campos: ['status', 'valor'] },
+  {
+    id: 'atendimento',
+    titulo: 'Atendimento',
+    campos: ['status', 'tipo', 'convenio_id', 'valor'],
+  },
 ] as const satisfies readonly { id: string; titulo: string; campos: readonly (keyof Campos)[] }[];
+
+/** O convênio só aparece quando o tipo escolhido tem cadastro (Convênio, Plataforma). */
+export function campoVisivel(k: keyof Campos, c: Campos, tipos: readonly TipoPaciente[]) {
+  if (k !== 'convenio_id') return true;
+  return tipos.find((t) => t.id === (c.tipo || TIPO_PADRAO))?.cadastro === true;
+}
+
+function CampoTipo({
+  c,
+  setC,
+  erros,
+}: {
+  c: Campos;
+  setC: (f: (atual: Campos) => Campos) => void;
+  erros: Record<string, string>;
+}) {
+  const { tipos } = useSessao().atendimento;
+  return (
+    <CampoEscolha
+      rotulo="Tipo de paciente"
+      value={c.tipo || TIPO_PADRAO}
+      onChange={(e) => {
+        const tipo = e.target.value;
+        // Trocou de tipo: o convênio de antes não vale mais.
+        setC((atual) => ({
+          ...atual,
+          tipo,
+          convenio_id: tipo === atual.tipo ? atual.convenio_id : '',
+        }));
+      }}
+      erro={erros.tipo}
+      opcoes={tipos.map((t) => ({ valor: t.id, rotulo: t.nome }))}
+    />
+  );
+}
+
+function CampoConvenio({
+  c,
+  setC,
+  erros,
+}: {
+  c: Campos;
+  setC: (f: (atual: Campos) => Campos) => void;
+  erros: Record<string, string>;
+}) {
+  const { tipos, convenios } = useSessao().atendimento;
+  const tipo = tipos.find((t) => t.id === (c.tipo || TIPO_PADRAO));
+  if (!tipo?.cadastro) return null;
+  const doTipo = convenios.filter((x) => x.tipo === tipo.id);
+  return (
+    <CampoEscolha
+      rotulo={
+        tipo.id === 'convenio'
+          ? 'Qual convênio'
+          : tipo.id === 'plataforma'
+            ? 'Qual plataforma'
+            : `Qual ${tipo.nome.toLocaleLowerCase('pt-BR')}`
+      }
+      value={c.convenio_id}
+      onChange={(e) => setC((atual) => ({ ...atual, convenio_id: e.target.value }))}
+      erro={erros.convenio_id}
+      ajuda={
+        doTipo.length
+          ? 'A mensalidade e o desconto dele entram como custo no Financeiro.'
+          : 'Nenhum cadastrado: cadastre em Configurações > Tipos de paciente e convênios.'
+      }
+      opcoes={[
+        { valor: '', rotulo: 'Não informado' },
+        ...doTipo.map((x) => ({ valor: x.id, rotulo: x.nome })),
+      ]}
+    />
+  );
+}
 
 /** Um campo do cadastro, do jeito certo para cada tipo. */
 export function CampoCadastro({
@@ -222,6 +302,10 @@ export function CampoCadastro({
           ajuda="Já vem preenchido em cada sessão nova."
         />
       );
+    case 'tipo':
+      return <CampoTipo c={c} setC={setC} erros={erros} />;
+    case 'convenio_id':
+      return <CampoConvenio c={c} setC={setC} erros={erros} />;
     case 'status':
       return (
         <div className="flex flex-col gap-1.5">
@@ -303,11 +387,13 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
         <fieldset key={b.id} className="m-0 flex flex-col gap-3 border-0 p-0">
           <legend className="mb-1 p-0 text-sm font-semibold text-texto-suave">{b.titulo}</legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {b.campos.map((k) => (
-              <div key={k} className={k === 'nome' || k === 'status' ? 'sm:col-span-2' : ''}>
-                <CampoCadastro k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
-              </div>
-            ))}
+            {b.campos
+              .filter((k) => campoVisivel(k, c, sessao.atendimento.tipos))
+              .map((k) => (
+                <div key={k} className={k === 'nome' || k === 'status' ? 'sm:col-span-2' : ''}>
+                  <CampoCadastro k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+                </div>
+              ))}
           </div>
         </fieldset>
       ))}

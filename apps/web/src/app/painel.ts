@@ -219,6 +219,18 @@ export const WIDGETS = {
     tamanho: 'numero',
     descricao: 'Pacientes com situação "ativo" hoje.',
   },
+  custoAquisicao: {
+    nome: 'Custo de aquisição',
+    tamanho: 'numero',
+    descricao:
+      'Mensalidades dos convênios e plataformas + o desconto deles sobre as sessões do período.',
+  },
+  liquido: {
+    nome: 'Faturado líquido',
+    tamanho: 'numero',
+    descricao: 'O faturado menos o custo de aquisição (convênios e plataformas).',
+    oculto: true,
+  },
   faturado: {
     nome: 'Faturado',
     tamanho: 'numero',

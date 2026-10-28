@@ -57,6 +57,7 @@ import {
 } from '@psieasy/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
+import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
@@ -921,6 +922,16 @@ const tratadores: {
   },
   palavrasFrequentes: async (filtro) => palavrasFrequentes(aberto(), filtro),
   palavrasIgnoradas: async () => palavrasIgnoradas(aberto()),
+  obterAtendimento: async () => obterAtendimento(aberto()),
+  salvarTiposPaciente: async ({ tipos }) => {
+    salvarTipos(aberto(), tipos);
+    return true;
+  },
+  salvarConvenio: async ({ id, dados }) => salvarConvenio(aberto(), id, dados),
+  excluirConvenio: async ({ id }) => {
+    excluirConvenio(aberto(), id);
+    return true;
+  },
   salvarPalavrasIgnoradas: async ({ palavras }) => {
     salvarPalavrasIgnoradas(aberto(), palavras);
     return true;

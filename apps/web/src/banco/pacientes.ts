@@ -2,6 +2,7 @@
 import { cpfValido, digitos, emailValido, hojeLocal, normalizarCelular } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
 import type { StatusPaciente } from './consultas';
+import { conferirTipoDoPaciente } from './convenios';
 import { planoTerapeutico } from './formularios';
 import { marcarReativado } from './inativacao';
 import type { SessaoCompleta } from './sessoes';
@@ -22,6 +23,12 @@ export type DadosPaciente = {
   status: StatusPaciente;
   contato_nome: string | null;
   contato_telefone: string | null;
+  /**
+   * Tipo de paciente (Configurações > Tipos de paciente e convênios) e o convênio ou a plataforma.
+   * `undefined` = não mexer (quem grava sem conhecer o tipo, como a planilha, não o apaga).
+   */
+  tipo?: string | null;
+  convenio_id?: string | null;
 };
 
 export type FichaPaciente = DadosPaciente & {
@@ -77,6 +84,8 @@ export function validarPaciente(d: DadosPaciente): DadosPaciente {
     naturalidade: limpo(d.naturalidade),
     contato_nome: limpo(d.contato_nome),
     contato_telefone: limpo(d.contato_telefone),
+    ...(d.tipo === undefined ? {} : { tipo: limpo(d.tipo) }),
+    ...(d.convenio_id === undefined ? {} : { convenio_id: limpo(d.convenio_id) }),
   };
 }
 
@@ -117,12 +126,14 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
   const id = uuidv7();
   emTransacao(banco, () => {
     conferirCpfUnico(banco, d.cpf, null);
+    const tipo = conferirTipoDoPaciente(banco, d.tipo ?? null, d.convenio_id ?? null);
     inserir(banco, schema.pacientes, {
       id,
       criado_em: iso,
       atualizado_em: iso,
       codigo: proximoCodigo(banco),
       ...colunasPaciente(d),
+      ...tipo,
       cadastrado_em: iso.slice(0, 10),
     });
     gravarContato(banco, id, d, iso);
@@ -166,6 +177,14 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
         id,
       ],
     );
+    if (d.tipo !== undefined) {
+      const t = conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
+      banco.run('UPDATE pacientes SET tipo = ?, convenio_id = ? WHERE id = ?', [
+        t.tipo,
+        t.convenio_id,
+        id,
+      ]);
+    }
     gravarContato(banco, id, d, iso);
   });
 }
@@ -224,7 +243,7 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
   const p = banco.all<Record<string, string | number | null>>(
     `SELECT id, codigo, nome, nascimento, nascimento_confirmado, sexo, escolaridade, formacao,
             profissao, nacionalidade, naturalidade, cpf, email, celular, celular_e164,
-            valor_sessao_centavos, status, cadastrado_em
+            valor_sessao_centavos, status, cadastrado_em, tipo, convenio_id
        FROM pacientes WHERE id = ? AND excluido_em IS NULL`,
     [id],
   )[0];
@@ -279,6 +298,8 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
     cadastrado_em: texto('cadastrado_em'),
     contato_nome: contato?.nome ?? null,
     contato_telefone: contato?.telefone ?? null,
+    tipo: texto('tipo'),
+    convenio_id: texto('convenio_id'),
     sessoes,
     planoTerapeutico: planoTerapeutico(banco, id),
   };

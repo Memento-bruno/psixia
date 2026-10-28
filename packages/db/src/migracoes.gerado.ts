@@ -65,5 +65,14 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE TABLE `versoes_formulario` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`modelo_id` text NOT NULL,\n\t`versao` integer NOT NULL,\n\t`estrutura` text NOT NULL,\n\tFOREIGN KEY (`modelo_id`) REFERENCES `modelos_formulario`(`id`) ON UPDATE no action ON DELETE cascade\n);",
       "CREATE UNIQUE INDEX `versoes_formulario_versao` ON `versoes_formulario` (`modelo_id`,`versao`);"
     ]
+  },
+  {
+    "versao": 4,
+    "nome": "0003_convenios",
+    "comandos": [
+      "CREATE TABLE `convenios` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`mensalidade_centavos` integer,\n\t`desconto_percentual` real,\n\t`inicio` text NOT NULL,\n\t`fim` text\n);",
+      "ALTER TABLE `pacientes` ADD `tipo` text;",
+      "ALTER TABLE `pacientes` ADD `convenio_id` text;"
+    ]
   }
 ];

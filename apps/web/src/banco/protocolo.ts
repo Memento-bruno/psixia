@@ -6,6 +6,7 @@ import type { Resumo } from '@psieasy/sync';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
 import type { PacienteExemplo, PacienteLista } from './consultas';
+import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
@@ -143,6 +144,11 @@ export type Pedidos = {
     resposta: { palavra: string; sessoes: number }[];
   };
   palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
+  /** Tipos de paciente e convênios/plataformas (Configurações > Tipos de paciente e convênios). */
+  obterAtendimento: { pedido: Record<string, never>; resposta: Atendimento };
+  salvarTiposPaciente: { pedido: { tipos: TipoPaciente[] }; resposta: true };
+  salvarConvenio: { pedido: { id: string | null; dados: DadosConvenio }; resposta: string };
+  excluirConvenio: { pedido: { id: string }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   exportarPlanilha: {
     pedido: { tipo: TipoPlanilha; filtro: FiltroPlanilha };

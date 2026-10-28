@@ -92,6 +92,13 @@ export const pacientes = sqliteTable(
     valor_sessao_centavos: integer(),
     cadastrado_em: text(),
     status: text({ enum: STATUS_PACIENTE }).notNull().default('ativo'),
+    /**
+     * Tipo de paciente (Particular, Convênio, Plataforma, Outro ou um que a psicóloga criou): o `id`
+     * da lista em `configuracoes` (`pacientes.tipos`). Vazio = Particular (todos os migrados).
+     */
+    tipo: text(),
+    /** O convênio ou a plataforma por onde o paciente chegou, quando o tipo tem cadastro. */
+    convenio_id: text(),
   },
   (t) => [
     index('pacientes_codigo').on(t.codigo),
@@ -101,6 +108,25 @@ export const pacientes = sqliteTable(
     checarLista('pacientes', 'status', STATUS_PACIENTE),
   ],
 );
+
+/**
+ * Convênios e plataformas (pedido do Bruno, 28/10): o que a psicóloga paga para receber pacientes.
+ * A mensalidade e o desconto sobre cada sessão são o custo de aquisição de cliente no Financeiro.
+ */
+export const convenios = sqliteTable('convenios', {
+  ...controle,
+  nome: text().notNull(),
+  /** O tipo de paciente a que pertence (`convenio`, `plataforma` ou um criado pela psicóloga). */
+  tipo: text().notNull(),
+  /** Quanto paga por mês para estar no convênio ou na plataforma. */
+  mensalidade_centavos: integer(),
+  /** Quanto o convênio ou a plataforma fica de cada sessão, em % do valor (ex.: 12.5). */
+  desconto_percentual: real(),
+  /** `AAAA-MM-DD`: a partir de quando a mensalidade e o desconto valem. */
+  inicio: text().notNull(),
+  /** `AAAA-MM-DD`: até quando valeram (saiu do convênio); vazio = continua. */
+  fim: text(),
+});
 
 export const contatos_emergencia = sqliteTable(
   'contatos_emergencia',

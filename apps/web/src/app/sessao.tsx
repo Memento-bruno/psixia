@@ -5,6 +5,7 @@ import { aplicarCorClinica } from '@psieasy/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
+import { type Atendimento, TIPOS_PADRAO } from '../banco/convenios';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
 import { esquecerAcesso } from '../nuvem/conta';
 
@@ -62,6 +63,8 @@ type Sessao = {
   /** O banco não abriu (por exemplo, o app já está aberto em outra aba). */
   erroAoAbrir: string | undefined;
   pacientes: PacienteLista[];
+  /** Tipos de paciente e convênios/plataformas, para os cadastros e o custo de aquisição. */
+  atendimento: Atendimento;
   /** A lista de pacientes já veio do banco depois de abrir (até lá, `pacientes` está vazia). */
   carregado: boolean;
   definirSituacao: (s: Situacao) => void;
@@ -76,6 +79,12 @@ type Sessao = {
   definirUltimaImportacao: (r: ResumoImportacao | undefined) => void;
 };
 
+const ATENDIMENTO_VAZIO: Atendimento = {
+  tipos: [...TIPOS_PADRAO],
+  convenios: [],
+  pacientesPorTipo: {},
+};
+
 const Contexto = createContext<Sessao | null>(null);
 
 export function useSessao(): Sessao {
@@ -87,6 +96,7 @@ export function useSessao(): Sessao {
 export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [situacao, setSituacao] = useState<Situacao | 'carregando'>('carregando');
   const [pacientes, setPacientes] = useState<PacienteLista[]>([]);
+  const [atendimento, setAtendimento] = useState<Atendimento>(ATENDIMENTO_VAZIO);
   const [carregado, setCarregado] = useState(false);
   const [ultimaImportacao, definirUltimaImportacao] = useState<ResumoImportacao>();
   const [erroAoAbrir, setErroAoAbrir] = useState<string>();
@@ -95,11 +105,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   // Junto com os pacientes vem a cor da clínica: escolhida em outro aparelho, chega pela
   // sincronização e vale aqui na próxima recarga.
   const recarregar = useCallback(async () => {
-    const [lista, identidade] = await Promise.all([
+    const [lista, identidade, tipos] = await Promise.all([
       pedir('listarPacientes', {}),
       pedir('obterIdentidade', {}),
+      pedir('obterAtendimento', {}),
     ]);
     setPacientes(lista);
+    setAtendimento(tipos);
     setCarregado(true);
     aplicarCorClinica(identidade.cor ? paletaClinica(identidade.cor) : null);
   }, []);
@@ -157,6 +169,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         situacao,
         erroAoAbrir,
         pacientes,
+        atendimento,
         carregado,
         definirSituacao: setSituacao,
         recarregar,
