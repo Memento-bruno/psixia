@@ -3,27 +3,21 @@
 //
 // Dois arquivos no OPFS, pelo VFS "opfs-sahpool" do SQLite:
 // - psieasy.db: o banco, cifrado com ChaCha20-Poly1305 pelo SQLite3MC (ADR 0002);
-// - cofre.db: só o cofre de chaves (sal, parâmetros e a chave dos dados embrulhada pela senha).
+// - cofre.db: só o cofre de chaves. Desde 28/10 (ADR 0018), sem senha: a chave dos dados vai
+//   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
+//   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
+//   passam para a conta.
 import { hojeLocal } from '@psieasy/core';
-import {
-  abrirCofre,
-  type Cofre,
-  cofreDaChave,
-  criarCofre,
-  esquecer,
-  hex,
-  novaSenhaParaChave,
-  SenhaErrada,
-  trocarSenha,
-} from '@psieasy/crypto';
+import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psieasy/crypto';
 import {
   abrirBackup,
+  abrirBackupComChave,
   BackupInvalido,
   lerCabecalhoBackup,
   montarBackup,
 } from '@psieasy/crypto/backup';
+import { aleatorio, prontoCaixa } from '@psieasy/crypto/caixa';
 import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
-import { chaveDoKit, KitInvalido, novoKit } from '@psieasy/crypto/kit';
 import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
 import {
@@ -38,28 +32,28 @@ import {
 } from '@psieasy/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
 import {
+  aparelhoDesligado,
   baixarConsultorio,
   carimbar,
-  chaveDaSincronizacao,
-  chaveDoKitGuardada,
-  cofreAutentico,
+  chaveAtual,
+  chaveDaConta,
   cofreConhecido,
   configurarAparelhoNovo,
   ErroSync,
   esquecerSincronizacao,
   GoogleDrive,
-  guardarChaveDoKit,
   identidadeDoAparelho,
   instalarCaptura,
   NuvemSemAcesso,
   OneDrive,
+  PASTA,
   type PastaRemota,
   pedirCofreNovo,
+  pedirRetrato,
+  type Resumo,
   resolverConflito,
   Sincronizador,
   semCaptura,
-  senhaAlinhada,
-  senhaTrocadaEmOutroAparelho,
 } from '@psieasy/sync';
 import { obterAgendaExterna, salvarAgendaExterna } from './agendaExterna';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
@@ -96,7 +90,7 @@ import {
   salvarImagem,
   salvarProfissional,
 } from './profissional';
-import type { Mensagem, Pedidos, Retorno, Situacao, TipoPedido } from './protocolo';
+import type { Mensagem, Pedidos, Provedor, Retorno, Situacao, TipoPedido } from './protocolo';
 import { lerRascunho, salvarRascunho } from './rascunhos';
 import { conteudoRelatorio } from './relatorio';
 import {
@@ -137,8 +131,6 @@ let bruto: BancoBruto | null = null;
  * memória do mesmo jeito). Some ao bloquear.
  */
 let chaveAberta: Uint8Array | null = null;
-/** Chave do kit que está na tela e ainda não foi conferida pelo usuário. */
-let kitNaTela: Uint8Array | null = null;
 
 const pronto = (async () => {
   sqlite3 = await iniciarSqlite3mc();
@@ -159,18 +151,32 @@ const pronto = (async () => {
   if (rc !== 0) throw new Error(`sqlite3mc_vfs_create falhou com código ${rc}`);
 })();
 
-function lerCofre(): Cofre | null {
+/** Cofre deste aparelho quando o consultório entra pela conta (ADR 0018): sem senha nem kit. */
+type CofreConta = {
+  versao: 2;
+  conta: { provedor: Provedor /** Id da chave do consultório. */; chave: string; aparelho: string };
+  /** A chave dos dados embrulhada pela chave do consultório. */
+  dados: string;
+  criadoEm: string;
+  passkeys?: Cofre['passkeys'];
+};
+type CofreLocal = Cofre | CofreConta;
+const pelaConta = (c: CofreLocal | null): c is CofreConta => c?.versao === 2;
+
+const NOME_CONTA: Record<Provedor, string> = { google: 'Google', microsoft: 'Microsoft' };
+
+function lerCofre(): CofreLocal | null {
   if (!pool.getFileNames().includes(ARQUIVO_COFRE)) return null;
   const db = new sqlite3.oo1.DB({ filename: ARQUIVO_COFRE, flags: 'r', vfs: POOL });
   try {
     const json = db.selectValue('SELECT json FROM cofre WHERE id = 1');
-    return typeof json === 'string' ? (JSON.parse(json) as Cofre) : null;
+    return typeof json === 'string' ? (JSON.parse(json) as CofreLocal) : null;
   } finally {
     db.close();
   }
 }
 
-function gravarCofre(cofre: Cofre): void {
+function gravarCofre(cofre: CofreLocal): void {
   const db = new sqlite3.oo1.DB({ filename: ARQUIVO_COFRE, flags: 'c', vfs: POOL });
   try {
     db.exec('CREATE TABLE IF NOT EXISTS cofre (id INTEGER PRIMARY KEY, json TEXT NOT NULL)');
@@ -348,7 +354,7 @@ function sincronizador(pasta: PastaRemota): Sincronizador {
 }
 
 /** Uma rodada por vez, mesmo que a tela peça de novo enquanto a anterior não terminou. */
-let rodadaEmAndamento: ReturnType<Sincronizador['sincronizar']> | null = null;
+let rodadaEmAndamento: Promise<Resumo> | null = null;
 
 /** Depois de cada pedido: o que mudou ganha carimbo (ou some, se este aparelho não sincroniza). */
 function carimbarDepois(): void {
@@ -359,68 +365,99 @@ function carimbarDepois(): void {
 }
 
 /**
- * O kit passa a abrir este aparelho: pela chave do consultório se ele sincroniza (o mesmo kit vale
- * em todos os aparelhos e na nuvem), senão direto pela chave dos dados.
+ * O cofre deste aparelho pela conta: a chave dos dados (aberta agora) embrulhada pela chave do
+ * consultório. As digitais ligadas continuam (embrulham a mesma chave dos dados).
  */
-async function prenderKitAoCofre(kit: { chave?: Uint8Array; embrulhoDaNuvem?: string }) {
+async function cofrePelaConta(
+  provedor: Provedor,
+  consultorio: { id: string; chave: Uint8Array },
+  passkeys?: Cofre['passkeys'],
+): Promise<CofreConta> {
+  const b = aberto();
+  const eu = identidadeDoAparelho(b);
+  if (!chaveAberta || !eu) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+  return {
+    versao: 2,
+    conta: { provedor, chave: consultorio.id, aparelho: eu.id },
+    dados: await embrulhar(chaveAberta, consultorio.chave),
+    criadoEm: new Date().toISOString(),
+    ...(passkeys?.length ? { passkeys } : {}),
+  };
+}
+
+/**
+ * Depois de uma rodada: o consultório passou a entrar pela conta (em outro aparelho, ou aqui) e
+ * este aparelho ainda abre com a senha, ou a chave do consultório mudou. O cofre daqui acompanha.
+ */
+async function alinharCofreComConta(provedor: Provedor): Promise<void> {
   const b = aberto();
   const cofre = lerCofre();
-  if (!cofre || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');
-  const consultorio = chaveDaSincronizacao(b);
-  const criadoEm = new Date().toISOString();
-  let novo: Cofre;
-  if (consultorio) {
-    const embrulho = kit.embrulhoDaNuvem ?? (await embrulhar(consultorio, kit.chave as Uint8Array));
-    novo = {
-      ...cofre,
-      kit: { via: 'consultorio', chaveEmbrulhada: embrulho, criadoEm },
-      consultorio: await embrulhar(chaveAberta, consultorio),
-    };
-    if (!kit.embrulhoDaNuvem) pedirCofreNovo(b, { kit: embrulho });
-    esquecer(consultorio);
-  } else {
-    const { consultorio: _, ...resto } = cofre;
-    novo = {
-      ...resto,
-      kit: {
-        via: 'dados',
-        chaveEmbrulhada: await embrulhar(chaveAberta, kit.chave as Uint8Array),
-        criadoEm,
-      },
-    };
-  }
-  gravarCofre(novo);
+  const atual = chaveAtual(b);
+  if (!cofre || !atual) return;
+  const daNuvem = cofreConhecido(b);
+  const precisa = pelaConta(cofre)
+    ? cofre.conta.chave !== atual.id
+    : daNuvem?.chave === atual.id && !!daNuvem.conta;
+  if (precisa) gravarCofre(await cofrePelaConta(provedor, atual, cofre.passkeys));
+  esquecer(atual.chave);
 }
 
-/** Um kit feito em outro aparelho chegou pela nuvem: passa a valer aqui também. */
-async function adotarKitDaNuvem(): Promise<void> {
-  const b = aberto();
-  const daNuvem = cofreConhecido(b)?.kit;
-  if (!daNuvem || lerCofre()?.kit?.chaveEmbrulhada === daNuvem) return;
-  // A chave do kit antigo deste aparelho não vale mais.
-  b.run("DELETE FROM sync_local WHERE chave = 'kit.chave'");
-  await prenderKitAoCofre({ embrulhoDaNuvem: daNuvem });
+/** Os formulários padrão vão no retrato, para todos os aparelhos usarem os mesmos. */
+function garantirFormulariosPadrao(b: Banco): void {
+  const agora = new Date().toISOString();
+  emTransacao(b, () => {
+    garantirModelo(b, ANAMNESE_PADRAO, agora);
+    garantirModelo(b, HISTORICO_PADRAO, agora);
+  });
 }
 
-/** Com a sincronização ligada, a senha nova vai também para o cofre da nuvem. */
-async function levarSenhaParaNuvem(senha: string): Promise<void> {
-  if (!banco) return;
-  const consultorio = chaveDaSincronizacao(banco);
-  if (!consultorio) return;
+/**
+ * Troca o banco deste aparelho pelo do consultório na nuvem (aparelho novo, ou um backup
+ * restaurado em outro aparelho). Usa a chave dos dados `chave` (que é apagada).
+ */
+async function trocarPeloConsultorio(
+  pasta: PastaRemota,
+  provedor: Provedor,
+  acesso: { conta: true } | { senha: string },
+  nome: string,
+  chave: Uint8Array,
+  passkeys?: Cofre['passkeys'],
+): Promise<void> {
+  let entrada: Awaited<ReturnType<typeof baixarConsultorio>>;
   try {
-    pedirCofreNovo(banco, { senha: await cofreDaChave(consultorio, senha) });
+    entrada = await baixarConsultorio(pasta, acesso);
+  } catch (erro) {
+    esquecer(chave);
+    if (erro instanceof SenhaErrada) {
+      throw new ErroApp('senha_errada', 'Senha errada: use a senha antiga do Psixia.');
+    }
+    throw erro;
+  }
+  try {
+    fecharBanco();
+    if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
+    banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, entrada.banco));
+    configurarAparelhoNovo(banco, entrada, nome);
+    // Consultório que ainda abria com a senha: daqui em diante, pela conta, em todos os aparelhos.
+    if (!entrada.cofre.conta) pedirCofreNovo(banco, { conta: true });
+    gravarCofre(
+      await cofrePelaConta(provedor, { id: entrada.idChave, chave: entrada.chave }, passkeys),
+    );
   } finally {
-    esquecer(consultorio);
+    entrada.banco.fill(0);
+    esquecer(entrada.chave);
   }
 }
 
-function erroDoKit(erro: unknown): never {
-  if (erro instanceof KitInvalido) throw new ErroApp('kit_invalido', erro.message);
-  if (erro instanceof EmbrulhoErrado) {
+function erroDaConta(erro: unknown): never {
+  if (erro instanceof ErroSync && erro.codigo === 'sem_conta') {
     throw new ErroApp(
-      'kit_errado',
-      'Estas palavras são de outro kit. Use o kit mais recente deste consultório.',
+      'outra_conta',
+      'Esta conta não tem os dados deste aparelho. Entre com a conta onde o Psixia guarda os dados.',
     );
+  }
+  if (erro instanceof EmbrulhoErrado) {
+    throw new ErroApp('outra_conta', 'A chave desta conta não abre os dados deste aparelho.');
   }
   throw erro;
 }
@@ -428,7 +465,7 @@ function erroDoKit(erro: unknown): never {
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
-  if (!banco) throw new ErroApp('bloqueado', 'O app está bloqueado. Digite a senha.');
+  if (!banco) throw new ErroApp('bloqueado', 'O app está bloqueado.');
   return banco;
 }
 
@@ -436,17 +473,149 @@ const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
   situacao: async () => situacao(),
-  criar: async ({ senha }) => {
-    if (lerCofre()) throw new ErroApp('ja_existe', 'Já existe um banco neste aparelho.');
+  modoDeEntrada: async () => {
+    const c = lerCofre();
+    return !c
+      ? null
+      : pelaConta(c)
+        ? { modo: 'conta', provedor: c.conta.provedor }
+        : { modo: 'senha' };
+  },
+  entrarComConta: async ({ provedor, token, nome, senha, substituir }) => {
+    await prontoCaixa();
+    const pasta = pastaDaNuvem(provedor, token);
+    const cofre = lerCofre();
+    if (cofre && !substituir) {
+      if (!pelaConta(cofre)) {
+        throw new ErroApp('com_senha', 'Este aparelho ainda abre com a senha. Digite-a uma vez.');
+      }
+      if (cofre.conta.provedor !== provedor) {
+        throw new ErroApp(
+          'outra_conta',
+          `Este aparelho entra pela conta ${NOME_CONTA[cofre.conta.provedor]}.`,
+        );
+      }
+      if (await aparelhoDesligado(pasta, cofre.conta.aparelho)) {
+        // Desligado em outro aparelho (perdido ou roubado): os dados daqui se apagam.
+        fecharBanco();
+        await pool.wipeFiles();
+        throw new ErroApp(
+          'desligado',
+          'Este aparelho foi desligado do consultório em outro aparelho, e os dados dele foram apagados. Para usar de novo, entre como aparelho novo.',
+        );
+      }
+      try {
+        const { chave } = await chaveDaConta(pasta, cofre.conta.chave);
+        try {
+          const chaveDados = await desembrulhar(cofre.dados, chave);
+          if (banco) esquecer(chaveDados);
+          else banco = abrirBancoCifrado(chaveDados);
+        } finally {
+          esquecer(chave);
+        }
+      } catch (erro) {
+        erroDaConta(erro);
+      }
+      return 'aberto';
+    }
+    // Aparelho novo, ou trocando os dados daqui pelos que estão na conta.
+    const nomeAparelho = nome.trim() || 'Este aparelho';
+    if ((await pasta.listar(PASTA.cofres)).length > 0) {
+      await trocarPeloConsultorio(
+        pasta,
+        provedor,
+        senha ? { senha } : { conta: true },
+        nomeAparelho,
+        aleatorio(32),
+      );
+      try {
+        await sincronizador(pasta).sincronizar();
+      } catch {
+        // Já entrou; a próxima rodada tenta de novo.
+      }
+      return 'aberto';
+    }
+    // A conta ainda não tem consultório: começa um aqui, vazio.
+    fecharBanco();
+    await pool.wipeFiles();
+    banco = abrirBancoCifrado(aleatorio(32));
+    garantirFormulariosPadrao(banco);
+    await sincronizador(pasta).criarConsultorio({ conta: true }, nomeAparelho);
+    const atual = chaveAtual(banco);
+    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+    gravarCofre(await cofrePelaConta(provedor, atual));
+    esquecer(atual.chave);
+    return 'aberto';
+  },
+  passarParaConta: async ({ provedor, token, nome }) => {
+    await prontoCaixa();
+    const b = aberto();
+    const cofre = lerCofre();
+    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    if (pelaConta(cofre)) return true;
+    const pasta = pastaDaNuvem(provedor, token);
+    if (chaveAtual(b)) {
+      // Já sincroniza: precisa ser a mesma conta, e o consultório inteiro passa a entrar por ela.
+      try {
+        await sincronizador(pasta).sincronizar();
+      } catch (erro) {
+        if (!(erro instanceof ErroSync)) throw erro;
+      }
+      const atual = chaveAtual(b);
+      if (!atual || cofreConhecido(b)?.chave !== atual.id) {
+        throw new ErroApp(
+          'outra_conta',
+          'Os dados deste aparelho sincronizam por outra conta. Entre com a conta da sincronização (Configurações › Sincronização mostra qual é).',
+        );
+      }
+      esquecer(atual.chave);
+      pedirCofreNovo(b, { conta: true });
+      await sincronizador(pasta).sincronizar();
+    } else {
+      if ((await pasta.listar(PASTA.cofres)).length > 0) {
+        throw new ErroSync(
+          'nuvem_ja_tem_consultorio',
+          'Esta conta já tem dados do Psixia, de outro aparelho.',
+        );
+      }
+      garantirFormulariosPadrao(b);
+      await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho');
+    }
+    const atual = chaveAtual(b);
+    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+    gravarCofre(await cofrePelaConta(provedor, atual, cofre.passkeys));
+    esquecer(atual.chave);
+    b.run("DELETE FROM sync_local WHERE chave = 'kit.chave'");
+    return true;
+  },
+  renovacaoDaConta: async () =>
+    valor<string>(aberto(), "SELECT valor FROM sync_local WHERE chave = 'conta.renovacao'") ?? null,
+  guardarRenovacaoDaConta: async ({ renovacao }) => {
+    const b = aberto();
+    if (renovacao) {
+      b.run("INSERT OR REPLACE INTO sync_local (chave, valor) VALUES ('conta.renovacao', ?)", [
+        renovacao,
+      ]);
+    } else b.run("DELETE FROM sync_local WHERE chave = 'conta.renovacao'");
+    return true;
+  },
+  legadoParaTeste: async ({ senha, provedor, token, nome }) => {
+    if (!__TESTE__ || lerCofre()) throw new ErroApp('teste', 'Só nos testes, num aparelho vazio.');
     await pool.wipeFiles();
     const { cofre, chaveDados } = await criarCofre(senha);
     banco = abrirBancoCifrado(chaveDados);
     gravarCofre(cofre);
-    return 'aberto';
+    if (provedor && token) {
+      garantirFormulariosPadrao(banco);
+      await sincronizador(pastaDaNuvem(provedor, token)).criarConsultorio(senha, nome);
+    }
+    fecharBanco();
+    return 'bloqueado';
   },
   desbloquear: async ({ senha }) => {
     const cofre = lerCofre();
     if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    if (pelaConta(cofre)) throw new ErroApp('pela_conta', 'Este aparelho entra pela conta.');
     try {
       // A senha é conferida sempre, mesmo com o banco já aberto: "aberto" só sai com a senha certa.
       const chave = await abrirCofre(cofre, senha);
@@ -461,18 +630,6 @@ const tratadores: {
   bloquear: async () => {
     fecharBanco();
     return situacao();
-  },
-  trocarSenha: async ({ atual, nova }) => {
-    const cofre = lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    try {
-      gravarCofre(await trocarSenha(cofre, atual, nova));
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha atual errada.');
-      throw erro;
-    }
-    await levarSenhaParaNuvem(nova);
-    return true;
   },
   passkeys: async () =>
     (lerCofre()?.passkeys ?? []).map(({ id, sal, criadoEm }) => ({ id, sal, criadoEm })),
@@ -519,92 +676,6 @@ const tratadores: {
     }
     return 'aberto';
   },
-  seguranca: async () => {
-    const b = aberto();
-    const kit = lerCofre()?.kit;
-    const daNuvem = cofreConhecido(b);
-    const sincroniza = !!identidadeDoAparelho(b);
-    return {
-      kitCriadoEm: kit?.criadoEm ?? null,
-      // Com a sincronização ligada, o kit precisa abrir também a chave do consultório.
-      kitValeNaNuvem:
-        !sincroniza ||
-        (kit?.via === 'consultorio' &&
-          (daNuvem?.kit === kit.chaveEmbrulhada ||
-            valor(b, "SELECT 1 FROM sync_local WHERE chave = 'cofre_pendente'") !== undefined)),
-      senhaTrocada: senhaTrocadaEmOutroAparelho(b),
-    };
-  },
-  novoKit: async () => {
-    aberto();
-    if (kitNaTela) esquecer(kitNaTela);
-    const { palavras, chave } = await novoKit();
-    kitNaTela = chave;
-    return palavras;
-  },
-  confirmarKit: async () => {
-    const b = aberto();
-    if (!kitNaTela) throw new ErroApp('sem_kit', 'Faça o kit de novo.');
-    const chave = kitNaTela;
-    guardarChaveDoKit(b, chave);
-    await prenderKitAoCofre({ chave });
-    esquecer(chave);
-    kitNaTela = null;
-    return true;
-  },
-  recuperarComKit: async ({ palavras, nova }) => {
-    const cofre = lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    if (!cofre.kit) {
-      throw new ErroApp('sem_kit', 'Este aparelho ainda não tem um kit de recuperação.');
-    }
-    let chaveDados: Uint8Array;
-    try {
-      const chave = await chaveDoKit(palavras);
-      if (cofre.kit.via === 'dados') {
-        chaveDados = await desembrulhar(cofre.kit.chaveEmbrulhada, chave);
-      } else {
-        const consultorio = await desembrulhar(cofre.kit.chaveEmbrulhada, chave);
-        chaveDados = await desembrulhar(cofre.consultorio ?? '', consultorio);
-        esquecer(consultorio);
-      }
-      esquecer(chave);
-    } catch (erro) {
-      erroDoKit(erro);
-    }
-    const novo = await novaSenhaParaChave(cofre, chaveDados, nova);
-    fecharBanco();
-    banco = abrirBancoCifrado(chaveDados);
-    gravarCofre(novo);
-    await levarSenhaParaNuvem(nova);
-    return 'aberto';
-  },
-  adotarSenha: async ({ senha }) => {
-    const b = aberto();
-    const cofre = lerCofre();
-    const daNuvem = cofreConhecido(b);
-    const consultorio = chaveDaSincronizacao(b);
-    if (!cofre || !daNuvem || !consultorio || !chaveAberta) {
-      throw new ErroApp('nao_configurado', 'A sincronização não está ligada.');
-    }
-    try {
-      const aberta = await abrirCofre(daNuvem.senha, senha);
-      const igual =
-        aberta.length === consultorio.length && aberta.every((x, i) => x === consultorio[i]);
-      esquecer(aberta);
-      if (!igual) throw new SenhaErrada();
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) {
-        throw new ErroApp('senha_errada', 'Esta não é a senha nova. Confira e tente de novo.');
-      }
-      throw erro;
-    } finally {
-      esquecer(consultorio);
-    }
-    gravarCofre(await novaSenhaParaChave(cofre, chaveAberta, senha));
-    senhaAlinhada(b);
-    return true;
-  },
   vazio: async () => bancoVazio(aberto()),
   importarLegado: async ({ bytes, nome }) => {
     const destino = aberto();
@@ -619,6 +690,8 @@ const tratadores: {
           nomeArquivo: nome,
         }),
       );
+      // Com o consultório já na nuvem, o retrato vai de novo com o que foi importado.
+      pedirRetrato(destino);
       const criados = r.relatorio.registrosCriados;
       return {
         ok: r.relatorio.conferencia.ok,
@@ -633,6 +706,7 @@ const tratadores: {
   },
   gravarExemplo: async ({ pacientes }) => {
     semCaptura(aberto(), () => gravarExemplo(aberto(), pacientes));
+    pedirRetrato(aberto());
     return true;
   },
   listarPacientes: async () => listarPacientes(aberto()),
@@ -645,7 +719,20 @@ const tratadores: {
     // Bytes do banco já decifrados pelo SQLite3MC; o backup cifra tudo de novo com a mesma chave.
     const plano = sqlite3.capi.sqlite3_js_db_export(bruto);
     try {
-      const arquivo = await montarBackup(cofre, chaveAberta, plano, agora);
+      const arquivo = await montarBackup(
+        pelaConta(cofre)
+          ? {
+              conta: {
+                provedor: cofre.conta.provedor,
+                chave: cofre.conta.chave,
+                dados: cofre.dados,
+              },
+            }
+          : { cofre },
+        chaveAberta,
+        plano,
+        agora,
+      );
       b.run(
         `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor)
            VALUES (?, ?, ?, 'backup.ultimo', ?)
@@ -664,45 +751,86 @@ const tratadores: {
     );
     return v ? (JSON.parse(v) as string) : null;
   },
-  lerBackup: async ({ bytes }) => ({
-    criadoEm: lerCabecalhoBackup(new Uint8Array(bytes)).cabecalho.criadoEm,
-  }),
-  restaurarBackup: async ({ bytes, senha }) => {
-    let aberto: Awaited<ReturnType<typeof abrirBackup>>;
-    try {
-      aberto = await abrirBackup(new Uint8Array(bytes), senha);
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) {
+  lerBackup: async ({ bytes }) => {
+    const { cabecalho } = lerCabecalhoBackup(new Uint8Array(bytes));
+    return { criadoEm: cabecalho.criadoEm, pelaConta: cabecalho.conta?.provedor ?? null };
+  },
+  restaurarBackup: async ({ bytes, senha, provedor, token, nome }) => {
+    await prontoCaixa();
+    const arquivo = new Uint8Array(bytes);
+    const { cabecalho } = lerCabecalhoBackup(arquivo);
+    const pasta = pastaDaNuvem(provedor, token);
+    let bytesBanco: Uint8Array;
+    if (cabecalho.conta) {
+      if (cabecalho.conta.provedor !== provedor) {
         throw new ErroApp(
-          'senha_errada',
-          'Senha errada: use a senha de quando o backup foi feito.',
+          'outra_conta',
+          `Este backup abre pela conta ${NOME_CONTA[cabecalho.conta.provedor]}.`,
         );
       }
-      throw erro;
+      try {
+        const { chave } = await chaveDaConta(pasta, cabecalho.conta.chave);
+        const chaveDados = await desembrulhar(cabecalho.conta.dados, chave);
+        esquecer(chave);
+        try {
+          bytesBanco = (await abrirBackupComChave(arquivo, chaveDados)).banco;
+        } finally {
+          esquecer(chaveDados);
+        }
+      } catch (erro) {
+        if (erro instanceof ErroSync && erro.codigo === 'sem_conta') {
+          throw new ErroApp('outra_conta', 'Este backup é de outra conta. Entre com a conta dele.');
+        }
+        throw erro;
+      }
+    } else {
+      try {
+        const aberto = await abrirBackup(arquivo, senha ?? '');
+        esquecer(aberto.chaveDados);
+        bytesBanco = aberto.banco;
+      } catch (erro) {
+        if (erro instanceof SenhaErrada) {
+          throw new ErroApp(
+            'senha_errada',
+            'Senha errada: use a senha de quando o backup foi feito.',
+          );
+        }
+        throw erro;
+      }
     }
-    const { banco: bytesBanco, chaveDados, cofre } = aberto;
     try {
       conferirBancoDoBackup(bytesBanco);
+      const antes = lerCofre();
+      // Mesmo aparelho: a mesma chave dos dados (a digital continua valendo). Aparelho novo: outra.
+      const chave = chaveAberta ? chaveAberta.slice() : aleatorio(32);
       // Ensaio num arquivo à parte: se algo der errado aqui, o aparelho continua como estava.
       if (pool.getFileNames().includes(ARQUIVO_ENSAIO)) pool.unlink(ARQUIVO_ENSAIO);
-      const ensaio = abrirConexaoCifrada(ARQUIVO_ENSAIO, chaveDados);
+      const ensaio = abrirConexaoCifrada(ARQUIVO_ENSAIO, chave);
       try {
         preencherComBackup(ensaio, bytesBanco);
       } finally {
         ensaio.close();
         pool.unlink(ARQUIVO_ENSAIO);
       }
-      // Deu certo: agora troca o banco do aparelho pelo do backup.
+      const passkeys = chaveAberta ? antes?.passkeys : undefined;
       fecharBanco();
+      if (!antes) await pool.wipeFiles();
       if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
-      banco = abrirBancoCifrado(chaveDados.slice(), (db) => preencherComBackup(db, bytesBanco));
-      gravarCofre(cofre);
-      // O backup é uma foto antiga: este aparelho sai da sincronização e entra de novo se quiser.
+      banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, bytesBanco));
+      // O backup é uma foto antiga: o consultório recomeça a partir dela, numa chave nova, e os
+      // outros aparelhos trocam os dados deles por estes na próxima sincronização.
       esquecerSincronizacao(banco);
+      const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
+      await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
+        substituir,
+      });
+      const atual = chaveAtual(banco);
+      if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+      gravarCofre(await cofrePelaConta(provedor, atual, passkeys));
+      esquecer(atual.chave);
       return 'aberto';
     } finally {
       bytesBanco.fill(0);
-      esquecer(chaveDados);
     }
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
@@ -846,100 +974,50 @@ const tratadores: {
   obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
   syncSituacao: async () => situacaoSync(aberto()),
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
-    (await pastaDaNuvem(provedor, token).listar('v1/cofres/')).length > 0,
-  syncCriar: async ({ provedor, token, senha, nome }) => {
-    const b = aberto();
-    const cofre = lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    // A senha do consultório na nuvem é a mesma deste aparelho: confere antes.
-    try {
-      esquecer(await abrirCofre(cofre, senha));
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
-      throw erro;
-    }
-    // Os formulários padrão vão no retrato, para todos os aparelhos usarem os mesmos.
-    const agora = new Date().toISOString();
-    emTransacao(b, () => {
-      garantirModelo(b, ANAMNESE_PADRAO, agora);
-      garantirModelo(b, HISTORICO_PADRAO, agora);
-    });
-    await sincronizador(pastaDaNuvem(provedor, token)).criarConsultorio(senha, nome);
-    // O kit feito antes passa a abrir também a chave do consultório (já foi junto para a nuvem).
-    const kit = chaveDoKitGuardada(b);
-    if (kit) {
-      const daNuvem = cofreConhecido(b)?.kit;
-      await prenderKitAoCofre(daNuvem ? { embrulhoDaNuvem: daNuvem } : { chave: kit });
-      esquecer(kit);
-    }
-    return situacaoSync(b);
-  },
+    (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,
   syncRodar: async ({ provedor, token }) => {
-    rodadaEmAndamento ??= sincronizador(pastaDaNuvem(provedor, token))
-      .sincronizar()
-      .then(async (r) => {
-        await adotarKitDaNuvem();
+    rodadaEmAndamento ??= (async (): Promise<Resumo> => {
+      const pasta = pastaDaNuvem(provedor, token);
+      try {
+        const r = await sincronizador(pasta).sincronizar();
+        await alinharCofreComConta(provedor);
         return r;
-      })
-      .finally(() => {
-        rodadaEmAndamento = null;
-      });
+      } catch (erro) {
+        if (!(erro instanceof ErroSync && erro.codigo === 'restaurado') || !chaveAberta) {
+          throw erro;
+        }
+        // Um backup foi restaurado em outro aparelho: os dados daqui viram os dele.
+        const nome = identidadeDoAparelho(aberto())?.nome ?? 'Este aparelho';
+        await trocarPeloConsultorio(
+          pasta,
+          provedor,
+          { conta: true },
+          nome,
+          chaveAberta.slice(),
+          lerCofre()?.passkeys,
+        );
+        return {
+          enviadas: 0,
+          recebidas: 0,
+          recusados: [],
+          conflitos: 0,
+          relogioAdiantado: false,
+          retratoEnviado: false,
+          senhaTrocada: false,
+          trocado: true,
+        };
+      }
+    })().finally(() => {
+      rodadaEmAndamento = null;
+    });
     return rodadaEmAndamento;
   },
-  syncEntrar: async ({ provedor, token, senha, palavras, nome }) => {
-    const pasta = pastaDaNuvem(provedor, token);
-    let entrada: Awaited<ReturnType<typeof baixarConsultorio>>;
-    try {
-      entrada = await baixarConsultorio(
-        pasta,
-        palavras ? { kit: await chaveDoKit(palavras) } : { senha },
-      );
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) {
-        throw new ErroApp('senha_errada', 'Senha errada: use a senha do Psixia do outro aparelho.');
-      }
-      erroDoKit(erro);
-    }
-    try {
-      // Os dados deste aparelho (se havia) são trocados pelos do consultório.
-      fecharBanco();
-      await pool.wipeFiles();
-      const { cofre, chaveDados } = await criarCofre(senha);
-      banco = abrirBancoCifrado(chaveDados, (db) => preencherComBackup(db, entrada.banco));
-      gravarCofre(cofre);
-      configurarAparelhoNovo(banco, entrada, nome);
-      if (entrada.cofre.kit && cofreAutentico(entrada.cofre, entrada.chave)) {
-        await prenderKitAoCofre({ embrulhoDaNuvem: entrada.cofre.kit });
-      }
-      // Entrou pelo kit: a senha nova vale para o consultório inteiro.
-      if (palavras) await levarSenhaParaNuvem(senha);
-    } finally {
-      entrada.banco.fill(0);
-      esquecer(entrada.chave);
-    }
-    try {
-      await sincronizador(pasta).sincronizar();
-    } catch {
-      // Já entrou; a próxima rodada tenta de novo.
-    }
-    return 'aberto';
-  },
-  syncDesligarAparelho: async ({ provedor, token, aparelho, senha }) => {
+  syncDesligarAparelho: async ({ provedor, token, aparelho }) => {
     const b = aberto();
-    const cofre = lerCofre();
-    if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
-    try {
-      esquecer(await abrirCofre(cofre, senha));
-    } catch (erro) {
-      if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
-      throw erro;
-    }
-    await sincronizador(pastaDaNuvem(provedor, token)).desligarAparelho(aparelho, senha);
+    await sincronizador(pastaDaNuvem(provedor, token)).desligarAparelho(aparelho, {
+      conta: true,
+    });
     return situacaoSync(b);
-  },
-  syncDesligar: async () => {
-    esquecerSincronizacao(aberto());
-    return true;
   },
   conflitos: async () => conflitosComContexto(aberto()),
   resolverConflito: async ({ tabela, registro, campo, texto }) => {

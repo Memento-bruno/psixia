@@ -25,14 +25,13 @@ import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { Atalhos } from './telas/Atalhos';
-import { TelaCriarSenha, TelaDesbloquear, TelaNaoAbriu } from './telas/Entrada';
+import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
-import { AvisosSeguranca, TelaSeguranca } from './telas/Kit';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -41,6 +40,7 @@ import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
+import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
 // Redesign (2026-10-23): o Início (painel) abre o app; no celular ele fica em evidência no meio.
@@ -93,8 +93,24 @@ function Raiz() {
   const { situacao, erroAoAbrir } = useSessao();
   if (erroAoAbrir) return <TelaNaoAbriu mensagem={erroAoAbrir} />;
   if (situacao === 'carregando') return null;
-  if (situacao === 'novo') return <TelaCriarSenha />;
+  if (situacao === 'novo') return <TelaEntrar />;
   if (situacao === 'bloqueado') return <TelaDesbloquear />;
+  return <Aberto />;
+}
+
+/** Aparelho de antes de 28/10, aberto com a senha: primeiro passa a entrar pela conta. */
+function Aberto() {
+  const { recarregar } = useSessao();
+  const [comSenha, setComSenha] = useState<boolean>();
+  useEffect(() => {
+    void pedir('modoDeEntrada', {}).then((m) => setComSenha(m?.modo === 'senha'));
+  }, []);
+  if (comSenha === undefined) return null;
+  if (comSenha) {
+    // A passagem já sincroniza: o que outros aparelhos fizeram chega nela.
+    const terminar = () => void recarregar().finally(() => setComSenha(false));
+    return <TelaPassarParaConta aoTerminar={terminar} />;
+  }
   return <AppAberto />;
 }
 
@@ -162,7 +178,6 @@ function AppAberto() {
         ),
       }))}
     >
-      <AvisosSeguranca />
       <Outlet />
     </Shell>
   );

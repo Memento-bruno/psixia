@@ -1,5 +1,12 @@
+import sodium from 'libsodium-wrappers-sumo';
 import { describe, expect, it } from 'vitest';
-import { abrirBackup, BackupInvalido, lerCabecalhoBackup, montarBackup } from '../src/backup';
+import {
+  abrirBackup,
+  abrirBackupComChave,
+  BackupInvalido,
+  lerCabecalhoBackup,
+  montarBackup,
+} from '../src/backup';
 import { criarCofre, SenhaErrada, trocarSenha } from '../src/index';
 
 // Parâmetros leves só para o teste ser rápido; o app usa ARGON2_PADRAO.
@@ -10,7 +17,12 @@ const BANCO = new TextEncoder().encode('SQLite format 3\0 conteúdo inventado');
 describe('arquivo de backup', () => {
   it('ida e volta com a senha certa', async () => {
     const { cofre, chaveDados } = await criarCofre(SENHA, LEVE);
-    const arquivo = await montarBackup(cofre, chaveDados, BANCO, new Date('2026-10-21T10:00:00Z'));
+    const arquivo = await montarBackup(
+      { cofre },
+      chaveDados,
+      BANCO,
+      new Date('2026-10-21T10:00:00Z'),
+    );
     expect(lerCabecalhoBackup(arquivo).cabecalho.criadoEm).toBe('2026-10-21T10:00:00.000Z');
     // Nada do conteúdo aparece em claro no arquivo.
     expect(new TextDecoder().decode(arquivo)).not.toContain('inventado');
@@ -21,7 +33,7 @@ describe('arquivo de backup', () => {
 
   it('senha errada, arquivo alterado e arquivo que não é backup', async () => {
     const { cofre, chaveDados } = await criarCofre(SENHA, LEVE);
-    const arquivo = await montarBackup(cofre, chaveDados, BANCO);
+    const arquivo = await montarBackup({ cofre }, chaveDados, BANCO);
     await expect(abrirBackup(arquivo, 'outra senha qualquer')).rejects.toBeInstanceOf(SenhaErrada);
 
     const alterado = arquivo.slice();
@@ -43,10 +55,23 @@ describe('arquivo de backup', () => {
 
   it('depois de trocar a senha, o backup antigo abre com a senha antiga', async () => {
     const { cofre, chaveDados } = await criarCofre(SENHA, LEVE);
-    const antigo = await montarBackup(cofre, chaveDados, BANCO);
+    const antigo = await montarBackup({ cofre }, chaveDados, BANCO);
     const novoCofre = await trocarSenha(cofre, SENHA, 'senha nova do teste', LEVE);
-    const novo = await montarBackup(novoCofre, chaveDados, BANCO);
+    const novo = await montarBackup({ cofre: novoCofre }, chaveDados, BANCO);
     expect((await abrirBackup(antigo, SENHA)).banco).toEqual(BANCO);
     expect((await abrirBackup(novo, 'senha nova do teste')).banco).toEqual(BANCO);
+  });
+
+  it('backup pela conta: abre com a chave dos dados, sem senha', async () => {
+    await sodium.ready;
+    const chaveDados = sodium.randombytes_buf(32);
+    const conta = { provedor: 'google' as const, chave: 'abcdef0123456789', dados: 'embrulho' };
+    const arquivo = await montarBackup({ conta }, chaveDados, BANCO);
+    expect(lerCabecalhoBackup(arquivo).cabecalho.conta).toEqual(conta);
+    expect((await abrirBackupComChave(arquivo, chaveDados)).banco).toEqual(BANCO);
+    await expect(abrirBackup(arquivo, SENHA)).rejects.toThrow('abre pela conta');
+    await expect(abrirBackupComChave(arquivo, sodium.randombytes_buf(32))).rejects.toBeInstanceOf(
+      BackupInvalido,
+    );
   });
 });

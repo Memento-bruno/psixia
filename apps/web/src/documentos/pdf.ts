@@ -10,7 +10,6 @@ import {
 import type { BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
 import type { Imagem, TipoImagem } from '../banco/profissional';
-import moldeKit from './kit.typ?raw';
 import molde from './molde.typ?raw';
 import moldeRelatorio from './relatorio.typ?raw';
 import type { DadosDocumento, DadosRelatorio } from './textos';
@@ -99,7 +98,6 @@ function preparar(): Promise<TypstCompiler> {
       beforeBuild: [fontesDoApp([regular, bold])],
     });
     c.addSource('/main.typ', molde);
-    c.addSource('/kit.typ', moldeKit);
     c.addSource('/relatorio.typ', moldeRelatorio);
     return c;
   })();
@@ -130,28 +128,4 @@ export async function gerarPdf(
   });
   if (!r.result) throw new Error(`Não deu para gerar o PDF: ${(r.diagnostics ?? []).join('\n')}`);
   return r.result;
-}
-
-/** A folha do kit de recuperação: as palavras e o QR (SVG) com as mesmas palavras. */
-export async function gerarPdfKit(
-  dados: { palavras: string[]; criadoEm: string },
-  qrSvg: string,
-): Promise<Uint8Array> {
-  const c = await preparar();
-  c.mapShadow('/qr.svg', new TextEncoder().encode(qrSvg));
-  try {
-    const r = await c.compile({
-      mainFilePath: '/kit.typ',
-      format: CompileFormatEnum.pdf,
-      inputs: { dados: JSON.stringify(dados), qr: '/qr.svg' },
-      diagnostics: 'unix',
-    });
-    if (!r.result) {
-      throw new Error(`Não deu para gerar o PDF: ${(r.diagnostics ?? []).join('\n')}`);
-    }
-    return r.result;
-  } finally {
-    // As palavras não ficam na memória do compilador além do necessário.
-    c.unmapShadow('/qr.svg');
-  }
 }

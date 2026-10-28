@@ -9,7 +9,12 @@ export {
   PastaMemoria,
   type PastaRemota,
 } from './nuvem';
-export { type ArquivoCofre, type CabecalhoRetrato, cofreAutentico, PASTA } from './pacote';
+export {
+  type ArquivoCofre,
+  type CabecalhoRetrato,
+  cofreAutentico,
+  PASTA,
+} from './pacote';
 export {
   type Alteracao,
   aplicarRemotas,
@@ -22,7 +27,10 @@ export {
 } from './registro';
 export {
   type AmbienteSync,
+  aparelhoDesligado,
   baixarConsultorio,
+  chaveAtual,
+  chaveDaConta,
   chaveDaSincronizacao,
   chaveDoKitGuardada,
   cofreConhecido,
@@ -34,7 +42,9 @@ export {
   guardarChaveDoKit,
   type Identidade,
   identidadeDoAparelho,
+  type Protecao,
   pedirCofreNovo,
+  pedirRetrato,
   type Resumo,
   Sincronizador,
   senhaAlinhada,

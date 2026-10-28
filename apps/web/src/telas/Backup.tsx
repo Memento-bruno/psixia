@@ -1,12 +1,16 @@
-// Backup em arquivo: fazer (Mais) e restaurar (Mais, ou na primeira abertura de um aparelho novo).
-// O arquivo vai cifrado; só abre com a senha que valia quando ele foi feito.
+// Backup em arquivo: fazer (Configurações) e restaurar (Configurações, ou na primeira abertura de
+// um aparelho novo). O arquivo vai cifrado e, desde 28/10 (ADR 0018), abre entrando na mesma conta
+// Google ou Microsoft; os de antes abrem com a senha de quando foram feitos.
 import { dataBr } from '@psieasy/core';
 import { Botao, CampoTexto } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { acessoDaConta, depoisDeEntrar } from '../app/conta';
 import { ErroBanco, pedir } from '../banco/cliente';
-import type { Situacao } from '../banco/protocolo';
+import type { Provedor, Situacao } from '../banco/protocolo';
 import { entregar } from '../documentos/emitir';
+import type { Acesso } from '../nuvem/conta';
+import { BotoesConta, NOME_CONTA, nomePadraoDoAparelho } from './Conta';
 
 const DIAS_PARA_LEMBRAR = 7;
 
@@ -61,8 +65,8 @@ export function FazerBackup() {
         {fazendo ? 'Fazendo o backup…' : 'Fazer backup agora'}
       </Botao>
       <p className="m-0 text-xs text-texto-suave">
-        Guarde o arquivo fora deste aparelho (pendrive, e-mail para você mesmo ou nuvem). Ele vai
-        cifrado e só abre com a sua senha atual.
+        Guarde o arquivo fora deste aparelho (pendrive ou e-mail para você mesmo). Ele vai cifrado e
+        só abre entrando na sua conta.
       </p>
       {erro && (
         <p className="m-0 text-sm text-perigo" role="alert">
@@ -74,8 +78,9 @@ export function FazerBackup() {
 }
 
 /**
- * Escolher o arquivo, ver de quando é, digitar a senha daquele dia e restaurar.
- * `substitui`: há dados no aparelho que serão trocados pelos do backup (pede confirmação).
+ * Escolher o arquivo, ver de quando é e restaurar entrando na conta (o backup de antes de 28/10
+ * pede também a senha daquele dia). Restaurar troca os dados de todos os aparelhos da conta: o
+ * consultório recomeça a partir do backup. `substitui`: há dados neste aparelho (Configurações).
  */
 export function RestaurarBackup({
   substitui,
@@ -84,8 +89,14 @@ export function RestaurarBackup({
   substitui: boolean;
   aoRestaurar: (s: Situacao) => void;
 }) {
-  const [arquivo, setArquivo] = useState<{ bytes: ArrayBuffer; criadoEm: string }>();
+  const [arquivo, setArquivo] = useState<{
+    bytes: ArrayBuffer;
+    criadoEm: string;
+    pelaConta: Provedor | null;
+  }>();
   const [senha, setSenha] = useState('');
+  const [confirmado, setConfirmado] = useState(false);
+  const [entrar, setEntrar] = useState(false);
   const [erro, setErro] = useState<string>();
   const [restaurando, setRestaurando] = useState(false);
   const [restaurado, setRestaurado] = useState(false);
@@ -93,32 +104,35 @@ export function RestaurarBackup({
   async function escolher(f: File | undefined) {
     setErro(undefined);
     setArquivo(undefined);
+    setEntrar(false);
     if (!f) return;
     const bytes = await f.arrayBuffer();
     try {
-      const { criadoEm } = await pedir('lerBackup', { bytes: bytes.slice(0) });
-      setArquivo({ bytes, criadoEm });
+      setArquivo({ bytes, ...(await pedir('lerBackup', { bytes: bytes.slice(0) })) });
     } catch (e) {
       setErro((e as Error).message);
     }
   }
 
-  async function restaurar(e: FormEvent) {
-    e.preventDefault();
+  async function restaurar(acesso: Acesso) {
     if (!arquivo) return;
-    if (
-      substitui &&
-      !window.confirm(
-        `Trocar TODOS os dados deste aparelho pelos do backup de ${quando(arquivo.criadoEm)}? O que foi feito depois dele se perde.`,
-      )
-    )
-      return;
     setRestaurando(true);
     setErro(undefined);
     try {
       // Copia: o worker fica com os bytes, e a tela pode tentar de novo se a senha estiver errada.
       const bytes = arquivo.bytes.slice(0);
-      const situacao = await pedir('restaurarBackup', { bytes, senha }, [bytes]);
+      const situacao = await pedir(
+        'restaurarBackup',
+        {
+          bytes,
+          provedor: acesso.provedor,
+          token: acesso.token,
+          nome: nomePadraoDoAparelho(),
+          ...(arquivo.pelaConta ? {} : { senha }),
+        },
+        [bytes],
+      );
+      await depoisDeEntrar(acesso);
       setRestaurado(true);
       setArquivo(undefined);
       setSenha('');
@@ -135,8 +149,17 @@ export function RestaurarBackup({
     }
   }
 
+  /** No app aberto, usa o acesso que já existe; sem ele (ou num aparelho novo), pede o login. */
+  async function comecar() {
+    const acesso = substitui ? await acessoDaConta() : null;
+    if (acesso && (!arquivo?.pelaConta || arquivo.pelaConta === acesso.provedor)) {
+      await restaurar(acesso);
+    } else setEntrar(true);
+  }
+
+  const pronto = arquivo && (arquivo.pelaConta || senha) && confirmado && !restaurando;
   return (
-    <form onSubmit={(e) => void restaurar(e)} className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <label className="inline-flex h-10 w-fit cursor-pointer items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium hover:bg-borda">
         <Upload size={16} aria-hidden />
         Escolher o arquivo do backup
@@ -151,22 +174,52 @@ export function RestaurarBackup({
       </label>
       {arquivo && (
         <>
-          <p className="m-0 text-sm">Backup de {quando(arquivo.criadoEm)}.</p>
-          <CampoTexto
-            rotulo="Senha de quando o backup foi feito"
-            type="password"
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-          />
-          <Botao
-            type="submit"
-            variante={substitui ? 'perigo' : 'primaria'}
-            disabled={!senha || restaurando}
-            className="w-fit"
-          >
-            {restaurando ? 'Restaurando…' : 'Restaurar este backup'}
-          </Botao>
+          <p className="m-0 text-sm">
+            Backup de {quando(arquivo.criadoEm)}
+            {arquivo.pelaConta ? `, da conta ${NOME_CONTA[arquivo.pelaConta]}` : ''}.
+          </p>
+          {!arquivo.pelaConta && (
+            <CampoTexto
+              rotulo="Senha de quando o backup foi feito"
+              type="password"
+              autoComplete="current-password"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+          )}
+          <label className="flex gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+            <input
+              type="checkbox"
+              checked={confirmado}
+              onChange={(e) => setConfirmado(e.target.checked)}
+            />
+            <span>
+              Entendi: os dados {substitui ? 'deste e ' : ''}de todos os aparelhos que entram nesta
+              conta voltam a ser os do backup. O que foi feito depois dele se perde.
+            </span>
+          </label>
+          {entrar ? (
+            <>
+              <p className="m-0 text-sm text-texto-suave">
+                Entre na conta onde os dados vão ficar
+                {arquivo.pelaConta ? ` (a ${NOME_CONTA[arquivo.pelaConta]} do backup)` : ''}:
+              </p>
+              <BotoesConta
+                provedores={arquivo.pelaConta ? [arquivo.pelaConta] : ['google', 'microsoft']}
+                ocupado={!pronto}
+                aoAcesso={(a) => void restaurar(a)}
+              />
+            </>
+          ) : (
+            <Botao
+              variante={substitui ? 'perigo' : 'primaria'}
+              disabled={!pronto}
+              className="w-fit"
+              onClick={() => void comecar()}
+            >
+              {restaurando ? 'Restaurando…' : 'Restaurar este backup'}
+            </Botao>
+          )}
         </>
       )}
       {restaurado && (
@@ -179,6 +232,6 @@ export function RestaurarBackup({
           {erro}
         </p>
       )}
-    </form>
+    </div>
   );
 }

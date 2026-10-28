@@ -146,7 +146,12 @@ function versaoDoApp(): string {
 
 export default defineConfig({
   base: './',
-  define: { __VERSAO_APP__: JSON.stringify(versaoDoApp()) },
+  define: {
+    __VERSAO_APP__: JSON.stringify(versaoDoApp()),
+    // Só no build dos testes de tela (playwright.config.ts): o atalho para montar um aparelho de
+    // antes de 28/10, com senha, e testar a passagem para a conta.
+    __TESTE__: JSON.stringify(process.env.PSIXIA_TESTE === '1'),
+  },
   plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, icones, serviceWorker],
   optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],

@@ -21,6 +21,8 @@ import type { Alteracao } from './registro';
 
 export const PASTA = {
   cofres: 'v1/cofres/',
+  /** Aparelhos desligados (perdidos ou roubados): não abrem mais pela conta. */
+  desligados: 'v1/desligados/',
   chaves: 'v1/chaves/',
   retratos: 'v1/retratos/',
   alteracoes: 'v1/alteracoes/',
@@ -30,6 +32,7 @@ const pad = (n: number, t: number) => String(n).padStart(t, '0');
 
 export const caminhoCofre = (chave: string, ms: number) =>
   `${PASTA.cofres}${chave}/${pad(ms, 15)}.json`;
+export const caminhoDesligado = (aparelho: string) => `${PASTA.desligados}${aparelho}.json`;
 export const caminhoChaveSelada = (chave: string, aparelho: string) =>
   `${PASTA.chaves}${chave}/${aparelho}.bin`;
 export const caminhoRetrato = (chave: string, hlc: Carimbo) =>
@@ -58,15 +61,21 @@ export function lerCaminhoRetrato(c: string) {
  * O que fica em v1/cofres: a chave da sincronização embrulhada pela senha (Argon2id) e, se o kit de
  * recuperação já foi feito, pelo kit. Cada troca de senha ou de kit grava um cofre novo; vale o
  * mais recente.
+ *
+ * Desde 28/10 (ADR 0018), o consultório entra pela conta Google ou Microsoft: o cofre leva a chave
+ * da sincronização aberta (`conta`), sem senha nem kit. Quem abre a pasta do app na conta abre os
+ * dados; a proteção passa a ser a própria conta (com verificação em duas etapas).
  */
 export type ArquivoCofre = {
   versao: 1;
   chave: string;
   criadoEm: string;
-  senha: Cofre;
+  senha?: Cofre;
   /** A chave da sincronização embrulhada pela chave do kit (base64). */
   kit?: string;
-  motivo?: 'criacao' | 'senha' | 'kit' | 'chave';
+  /** A chave da sincronização, aberta (base64): o consultório entra pela conta. */
+  conta?: string;
+  motivo?: 'criacao' | 'senha' | 'kit' | 'chave' | 'conta' | 'restauracao';
   /** O aparelho que gravou este cofre. */
   de?: string;
   /**

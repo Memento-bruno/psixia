@@ -14,13 +14,14 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0007](0007-visual-clinico-e-design-system.md) | Visual "Clínico" com claro e escuro, tokens no Tailwind v4, ícones Lucide, navegação embaixo no celular e lateral no computador | Aceita (escolha do Bruno em 2026-10-21) |
 | [0008](0008-senha-cofre-e-banco-no-app.md) | Senha com Argon2id embrulhando a chave aleatória do banco (envelope), cofre separado, banco cifrado no OPFS dentro de um Web Worker, bloqueio após 10 min | Aceita |
 | [0009](0009-motor-da-sincronizacao.md) | Sincronização: gatilhos do SQLite capturam cada campo, chave do consultório embrulhada pela senha, arquivos gravados uma vez na nuvem, aparelho novo começa pelo retrato | Aceita |
-| [0010](0010-kit-de-recuperacao-e-senha-do-consultorio.md) | Kit de recuperação de 24 palavras (BIP39) que abre o aparelho e a nuvem; senha e kit trocados viram um cofre novo selado na nuvem e chegam aos outros aparelhos | Aceita |
+| [0010](0010-kit-de-recuperacao-e-senha-do-consultorio.md) | Kit de recuperação de 24 palavras (BIP39) que abre o aparelho e a nuvem; senha e kit trocados viram um cofre novo selado na nuvem e chegam aos outros aparelhos | Substituída por 0018 (2026-10-28) |
 | [0011](0011-chave-mestra-do-suporte.md) | Chave mestra do suporte para recuperar dados sem senha e sem kit: feita e retirada a pedido do Bruno | Rejeitada |
 | [0012](0012-motor-de-formularios.md) | Motor de formulários: cada tipo de resposta na sua coluna, nada com resposta é apagado, versões em foto, alertas e campos sensíveis por campo | Aceita (2026-10-23) |
 | [0013](0013-nome-psixia.md) | O app passa a se chamar Psixia: muda só o nome visível, identificadores internos ficam | Aceita |
 | [0014](0014-cor-da-clinica.md) | Cor da clínica: uma cor vira a paleta dos dois temas e dos documentos, com contraste garantido | Aceita |
 | [0015](0015-modelos-de-documento.md) | Modelos de documento: texto livre com campos entre chaves, versão guardada em cada documento | Aceita |
 | [0016](0016-agenda-google-outlook.md) | Agenda copiada para o Google Agenda e o Outlook, numa agenda só do Psixia, sem dado clínico | Aceita |
+| [0018](0018-entrar-pela-conta.md) | Entrar pela conta Google ou Microsoft: chave na pasta do app da conta, sem senha nem kit; digital no dia a dia | Aceita (escolha do Bruno em 2026-10-28) |
 
 ## Modelo
 

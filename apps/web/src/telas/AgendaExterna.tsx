@@ -207,7 +207,7 @@ export function TelaAgendaExterna() {
           <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
             <p className="m-0">
               O navegador não deixou abrir a janela de login. Você pode entrar nesta mesma janela: o
-              Psixia volta sozinho e pede a sua senha de novo.
+              Psixia volta sozinho e pede para abrir de novo.
             </p>
             <Botao
               className="w-fit"

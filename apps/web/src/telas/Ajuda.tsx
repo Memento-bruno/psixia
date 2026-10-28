@@ -1,4 +1,4 @@
-// Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, senha
+// Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, conta
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
 import { Botao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
@@ -88,8 +88,8 @@ export function TelaAjuda() {
       <h2 className="m-0 px-4 pt-4 pb-1 text-sm font-semibold">Dúvidas comuns</h2>
       <Pergunta titulo="Uso a versão antiga. Como trago meus dados?">
         <p>
-          No computador onde está a versão antiga, abra o Psixia, crie a senha e, na lista de
-          pacientes vazia (ou em{' '}
+          No computador onde está a versão antiga, abra o Psixia, entre com a sua conta e, na lista
+          de pacientes vazia (ou em{' '}
           <Link to="/configuracoes" className={linkInterno}>
             Mais
           </Link>
@@ -106,11 +106,15 @@ export function TelaAjuda() {
           suporte. Importar o mesmo arquivo de novo não duplica nada.
         </p>
       </Pergunta>
-      <Pergunta titulo="Esqueci a senha">
+      <Pergunta titulo="Como entro no Psixia? Preciso de senha?">
         <p>
-          Na tela da senha, toque em <strong>Esqueci a senha</strong> e digite as 24 palavras do kit
-          de recuperação. Sem a senha e sem o kit, ninguém consegue abrir os dados, nem o suporte: é
-          isso que garante que só você lê os prontuários.
+          Não há senha do Psixia. Você entra com a sua conta Google ou Microsoft (Outlook), e no dia
+          a dia o app abre com a digital ou o rosto do aparelho. Esqueceu a senha da conta? Recupere
+          pelo Google ou pela Microsoft, como em qualquer outro app: os dados continuam lá.
+        </p>
+        <p>
+          Quem entrar na sua conta consegue abrir os prontuários. Por isso, deixe ligada a
+          verificação em duas etapas da conta.
         </p>
       </Pergunta>
       <Pergunta titulo="Perdi o celular ou o computador">
@@ -119,15 +123,17 @@ export function TelaAjuda() {
           <Link to="/configuracoes/sincronizacao" className={linkInterno}>
             Configurações › Sincronização
           </Link>{' '}
-          e desligue o aparelho perdido. Ele para de receber os dados novos. Sem a senha, quem achou
-          o aparelho não abre nada.
+          e desligue o aparelho perdido: ele não abre mais e os dados dele se apagam quando tentarem
+          abrir. Tire também o acesso dele na própria conta Google ou Microsoft (em Segurança ›
+          Dispositivos).
         </p>
       </Pergunta>
       <Pergunta titulo="Onde ficam os dados? Alguém mais vê?">
         <p>
-          Os dados ficam no seu aparelho, cifrados com a sua senha. Com a sincronização ligada, uma
-          cópia também cifrada vai para uma pasta escondida do seu Google Drive ou OneDrive. O
-          Psixia não tem servidor que guarde dado de paciente.
+          Os dados ficam no seu aparelho, cifrados, e uma cópia também cifrada vai para uma pasta
+          escondida do seu Google Drive ou OneDrive, só do Psixia. A chave que abre essa cópia fica
+          na mesma pasta: quem tem a sua conta abre os dados, e mais ninguém. O Psixia não tem
+          servidor que guarde dado de paciente.
         </p>
       </Pergunta>
       <Pergunta titulo="Como faço backup?">
@@ -137,7 +143,7 @@ export function TelaAjuda() {
             Configurações › Backup
           </Link>
           , toque em fazer backup e guarde o arquivo <code>.psixia</code> num pen drive ou na nuvem.
-          Ele só abre com a senha que valia quando foi feito.
+          Ele só abre entrando na mesma conta Google ou Microsoft.
         </p>
       </Pergunta>
       <Pergunta titulo="Instalar o Psixia no computador ou no celular">

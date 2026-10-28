@@ -92,8 +92,8 @@ export function TelaMais() {
         </p>
       </section>
       <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-        Kit de recuperação e troca de senha. O app se bloqueia sozinho depois de {BLOQUEIO_MINUTOS}{' '}
-        minutos sem uso.
+        Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
+        {BLOQUEIO_MINUTOS} minutos sem uso.
       </ItemConfig>
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
         <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>

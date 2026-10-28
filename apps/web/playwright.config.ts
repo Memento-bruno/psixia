@@ -8,7 +8,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4177', locale: 'pt-BR', timezoneId: 'America/Sao_Paulo' },
   webServer: {
     command:
-      'node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4177 --strictPort',
+      'PSIXIA_TESTE=1 node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4177 --strictPort',
     url: 'http://localhost:4177',
     reuseExistingServer: false,
   },

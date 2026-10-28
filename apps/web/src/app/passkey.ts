@@ -1,6 +1,6 @@
 // Digital, rosto ou Windows Hello (ADR 0005): uma passkey do aparelho com a extensão PRF devolve 32
 // bytes secretos, sempre iguais para o mesmo "sal", e só depois de reconhecer o dono. O worker usa
-// esses bytes para embrulhar a chave dos dados. A senha continua valendo sempre.
+// esses bytes para embrulhar a chave dos dados. Sem ela, o app abre entrando na conta.
 
 const b64 = (b: ArrayBuffer | Uint8Array) =>
   btoa(String.fromCharCode(...new Uint8Array(b instanceof Uint8Array ? b : new Uint8Array(b))))
@@ -17,7 +17,7 @@ const prfDe = (c: PublicKeyCredential) =>
 export class SemPrf extends Error {
   constructor() {
     super(
-      'Este aparelho criou a chave de acesso, mas não entrega o segredo que o Psixia precisa (PRF). Continue usando a senha.',
+      'Este aparelho criou a chave de acesso, mas não entrega o segredo que o Psixia precisa (PRF). Continue entrando pela conta.',
     );
     this.name = 'SemPrf';
   }
