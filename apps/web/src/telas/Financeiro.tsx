@@ -602,7 +602,10 @@ export function TelaFinanceiro() {
                           <td className="py-2 text-right">
                             {c.pacientes}
                             {c.novos ? (
-                              <span className="text-xs text-texto-suave"> ({c.novos} {c.novos === 1 ? 'novo' : 'novos'})</span>
+                              <span className="text-xs text-texto-suave">
+                                {' '}
+                                ({c.novos} {c.novos === 1 ? 'novo' : 'novos'})
+                              </span>
                             ) : null}
                           </td>
                           <td className="py-2 text-right">
