@@ -43,6 +43,7 @@ import {
   variacao,
 } from '../app/analises';
 import { agendaDoConsultorio, carteiraAtual, nomeDosDias, preverReceita } from '../app/capacidade';
+import { custoAquisicao, custoDoPeriodo } from '../app/custoAquisicao';
 import {
   ARRUMACAO_PADRAO,
   type ArrumacaoPainel,
@@ -207,7 +208,7 @@ const COMPARAVEIS: Partial<
   Record<
     IdWidget,
     {
-      valor: (i: Indicadores & { saidas: number }) => number | null;
+      valor: (i: Indicadores & { saidas: number; custo: number }) => number | null;
       tipo: 'quantidade' | 'taxa';
       subirEBom: boolean;
     }
@@ -215,6 +216,8 @@ const COMPARAVEIS: Partial<
 > = {
   recebido: { valor: (i) => i.recebidoCentavos, tipo: 'quantidade', subirEBom: true },
   faturado: { valor: (i) => i.faturadoCentavos, tipo: 'quantidade', subirEBom: true },
+  custoAquisicao: { valor: (i) => i.custo, tipo: 'quantidade', subirEBom: false },
+  liquido: { valor: (i) => i.faturadoCentavos - i.custo, tipo: 'quantidade', subirEBom: true },
   aReceber: { valor: (i) => i.aReceberCentavos, tipo: 'quantidade', subirEBom: false },
   sessoes: { valor: (i) => i.sessoes, tipo: 'quantidade', subirEBom: true },
   ticket: { valor: (i) => i.ticketMedioCentavos, tipo: 'quantidade', subirEBom: true },
@@ -236,7 +239,8 @@ const COR_NIVEL = {
 } as const;
 
 export function Painel({ titulo = 'Início' }: { titulo?: string }) {
-  const { pacientes, carregado } = useSessao();
+  const { pacientes, carregado, atendimento } = useSessao();
+  const convenios = atendimento.convenios;
   const hoje = hojeLocal();
   const [filtro, setFiltroCru] = useState<FiltroPainel>(() => filtroInicial(hoje));
   const setFiltro = (f: FiltroPainel) => {
@@ -305,8 +309,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     () => ({
       ...indicadores(pacientes, pid, noFiltro),
       saidas: saidasNoPeriodo(pacientes, pid, noFiltro, hoje),
+      ...custoDoPeriodo(custoAquisicao(pacientes, convenios, noFiltro, hoje, pid)),
     }),
-    [pacientes, pid, noFiltro, hoje],
+    [pacientes, pid, noFiltro, hoje, convenios],
   );
   const comp = useMemo(
     () => comparacao(filtro.ano, filtro.mes, filtro.comparar ?? null, hoje),
@@ -320,13 +325,15 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       atual: {
         ...indicadores(pacientes, pid, atual),
         saidas: saidasNoPeriodo(pacientes, pid, atual, hoje),
+        ...custoDoPeriodo(custoAquisicao(pacientes, convenios, atual, hoje, pid)),
       },
       anterior: {
         ...indicadores(pacientes, pid, ant),
         saidas: saidasNoPeriodo(pacientes, pid, ant, hoje),
+        ...custoDoPeriodo(custoAquisicao(pacientes, convenios, ant, hoje, pid)),
       },
     };
-  }, [comp, pacientes, pid, hoje]);
+  }, [comp, pacientes, pid, hoje, convenios]);
   const delta = (id: IdWidget): Delta | null => {
     const c = COMPARAVEIS[id];
     if (!c || !lados || !comp) return null;
@@ -529,6 +536,22 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         ...(n.aReceberCentavos ? { tom: 'perigo' as const } : {}),
       }),
     faturado: () => num('faturado', formatarReais(n.faturadoCentavos)),
+    custoAquisicao: () =>
+      convenios.length === 0 ? (
+        <Numero
+          rotulo={WIDGETS.custoAquisicao.nome}
+          valor="–"
+          detalhe="cadastre convênios e plataformas em Configurações"
+        />
+      ) : (
+        num('custoAquisicao', formatarReais(n.custo), {
+          detalhe: `${periodo} · mensalidades R$ ${reaisCurtos(n.mensalidades)} + descontos R$ ${reaisCurtos(n.descontos)}`,
+        })
+      ),
+    liquido: () =>
+      num('liquido', formatarReais(n.faturadoCentavos - n.custo), {
+        detalhe: `${periodo} · faturado menos o custo de aquisição`,
+      }),
     sessoes: () =>
       num('sessoes', n.sessoes, { baixar: () => planilha.baixar('sessoes', doPeriodo) }),
     ticket: () =>

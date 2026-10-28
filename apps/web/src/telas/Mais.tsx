@@ -2,6 +2,7 @@ import { aplicarTema, Botao, Cabecalho, lerTema, Segmentado, type Tema } from '@
 import { Link } from '@tanstack/react-router';
 import {
   BadgeCheck,
+  Building2,
   CalendarSync,
   ChevronRight,
   ClipboardList,
@@ -56,6 +57,13 @@ export function TelaMais() {
       </ItemConfig>
       <ItemConfig to="/configuracoes/profissional" icone={BadgeCheck} titulo="Dados profissionais">
         Nome, CRP, logo e assinatura dos documentos
+      </ItemConfig>
+      <ItemConfig
+        to="/configuracoes/convenios"
+        icone={Building2}
+        titulo="Tipos de paciente e convênios"
+      >
+        Particular, convênio, plataforma: mensalidade e desconto de cada um
       </ItemConfig>
       <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
         A cor e o logo da clínica no app e nos documentos

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { abrirBancoNode } from '../src/adaptadores/node';
 import { emTransacao, valor } from '../src/banco';
 import { inserir } from '../src/gravar';
+import { MIGRACOES } from '../src/migracoes.gerado';
 import { aplicarMigracoes, VERSAO_ATUAL, versaoDoBanco } from '../src/migrar';
 import { pacientes, sessoes } from '../src/schema';
 import { UUID_V7, uuidv7 } from '../src/uuid';
@@ -20,7 +21,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -34,6 +35,7 @@ describe('migrações', () => {
         'alteracoes',
         'schema_migrations',
         'versoes_formulario',
+        'convenios',
       ]),
     );
     expect(valor(banco, 'PRAGMA integrity_check')).toBe('ok');
@@ -44,6 +46,20 @@ describe('migrações', () => {
     aplicarMigracoes(banco);
     expect(aplicarMigracoes(banco).aplicadas).toEqual([]);
     expect(valor(banco, 'SELECT count(*) FROM schema_migrations')).toBe(VERSAO_ATUAL);
+  });
+
+  it('banco de antes dos convênios sobe de versão sem perder paciente (tipo vazio = Particular)', () => {
+    const banco = abrirBancoNode();
+    for (const m of MIGRACOES.slice(0, 3)) for (const c of m.comandos) banco.exec(c);
+    banco.exec('PRAGMA user_version = 3');
+    banco.run(
+      'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
+      [uuidv7(), agora, agora, 'P000001', 'Paciente Sintético'],
+    );
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([4]);
+    expect(banco.all('SELECT nome, tipo, convenio_id FROM pacientes')).toEqual([
+      { nome: 'Paciente Sintético', tipo: null, convenio_id: null },
+    ]);
   });
 
   it('recusa banco de uma versão mais nova que o app', () => {

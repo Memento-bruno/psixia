@@ -25,6 +25,7 @@ import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { Atalhos } from './telas/Atalhos';
+import { TelaConvenios } from './telas/Convenios';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -316,6 +317,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/planilhas',
     component: TelaPlanilhas,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/convenios',
+    component: TelaConvenios,
   }),
   createRoute({
     getParentRoute: () => raiz,

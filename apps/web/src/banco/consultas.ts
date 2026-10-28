@@ -22,6 +22,9 @@ export type PacienteLista = {
   nome: string;
   cpf: string | null;
   status: StatusPaciente;
+  /** Tipo de paciente (`null` = Particular) e o convênio ou a plataforma, para o custo de aquisição. */
+  tipo?: string | null;
+  convenio_id?: string | null;
   /** Só quando confirmado: o 01/01/2000 padrão do app antigo nunca vira aniversário. */
   nascimento: string | null;
   /** Campos marcados como alerta que estão preenchidos (ou "sim"), na ordem dos formulários. */
@@ -54,8 +57,10 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     status: StatusPaciente;
     nascimento: string | null;
     nascimento_confirmado: number;
+    tipo: string | null;
+    convenio_id: string | null;
   }>(
-    `SELECT id, codigo, nome, cpf, status, nascimento, nascimento_confirmado
+    `SELECT id, codigo, nome, cpf, status, nascimento, nascimento_confirmado, tipo, convenio_id
        FROM pacientes WHERE excluido_em IS NULL`,
   );
   const sessoes = banco.all<{
@@ -109,6 +114,8 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       nome: p.nome,
       cpf: p.cpf,
       status: p.status,
+      tipo: p.tipo,
+      convenio_id: p.convenio_id,
       nascimento: Number(p.nascimento_confirmado) === 1 ? p.nascimento : null,
       alertas: [],
       sessoes: [],

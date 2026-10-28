@@ -17,6 +17,7 @@ export type RegraTabela = {
 
 export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   pacientes: {},
+  convenios: {},
   contatos_emergencia: {},
   profissionais: {},
   agenda_eventos: {},

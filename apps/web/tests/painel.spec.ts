@@ -147,7 +147,7 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   }
   await page.getByRole('button', { name: 'Arrumar o painel' }).click();
   await page.getByRole('button', { name: 'Adicionar ao painel' }).click();
-  await page.getByRole('button', { name: 'Adicionar Faturado' }).click();
+  await page.getByRole('button', { name: 'Adicionar Faturado', exact: true }).click();
   await expect(painel.getByRole('group', { name: 'Faturado' })).toBeVisible();
   await expect.poll(async () => (await ordem(true)).at(-1)).toBe('faturado');
 

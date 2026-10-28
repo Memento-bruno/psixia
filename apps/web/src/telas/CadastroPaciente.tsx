@@ -20,8 +20,16 @@ import { useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { StatusPaciente } from '../banco/consultas';
+import { type Atendimento, TIPO_PADRAO } from '../banco/convenios';
 import type { FichaPaciente } from '../banco/pacientes';
-import { BLOCOS_CADASTRO, CampoCadastro, type Campos, camposDe, dadosDe } from './FormPaciente';
+import {
+  BLOCOS_CADASTRO,
+  CampoCadastro,
+  type Campos,
+  camposDe,
+  campoVisivel,
+  dadosDe,
+} from './FormPaciente';
 import { usePlanilha } from './Planilhas';
 
 type Bloco = (typeof BLOCOS_CADASTRO)[number];
@@ -42,7 +50,7 @@ const NOME_STATUS: Record<StatusPaciente, string> = {
 };
 
 /** O que aparece na leitura de cada bloco: rótulo e valor (ou `null`, "Não informado"). */
-function linhas(b: Bloco, f: FichaPaciente): [string, string | null][] {
+function linhas(b: Bloco, f: FichaPaciente, a: Atendimento): [string, string | null][] {
   const hoje = hojeLocal();
   switch (b.id) {
     case 'identificacao': {
@@ -87,12 +95,20 @@ function linhas(b: Bloco, f: FichaPaciente): [string, string | null][] {
         ['Cadastrado em', f.cadastrado_em ? dataBr(f.cadastrado_em) : null],
         ['Código', f.codigo],
         ['Situação', NOME_STATUS[f.status]],
+        ['Tipo de paciente', nomeDoTipo(f, a)],
         [
           'Valor da sessão',
           f.valor_sessao_centavos !== null ? formatarReais(f.valor_sessao_centavos) : null,
         ],
       ];
   }
+}
+
+/** "Plataforma · Zenklub", ou só o tipo quando não há convênio. */
+function nomeDoTipo(f: FichaPaciente, a: Atendimento): string {
+  const tipo = a.tipos.find((t) => t.id === (f.tipo ?? TIPO_PADRAO))?.nome ?? 'Particular';
+  const conv = f.convenio_id ? a.convenios.find((c) => c.id === f.convenio_id) : undefined;
+  return conv ? `${tipo} · ${conv.nome}` : tipo;
 }
 
 export function AbaCadastro({
@@ -201,6 +217,7 @@ function BlocoCadastro({
   fechar: () => void;
   gravar: (c: Campos) => Promise<Record<string, string> | null>;
 }) {
+  const { atendimento } = useSessao();
   const [c, setC] = useState<Campos>(() => camposDe(ficha));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
@@ -264,9 +281,11 @@ function BlocoCadastro({
           }}
           className="flex flex-col gap-3"
         >
-          {bloco.campos.map((k) => (
-            <CampoCadastro key={k} k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
-          ))}
+          {bloco.campos
+            .filter((k) => campoVisivel(k, c, atendimento.tipos))
+            .map((k) => (
+              <CampoCadastro key={k} k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+            ))}
           <div className="flex justify-end gap-2">
             <Botao type="button" onClick={fechar} disabled={gravando}>
               Cancelar
@@ -278,7 +297,7 @@ function BlocoCadastro({
         </form>
       ) : (
         <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3">
-          {linhas(bloco, ficha).map(([rotulo, valor]) => (
+          {linhas(bloco, ficha, atendimento).map(([rotulo, valor]) => (
             <div
               key={rotulo}
               className={`min-w-0 ${rotulo === 'Nome' || rotulo === 'E-mail' ? 'col-span-2' : ''}`}
