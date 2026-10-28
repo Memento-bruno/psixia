@@ -1,6 +1,6 @@
 // Gráficos do painel, em SVG puro (nada de biblioteca a baixar, funciona offline). Uma medida por
 // gráfico: o app antigo misturava sessões e reais em dois eixos, o que engana a leitura.
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 
 const L = 360;
 const A = 150;
@@ -109,6 +109,8 @@ export function Colunas({
               {h > 0 && (
                 <path
                   d={`M${x0},${BASE} V${BASE - h + r} Q${x0},${BASE - h} ${x0 + r},${BASE - h} H${x0 + barra - r} Q${x0 + barra},${BASE - h} ${x0 + barra},${BASE - h + r} V${BASE} Z`}
+                  className="anim-barra"
+                  style={{ '--i': i } as CSSProperties}
                   fill="var(--primaria)"
                   opacity={
                     foco === undefined || foco === i
@@ -128,7 +130,7 @@ export function Colunas({
                   fontWeight={600}
                   fill="var(--texto-suave)"
                   aria-hidden
-                  className="pointer-events-none tabular-nums"
+                  className="anim-surgir pointer-events-none tabular-nums"
                 >
                   {formatarEixo(v)}
                 </text>
@@ -166,18 +168,21 @@ export function NuvemPalavras({
       className="m-0 flex list-none flex-wrap items-baseline gap-x-3 gap-y-1 p-0"
       aria-label="Palavras mais frequentes"
     >
-      {palavras.map((p) => {
+      {palavras.map((p, i) => {
         const t = max === min ? 1 : (p.sessoes - min) / (max - min);
         return (
           <li
             key={p.palavra}
             title={`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}
-            className="max-w-full leading-tight [overflow-wrap:anywhere]"
-            style={{
-              fontSize: `${0.8 + t * 1.1}rem`,
-              fontWeight: t > 0.6 ? 700 : t > 0.25 ? 600 : 400,
-              color: t > 0.4 ? 'var(--primaria)' : 'var(--texto-suave)',
-            }}
+            className="anim-palavra max-w-full leading-tight [overflow-wrap:anywhere]"
+            style={
+              {
+                '--i': i,
+                fontSize: `${0.8 + t * 1.1}rem`,
+                fontWeight: t > 0.6 ? 700 : t > 0.25 ? 600 : 400,
+                color: t > 0.4 ? 'var(--primaria)' : 'var(--texto-suave)',
+              } as CSSProperties
+            }
           >
             {p.palavra}
             <span className="sr-only"> ({p.sessoes})</span>

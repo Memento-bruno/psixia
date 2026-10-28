@@ -1,6 +1,6 @@
 // Gráficos do painel novo (redesign, 2026-10-23), em SVG puro como os da Fase 5: nada a baixar,
 // funciona sem internet, segue a cor da clínica (var(--primaria)) e o modo escuro.
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { CelulaHorario, Cenarios } from '../app/analises';
 import { DIAS_SEMANA } from '../app/analises';
 import {
@@ -324,6 +324,8 @@ export function GraficoMensal({
                   rx={5}
                   fill="var(--primaria)"
                   opacity={q.parcial ? 0.25 : 0.35}
+                  className="anim-barra"
+                  style={{ '--i': i } as CSSProperties}
                 />
                 {pago !== null && pago > 0 && (
                   <rect
@@ -334,6 +336,8 @@ export function GraficoMensal({
                     rx={5}
                     fill="var(--primaria)"
                     opacity={q.parcial ? 0.6 : 1}
+                    className="anim-barra"
+                    style={{ '--i': i } as CSSProperties}
                   />
                 )}
                 <RotuloDeDados
@@ -356,16 +360,19 @@ export function GraficoMensal({
                     d={`${caminho(pts)} L${x(pts.at(-1)?.i ?? 0)},${BASE} L${x(pts[0]?.i ?? 0)},${BASE} Z`}
                     fill="var(--primaria)"
                     opacity={0.08}
+                    className="anim-surgir"
                   />
                 )}
                 <path
                   d={caminho(pts)}
+                  pathLength={1}
                   fill="none"
                   stroke="var(--primaria)"
                   strokeWidth={2.5}
                   strokeLinejoin="round"
+                  className="anim-linha"
                 />
-                {pts.map((q) => (
+                {pts.map((q, n) => (
                   <circle
                     key={q.i}
                     cx={x(q.i)}
@@ -373,6 +380,8 @@ export function GraficoMensal({
                     r={foco === q.i ? 5 : 3.5}
                     fill="var(--primaria)"
                     opacity={apagado(q.i) ? 0.4 : 1}
+                    className="anim-surgir"
+                    style={{ '--i': n } as CSSProperties}
                   />
                 ))}
                 {pts.map((q) => (
@@ -389,7 +398,7 @@ export function GraficoMensal({
             );
           })()}
         {pontos.some((q) => q.comparado != null) && (
-          <g>
+          <g className="anim-varrer">
             <path
               d={caminho(
                 pontos
@@ -416,7 +425,7 @@ export function GraficoMensal({
           </g>
         )}
         {comPrevisao && (
-          <g>
+          <g className="anim-varrer">
             <path d={faixa()} fill="var(--primaria)" opacity={0.08} />
             {CENARIOS.map((c) => {
               const pts = linhaCenario(c.chave);
@@ -540,7 +549,7 @@ function RotuloDeDados({
       strokeLinejoin="round"
       paintOrder="stroke"
       aria-hidden
-      className="pointer-events-none tabular-nums"
+      className="anim-surgir pointer-events-none tabular-nums"
     >
       {texto}
     </text>
@@ -560,7 +569,7 @@ export function BarrasDeitadas({
   const max = Math.max(1, ...itens.map((i) => i.valor));
   return (
     <ul aria-label={rotulo} className="m-0 flex list-none flex-col gap-2 p-0">
-      {itens.map((i) => (
+      {itens.map((i, n) => (
         <li
           key={i.nome}
           className="grid grid-cols-[minmax(0,6rem)_minmax(0,1fr)_auto] items-center gap-2 text-sm"
@@ -569,8 +578,8 @@ export function BarrasDeitadas({
           <span className="truncate text-texto-suave">{i.nome}</span>
           <span className="h-2.5 rounded-full bg-superficie">
             <span
-              className="block h-2.5 rounded-full bg-primaria"
-              style={{ width: `${(i.valor / max) * 100}%` }}
+              className="anim-barra-deitada block h-2.5 rounded-full bg-primaria"
+              style={{ width: `${(i.valor / max) * 100}%`, '--i': n } as CSSProperties}
             />
           </span>
           <span className="min-w-12 text-right font-semibold tabular-nums">
@@ -632,8 +641,14 @@ export function ColunasPares({
                     {b.v || ''}
                   </span>
                   <span
-                    className="w-full rounded-t-[3px]"
-                    style={{ height: `${(b.v / max) * 85}%`, background: b.cor }}
+                    className="anim-barra w-full rounded-t-[3px]"
+                    style={
+                      {
+                        height: `${(b.v / max) * 85}%`,
+                        background: b.cor,
+                        '--i': i * 2 + k,
+                      } as CSSProperties
+                    }
                   />
                 </span>
               ))}
@@ -692,7 +707,7 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
             </tr>
           </thead>
           <tbody>
-            {dias.map((d) => (
+            {dias.map((d, linha) => (
               <tr key={d}>
                 <th scope="row" className="text-left font-normal">
                   {DIAS_SEMANA[d]}
@@ -708,12 +723,16 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                           ? `${DIAS_SEMANA[d]} ${h}h: ${c.sessoes} sessões, ${Math.round((c.faltas / c.sessoes) * 100)}% de faltas`
                           : `${DIAS_SEMANA[d]} ${h}h: nenhuma`
                       }
-                      className="h-5 rounded-[4px]"
-                      style={{
-                        background: c
-                          ? `color-mix(in oklab, var(--primaria) ${Math.round(12 + t * 88)}%, transparent)`
-                          : 'var(--superficie)',
-                      }}
+                      className={`h-5 rounded-[4px] ${c ? 'anim-calor' : ''}`}
+                      style={
+                        {
+                          background: c
+                            ? `color-mix(in oklab, var(--primaria) ${Math.round(12 + t * 88)}%, transparent)`
+                            : 'var(--superficie)',
+                          // Escurece da esquerda para a direita, linha por linha.
+                          '--i': linha * 4 + (h - h0),
+                        } as CSSProperties
+                      }
                     >
                       <span className="sr-only">{c ? `${c.sessoes} sessões` : 'nenhuma'}</span>
                       {c && (
@@ -824,6 +843,9 @@ export function NuvemBonita({
                 dominantBaseline="central"
                 fill={p.peso > 0.7 ? 'var(--primaria-forte)' : tons[i % 3]}
                 opacity={0.6 + p.peso * 0.4}
+                // Do centro para fora: a mais citada aparece primeiro.
+                className="anim-palavra"
+                style={{ '--i': i } as CSSProperties}
               >
                 <title>{`${p.palavra}: em ${p.sessoes} ${p.sessoes === 1 ? 'sessão' : 'sessões'}`}</title>
                 {p.palavra}

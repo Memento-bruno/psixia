@@ -178,7 +178,10 @@ function AppAberto() {
         ),
       }))}
     >
-      <Outlet />
+      {/* Cada tela entra subindo de leve (estilo.css, .anim-tela). */}
+      <div key={caminho} className="anim-tela">
+        <Outlet />
+      </div>
     </Shell>
   );
 }
