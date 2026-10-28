@@ -73,10 +73,10 @@ const RECADO = '/api/recado';
 /** Logins "nesta janela" ainda sem resposta: o recado pode chegar pela ponte. */
 const CHAVE_PENDENTES = 'psieasy.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
-const CHAVE_ACESSO: Record<Exclude<Finalidade, 'conta'>, string> = {
-  nuvem: 'psieasy.nuvem.acesso',
-  agenda: 'psieasy.agenda.acesso',
-};
+/** O acesso da aba: um para a nuvem e um para a agenda de cada conta (Google e Outlook juntos). */
+const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
+  finalidade === 'nuvem' ? 'psieasy.nuvem.acesso' : `psieasy.agenda.acesso.${provedor}`;
+const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
 const CHAVE_PROVEDOR = 'psieasy.nuvem.provedor';
 const CHAVE_VOLTA = 'psieasy.nuvem.volta';
 /** O login "nesta janela" acabou de voltar com acesso (a tela que pediu continua sozinha). */
@@ -120,8 +120,14 @@ function gravar(armazenamento: Storage, chave: string, v: unknown) {
 }
 
 export const provedorLembrado = () => lerJson<Provedor>(localStorage, CHAVE_PROVEDOR);
-export const esquecerAcesso = (finalidade: Exclude<Finalidade, 'conta'> = 'nuvem') =>
-  gravar(sessionStorage, CHAVE_ACESSO[finalidade], null);
+/** Sem `provedor`, esquece o das duas contas. */
+export function esquecerAcesso(
+  finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
+  provedor?: Provedor,
+) {
+  for (const p of provedor ? [provedor] : PROVEDORES)
+    gravar(sessionStorage, chaveAcesso(finalidade, p), null);
+}
 
 type Pedido = {
   provedor: Provedor;
@@ -322,12 +328,12 @@ function recadoDisponivel(): Promise<boolean> {
  * de onde parou. Sem isso, a tela de bloqueio abriria sozinha com um acesso antigo da aba.
  */
 export function acessoQueVoltou(finalidade: Finalidade): Acesso | null {
-  const v = lerJson<{ finalidade: Finalidade }>(sessionStorage, CHAVE_VOLTOU);
+  const v = lerJson<{ finalidade: Finalidade; provedor?: Provedor }>(sessionStorage, CHAVE_VOLTOU);
   if (!v || v.finalidade !== finalidade) return null;
   gravar(sessionStorage, CHAVE_VOLTOU, null);
   return lerJson<Acesso>(
     sessionStorage,
-    CHAVE_ACESSO[finalidade === 'agenda' ? 'agenda' : 'nuvem'],
+    chaveAcesso(finalidade === 'agenda' ? 'agenda' : 'nuvem', v.provedor ?? 'google'),
   );
 }
 
@@ -380,7 +386,7 @@ export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') 
     if (deuAgenda(acesso)) guardarAcesso(acesso, 'agenda');
     return;
   }
-  gravar(sessionStorage, CHAVE_ACESSO[finalidade], acesso);
+  gravar(sessionStorage, chaveAcesso(finalidade, acesso.provedor), acesso);
   if (finalidade === 'nuvem') gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
 }
 
@@ -441,8 +447,9 @@ export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
 /** Acesso ainda válido (renovado se der), ou null: aí é preciso entrar de novo. */
 export async function acessoValido(
   finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
+  provedor: Provedor = 'google',
 ): Promise<Acesso | null> {
-  const a = lerJson<Acesso>(sessionStorage, CHAVE_ACESSO[finalidade]);
+  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
   if (!a) return null;
   if (a.expiraEm - 120_000 > Date.now()) return a;
   if (a.renovacao) {
@@ -460,7 +467,7 @@ export async function acessoValido(
       return null;
     }
   }
-  esquecerAcesso(finalidade);
+  esquecerAcesso(finalidade, a.provedor);
   return null;
 }
 
@@ -619,7 +626,10 @@ export async function concluirLogin(): Promise<string> {
   if (pedido.modo === 'aqui') {
     if (r.acesso) {
       guardarAcesso(r.acesso, pedido.finalidade ?? 'nuvem');
-      gravar(sessionStorage, CHAVE_VOLTOU, { finalidade: pedido.finalidade ?? 'nuvem' });
+      gravar(sessionStorage, CHAVE_VOLTOU, {
+        finalidade: pedido.finalidade ?? 'nuvem',
+        provedor: r.acesso.provedor,
+      });
     }
     const volta = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);

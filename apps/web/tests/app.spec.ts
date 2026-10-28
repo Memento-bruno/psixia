@@ -5,6 +5,7 @@ import {
   entrarNoApp,
   nav,
   pularDigital,
+  reabrir,
   simularGoogle,
   tocarEntrarComGoogle,
   usarExemplo,
@@ -30,7 +31,7 @@ test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar',
 }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('button', { name: 'Bloquear' }).click();
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   // Sem senha nem palavras: só a conta (e a digital, quando ligada).
   await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0);
@@ -389,7 +390,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
     { timeout: 20_000 },
   );
   // E abre de novo pela conta depois de recarregar.
-  await novo.reload();
+  await reabrir(novo);
   await desbloquear(novo);
   await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Carlos', {
     timeout: 20_000,
@@ -427,9 +428,10 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   await page.getByLabel('Evolução').fill('Texto inventado que não pode se perder.');
   await page.waitForTimeout(1_500);
 
+  // F5 não pede a conta de novo: a aba continua aberta.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
-  await tocarEntrarComGoogle(page);
+  await expect(page.getByLabel('Evolução')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toHaveCount(0);
   await nav(page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });
   await expect(page.getByText(/Rascunho recuperado/)).toBeVisible();

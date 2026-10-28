@@ -152,7 +152,7 @@ test('painel: arrumar remove, move, adiciona e a arrumação continua depois de 
   await expect.poll(async () => (await ordem(true)).at(-1)).toBe('faturado');
 
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('button', { name: 'Bloquear' }).click();
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await desbloquear(page, 'Configurações');
   await nav(page).getByRole('link', { name: 'Início' }).click();
   await expect

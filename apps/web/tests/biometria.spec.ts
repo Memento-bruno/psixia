@@ -1,6 +1,6 @@
 // Digital/rosto: um autenticador virtual do Chromium faz o papel do aparelho.
 import { expect, test } from '@playwright/test';
-import { entrarNoApp, ligarAutenticador, nav, tocarEntrarComGoogle } from './apoio';
+import { entrarNoApp, ligarAutenticador, nav, reabrir, tocarEntrarComGoogle } from './apoio';
 
 test('logo depois de entrar, oferece a digital; ligada, abre sem a conta; desligada, pede a conta', async ({
   page,
@@ -14,7 +14,7 @@ test('logo depois de entrar, oferece a digital; ligada, abre sem a conta; deslig
   await page.getByRole('button', { name: 'Ligar neste aparelho' }).click();
   await expect(page.getByText(/Ligado neste aparelho desde/)).toBeVisible({ timeout: 20_000 });
 
-  await page.reload();
+  await reabrir(page);
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await page.getByRole('button', { name: /Entrar com digital/ }).click();
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
@@ -23,7 +23,7 @@ test('logo depois de entrar, oferece a digital; ligada, abre sem a conta; deslig
   await page.getByRole('link', { name: /Segurança/ }).click();
   await page.getByRole('button', { name: 'Desligar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ligar neste aparelho' })).toBeVisible();
-  await page.reload();
+  await reabrir(page);
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Entrar com digital/ })).toHaveCount(0);
   await tocarEntrarComGoogle(page);

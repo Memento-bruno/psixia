@@ -1,61 +1,87 @@
-import { aplicarMigracoes } from '@psieasy/db';
+import { aplicarMigracoes, uuidv7 } from '@psieasy/db';
 import { abrirBancoNode } from '@psieasy/db/node';
 import { describe, expect, it } from 'vitest';
-import { obterAgendaExterna, salvarAgendaExterna } from './agendaExterna';
+import {
+  type AgendaExterna,
+  desligarAgendaExterna,
+  obterAgendaExterna,
+  obterAgendasExternas,
+  salvarAgendaExterna,
+} from './agendaExterna';
 
-describe('agenda de fora', () => {
-  it('liga, guarda a agenda criada, muda o título e desliga', () => {
-    const b = abrirBancoNode();
-    aplicarMigracoes(b);
-    expect(obterAgendaExterna(b)).toBeNull();
-    salvarAgendaExterna(b, {
-      provedor: 'google',
-      calendarioId: null,
-      titulo: 'iniciais',
-      compromissos: true,
-    });
-    expect(obterAgendaExterna(b)).toEqual({
-      provedor: 'google',
-      calendarioId: null,
-      titulo: 'iniciais',
-      compromissos: true,
-    });
-    salvarAgendaExterna(b, {
-      provedor: 'google',
-      calendarioId: 'abc@group',
-      titulo: 'sessao',
-      compromissos: false,
-    });
-    expect(obterAgendaExterna(b)?.calendarioId).toBe('abc@group');
-    expect(obterAgendaExterna(b)?.compromissos).toBe(false);
-    salvarAgendaExterna(b, null);
-    expect(obterAgendaExterna(b)).toBeNull();
-    salvarAgendaExterna(b, {
-      provedor: 'microsoft',
-      calendarioId: 'x',
-      titulo: 'iniciais',
-      compromissos: true,
-    });
-    expect(obterAgendaExterna(b)?.provedor).toBe('microsoft');
+const google: AgendaExterna = {
+  provedor: 'google',
+  calendarioId: null,
+  titulo: 'iniciais',
+  sessoes: true,
+  compromissos: true,
+};
+const outlook: AgendaExterna = { ...google, provedor: 'microsoft', calendarioId: 'x' };
+
+function banco() {
+  const b = abrirBancoNode();
+  aplicarMigracoes(b);
+  return b;
+}
+
+describe('agendas de fora', () => {
+  it('liga o Google e o Outlook ao mesmo tempo, muda cada uma e desliga uma só', () => {
+    const b = banco();
+    expect(obterAgendasExternas(b)).toEqual([]);
+    salvarAgendaExterna(b, google);
+    salvarAgendaExterna(b, outlook);
+    expect(obterAgendasExternas(b).map((a) => a.provedor)).toEqual(['google', 'microsoft']);
+    salvarAgendaExterna(b, { ...google, calendarioId: 'abc@group', compromissos: false });
+    expect(obterAgendaExterna(b, 'google')?.calendarioId).toBe('abc@group');
+    expect(obterAgendaExterna(b, 'google')?.compromissos).toBe(false);
+    expect(obterAgendaExterna(b, 'microsoft')?.calendarioId).toBe('x');
+    desligarAgendaExterna(b, 'google');
+    expect(obterAgendasExternas(b).map((a) => a.provedor)).toEqual(['microsoft']);
   });
 
-  it('guarda a renovação do Google: mantém ao salvar sem ela e apaga com null', () => {
-    const b = abrirBancoNode();
-    aplicarMigracoes(b);
-    const base = {
-      provedor: 'google' as const,
-      calendarioId: 'abc',
-      titulo: 'iniciais' as const,
-      compromissos: true,
-    };
-    salvarAgendaExterna(b, { ...base, renovacao: 'r1' });
-    expect(obterAgendaExterna(b)?.renovacao).toBe('r1');
-    salvarAgendaExterna(b, { ...base, titulo: 'sessao' });
-    expect(obterAgendaExterna(b)?.renovacao).toBe('r1');
-    salvarAgendaExterna(b, { ...base, renovacao: null });
-    expect(obterAgendaExterna(b)?.renovacao).toBeUndefined();
-    salvarAgendaExterna(b, { ...base, renovacao: 'r2' });
-    salvarAgendaExterna(b, { ...base, provedor: 'microsoft' });
-    expect(obterAgendaExterna(b)?.renovacao).toBeUndefined();
+  it('lê a agenda de antes de 28/10 (uma só) e passa para a chave nova ao salvar', () => {
+    const b = banco();
+    const agora = new Date().toISOString();
+    b.run(
+      'INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)',
+      [
+        uuidv7(),
+        agora,
+        agora,
+        'agenda.externa',
+        JSON.stringify({
+          provedor: 'google',
+          calendarioId: 'c1',
+          titulo: 'sessao',
+          compromissos: true,
+          renovacao: 'r0',
+        }),
+      ],
+    );
+    expect(obterAgendasExternas(b)).toEqual([
+      {
+        provedor: 'google',
+        calendarioId: 'c1',
+        titulo: 'sessao',
+        sessoes: true,
+        compromissos: true,
+        renovacao: 'r0',
+      },
+    ]);
+    salvarAgendaExterna(b, { ...google, calendarioId: 'c1' });
+    expect(obterAgendaExterna(b, 'google')?.renovacao).toBe('r0');
+    salvarAgendaExterna(b, outlook);
+    expect(obterAgendasExternas(b)).toHaveLength(2);
+  });
+
+  it('guarda a renovação de cada conta: mantém ao salvar sem ela e apaga com null', () => {
+    const b = banco();
+    salvarAgendaExterna(b, { ...google, renovacao: 'r1' });
+    salvarAgendaExterna(b, { ...outlook, renovacao: 'm1' });
+    salvarAgendaExterna(b, { ...google, titulo: 'sessao' });
+    expect(obterAgendaExterna(b, 'google')?.renovacao).toBe('r1');
+    expect(obterAgendaExterna(b, 'microsoft')?.renovacao).toBe('m1');
+    salvarAgendaExterna(b, { ...google, renovacao: null });
+    expect(obterAgendaExterna(b, 'google')?.renovacao).toBeUndefined();
   });
 });

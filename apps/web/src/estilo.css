@@ -1,3 +1,111 @@
 @import "tailwindcss";
 @import "@psieasy/ui/tokens.css";
 @source "../../../packages/ui/src";
+
+/*
+ * Animações discretas (pedido do Bruno, 28/10): a tela entra subindo de leve ao trocar de página,
+ * e os gráficos se desenham (barras crescem, linhas fazem o trajeto, o mapa de calor escurece, a
+ * nuvem revela as palavras). Quem pediu menos movimento no sistema não vê nada disso.
+ * `--i` (índice do item) escalona os atrasos.
+ */
+@keyframes psx-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes psx-crescer-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes psx-crescer-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes psx-tracar {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes psx-surgir {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes psx-varrer {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes psx-revelar {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .anim-tela {
+    animation: psx-entrar 0.28s ease-out both;
+  }
+  /* Os cartões da tela entram um pouco depois do outro. */
+  .anim-tela .rounded-2xl {
+    animation: psx-entrar 0.35s ease-out both;
+  }
+  .anim-tela .rounded-2xl:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .anim-tela .rounded-2xl:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .anim-tela .rounded-2xl:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .anim-tela .rounded-2xl:nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+  .anim-barra {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: psx-crescer-y 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 25ms);
+  }
+  .anim-barra-deitada {
+    transform-box: fill-box;
+    transform-origin: 0 50%;
+    animation: psx-crescer-x 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(var(--i, 0) * 40ms);
+  }
+  /* A linha precisa de pathLength="1" no <path>. */
+  .anim-linha {
+    stroke-dasharray: 1;
+    animation: psx-tracar 0.9s ease-in-out both;
+  }
+  .anim-surgir {
+    animation: psx-surgir 0.4s ease-out both;
+    animation-delay: calc(0.5s + var(--i, 0) * 20ms);
+  }
+  .anim-calor {
+    animation: psx-surgir 0.5s ease-out both;
+    animation-delay: calc(var(--i, 0) * 6ms);
+  }
+  /* Linhas tracejadas (comparação, cenários): uma cortina da esquerda para a direita. */
+  .anim-varrer {
+    animation: psx-varrer 0.9s ease-in-out both;
+  }
+  .anim-palavra {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: psx-revelar 0.5s ease-out both;
+    animation-delay: calc(var(--i, 0) * 35ms);
+  }
+}

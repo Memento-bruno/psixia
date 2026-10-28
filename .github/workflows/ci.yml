@@ -40,9 +40,11 @@ jobs:
         run: pnpm test:e2e
       - name: Site das provas com os cabeçalhos de segurança
         run: pnpm test:site
+      # Só uma cópia para consulta: a cota de armazenamento grátis do GitHub cheia não reprova o PR.
       - name: Guardar o site das provas
         uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: site-provas
           path: site/
-          retention-days: 14
+          retention-days: 3

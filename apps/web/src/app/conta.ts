@@ -18,12 +18,13 @@ export async function depoisDeEntrar(acesso: Acesso): Promise<void> {
     await pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
   }
   if (!deuAgenda(acesso)) return;
-  const config = await pedir('obterAgendaExterna', {});
-  if (config) return;
+  const ligadas = await pedir('obterAgendasExternas', {});
+  if (ligadas.some((a) => a.provedor === acesso.provedor)) return;
   const nova: AgendaExterna = {
     provedor: acesso.provedor,
     calendarioId: null,
-    titulo: 'iniciais',
+    titulo: ligadas[0]?.titulo ?? 'iniciais',
+    sessoes: true,
     compromissos: true,
   };
   await pedir('salvarAgendaExterna', { agenda: nova });

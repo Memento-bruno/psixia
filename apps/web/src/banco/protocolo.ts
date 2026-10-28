@@ -66,6 +66,9 @@ export type Pedidos = {
   /** Só aparelhos de antes de 28/10: a senha abre uma vez, e depois o app passa para a conta. */
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };
+  /** A chave do banco aberto, para a aba reabrir sozinha ao recarregar (F5). */
+  chaveDaAba: { pedido: Record<string, never>; resposta: ArrayBuffer };
+  abrirPelaAba: { pedido: { chave: ArrayBuffer }; resposta: Situacao };
   /** Passkeys ligadas neste aparelho (sem segredo nenhum): servem à tela de bloqueio. */
   passkeys: {
     pedido: Record<string, never>;
@@ -165,8 +168,9 @@ export type Pedidos = {
   arquivarModeloDocumento: { pedido: { id: string; arquivar: boolean }; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
-  obterAgendaExterna: { pedido: Record<string, never>; resposta: AgendaExterna | null };
-  salvarAgendaExterna: { pedido: { agenda: AgendaExterna | null }; resposta: true };
+  obterAgendasExternas: { pedido: Record<string, never>; resposta: AgendaExterna[] };
+  salvarAgendaExterna: { pedido: { agenda: AgendaExterna }; resposta: true };
+  desligarAgendaExterna: { pedido: { provedor: Provedor }; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };

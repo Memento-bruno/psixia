@@ -1,12 +1,13 @@
-// Mantém a agenda "Psixia" do Google Agenda ou do Outlook igual à Agenda do app (redesign,
-// 2026-10-23). Roda sozinha quando as sessões mudam e a cada 10 minutos, enquanto houver acesso
-// nesta aba. O acesso do Google dura 1 hora; com a ponte do Cloudflare (26/10), a renovação fica
-// no banco cifrado e o app renova sozinho, nesta aba, nas outras e nos outros aparelhos.
+// Mantém a agenda "Psixia" do Google Agenda e do Outlook iguais à Agenda do app (redesign,
+// 2026-10-23; as duas contas ao mesmo tempo desde 28/10). Roda sozinha quando as sessões mudam e a
+// cada 10 minutos, enquanto houver acesso nesta aba. O acesso dura 1 hora; a renovação fica no
+// banco cifrado e o app renova sozinho, nesta aba, nas outras e nos outros aparelhos.
 import { hojeLocal } from '@psieasy/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
+import type { Provedor } from '../banco/protocolo';
 import {
   aplicar,
   type CompromissoExterno,
@@ -24,6 +25,7 @@ import {
   esquecerAcesso,
   guardarAcesso,
   renovarGoogle,
+  renovarMicrosoft,
 } from '../nuvem/conta';
 import { somarDias } from './analises';
 import { acessoDaConta } from './conta';
@@ -31,6 +33,7 @@ import { useSessao } from './sessao';
 
 const INTERVALO_MS = 10 * 60_000;
 const ESPERA_MS = 4_000;
+export const PROVEDORES_AGENDA: readonly Provedor[] = ['google', 'microsoft'];
 
 export type SituacaoAgenda =
   | { tipo: 'desligada' }
@@ -39,20 +42,24 @@ export type SituacaoAgenda =
   | { tipo: 'ok'; config: AgendaExterna; quando: number; mudancas: number }
   | { tipo: 'erro'; config: AgendaExterna; mensagem: string };
 
-let situacao: SituacaoAgenda = { tipo: 'desligada' };
+const DESLIGADA: SituacaoAgenda = { tipo: 'desligada' };
+type Situacoes = Readonly<Record<Provedor, SituacaoAgenda>>;
+let situacoes: Situacoes = { google: DESLIGADA, microsoft: DESLIGADA };
 const ouvintes = new Set<() => void>();
-function mudar(s: SituacaoAgenda) {
-  situacao = s;
+function mudar(p: Provedor, s: SituacaoAgenda) {
+  situacoes = { ...situacoes, [p]: s };
   for (const o of ouvintes) o();
 }
-export const useSituacaoAgenda = () =>
+/** A situação da agenda de cada conta. */
+export const useSituacoesAgenda = () =>
   useSyncExternalStore(
     (o) => {
       ouvintes.add(o);
       return () => ouvintes.delete(o);
     },
-    () => situacao,
+    () => situacoes,
   );
+export const useSituacaoAgenda = (p: Provedor) => useSituacoesAgenda()[p];
 
 /** Salva a renovação no banco e na própria config (quem salvar a config depois não volta a velha). */
 async function guardarRenovacao(config: AgendaExterna, renovacao: string | null) {
@@ -62,20 +69,23 @@ async function guardarRenovacao(config: AgendaExterna, renovacao: string | null)
 }
 
 /**
- * O acesso à agenda: o desta aba ou, sem ele, o renovado com a renovação guardada no banco. Guarda
- * no banco a renovação nova que vier do login (assim outro aparelho também não precisa entrar).
+ * O acesso à agenda de uma conta: o desta aba ou, sem ele, o renovado com a renovação guardada no
+ * banco. Guarda no banco a renovação nova que vier do login (assim outro aparelho também não precisa
+ * entrar).
  */
 async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
-  let acesso = await acessoValido('agenda');
-  if (acesso && acesso.provedor !== config.provedor) acesso = null;
-  if (!acesso && config.provedor === 'google' && config.renovacao) {
+  let acesso = await acessoValido('agenda', config.provedor);
+  if (!acesso && config.renovacao) {
     try {
-      acesso = await renovarGoogle(config.renovacao);
+      acesso =
+        config.provedor === 'google'
+          ? await renovarGoogle(config.renovacao)
+          : await renovarMicrosoft(config.renovacao, 'agenda');
     } catch {
       return null; // Sem internet: tenta na próxima rodada.
     }
     if (acesso) guardarAcesso(acesso, 'agenda');
-    // O Google recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
+    // A conta recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
     else await guardarRenovacao(config, null);
   }
   // A mesma conta por onde o Psixia entra (ADR 0018): o acesso dela já vale para a agenda.
@@ -83,63 +93,72 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
     const daConta = await acessoDaConta();
     if (daConta?.provedor === config.provedor && deuAgenda(daConta)) return daConta;
   }
-  if (acesso?.provedor === 'google' && acesso.renovacao && acesso.renovacao !== config.renovacao)
+  if (acesso?.renovacao && acesso.renovacao !== config.renovacao)
     await guardarRenovacao(config, acesso.renovacao);
   return acesso;
+}
+
+/** Copia as sessões para a agenda "Psixia" de uma conta. */
+async function rodadaDe(config: AgendaExterna, pacientes: readonly PacienteLista[]) {
+  const p = config.provedor;
+  const acesso = await acessoDaAgenda(config);
+  if (!acesso) return mudar(p, { tipo: 'entrar', config });
+  if (!config.sessoes) return mudar(p, { tipo: 'ok', config, quando: Date.now(), mudancas: 0 });
+  const hoje = hojeLocal();
+  try {
+    const cal = calendario(p, acesso.token);
+    const id = await cal.garantir(config.calendarioId);
+    let atual = config;
+    if (id !== config.calendarioId) {
+      atual = { ...config, calendarioId: id };
+      await pedir('salvarAgendaExterna', { agenda: atual });
+    }
+    const existentes = await cal.listar(
+      id,
+      `${somarDias(hoje, -DIAS_ANTES)}T00:00`,
+      `${somarDias(hoje, DIAS_DEPOIS + 1)}T00:00`,
+    );
+    const plano = planejar(eventosDesejados(pacientes, atual, hoje), existentes);
+    const total = plano.criar.length + plano.atualizar.length + plano.apagar.length;
+    if (total) mudar(p, { tipo: 'sincronizando', config: atual, feitos: 0, total });
+    await aplicar(cal, id, plano, (feitos, t) =>
+      mudar(p, { tipo: 'sincronizando', config: atual, feitos, total: t }),
+    );
+    mudar(p, { tipo: 'ok', config: atual, quando: Date.now(), mudancas: total });
+  } catch (e) {
+    if (e instanceof ErroAgenda && e.status === 401) {
+      esquecerAcesso('agenda', p);
+      return mudar(p, { tipo: 'entrar', config });
+    }
+    const m = (e as Error).message;
+    mudar(p, {
+      tipo: 'erro',
+      config,
+      mensagem: /has not been used|is disabled|accessNotConfigured/i.test(m)
+        ? 'A Google Calendar API ainda não está ativada no projeto do Psixia no Google Cloud.'
+        : /Failed to fetch|NetworkError/i.test(m)
+          ? 'Sem internet agora. Tenta de novo sozinho daqui a pouco.'
+          : m,
+    });
+  }
 }
 
 let rodando: Promise<void> | null = null;
 /** Sessões que mudaram durante uma rodada: roda de novo logo depois, com elas. */
 let pendente: readonly PacienteLista[] | null = null;
 
-/** Uma rodada. Sem acesso nesta aba, só avisa que é preciso entrar. */
+/** Uma rodada em cada conta ligada. Sem acesso nesta aba, só avisa que é preciso entrar. */
 export function sincronizarAgenda(pacientes: readonly PacienteLista[]): Promise<void> {
   if (rodando) {
     pendente = pacientes;
     return rodando;
   }
   rodando = (async () => {
-    const config = await pedir('obterAgendaExterna', {});
-    if (!config) return mudar({ tipo: 'desligada' });
-    const acesso = await acessoDaAgenda(config);
-    if (!acesso) return mudar({ tipo: 'entrar', config });
-    const hoje = hojeLocal();
-    try {
-      const cal = calendario(config.provedor, acesso.token);
-      const id = await cal.garantir(config.calendarioId);
-      let atual = config;
-      if (id !== config.calendarioId) {
-        atual = { ...config, calendarioId: id };
-        await pedir('salvarAgendaExterna', { agenda: atual });
-      }
-      const existentes = await cal.listar(
-        id,
-        `${somarDias(hoje, -DIAS_ANTES)}T00:00`,
-        `${somarDias(hoje, DIAS_DEPOIS + 1)}T00:00`,
-      );
-      const plano = planejar(eventosDesejados(pacientes, atual, hoje), existentes);
-      const total = plano.criar.length + plano.atualizar.length + plano.apagar.length;
-      if (total) mudar({ tipo: 'sincronizando', config: atual, feitos: 0, total });
-      await aplicar(cal, id, plano, (feitos, t) =>
-        mudar({ tipo: 'sincronizando', config: atual, feitos, total: t }),
-      );
-      mudar({ tipo: 'ok', config: atual, quando: Date.now(), mudancas: total });
-    } catch (e) {
-      if (e instanceof ErroAgenda && e.status === 401) {
-        esquecerAcesso('agenda');
-        return mudar({ tipo: 'entrar', config });
-      }
-      const m = (e as Error).message;
-      mudar({
-        tipo: 'erro',
-        config,
-        mensagem: /has not been used|is disabled|accessNotConfigured/i.test(m)
-          ? 'A Google Calendar API ainda não está ativada no projeto do Psixia no Google Cloud.'
-          : /Failed to fetch|NetworkError/i.test(m)
-            ? 'Sem internet agora. Tenta de novo sozinho daqui a pouco.'
-            : m,
-      });
+    const configs = await pedir('obterAgendasExternas', {});
+    for (const p of PROVEDORES_AGENDA) {
+      if (!configs.some((c) => c.provedor === p)) mudar(p, DESLIGADA);
     }
+    await Promise.all(configs.map((c) => rodadaDe(c, pacientes)));
   })().finally(() => {
     rodando = null;
     const proximos = pendente;
@@ -169,69 +188,97 @@ export function useAgendaExternaAutomatica() {
 const VALIDADE_MS = 60_000;
 const guardados = new Map<string, { quando: number; itens: CompromissoExterno[] }>();
 
+/** Os compromissos de uma conta. `null`: não deu para ler agora (a situação já diz o porquê). */
+async function compromissosDe(
+  config: AgendaExterna,
+  de: string,
+  ate: string,
+): Promise<CompromissoExterno[] | null> {
+  const p = config.provedor;
+  const chave = `${p}|${de}|${ate}`;
+  const g = guardados.get(chave);
+  if (g && Date.now() - g.quando < VALIDADE_MS) return g.itens;
+  const acesso = await acessoDaAgenda(config);
+  // Sem acesso (o do Google sem ponte dura 1 hora): avisa na Agenda, em vez de sumir com os eventos.
+  if (!acesso) {
+    if (situacoes[p].tipo !== 'entrar') mudar(p, { tipo: 'entrar', config });
+    return g?.itens ?? null;
+  }
+  try {
+    const { agendas, itens } = await calendario(p, acesso.token).compromissos(
+      `${de}T00:00`,
+      `${somarDias(ate, 1)}T00:00`,
+      config.calendarioId,
+    );
+    // Os ids de uma conta podem repetir na outra.
+    const lista = itens.map((c) => ({ ...c, id: `${p}:${c.id}` }));
+    guardados.set(chave, { quando: Date.now(), itens: lista });
+    mudarLeitura(p, { quando: Date.now(), de, ate, agendas, total: lista.length });
+    return lista;
+  } catch (e) {
+    // Sem internet: tenta de novo daqui a pouco.
+    if (/Failed to fetch|NetworkError|Load failed/i.test((e as Error).message)) return null;
+    if (!(e instanceof ErroAgenda)) {
+      mudar(p, {
+        tipo: 'erro',
+        config,
+        mensagem: `Seus compromissos não vieram: ${(e as Error).message}`,
+      });
+      return null;
+    }
+    if (e.status === 401) {
+      esquecerAcesso('agenda', p);
+      mudar(p, { tipo: 'entrar', config });
+      return null;
+    }
+    // Acesso sem a permissão de ler as agendas (de antes, ou a caixa ficou desmarcada no login):
+    // esquece também a renovação, senão ela devolve o mesmo acesso sem permissão.
+    if (e.status === 403 && /insufficient|scope/i.test(e.message)) {
+      esquecerAcesso('agenda', p);
+      await guardarRenovacao(config, null);
+      mudar(p, { tipo: 'entrar', config });
+      return null;
+    }
+    // Qualquer outro erro aparece na Agenda, em vez de os compromissos sumirem calados.
+    mudar(p, { tipo: 'erro', config, mensagem: `Seus compromissos não vieram: ${e.message}` });
+    return null;
+  }
+}
+
+const juntarGuardados = (de: string, ate: string) =>
+  PROVEDORES_AGENDA.flatMap((p) => guardados.get(`${p}|${de}|${ate}`)?.itens ?? []);
+
 /**
- * Os compromissos do Google Agenda ou do Outlook entre duas datas (inclusive), para a psicóloga
- * saber quando não pode marcar sessão. Só leitura e só na memória desta aba: nada vai para o
- * banco. Sem acesso nesta aba, vazio (o aviso de entrar de novo já aparece na Agenda).
+ * Os compromissos do Google Agenda e do Outlook entre duas datas (inclusive), juntos, para a
+ * psicóloga saber quando não pode marcar sessão. Só leitura e só na memória desta aba: nada vai
+ * para o banco. Sem acesso nesta aba, vazio (o aviso de entrar de novo já aparece na Agenda).
  */
 export function useCompromissosExternos(de: string, ate: string): CompromissoExterno[] {
   const chave = `${de}|${ate}`;
-  const [itens, setItens] = useState<CompromissoExterno[]>(() => guardados.get(chave)?.itens ?? []);
-  const conectada = useSituacaoAgenda().tipo === 'ok';
+  const [itens, setItens] = useState<CompromissoExterno[]>(() => juntarGuardados(de, ate));
+  const s = useSituacoesAgenda();
+  const conectadas = PROVEDORES_AGENDA.filter((p) => s[p].tipo === 'ok').join(',');
   // biome-ignore lint/correctness/useExhaustiveDependencies: ao entrar de novo (situação "ok"), busca outra vez
   useEffect(() => {
     let vivo = true;
     const buscar = async () => {
-      const g = guardados.get(chave);
-      if (g && Date.now() - g.quando < VALIDADE_MS) return setItens(g.itens);
-      const config = await pedir('obterAgendaExterna', {});
-      if (!config?.compromissos) return vivo && setItens([]);
-      const acesso = await acessoDaAgenda(config);
-      // Sem acesso (o do Google sem ponte dura 1 hora): avisa na Agenda, em vez de sumir com os eventos.
-      if (!acesso) {
-        if (situacao.tipo !== 'entrar') mudar({ tipo: 'entrar', config });
-        return;
-      }
-      try {
-        const { agendas, itens: lista } = await calendario(
-          config.provedor,
-          acesso.token,
-        ).compromissos(`${de}T00:00`, `${somarDias(ate, 1)}T00:00`, config.calendarioId);
-        guardados.set(chave, { quando: Date.now(), itens: lista });
-        mudarLeitura({ quando: Date.now(), de, ate, agendas, total: lista.length });
-        if (vivo) setItens(lista);
-      } catch (e) {
-        // Sem internet: tenta de novo daqui a pouco.
-        if (/Failed to fetch|NetworkError|Load failed/i.test((e as Error).message)) return;
-        if (!(e instanceof ErroAgenda)) {
-          return mudar({
-            tipo: 'erro',
-            config,
-            mensagem: `Seus compromissos não vieram: ${(e as Error).message}`,
-          });
-        }
-        if (e.status === 401) {
-          esquecerAcesso('agenda');
-          return mudar({ tipo: 'entrar', config });
-        }
-        // Acesso sem a permissão de ler as agendas (de antes, ou a caixa ficou desmarcada no
-        // login): esquece também a renovação, senão ela devolve o mesmo acesso sem permissão.
-        if (e.status === 403 && /insufficient|scope/i.test(e.message)) {
-          esquecerAcesso('agenda');
-          await guardarRenovacao(config, null);
-          return mudar({ tipo: 'entrar', config });
-        }
-        // Qualquer outro erro aparece na Agenda, em vez de os compromissos sumirem calados.
-        mudar({ tipo: 'erro', config, mensagem: `Seus compromissos não vieram: ${e.message}` });
-      }
+      const configs = (await pedir('obterAgendasExternas', {})).filter((c) => c.compromissos);
+      const listas = await Promise.all(configs.map((c) => compromissosDe(c, de, ate)));
+      if (!vivo) return;
+      // Uma conta que não respondeu agora fica com o que já tinha vindo dela.
+      setItens(
+        listas.flatMap(
+          (l, i) => l ?? guardados.get(`${configs[i]?.provedor}|${chave}`)?.itens ?? [],
+        ),
+      );
     };
-    setItens(guardados.get(chave)?.itens ?? []);
+    setItens(juntarGuardados(de, ate));
     void buscar();
     const i = window.setInterval(() => void buscar(), VALIDADE_MS);
     // Voltou para o app (talvez depois de marcar algo no Google): busca de novo na hora.
     const aoVoltar = () => {
       if (document.visibilityState !== 'visible') return;
-      guardados.delete(chave);
+      for (const p of PROVEDORES_AGENDA) guardados.delete(`${p}|${chave}`);
       void buscar();
     };
     document.addEventListener('visibilitychange', aoVoltar);
@@ -242,11 +289,11 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
       document.removeEventListener('visibilitychange', aoVoltar);
       window.removeEventListener('focus', aoVoltar);
     };
-  }, [chave, de, ate, conectada]);
+  }, [chave, de, ate, conectadas]);
   return itens;
 }
 
-/** A última leitura das outras agendas, para a psicóloga conferir o que o app enxerga. */
+/** A última leitura das outras agendas de cada conta, para a psicóloga conferir o que o app enxerga. */
 export type LeituraAgendas = {
   quando: number;
   de: string;
@@ -254,22 +301,22 @@ export type LeituraAgendas = {
   agendas: string[];
   total: number;
 };
-let leitura: LeituraAgendas | null = null;
+let leituras: Readonly<Partial<Record<Provedor, LeituraAgendas>>> = {};
 const ouvintesLeitura = new Set<() => void>();
-function mudarLeitura(l: LeituraAgendas) {
-  leitura = l;
+function mudarLeitura(p: Provedor, l: LeituraAgendas) {
+  leituras = { ...leituras, [p]: l };
   for (const o of ouvintesLeitura) o();
 }
-export const useLeituraAgendas = () =>
+export const useLeituraAgendas = (p: Provedor) =>
   useSyncExternalStore(
     (o) => {
       ouvintesLeitura.add(o);
       return () => ouvintesLeitura.delete(o);
     },
-    () => leitura,
+    () => leituras[p] ?? null,
   );
 
-/** Esquece os compromissos guardados (ao desligar ou mudar de conta). */
+/** Esquece os compromissos guardados (ao desligar ou mudar uma conta). */
 export function esquecerCompromissos() {
   guardados.clear();
 }

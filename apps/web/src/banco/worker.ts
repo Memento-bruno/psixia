@@ -55,7 +55,7 @@ import {
   Sincronizador,
   semCaptura,
 } from '@psieasy/sync';
-import { obterAgendaExterna, salvarAgendaExterna } from './agendaExterna';
+import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -631,6 +631,17 @@ const tratadores: {
     fecharBanco();
     return situacao();
   },
+  chaveDaAba: async () => {
+    if (!banco || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+    return chaveAberta.slice().buffer;
+  },
+  abrirPelaAba: async ({ chave }) => {
+    if (banco) return 'aberto';
+    if (!lerCofre()) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    // Chave errada (de outro banco, de antes de restaurar um backup): o SQLite recusa ao abrir.
+    banco = abrirBancoCifrado(new Uint8Array(chave));
+    return 'aberto';
+  },
   passkeys: async () =>
     (lerCofre()?.passkeys ?? []).map(({ id, sal, criadoEm }) => ({ id, sal, criadoEm })),
   ligarPasskey: async ({ id, sal, prf }) => {
@@ -948,9 +959,13 @@ const tratadores: {
     arquivarModeloDocumento(aberto(), id, arquivar);
     return true;
   },
-  obterAgendaExterna: async () => obterAgendaExterna(aberto()),
+  obterAgendasExternas: async () => obterAgendasExternas(aberto()),
   salvarAgendaExterna: async ({ agenda }) => {
     salvarAgendaExterna(aberto(), agenda);
+    return true;
+  },
+  desligarAgendaExterna: async ({ provedor }) => {
+    desligarAgendaExterna(aberto(), provedor);
     return true;
   },
   obterIdentidade: async () => obterIdentidade(aberto()),

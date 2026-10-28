@@ -136,8 +136,10 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
 
   const janela = page.context().waitForEvent('page');
-  await page.getByRole('button', { name: 'Google Agenda' }).click();
+  await page.getByRole('button', { name: 'Ligar Google Agenda' }).click();
   await (await janela).waitForEvent('close');
+  // O Outlook continua disponível para ligar junto (as duas contas ao mesmo tempo).
+  await expect(page.getByRole('button', { name: /Ligar Outlook/ })).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
     timeout: 20_000,
   });
