@@ -49,7 +49,8 @@ export class Recado {
       return json({ ok: true });
     }
     const r = await s.get<ConteudoRecado>('recado');
-    if (!r) return json({ error: 'nada' }, 404);
+    // Nada ainda: 200 vazio (o app pergunta a cada 2 s; um 404 sujaria o console a cada vez).
+    if (!r) return json({});
     await s.deleteAll();
     return json(r);
   }
