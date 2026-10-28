@@ -24,12 +24,8 @@ type Nuvem = { provedor: Provedor; token: string };
 
 export type Situacao = 'novo' | 'bloqueado' | 'aberto';
 
-export type Seguranca = {
-  kitCriadoEm: string | null;
-  /** Falso quando a sincronização foi ligada depois do kit e ele precisa ser refeito. */
-  kitValeNaNuvem: boolean;
-  senhaTrocada: boolean;
-};
+/** Como este aparelho abre: pela conta (ADR 0018) ou, se é de antes de 28/10, pela senha. */
+export type ModoDeEntrada = { modo: 'conta'; provedor: Provedor } | { modo: 'senha' };
 
 export type ResumoImportacao = {
   ok: boolean;
@@ -42,16 +38,34 @@ export type ResumoImportacao = {
 
 export type Pedidos = {
   situacao: { pedido: Record<string, never>; resposta: Situacao };
-  criar: { pedido: { senha: string }; resposta: Situacao };
+  /** `null`: aparelho novo, sem banco. */
+  modoDeEntrada: { pedido: Record<string, never>; resposta: ModoDeEntrada | null };
+  /**
+   * Entra pela conta Google ou Microsoft: abre este aparelho, baixa o consultório da conta (aparelho
+   * novo) ou começa um consultório vazio (conta sem dados do Psixia). `senha`: consultório antigo,
+   * que ainda abre com a senha (só na primeira vez). `substituir`: troca os dados daqui pelos da
+   * conta.
+   */
+  entrarComConta: {
+    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean };
+    resposta: Situacao;
+  };
+  /** Aparelho de antes de 28/10, aberto com a senha: passa a entrar pela conta. */
+  passarParaConta: { pedido: Nuvem & { nome: string }; resposta: true };
+  /** A renovação do acesso à conta, guardada no banco cifrado (para não entrar a cada abertura). */
+  renovacaoDaConta: { pedido: Record<string, never>; resposta: string | null };
+  guardarRenovacaoDaConta: { pedido: { renovacao: string | null }; resposta: true };
+  /**
+   * Só no build dos testes de tela: monta um aparelho como os de antes de 28/10 (banco com senha
+   * e, com `token`, o consultório na nuvem também com senha).
+   */
+  legadoParaTeste: {
+    pedido: { senha: string; provedor?: Provedor; token?: string; nome: string };
+    resposta: Situacao;
+  };
+  /** Só aparelhos de antes de 28/10: a senha abre uma vez, e depois o app passa para a conta. */
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };
-  trocarSenha: { pedido: { atual: string; nova: string }; resposta: true };
-  seguranca: { pedido: Record<string, never>; resposta: Seguranca };
-  /** As 24 palavras de um kit novo. Só vale depois de `confirmarKit`. */
-  novoKit: { pedido: Record<string, never>; resposta: string[] };
-  confirmarKit: { pedido: Record<string, never>; resposta: true };
-  /** Esqueceu a senha: abre pelo kit e define uma senha nova. */
-  recuperarComKit: { pedido: { palavras: string; nova: string }; resposta: Situacao };
   /** Passkeys ligadas neste aparelho (sem segredo nenhum): servem à tela de bloqueio. */
   passkeys: {
     pedido: Record<string, never>;
@@ -61,8 +75,6 @@ export type Pedidos = {
   ligarPasskey: { pedido: { id: string; sal: string; prf: ArrayBuffer }; resposta: true };
   desligarPasskey: { pedido: Record<string, never>; resposta: true };
   desbloquearComPasskey: { pedido: { id: string; prf: ArrayBuffer }; resposta: Situacao };
-  /** A senha foi trocada em outro aparelho: este passa a usar a mesma. */
-  adotarSenha: { pedido: { senha: string }; resposta: true };
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
@@ -74,10 +86,20 @@ export type Pedidos = {
     resposta: { bytes: ArrayBuffer; criadoEm: string };
   };
   ultimoBackup: { pedido: Record<string, never>; resposta: string | null };
-  /** Só o cabeçalho: a data do backup, para mostrar antes de pedir a senha. */
-  lerBackup: { pedido: { bytes: ArrayBuffer }; resposta: { criadoEm: string } };
-  /** Troca TUDO o que está no aparelho pelo backup. Funciona também sem banco (aparelho novo). */
-  restaurarBackup: { pedido: { bytes: ArrayBuffer; senha: string }; resposta: Situacao };
+  /** Só o cabeçalho: a data do backup e, se ele abre pela conta, qual. */
+  lerBackup: {
+    pedido: { bytes: ArrayBuffer };
+    resposta: { criadoEm: string; pelaConta: Provedor | null };
+  };
+  /**
+   * Troca TUDO o que está no aparelho pelo backup, e o consultório da conta recomeça a partir dele
+   * (os outros aparelhos trocam os dados também). Funciona também sem banco (aparelho novo).
+   * `senha`: só backups de antes de 28/10.
+   */
+  restaurarBackup: {
+    pedido: Nuvem & { bytes: ArrayBuffer; senha?: string; nome: string };
+    resposta: Situacao;
+  };
   obterPaciente: { pedido: { id: string }; resposta: FichaPaciente | null };
   criarPaciente: { pedido: { dados: DadosPaciente }; resposta: string };
   editarPaciente: { pedido: { id: string; dados: DadosPaciente }; resposta: true };
@@ -167,21 +189,10 @@ export type Pedidos = {
   };
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
-  /** Primeiro aparelho: cria o consultório na nuvem com a senha deste aparelho. */
-  syncCriar: { pedido: Nuvem & { senha: string; nome: string }; resposta: SituacaoSync };
   syncRodar: { pedido: Nuvem; resposta: Resumo };
-  /**
-   * Aparelho novo (ou que troca os dados dele pelos da nuvem): entra no consultório. Com `palavras`,
-   * entra pelo kit (senha esquecida) e `senha` vira a senha nova do consultório.
-   */
-  syncEntrar: {
-    pedido: Nuvem & { senha: string; palavras?: string; nome: string };
-    resposta: Situacao;
-  };
-  syncDesligar: { pedido: Record<string, never>; resposta: true };
-  /** Aparelho perdido: chave nova do consultório, sem ele. Pede a senha deste aparelho. */
+  /** Aparelho perdido ou roubado: deixa de valer no consultório e não abre mais pela conta. */
   syncDesligarAparelho: {
-    pedido: Nuvem & { aparelho: string; senha: string };
+    pedido: Nuvem & { aparelho: string };
     resposta: SituacaoSync;
   };
   conflitos: { pedido: Record<string, never>; resposta: ConflitoTela[] };

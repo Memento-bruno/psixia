@@ -1,6 +1,6 @@
 # 0010. Kit de recuperação e a senha do consultório em todos os aparelhos
 
-- Situação: aceita
+- Situação: substituída em parte por 0018 (entrar pela conta)
 - Data: 2026-10-21
 - Código: `packages/crypto/src/kit.ts`, `packages/crypto/src/embrulho.ts`,
   `packages/sync/src/sincronizador.ts`, `apps/web/src/banco/worker.ts`, `apps/web/src/telas/Kit.tsx`

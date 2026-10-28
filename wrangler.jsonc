@@ -16,5 +16,9 @@
   // Sem ele, a verificação "Workers Builds" de todo PR falhava.
   "previews": {},
   // Logs do Worker (plano gratuito): só a ponte do Google escreve neles, e nunca os tokens.
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Recado do login para o Psixia instalado no iPhone (servidor/ponte.ts). Durable Object com
+  // SQLite, que o plano gratuito permite.
+  "durable_objects": { "bindings": [{ "name": "RECADOS", "class_name": "Recado" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recado"] }]
 }

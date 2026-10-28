@@ -59,14 +59,14 @@ export function aparelhoVazio(nome: string, nuvem: PastaMemoria, relogio = { ms:
   return montar(nome, abrirBancoNode(), nuvem, relogio);
 }
 
-/** Aparelho novo que entra no consultório pela nuvem e pela senha. */
+/** Aparelho novo que entra no consultório pela nuvem e pela senha (ou pela conta). */
 export async function entrar(
   nome: string,
   nuvem: PastaMemoria,
-  senha: string,
+  senha: string | { conta: true },
   relogio = { ms: Date.now() },
 ): Promise<Aparelho> {
-  const e = await baixarConsultorio(nuvem, { senha });
+  const e = await baixarConsultorio(nuvem, typeof senha === 'string' ? { senha } : senha);
   const arquivo = join(pasta, `aparelho-${++n}.db`);
   writeFileSync(arquivo, e.banco);
   const a = montar(nome, abrirBancoNode(arquivo), nuvem, relogio);

@@ -1,17 +1,11 @@
-// PC e celular sincronizando pela nuvem. O login do Google e a API do Drive são simulados (a mesma
-// nuvem falsa da prova 2); o resto é o app de verdade, em dois navegadores separados.
-import {
-  type Browser,
-  type BrowserContext,
-  devices,
-  expect,
-  type Page,
-  test,
-} from '@playwright/test';
-import { fazerKit } from './kit-apoio';
+// PC e celular sincronizando pela conta Google. O login do Google e a API do Drive são simulados
+// (a mesma nuvem falsa da prova 2); o resto é o app de verdade, em navegadores separados. Desde
+// 28/10 (ADR 0018) o consultório entra pela conta, sem senha nem kit.
+import { type Browser, devices, expect, type Page, test } from '@playwright/test';
+import { nav, pularDigital, simularGoogle, tocarEntrarComGoogle } from './apoio';
 import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
-const SENHA = 'uma senha de teste';
+const SENHA_ANTIGA = 'uma senha de teste';
 
 async function aparelho(
   browser: Browser,
@@ -25,49 +19,11 @@ async function aparelho(
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
-  await simular(contexto, nuvem);
+  await simularGoogle(contexto, nuvem);
   const page = await contexto.newPage();
   page.on('dialog', (d) => void d.accept());
   return { contexto, page };
 }
-
-async function simular(contexto: BrowserContext, nuvem: NuvemFalsa) {
-  const cors = {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Headers': '*',
-    'Access-Control-Allow-Methods': '*',
-  };
-  await contexto.route('https://accounts.google.com/**', (route) => {
-    const u = new URL(route.request().url());
-    const volta = `${u.searchParams.get('redirect_uri')}#access_token=${TOKEN_VALIDO}&token_type=Bearer&expires_in=3599&state=${u.searchParams.get('state')}`;
-    return route.fulfill({ status: 302, headers: { Location: volta } });
-  });
-  await contexto.route('https://www.googleapis.com/**', async (route) => {
-    const req = route.request();
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const r = nuvem.atender({
-      metodo: req.method(),
-      url: req.url(),
-      cabecalhos: await req.allHeaders(),
-      corpo: new Uint8Array(req.postDataBuffer() ?? []),
-    });
-    return route.fulfill({
-      status: r.status,
-      headers: { ...cors, ...(r.tipo ? { 'Content-Type': r.tipo } : {}) },
-      ...(r.corpo === undefined ? {} : { body: Buffer.from(r.corpo) }),
-    });
-  });
-}
-
-/** Clica num botão que abre o login numa janela e espera a janela se fechar. */
-async function entrarNoGoogle(page: Page) {
-  const janela = page.context().waitForEvent('page');
-  await page.getByRole('button', { name: 'Google Drive' }).click();
-  await (await janela).waitForEvent('close');
-}
-
-const nav = (page: Page) =>
-  page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
 async function sincronizarAgora(page: Page) {
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
@@ -76,6 +32,19 @@ async function sincronizarAgora(page: Page) {
   await expect(page.getByRole('status').filter({ hasText: /Sincronizado/ })).toBeVisible({
     timeout: 20_000,
   });
+}
+
+/** O cofre mais recente da pasta do app (o que os aparelhos usam). */
+function ultimoCofre(nuvem: NuvemFalsa) {
+  const cofres = [...nuvem.drive.values()]
+    .filter((f) => f.nome.startsWith('v1/cofres/'))
+    .sort((a, b) => (a.nome.split('/').at(-1) ?? '').localeCompare(b.nome.split('/').at(-1) ?? ''));
+  return JSON.parse(Buffer.from(cofres.at(-1)?.dados ?? []).toString()) as {
+    conta?: string;
+    senha?: unknown;
+    kit?: unknown;
+    motivo?: string;
+  };
 }
 
 async function editarEvolucao(page: Page, data: string, texto: string) {
@@ -97,7 +66,7 @@ async function editarEvolucao(page: Page, data: string, texto: string) {
   ).toContainText(texto.slice(0, 20));
 }
 
-test('PC liga a sincronização, o celular entra, os dois trocam edições e resolvem um conflito', async ({
+test('PC e celular entram pela mesma conta, trocam edições, resolvem um conflito e o PC desliga o celular', async ({
   browser,
 }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'O teste já usa um PC e um celular.');
@@ -105,42 +74,30 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   const nuvem = new NuvemFalsa();
   const baseURL = info.project.use.baseURL as string;
 
-  // PC: dados de exemplo e liga a sincronização.
+  // PC: entra pela conta (o consultório nasce nela) e usa os pacientes de exemplo.
   const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
   await pc.page.goto('/');
-  await pc.page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await pc.page.getByLabel('Repita a senha').fill(SENHA);
-  await pc.page.getByRole('button', { name: 'Criar e entrar' }).click();
-  const kit = await fazerKit(pc.page);
-  await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click({ timeout: 20_000 });
-  await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
-  await pc.page.getByRole('link', { name: /Sincronização/ }).click();
-  await entrarNoGoogle(pc.page);
-  await expect(pc.page.getByText('2. Confirme a senha deste aparelho')).toBeVisible();
-  await pc.page.getByLabel('Senha do Psixia').fill(SENHA);
-  await pc.page.getByLabel('Nome deste aparelho').fill('PC do consultório');
-  await pc.page.getByRole('button', { name: 'Ligar a sincronização' }).click();
-  await expect(pc.page.getByText('PC do consultório (este aparelho)')).toBeVisible({
-    timeout: 30_000,
-  });
-  // Na nuvem só há bytes cifrados.
+  await tocarEntrarComGoogle(pc.page);
+  await pularDigital(pc.page, 'Pacientes');
+  await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(pc.page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
+  await sincronizarAgora(pc.page);
+  await expect(pc.page.getByText('Computador Windows (este aparelho)')).toBeVisible();
+  // Na nuvem só há bytes cifrados, e o cofre abre pela conta: sem senha e sem kit.
   const tudo = [...nuvem.drive.values()]
     .map((f) => Buffer.from(f.dados).toString('latin1'))
     .join('');
   expect(tudo).not.toContain('Juliana');
+  const cofre = ultimoCofre(nuvem);
+  expect(cofre.conta).toBeTruthy();
+  expect(cofre.senha).toBeUndefined();
+  expect(cofre.kit).toBeUndefined();
 
-  // Celular: entra pelo consultório da nuvem.
+  // Celular: entra pela mesma conta e já recebe os dados, sem senha.
   const cel = await aparelho(browser, nuvem, baseURL, 'Pixel 7');
   await cel.page.goto('/');
-  await cel.page.getByText('Já uso o Psixia em outro aparelho').click();
-  await entrarNoGoogle(cel.page);
-  await cel.page.getByLabel('Senha do Psixia').fill('senha errada!!');
-  await cel.page.getByRole('button', { name: 'Entrar no consultório' }).click();
-  await expect(cel.page.getByText(/Senha errada/)).toBeVisible({ timeout: 20_000 });
-  await cel.page.getByLabel('Senha do Psixia').fill(SENHA);
-  await cel.page.getByLabel('Nome deste aparelho').fill('Celular');
-  await cel.page.getByRole('button', { name: 'Entrar no consultório' }).click();
-  // Com pacientes, o app abre no Início.
+  await tocarEntrarComGoogle(cel.page);
+  await pularDigital(cel.page);
   await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 30_000 });
   await expect(cel.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Juliana Castro',
@@ -156,7 +113,7 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await expect(cel.page.getByRole('list', { name: 'Sessões' })).toContainText('06/01/2026');
   await sincronizarAgora(cel.page);
   await sincronizarAgora(pc.page);
-  await expect(pc.page.getByText('Celular', { exact: true })).toBeVisible();
+  await expect(pc.page.getByText('Celular Android', { exact: true })).toBeVisible();
   await nav(pc.page).getByRole('link', { name: 'Pacientes' }).click();
   await pc.page
     .getByRole('link', { name: /Juliana Castro/ })
@@ -185,73 +142,96 @@ test('PC liga a sincronização, o celular entra, os dois trocam edições e res
   await expect(cel.page.getByRole('link', { name: /em dois aparelhos/ })).toHaveCount(0);
   await editarEvolucaoConferir(cel.page);
 
-  // O PC troca a senha: a nuvem passa a abrir só com a nova, e o celular é avisado uma vez.
-  const NOVA = 'senha nova do consultório';
-  await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
-  await pc.page.getByRole('link', { name: /Segurança/ }).click();
-  await pc.page.getByLabel('Senha atual').fill(SENHA);
-  await pc.page.getByLabel('Senha nova', { exact: true }).fill(NOVA);
-  await pc.page.getByLabel('Repita a senha nova').fill(NOVA);
-  await pc.page.getByRole('button', { name: 'Trocar a senha' }).click();
-  await expect(pc.page.getByText(/Senha trocada/)).toBeVisible({ timeout: 20_000 });
-  await sincronizarAgora(pc.page);
-  await sincronizarAgora(cel.page);
-  await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
-  await cel.page.getByLabel('Senha nova do Psixia').fill(SENHA);
-  await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
-  await expect(cel.page.getByText(/não é a senha nova/)).toBeVisible({ timeout: 20_000 });
-  await cel.page.getByLabel('Senha nova do Psixia').fill(NOVA);
-  await cel.page.getByRole('button', { name: 'Usar a senha nova' }).click();
-  await expect(cel.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
-    timeout: 20_000,
-  });
+  // O celular bloqueia e abre de novo pela conta.
   await nav(cel.page).getByRole('link', { name: 'Configurações' }).click();
   await cel.page.getByRole('button', { name: 'Bloquear' }).click();
-  await cel.page.getByLabel('Senha', { exact: true }).fill(NOVA);
-  await cel.page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await tocarEntrarComGoogle(cel.page);
   await expect(cel.page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 
-  // Um notebook novo, com a senha esquecida: entra pelo kit e define a senha do consultório.
-  const OUTRA = 'senha escolhida no notebook';
-  const note = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
-  await note.page.goto('/');
-  await note.page.getByText('Já uso o Psixia em outro aparelho').click();
-  await entrarNoGoogle(note.page);
-  await note.page.getByRole('button', { name: 'Esqueci a senha: entrar com o kit' }).click();
-  await note.page.getByLabel('As 24 palavras do kit').fill(kit.join(' '));
-  await note.page.getByLabel('Senha nova', { exact: true }).fill(OUTRA);
-  await note.page.getByLabel('Repita a senha nova').fill(OUTRA);
-  await note.page.getByRole('button', { name: 'Entrar com o kit' }).click();
-  await nav(note.page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 30_000 });
-  await expect(note.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
-    'Juliana Castro',
-    { timeout: 30_000 },
-  );
-  // O kit veio da nuvem: nada de aviso de kit faltando.
-  await expect(note.page.getByText(/Falta o kit/)).toHaveCount(0);
-  await sincronizarAgora(note.page);
+  // O celular se perde: o PC o desliga, e ele não abre mais pela conta.
   await sincronizarAgora(pc.page);
-  await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toBeVisible();
-  await pc.page.getByLabel('Senha nova do Psixia').fill(OUTRA);
-  await pc.page.getByRole('button', { name: 'Usar a senha nova' }).click();
-  await expect(pc.page.getByText(/foi trocada em outro aparelho/)).toHaveCount(0, {
+  await pc.page.getByRole('button', { name: /Desligar Celular Android/ }).click();
+  await pc.page.getByRole('button', { name: 'Desligar Celular Android' }).click();
+  await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
+  await cel.page.reload();
+  await expect(cel.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await tocarEntrarComGoogle(cel.page);
+  // Os dados dele se apagam e ele volta à primeira tela.
+  await expect(cel.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
+    timeout: 30_000,
+  });
+});
+
+test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nada', async ({
+  browser,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'O teste já usa um PC e um celular.');
+  test.setTimeout(180_000);
+  const nuvem = new NuvemFalsa();
+  const baseURL = info.project.use.baseURL as string;
+
+  // PC "antigo": banco com senha e consultório na nuvem também com senha.
+  const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
+  await pc.page.goto('/');
+  await pc.page.getByRole('heading', { name: 'Entrar no Psixia' }).waitFor();
+  await pc.page.evaluate(
+    async ([senha, token]) => {
+      const w = window as unknown as {
+        pedirAoBanco: (t: string, d: unknown) => Promise<unknown>;
+      };
+      await w.pedirAoBanco('legadoParaTeste', { senha, provedor: 'google', token, nome: 'PC' });
+      localStorage.setItem('psieasy.nuvem.provedor', JSON.stringify('google'));
+    },
+    [SENHA_ANTIGA, TOKEN_VALIDO],
+  );
+  expect(ultimoCofre(nuvem).senha).toBeTruthy();
+
+  // Celular novo: a conta tem o consultório antigo, que pede a senha uma vez.
+  const cel = await aparelho(browser, nuvem, baseURL, 'Pixel 7');
+  await cel.page.goto('/');
+  await tocarEntrarComGoogle(cel.page);
+  await cel.page.getByLabel('Senha antiga do Psixia').fill('senha errada!!');
+  await cel.page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(cel.page.getByText(/Senha errada/)).toBeVisible({ timeout: 20_000 });
+  await cel.page.getByLabel('Senha antiga do Psixia').fill(SENHA_ANTIGA);
+  await cel.page.getByRole('button', { name: 'Continuar' }).click();
+  await pularDigital(cel.page);
+  await sincronizarAgora(cel.page);
+  // Daí em diante, o consultório abre pela conta: sem senha nem kit na nuvem.
+  const cofre = ultimoCofre(nuvem);
+  expect(cofre).toMatchObject({ motivo: 'conta' });
+  expect(cofre.senha).toBeUndefined();
+  // O celular cadastra um paciente.
+  await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
+  await cel.page.getByRole('link', { name: 'Novo', exact: true }).click();
+  await cel.page.getByLabel('Nome completo').fill('Cadastrada No Celular');
+  await cel.page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(cel.page.getByRole('heading', { name: 'Cadastrada No Celular' })).toBeVisible();
+  await sincronizarAgora(cel.page);
+
+  // O PC abre com a senha uma última vez e passa para a conta.
+  await pc.page.reload();
+  await pc.page.getByLabel('Senha', { exact: true }).fill(SENHA_ANTIGA);
+  await pc.page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(pc.page.getByRole('heading', { name: 'Entre pela sua conta' })).toBeVisible({
     timeout: 20_000,
   });
-
-  // O notebook se perde: o PC o desliga, e ele não recebe mais nada.
-  await pc.page.getByRole('button', { name: /Desligar Computador Windows/ }).click();
-  await pc.page.getByLabel('Senha do Psixia').fill(OUTRA);
-  await pc.page.getByRole('button', { name: 'Desligar Computador Windows' }).click();
-  await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
-  // O kit antigo não abre a chave nova: o app pede um kit novo.
-  await expect(pc.page.getByText(/precisa ser refeito/)).toBeVisible();
-  await note.page.getByRole('button', { name: 'Sincronizar agora' }).click();
-  await expect(note.page.getByText(/desligado da sincronização/)).toBeVisible({ timeout: 20_000 });
-  // O celular pega a chave nova sozinho e continua.
-  await sincronizarAgora(cel.page);
+  await expect(pc.page.getByRole('button', { name: /Microsoft/ })).toHaveCount(0);
+  await tocarEntrarComGoogle(pc.page);
+  await pularDigital(pc.page);
   await sincronizarAgora(pc.page);
+  await nav(pc.page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(pc.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Cadastrada No Celular',
+    { timeout: 20_000 },
+  );
+  // Recarregado, o PC já não pede senha: abre pela conta.
+  await pc.page.reload();
+  await expect(pc.page.getByLabel('Senha', { exact: true })).toHaveCount(0);
+  await tocarEntrarComGoogle(pc.page);
+  await expect(nav(pc.page)).toBeVisible({ timeout: 20_000 });
 });
 
 async function editarEvolucaoConferir(page: Page) {

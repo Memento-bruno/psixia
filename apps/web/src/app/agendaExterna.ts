@@ -20,11 +20,13 @@ import {
 import {
   type Acesso,
   acessoValido,
+  deuAgenda,
   esquecerAcesso,
   guardarAcesso,
   renovarGoogle,
 } from '../nuvem/conta';
 import { somarDias } from './analises';
+import { acessoDaConta } from './conta';
 import { useSessao } from './sessao';
 
 const INTERVALO_MS = 10 * 60_000;
@@ -75,6 +77,11 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
     if (acesso) guardarAcesso(acesso, 'agenda');
     // O Google recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
     else await guardarRenovacao(config, null);
+  }
+  // A mesma conta por onde o Psixia entra (ADR 0018): o acesso dela já vale para a agenda.
+  if (!acesso) {
+    const daConta = await acessoDaConta();
+    if (daConta?.provedor === config.provedor && deuAgenda(daConta)) return daConta;
   }
   if (acesso?.provedor === 'google' && acesso.renovacao && acesso.renovacao !== config.renovacao)
     await guardarRenovacao(config, acesso.renovacao);

@@ -36,6 +36,12 @@ const casa = (padrao, caminho) =>
 createServer((req, res) => {
   const caminho = normalize(decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname));
   if (caminho.includes('..')) return res.writeHead(400).end();
+  // A ponte do Worker (servidor/ponte.ts) sem a chave do Google e sem recados: responde vazio,
+  // como o Worker faz quando não há nada (sem erro no console do app).
+  if (caminho.startsWith('/api/')) {
+    res.setHeader('Content-Type', 'application/json');
+    return res.end('{}');
+  }
   let arquivo = join(RAIZ, caminho);
   if (existsSync(arquivo) && statSync(arquivo).isDirectory()) arquivo = join(arquivo, 'index.html');
   if (!existsSync(arquivo)) return res.writeHead(404).end('não encontrado');

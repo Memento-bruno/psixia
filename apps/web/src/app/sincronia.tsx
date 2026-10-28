@@ -13,7 +13,8 @@ import {
 } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { SituacaoSync } from '../banco/sincronia';
-import { acessoValido, esquecerAcesso } from '../nuvem/conta';
+import { esquecerAcesso } from '../nuvem/conta';
+import { acessoDaConta } from './conta';
 import { useSessao } from './sessao';
 
 const INTERVALO_MS = 60_000;
@@ -60,7 +61,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       setRodada({ tipo: 'sem_internet' });
       return;
     }
-    const acesso = await acessoValido();
+    const acesso = await acessoDaConta();
     if (!acesso) {
       setRodada({ tipo: 'entrar_de_novo' });
       return;
@@ -69,7 +70,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
     try {
       const resumo = await pedir('syncRodar', { provedor: acesso.provedor, token: acesso.token });
       setRodada({ tipo: 'ok', resumo, em: new Date().toISOString() });
-      if (resumo.recebidas > 0) await app.recarregar();
+      if (resumo.recebidas > 0 || resumo.trocado) await app.recarregar();
     } catch (e) {
       if (e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso') {
         esquecerAcesso();

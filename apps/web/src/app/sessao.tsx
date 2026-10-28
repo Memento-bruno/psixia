@@ -7,7 +7,7 @@ import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
 
-/** Sem tocar na tela por este tempo, o app se fecha e pede a senha de novo. */
+/** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
 export const BLOQUEIO_MINUTOS = 10;
 
 type Sessao = {

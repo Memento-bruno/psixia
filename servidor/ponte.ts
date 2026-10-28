@@ -4,11 +4,61 @@
 // código (ou a renovação) do próprio Psixia, junta a chave guardada como segredo no Cloudflare
 // (GOOGLE_CLIENT_SECRET, nunca no código) e devolve a resposta do Google. Nenhum dado de paciente
 // passa por aqui, e nada é guardado. Todo o resto continua sendo arquivo estático (site/).
+//
+// Recado do login (28/10): no iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o
+// armazenamento um do outro. Quando o login volta no Safari, a página de volta não acha o pedido e
+// deixa aqui o código do login, guardado pelo "state" do pedido (256 bits de acaso), por até 10
+// minutos e para uma leitura só. O código sozinho não vale nada: a troca pelo acesso exige o
+// verificador (PKCE) que só o Psixia que pediu tem.
+
+type Armazem = {
+  get<T>(chave: string): Promise<T | undefined>;
+  put(chave: string, valor: unknown): Promise<void>;
+  deleteAll(): Promise<void>;
+  setAlarm(quando: number): Promise<void>;
+};
+type EstadoDO = { storage: Armazem };
+type Recados = {
+  idFromName(nome: string): unknown;
+  get(id: unknown): { fetch: (r: Request) => Promise<Response> };
+};
 
 type Env = {
   ASSETS: { fetch: (r: Request) => Promise<Response> };
   GOOGLE_CLIENT_SECRET?: string;
+  RECADOS?: Recados;
 };
+
+const VALIDADE_RECADO_MS = 10 * 60_000;
+type ConteudoRecado = {
+  codigo?: string | undefined;
+  erro?: string | undefined;
+  descricao?: string | undefined;
+};
+
+/** Um recado por login (Durable Object com o nome do "state"). */
+export class Recado {
+  constructor(private readonly estado: EstadoDO) {}
+
+  async fetch(req: Request): Promise<Response> {
+    const s = this.estado.storage;
+    if (req.method === 'PUT') {
+      if (await s.get('recado')) return json({ error: 'repetido' }, 409);
+      await s.put('recado', await req.json());
+      await s.setAlarm(Date.now() + VALIDADE_RECADO_MS);
+      return json({ ok: true });
+    }
+    const r = await s.get<ConteudoRecado>('recado');
+    // Nada ainda: 200 vazio (o app pergunta a cada 2 s; um 404 sujaria o console a cada vez).
+    if (!r) return json({});
+    await s.deleteAll();
+    return json(r);
+  }
+
+  async alarm(): Promise<void> {
+    await this.estado.storage.deleteAll();
+  }
+}
 
 // Público (aparece no endereço de login); o mesmo de apps/web/src/nuvem/conta.ts.
 const CLIENTE_GOOGLE = '488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com';
@@ -23,15 +73,51 @@ const json = (corpo: unknown, status = 200) =>
     },
   });
 
-async function token(req: Request, env: Env, url: URL): Promise<Response> {
-  // Só o próprio site pode pedir (outro site não usa a chave do Psixia). O site usa
-  // "Referrer-Policy: no-referrer", e com ela o navegador manda "Origin: null" num POST do próprio
-  // site; por isso vale também o Sec-Fetch-Site, que o navegador preenche e uma página não forja.
+/**
+ * Só o próprio site pode pedir (outro site não usa a chave do Psixia). O site usa
+ * "Referrer-Policy: no-referrer", e com ela o navegador manda "Origin: null" num POST do próprio
+ * site; por isso vale também o Sec-Fetch-Site, que o navegador preenche e uma página não forja.
+ */
+function doSite(req: Request, url: URL): boolean {
   const origem = req.headers.get('Origin');
-  const doSite =
+  const site = req.headers.get('Sec-Fetch-Site');
+  return (
     origem === url.origin ||
-    (req.headers.get('Sec-Fetch-Site') === 'same-origin' && (origem === null || origem === 'null'));
-  if (!doSite) return json({ error: 'origem' }, 403);
+    (site === 'same-origin' && (origem === null || origem === 'null')) ||
+    // Um GET do próprio site não manda Origin.
+    (req.method === 'GET' && site === 'same-origin')
+  );
+}
+
+const ESTADO_VALIDO = /^[A-Za-z0-9_-]{43}$/;
+
+async function recado(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!doSite(req, url)) return json({ error: 'origem' }, 403);
+  if (!env.RECADOS) return json({ error: 'sem_recados' }, 503);
+  const estado = url.searchParams.get('estado') ?? '';
+  if (!ESTADO_VALIDO.test(estado)) return json({ error: 'pedido' }, 400);
+  const caixa = env.RECADOS.get(env.RECADOS.idFromName(estado));
+  if (req.method === 'GET') return caixa.fetch(new Request('https://recado/', { method: 'GET' }));
+  let p: ConteudoRecado;
+  try {
+    p = await req.json();
+  } catch {
+    return json({ error: 'pedido' }, 400);
+  }
+  const curto = (v: unknown) => (typeof v === 'string' && v.length <= 4096 ? v : undefined);
+  const conteudo: ConteudoRecado = {
+    codigo: curto(p.codigo),
+    erro: curto(p.erro),
+    descricao: curto(p.descricao),
+  };
+  if (!conteudo.codigo && !conteudo.erro) return json({ error: 'pedido' }, 400);
+  return caixa.fetch(
+    new Request('https://recado/', { method: 'PUT', body: JSON.stringify(conteudo) }),
+  );
+}
+
+async function token(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!doSite(req, url)) return json({ error: 'origem' }, 403);
   if (!env.GOOGLE_CLIENT_SECRET) return json({ error: 'sem_chave' }, 503);
   let p: {
     tipo?: string;
@@ -87,6 +173,8 @@ export default {
     if (url.pathname === '/api/google/estado')
       return json({ pronto: Boolean(env.GOOGLE_CLIENT_SECRET) });
     if (url.pathname === '/api/google/token' && req.method === 'POST') return token(req, env, url);
+    if (url.pathname === '/api/recado' && (req.method === 'GET' || req.method === 'POST'))
+      return recado(req, env, url);
     return env.ASSETS.fetch(req);
   },
 };

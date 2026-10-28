@@ -1,23 +1,89 @@
-// Passos comuns dos testes de tela da Fase 5 em diante.
-import { expect, type Page } from '@playwright/test';
-import { fazerKit } from './kit-apoio';
+// Passos comuns dos testes de tela. Desde 28/10 o Psixia entra pela conta Google ou Microsoft: o
+// login do Google e a API do Drive são simulados (a nuvem falsa da prova 2), o resto é o app de
+// verdade.
+import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
+import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
-export const SENHA = 'uma senha de teste';
+const DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
 
-export async function criarSenha(page: Page) {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crie a senha do Psixia' })).toBeVisible();
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByLabel('Repita a senha').fill(SENHA);
-  await page.getByRole('button', { name: 'Criar e entrar' }).click();
-  await fazerKit(page);
-  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible({
-    timeout: 20_000,
+/**
+ * Simula o Google neste navegador: o login volta na hora com o acesso (só a permissão do Drive, para
+ * a agenda não ligar sozinha nos testes que não são dela) e o Drive guarda tudo em `nuvem`.
+ */
+export async function simularGoogle(
+  contexto: BrowserContext,
+  nuvem = new NuvemFalsa(),
+  escopos = DRIVE,
+): Promise<NuvemFalsa> {
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': '*',
+    'Access-Control-Allow-Methods': '*',
+  };
+  await contexto.route('https://accounts.google.com/**', (route) => {
+    const u = new URL(route.request().url());
+    // Só o login de entrar no Psixia (o da agenda sozinha fica com o teste dela).
+    if (!u.searchParams.get('scope')?.includes(DRIVE)) return route.fallback();
+    const volta = `${u.searchParams.get('redirect_uri')}#access_token=${TOKEN_VALIDO}&token_type=Bearer&expires_in=3599&scope=${encodeURIComponent(escopos)}&state=${u.searchParams.get('state')}`;
+    return route.fulfill({ status: 302, headers: { Location: volta } });
   });
+  await contexto.route('https://www.googleapis.com/**', async (route) => {
+    const req = route.request();
+    // A agenda fica com o teste dela.
+    if (new URL(req.url()).pathname.startsWith('/calendar/')) return route.fallback();
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const r = nuvem.atender({
+      metodo: req.method(),
+      url: req.url(),
+      cabecalhos: await req.allHeaders(),
+      corpo: new Uint8Array(req.postDataBuffer() ?? []),
+    });
+    return route.fulfill({
+      status: r.status,
+      headers: { ...cors, ...(r.tipo ? { 'Content-Type': r.tipo } : {}) },
+      ...(r.corpo === undefined ? {} : { body: Buffer.from(r.corpo) }),
+    });
+  });
+  return nuvem;
+}
+
+/**
+ * Toca em "Entrar com Google" (dentro de `onde`, quando a tela tem mais de um) e espera a janela do
+ * login se fechar.
+ */
+export async function tocarEntrarComGoogle(page: Page, onde: Page | Locator = page) {
+  const janela = page.context().waitForEvent('page');
+  await onde.getByRole('button', { name: 'Entrar com Google' }).click();
+  await (await janela).waitForEvent('close');
+}
+
+/**
+ * Depois de entrar: a oferta da digital aparece se o aparelho tem; "Agora não". Espera a tela
+ * `titulo` (sem ele, o menu do app aberto).
+ */
+export async function pularDigital(page: Page, titulo?: string) {
+  const agoraNao = page.getByRole('button', { name: 'Agora não' });
+  const tela = titulo ? page.getByRole('heading', { name: titulo, level: 1 }) : nav(page);
+  await expect(agoraNao.or(tela)).toBeVisible({ timeout: 30_000 });
+  if (await agoraNao.isVisible()) await agoraNao.click();
+  await expect(tela).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * Aparelho novo: entra pelo Google (simulado) e cai na lista vazia. Devolve a nuvem, para outro
+ * navegador entrar no mesmo consultório.
+ */
+export async function entrarNoApp(page: Page, nuvem?: NuvemFalsa): Promise<NuvemFalsa> {
+  const n = await simularGoogle(page.context(), nuvem);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible();
+  await tocarEntrarComGoogle(page);
+  await pularDigital(page, 'Pacientes');
+  return n;
 }
 
 export async function usarExemplo(page: Page) {
-  await criarSenha(page);
+  await entrarNoApp(page);
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 }
@@ -25,11 +91,36 @@ export async function usarExemplo(page: Page) {
 export const nav = (page: Page) =>
   page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
 
-/** Entra pela tela de senha e espera a tela `titulo` (a mesma de antes de bloquear). */
+/** Abre o app bloqueado entrando pela conta e espera a tela `titulo` (a mesma de antes). */
 export async function desbloquear(page: Page, titulo = 'Pacientes') {
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await tocarEntrarComGoogle(page);
   await expect(page.getByRole('heading', { name: titulo, level: 1 })).toBeVisible({
     timeout: 20_000,
   });
 }
+
+/** Digital/rosto: um autenticador virtual do Chromium faz o papel do aparelho. */
+export async function ligarAutenticador(page: Page, prf = true) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      ctap2Version: 'ctap2_1',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      hasPrf: prf,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+/**
+ * O envio cifrado para o Drive (a sincronização, ligada desde que se entra pela conta): o único
+ * pedido para fora do site que os testes de "sem sair do site" aceitam. Os PDFs não saem.
+ */
+export const cifrado = (url: string) =>
+  url.startsWith('https://www.googleapis.com/') && /\/drive\/v3\//.test(url);

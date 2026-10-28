@@ -1,26 +1,18 @@
-// Sincronização com a nuvem do psicólogo (Fase 3): ligar neste aparelho, ver a situação, entrar
-// com um aparelho novo e resolver conflitos de texto clínico.
+// Sincronização com a nuvem do psicólogo (Fase 3): a situação, os aparelhos do consultório e os
+// conflitos de texto clínico. Desde 28/10 (ADR 0018), liga sozinha ao entrar pela conta.
 import { dataBr } from '@psieasy/core';
-import { SENHA_MINIMA } from '@psieasy/crypto/regras';
-import { Botao, CampoArea, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoArea } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, RefreshCw, TriangleAlert } from 'lucide-react';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { useSessao } from '../app/sessao';
+import { useCallback, useEffect, useState } from 'react';
+import { acessoDaConta } from '../app/conta';
 import { type EstadoRodada, useSincronia } from '../app/sincronia';
 import { ErroBanco, pedir } from '../banco/cliente';
-import type { Provedor, Situacao } from '../banco/protocolo';
+import type { ModoDeEntrada } from '../banco/protocolo';
 import type { ConflitoTela } from '../banco/sincronia';
-import {
-  type Acesso,
-  acessoValido,
-  entrarNaNuvem,
-  entrarNestaJanela,
-  NOME_PROVEDOR,
-  provedorLembrado,
-} from '../nuvem/conta';
+import { type Acesso, provedorLembrado } from '../nuvem/conta';
+import { BotoesConta, NOME_CONTA, PASTA_DA_CONTA } from './Conta';
 import { CabecalhoInterno, Carregando } from './comum';
-import { FormKitESenha } from './Kit';
 
 /** `2026-10-21T17:30:00Z` → `21/10/2026 às 14:30` (no relógio do aparelho). */
 export function quando(iso: string): string {
@@ -29,396 +21,12 @@ export function quando(iso: string): string {
   return `${dataBr(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`)} às ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-function nomePadraoDoAparelho(): string {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Celular Android' : 'Tablet Android';
-  if (/Windows/.test(ua)) return 'Computador Windows';
-  if (/Mac/.test(ua)) return 'Mac';
-  return 'Este aparelho';
-}
-
 const mensagemErro = (e: unknown) =>
-  e instanceof ErroBanco && e.codigo === 'senha_errada'
-    ? e.message
-    : e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso'
-      ? 'O acesso à nuvem venceu. Escolha a nuvem de novo.'
-      : e instanceof TypeError
-        ? 'Sem conexão com a nuvem. Confira a internet e tente de novo.'
-        : (e as Error).message;
-
-/** Os dois botões de nuvem. Abre o login numa janela; se o navegador bloquear, oferece na mesma. */
-function EscolherNuvem({
-  aoEntrar,
-  ocupado,
-}: {
-  aoEntrar: (a: Acesso) => void;
-  ocupado?: boolean;
-}) {
-  const [abrindo, setAbrindo] = useState<Provedor>();
-  const [bloqueada, setBloqueada] = useState<Provedor>();
-  const [erro, setErro] = useState<string>();
-
-  async function entrar(p: Provedor) {
-    setErro(undefined);
-    setBloqueada(undefined);
-    setAbrindo(p);
-    try {
-      aoEntrar(await entrarNaNuvem(p));
-    } catch (e) {
-      if ((e as Error).message === 'janela_bloqueada') setBloqueada(p);
-      else setErro((e as Error).message);
-    } finally {
-      setAbrindo(undefined);
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
-        {(['google', 'microsoft'] as const).map((p) => (
-          <Botao
-            key={p}
-            variante="primaria"
-            disabled={abrindo !== undefined || ocupado}
-            onClick={() => void entrar(p)}
-          >
-            <Cloud size={16} aria-hidden />
-            {abrindo === p ? 'Esperando o login…' : NOME_PROVEDOR[p]}
-          </Botao>
-        ))}
-      </div>
-      {abrindo && (
-        <p className="m-0 text-xs text-texto-suave">
-          O login abriu numa janela. Entre na conta e autorize; depois volte aqui.
-        </p>
-      )}
-      {bloqueada && (
-        <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-          <p className="m-0">
-            O navegador não deixou abrir a janela de login. Você pode entrar nesta mesma janela: o
-            Psixia volta sozinho e pede a sua senha de novo.
-          </p>
-          <Botao className="w-fit" onClick={() => void entrarNestaJanela(bloqueada)}>
-            Entrar nesta janela
-          </Botao>
-        </div>
-      )}
-      {erro && (
-        <p className="m-0 text-sm text-perigo" role="alert">
-          {erro}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Senha e nome do aparelho, para entrar no consultório da nuvem (os dados daqui são trocados). */
-function FormEntrar({
-  acesso,
-  substitui,
-  aoEntrar,
-}: {
-  acesso: Acesso;
-  substitui: boolean;
-  aoEntrar: (s: Situacao) => void;
-}) {
-  const [senha, setSenha] = useState('');
-  const [nome, setNome] = useState(nomePadraoDoAparelho);
-  const [confirmado, setConfirmado] = useState(!substitui);
-  const [entrando, setEntrando] = useState(false);
-  const [erro, setErro] = useState<string>();
-  const [peloKit, setPeloKit] = useState(false);
-
-  async function entrarCom(senhaUsada: string, palavras?: string) {
-    setEntrando(true);
-    setErro(undefined);
-    try {
-      aoEntrar(
-        await pedir('syncEntrar', {
-          provedor: acesso.provedor,
-          token: acesso.token,
-          senha: senhaUsada,
-          ...(palavras ? { palavras } : {}),
-          nome: nome.trim() || nomePadraoDoAparelho(),
-        }),
-      );
-      void navigator.storage?.persist?.();
-    } catch (falha) {
-      setErro(mensagemErro(falha));
-      setEntrando(false);
-    }
-  }
-
-  function entrar(e: FormEvent) {
-    e.preventDefault();
-    void entrarCom(senha);
-  }
-
-  const campoNome = (
-    <CampoTexto
-      rotulo="Nome deste aparelho"
-      value={nome}
-      onChange={(e) => setNome(e.target.value)}
-      ajuda="Aparece na lista de aparelhos do consultório."
-    />
-  );
-
-  if (peloKit) {
-    return (
-      <div className="flex flex-col gap-4">
-        <p className="m-0 text-sm text-texto-suave">
-          Esqueceu a senha? Com o kit de recuperação, este aparelho entra no consultório e a senha
-          nova passa a valer em todos os aparelhos.
-        </p>
-        {campoNome}
-        <FormKitESenha
-          botao="Entrar com o kit"
-          ocupado={entrando || !confirmado}
-          erro={erro}
-          aoEnviar={(palavras, nova) => void entrarCom(nova, palavras)}
-        />
-        <button
-          type="button"
-          className="w-fit text-sm text-primaria"
-          onClick={() => {
-            setErro(undefined);
-            setPeloKit(false);
-          }}
-        >
-          Entrar com a senha
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <form onSubmit={entrar} className="flex flex-col gap-4">
-      {substitui && (
-        <label className="flex gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-          <input
-            type="checkbox"
-            checked={confirmado}
-            onChange={(e) => setConfirmado(e.target.checked)}
-          />
-          <span>
-            Entendi: os dados que estão neste aparelho serão trocados pelos do consultório da nuvem.
-            Se houver algo só aqui, faço um backup antes.
-          </span>
-        </label>
-      )}
-      <CampoTexto
-        rotulo="Senha do Psixia"
-        type="password"
-        autoComplete="current-password"
-        value={senha}
-        onChange={(e) => setSenha(e.target.value)}
-        ajuda="A mesma senha do Psixia no outro aparelho."
-        erro={erro}
-        required
-      />
-      {campoNome}
-      <Botao
-        type="submit"
-        variante={substitui ? 'perigo' : 'primaria'}
-        disabled={!senha || !confirmado || entrando}
-        className="w-fit"
-      >
-        {entrando ? 'Baixando os dados…' : 'Entrar no consultório'}
-      </Botao>
-      <button
-        type="button"
-        className="w-fit text-sm text-primaria"
-        onClick={() => {
-          setErro(undefined);
-          setPeloKit(true);
-        }}
-      >
-        Esqueci a senha: entrar com o kit
-      </button>
-    </form>
-  );
-}
-
-/** Na primeira tela de um aparelho novo: entrar no consultório que já está na nuvem. */
-export function EntrarPelaNuvem({ aoEntrar }: { aoEntrar: (s: Situacao) => void }) {
-  const [acesso, setAcesso] = useState<Acesso>();
-  const [temConsultorio, setTemConsultorio] = useState<boolean>();
-  const [erro, setErro] = useState<string>();
-
-  const conferir = useCallback(async (a: Acesso) => {
-    setAcesso(a);
-    setErro(undefined);
-    try {
-      setTemConsultorio(
-        await pedir('syncNuvemTemConsultorio', { provedor: a.provedor, token: a.token }),
-      );
-    } catch (e) {
-      setErro(mensagemErro(e));
-    }
-  }, []);
-
-  // Voltando do login "nesta janela", o acesso já está guardado.
-  useEffect(() => {
-    void acessoValido().then((a) => a && conferir(a));
-  }, [conferir]);
-
-  if (!acesso || erro) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="m-0 text-sm text-texto-suave">
-          Escolha a nuvem onde o consultório foi ligado no outro aparelho.
-        </p>
-        <EscolherNuvem aoEntrar={(a) => void conferir(a)} />
-        {erro && (
-          <p className="m-0 text-sm text-perigo" role="alert">
-            {erro}
-          </p>
-        )}
-      </div>
-    );
-  }
-  if (temConsultorio === undefined) return <Carregando />;
-  if (!temConsultorio) {
-    return (
-      <div className="flex flex-col gap-3">
-        <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-          Esta conta do {NOME_PROVEDOR[acesso.provedor]} ainda não tem um consultório do Psixia.
-          Ligue a sincronização primeiro no aparelho que já tem os dados (Configurações ›
-          Sincronização), com esta mesma conta.
-        </p>
-        <Botao className="w-fit" onClick={() => setAcesso(undefined)}>
-          Escolher outra conta
-        </Botao>
-      </div>
-    );
-  }
-  return <FormEntrar acesso={acesso} substitui={false} aoEntrar={aoEntrar} />;
-}
-
-/** Ligar a sincronização num aparelho que já tem dados. */
-function LigarSincronizacao() {
-  const app = useSessao();
-  const sync = useSincronia();
-  const [acesso, setAcesso] = useState<Acesso>();
-  const [temConsultorio, setTemConsultorio] = useState<boolean>();
-  const [senha, setSenha] = useState('');
-  const [nome, setNome] = useState(nomePadraoDoAparelho);
-  const [criando, setCriando] = useState(false);
-  const [erro, setErro] = useState<string>();
-
-  const conferir = useCallback(async (a: Acesso) => {
-    setAcesso(a);
-    setErro(undefined);
-    try {
-      setTemConsultorio(
-        await pedir('syncNuvemTemConsultorio', { provedor: a.provedor, token: a.token }),
-      );
-    } catch (e) {
-      setErro(mensagemErro(e));
-      setAcesso(undefined);
-    }
-  }, []);
-
-  useEffect(() => {
-    void acessoValido().then((a) => a && conferir(a));
-  }, [conferir]);
-
-  async function criar(e: FormEvent) {
-    e.preventDefault();
-    if (!acesso) return;
-    setCriando(true);
-    setErro(undefined);
-    try {
-      await pedir('syncCriar', {
-        provedor: acesso.provedor,
-        token: acesso.token,
-        senha,
-        nome: nome.trim() || nomePadraoDoAparelho(),
-      });
-      setSenha('');
-      await sync.atualizar();
-      void sync.rodar();
-    } catch (falha) {
-      setErro(mensagemErro(falha));
-    } finally {
-      setCriando(false);
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-4 px-4 py-4">
-      <p className="m-0 text-sm">
-        Com a sincronização, o computador e o celular ficam com os mesmos dados. Eles passam pela
-        pasta do Psixia no Google Drive ou no OneDrive da psicóloga, sempre cifrados com a senha:
-        nem o Google, nem a Microsoft, nem o Psixia conseguem ler. Funciona sem internet: o que
-        mudar vai quando a conexão voltar.
-      </p>
-      {!acesso ? (
-        <>
-          <h2 className="m-0 text-sm font-semibold">1. Escolha a nuvem</h2>
-          <EscolherNuvem aoEntrar={(a) => void conferir(a)} />
-          {erro && (
-            <p className="m-0 text-sm text-perigo" role="alert">
-              {erro}
-            </p>
-          )}
-        </>
-      ) : temConsultorio === undefined ? (
-        <Carregando />
-      ) : temConsultorio ? (
-        <>
-          <h2 className="m-0 text-sm font-semibold">
-            2. Esta conta já tem um consultório do Psixia
-          </h2>
-          <p className="m-0 text-sm text-texto-suave">
-            Outro aparelho já sincroniza por este {NOME_PROVEDOR[acesso.provedor]}. Para usar os
-            mesmos dados aqui, entre no consultório.
-          </p>
-          <FormEntrar
-            acesso={acesso}
-            substitui
-            aoEntrar={(s) => {
-              app.definirSituacao(s);
-              void app.recarregar();
-              void sync.atualizar();
-            }}
-          />
-          <Botao variante="fantasma" className="w-fit" onClick={() => setAcesso(undefined)}>
-            Escolher outra conta
-          </Botao>
-        </>
-      ) : (
-        <form onSubmit={(e) => void criar(e)} className="flex flex-col gap-4">
-          <h2 className="m-0 text-sm font-semibold">2. Confirme a senha deste aparelho</h2>
-          <p className="m-0 text-sm text-texto-suave">
-            Os dados deste aparelho vão para o {NOME_PROVEDOR[acesso.provedor]}, cifrados. Os outros
-            aparelhos vão entrar com esta mesma senha.
-          </p>
-          <CampoTexto
-            rotulo="Senha do Psixia"
-            type="password"
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            erro={erro}
-            ajuda={`A senha com que você abre o Psixia (pelo menos ${SENHA_MINIMA} caracteres).`}
-            required
-          />
-          <CampoTexto
-            rotulo="Nome deste aparelho"
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-          />
-          <Botao type="submit" variante="primaria" disabled={!senha || criando} className="w-fit">
-            {criando ? 'Enviando os dados cifrados…' : 'Ligar a sincronização'}
-          </Botao>
-        </form>
-      )}
-    </section>
-  );
-}
+  e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso'
+    ? 'O acesso à conta venceu. Entre de novo (botão acima) e tente outra vez.'
+    : e instanceof TypeError
+      ? 'Sem conexão com a conta. Confira a internet e tente de novo.'
+      : (e as Error).message;
 
 function TextoRodada({ rodada }: { rodada: EstadoRodada }) {
   switch (rodada.tipo) {
@@ -427,7 +35,7 @@ function TextoRodada({ rodada }: { rodada: EstadoRodada }) {
     case 'sem_internet':
       return <>Sem internet. O que mudar fica guardado e vai quando a conexão voltar.</>;
     case 'entrar_de_novo':
-      return <>O acesso à nuvem venceu (vale cerca de 1 hora). Toque para entrar de novo.</>;
+      return <>O acesso à conta venceu. Toque para entrar de novo.</>;
     case 'erro':
       return <>A última tentativa deu erro: {rodada.mensagem}</>;
     case 'ok':
@@ -445,7 +53,7 @@ function TextoRodada({ rodada }: { rodada: EstadoRodada }) {
   }
 }
 
-/** Aparelho perdido ou roubado: deixa de receber o que vier daqui em diante. */
+/** Aparelho perdido ou roubado: deixa de valer no consultório e não abre mais pela conta. */
 function DesligarAparelho({
   aparelho,
   aoDesligar,
@@ -454,22 +62,19 @@ function DesligarAparelho({
   aoDesligar: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
-  const [senha, setSenha] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string>();
 
-  async function desligar(e: FormEvent) {
-    e.preventDefault();
+  async function desligar() {
     setOcupado(true);
     setErro(undefined);
     try {
-      const acesso = await acessoValido();
-      if (!acesso) throw new Error('Entre de novo na nuvem (botão acima) e tente outra vez.');
+      const acesso = await acessoDaConta();
+      if (!acesso) throw new Error('Entre de novo na conta (botão acima) e tente outra vez.');
       await pedir('syncDesligarAparelho', {
         provedor: acesso.provedor,
         token: acesso.token,
         aparelho: aparelho.id,
-        senha,
       });
       aoDesligar();
     } catch (falha) {
@@ -490,62 +95,41 @@ function DesligarAparelho({
     );
   }
   return (
-    <form onSubmit={(e) => void desligar(e)} className="mt-2 flex flex-col gap-3">
+    <div className="mt-2 flex flex-col gap-3">
       <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-        {aparelho.nome} deixa de receber os dados daqui em diante, e o que ele ainda mandar é
-        ignorado. Os outros aparelhos recebem uma chave nova sozinhos. Depois, faça um kit de
-        recuperação novo: o atual deixa de valer na nuvem.
+        {aparelho.nome} deixa de valer no consultório: o que ele ainda mandar é ignorado, e ele não
+        abre mais pela conta (os dados dele se apagam quando tentar). Também tire o acesso dele na
+        própria conta: na conta Google, em Segurança › Seus dispositivos; na Microsoft, em
+        Dispositivos.
       </p>
-      <CampoTexto
-        rotulo="Senha do Psixia"
-        type="password"
-        autoComplete="current-password"
-        value={senha}
-        onChange={(e) => setSenha(e.target.value)}
-        erro={erro}
-        required
-      />
+      {erro && (
+        <p className="m-0 text-sm text-perigo" role="alert">
+          {erro}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Botao type="button" onClick={() => setAberto(false)}>
           Cancelar
         </Botao>
-        <Botao type="submit" variante="perigo" disabled={!senha || ocupado}>
+        <Botao variante="perigo" disabled={ocupado} onClick={() => void desligar()}>
           {ocupado ? 'Desligando…' : `Desligar ${aparelho.nome}`}
         </Botao>
       </div>
-    </form>
+    </div>
   );
 }
 
 export function TelaSincronizacao() {
-  const { situacao, rodada, rodar, atualizar } = useSincronia();
-  const [desligando, setDesligando] = useState(false);
-  const provedor = provedorLembrado();
+  const { situacao, rodada, rodar } = useSincronia();
+  const [modo, setModo] = useState<ModoDeEntrada | null>();
+  useEffect(() => {
+    void pedir('modoDeEntrada', {}).then(setModo);
+  }, []);
+  const provedor = modo?.modo === 'conta' ? modo.provedor : provedorLembrado();
 
-  async function reconectar() {
-    if (!provedor) return;
-    try {
-      await entrarNaNuvem(provedor, true);
-      await rodar();
-    } catch (e) {
-      if ((e as Error).message === 'janela_bloqueada') await entrarNestaJanela(provedor, true);
-    }
-  }
-
-  async function desligar() {
-    if (
-      !window.confirm(
-        'Desligar a sincronização neste aparelho? Os dados continuam aqui, mas deixam de ir e vir da nuvem. Para voltar, será preciso entrar de novo no consultório.',
-      )
-    )
-      return;
-    setDesligando(true);
-    try {
-      await pedir('syncDesligar', {});
-      await atualizar();
-    } finally {
-      setDesligando(false);
-    }
+  async function reconectar(acesso: Acesso) {
+    if (acesso.renovacao) await pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
+    await rodar();
   }
 
   const resumo = rodada.tipo === 'ok' ? rodada.resumo : undefined;
@@ -558,7 +142,9 @@ export function TelaSincronizacao() {
       {!situacao ? (
         <Carregando />
       ) : !situacao.ligada ? (
-        <LigarSincronizacao />
+        <p className="m-0 px-4 py-6 text-sm text-texto-suave">
+          A sincronização liga sozinha quando o aparelho entra pela conta Google ou Microsoft.
+        </p>
       ) : (
         <>
           <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
@@ -568,7 +154,9 @@ export function TelaSincronizacao() {
               ) : (
                 <Cloud size={16} aria-hidden className="text-primaria" />
               )}
-              {provedor ? `Sincroniza pelo ${NOME_PROVEDOR[provedor]}` : 'Sincronização ligada'}
+              {provedor
+                ? `Sincroniza pelo ${PASTA_DA_CONTA[provedor]} da conta ${NOME_CONTA[provedor]}`
+                : 'Sincronização ligada'}
             </p>
             <p className="m-0 text-sm" role="status">
               <TextoRodada rodada={rodada} />
@@ -593,10 +181,13 @@ export function TelaSincronizacao() {
               </p>
             )}
             {rodada.tipo === 'entrar_de_novo' && provedor ? (
-              <Botao variante="primaria" className="w-fit" onClick={() => void reconectar()}>
-                <Cloud size={16} aria-hidden />
-                Entrar de novo no {NOME_PROVEDOR[provedor]}
-              </Botao>
+              <div className="w-fit">
+                <BotoesConta
+                  provedores={[provedor]}
+                  reconectar
+                  aoAcesso={(a) => void reconectar(a)}
+                />
+              </div>
             ) : (
               <Botao
                 className="w-fit"
@@ -640,14 +231,8 @@ export function TelaSincronizacao() {
               ))}
             </ul>
             <p className="m-0 px-4 py-3 text-xs text-texto-suave">
-              Para pôr outro aparelho, abra o Psixia nele e escolha "Já uso o Psixia em outro
-              aparelho".
+              Para pôr outro aparelho, abra o Psixia nele e entre com a mesma conta.
             </p>
-          </section>
-          <section className="px-4 py-4">
-            <Botao variante="perigo" disabled={desligando} onClick={() => void desligar()}>
-              Desligar a sincronização neste aparelho
-            </Botao>
           </section>
         </>
       )}

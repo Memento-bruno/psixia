@@ -1,33 +1,23 @@
-import { expect, type Page, test } from '@playwright/test';
-import { fazerKit } from './kit-apoio';
+import { expect, test } from '@playwright/test';
+import {
+  cifrado,
+  desbloquear,
+  entrarNoApp,
+  nav,
+  pularDigital,
+  simularGoogle,
+  tocarEntrarComGoogle,
+  usarExemplo,
+} from './apoio';
 
-const SENHA = 'uma senha de teste';
-
-async function criarSenha(page: Page) {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crie a senha do Psixia' })).toBeVisible();
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByLabel('Repita a senha').fill(SENHA);
-  await page.getByRole('button', { name: 'Criar e entrar' }).click();
-  await fazerKit(page);
-  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible({
-    timeout: 20_000,
-  });
-}
-
-async function usarExemplo(page: Page) {
-  await criarSenha(page);
-  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
-  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
-}
-
-const nav = (page: Page) =>
-  page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
-
-test('primeira abertura: cria a senha e cai na lista vazia, com a importação oferecida', async ({
+test('primeira abertura: entra pela conta e cai na lista vazia, com a importação oferecida', async ({
   page,
 }) => {
-  await criarSenha(page);
+  const nuvem = await entrarNoApp(page);
+  // Na pasta do app no Drive: a chave do consultório (pela conta) e os dados cifrados.
+  expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/cofres/'))).toBe(true);
+  expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/retratos/'))).toBe(true);
+  await expect(page.getByText(/kit de recupera|24 palavras/i)).toHaveCount(0);
   await expect(nav(page).getByRole('link', { name: 'Pacientes' })).toHaveAttribute(
     'aria-current',
     'page',
@@ -35,38 +25,19 @@ test('primeira abertura: cria a senha e cai na lista vazia, com a importação o
   await expect(page.getByText('Importar da versão antiga')).toBeVisible();
 });
 
-test('senha curta, fácil de adivinhar ou repetida errado não deixa criar', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Senha', { exact: true }).fill('curta');
-  await page.getByLabel('Repita a senha').fill('curta');
-  await expect(page.getByRole('button', { name: 'Criar e entrar' })).toBeDisabled();
-  // Fácil de adivinhar: explica por quê e não deixa criar.
-  await page.getByLabel('Senha', { exact: true }).fill('15031985');
-  await page.getByLabel('Repita a senha').fill('15031985');
-  await expect(page.getByText('Só números é fácil de adivinhar')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Criar e entrar' })).toBeDisabled();
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByLabel('Repita a senha').fill(`${SENHA}x`);
-  await expect(page.getByText('As senhas não são iguais.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Criar e entrar' })).toBeDisabled();
-});
-
-test('bloquear, senha errada e senha certa; os dados continuam lá depois de recarregar', async ({
+test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar', async ({
   page,
 }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('button', { name: 'Bloquear' }).click();
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
-
-  await page.getByLabel('Senha', { exact: true }).fill('senha errada!');
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByText('Senha errada. Tente de novo.')).toBeVisible({ timeout: 20_000 });
+  // Sem senha nem palavras: só a conta (e a digital, quando ligada).
+  await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Microsoft/ })).toHaveCount(0);
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByRole('button', { name: 'Entrar' }).click();
+  await desbloquear(page, 'Configurações');
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Ana Beatriz Lopes',
@@ -75,7 +46,7 @@ test('bloquear, senha errada e senha certa; os dados continuam lá depois de rec
 });
 
 test('importa um PsiEasy antigo (inventado) com a conferência OK', async ({ page }) => {
-  await criarSenha(page);
+  await entrarNoApp(page);
   await page.locator('input[type=file]').first().setInputFiles('bancos-teste/minhaclinica.db');
   await expect(page.getByText(/Conferência OK, nada se perdeu/)).toBeVisible({ timeout: 30_000 });
   await expect(
@@ -104,7 +75,7 @@ test('filtro por situação', async ({ page }) => {
 });
 
 test('tema escuro fica guardado', async ({ page }) => {
-  await criarSenha(page);
+  await entrarNoApp(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('radio', { name: 'Escuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-tema', 'escuro');
@@ -309,7 +280,11 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
 }) => {
   const deFora: string[] = [];
   page.on('request', (r) => {
-    if (!r.url().startsWith('http://localhost:4177') && !r.url().startsWith('blob:'))
+    if (
+      !r.url().startsWith('http://localhost:4177') &&
+      !r.url().startsWith('blob:') &&
+      !cifrado(r.url())
+    )
       deFora.push(r.url());
   });
   await usarExemplo(page);
@@ -357,7 +332,9 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   browser,
 }, info) => {
   test.setTimeout(120_000);
-  await usarExemplo(page);
+  const nuvem = await entrarNoApp(page);
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await expect(page.getByText('Nenhum backup feito ainda.')).toBeVisible();
   const download = page.waitForEvent('download');
@@ -378,42 +355,42 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
 
-  // ...some ao restaurar o backup por cima.
+  // ...some ao restaurar o backup por cima (abre pela conta, sem senha).
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByText('Restaurar um backup').click();
   await page.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
-  await page.getByLabel('Senha de quando o backup foi feito').fill('senha errada!!');
-  page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Restaurar este backup' }).click();
-  await expect(page.getByRole('alert')).toContainText('Senha errada', { timeout: 20_000 });
-  await page.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
-  page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Restaurar este backup' }).click();
-  await expect(page.getByText('Backup restaurado.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/da conta Google/)).toBeVisible();
+  await expect(page.getByLabel('Senha de quando o backup foi feito')).toHaveCount(0);
+  const restaurar = page.getByRole('button', { name: 'Restaurar este backup' });
+  await expect(restaurar).toBeDisabled();
+  await page.getByText(/Entendi: os dados deste e de todos/).click();
+  await restaurar.click();
+  await expect(page.getByText('Backup restaurado.')).toBeVisible({ timeout: 30_000 });
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   const lista = page.getByRole('list', { name: 'Lista de pacientes' });
   await expect(lista).toContainText('Carlos Eduardo Nunes', { timeout: 20_000 });
   await page.getByRole('radio', { name: /Todos/ }).click();
   await expect(lista).not.toContainText('Feito Depois Do Backup');
 
-  // Aparelho novo (outro navegador, sem nada salvo): restaura na primeira tela.
+  // Aparelho novo (outro navegador, sem nada salvo), na mesma conta: restaura na primeira tela.
   const outro = await browser.newContext({ baseURL: 'http://localhost:4177', locale: 'pt-BR' });
+  await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
-  await novo.getByText('Já usa o Psixia? Restaure um backup').click();
+  await novo.getByText('Começar a partir de um backup').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
-  await novo.getByLabel('Senha de quando o backup foi feito').fill(SENHA);
+  await novo.getByText(/Entendi: os dados de todos/).click();
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
-  // Com pacientes, o app abre no Início.
+  await tocarEntrarComGoogle(novo, novo.getByRole('group'));
+  await pularDigital(novo);
   await nav(novo).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
     'Carlos Eduardo Nunes',
     { timeout: 20_000 },
   );
-  // E a senha continua a mesma depois de recarregar.
+  // E abre de novo pela conta depois de recarregar.
   await novo.reload();
-  await novo.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await novo.getByRole('button', { name: 'Entrar' }).click();
+  await desbloquear(novo);
   await expect(novo.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Carlos', {
     timeout: 20_000,
   });
@@ -451,9 +428,9 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   await page.waitForTimeout(1_500);
 
   await page.reload();
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await tocarEntrarComGoogle(page);
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });
   await expect(page.getByText(/Rascunho recuperado/)).toBeVisible();
   await expect(page.getByLabel('Evolução')).toHaveValue('Texto inventado que não pode se perder.');

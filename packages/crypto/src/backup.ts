@@ -5,16 +5,31 @@
 // Formato:  "PSIEASY-BACKUP\n" | tamanho do cabeçalho (4 bytes, big-endian) | cabeçalho JSON | dados
 // O cabeçalho não é segredo (versão, data, cofre, nonce), mas entra como dado associado na cifra:
 // mexer em qualquer byte dele faz o backup recusar abrir.
+//
+// Desde 28/10 (ADR 0018), sem senha: o backup leva a chave dos dados embrulhada pela chave do
+// consultório (`conta`), e abre entrando na mesma conta Google ou Microsoft.
 import sodium from 'libsodium-wrappers-sumo';
 import { abrirCofre, type Cofre } from './index';
 
 const MAGICA = new TextEncoder().encode('PSIEASY-BACKUP\n');
 
+/** Backup que abre pela conta: qual consultório (chave) e a chave dos dados embrulhada por ela. */
+export type ContaDoBackup = {
+  provedor: 'google' | 'microsoft';
+  /** Id da chave do consultório na nuvem. */
+  chave: string;
+  /** A chave dos dados embrulhada pela chave do consultório (base64). */
+  dados: string;
+};
+
 export type CabecalhoBackup = {
   versao: 1;
   /** ISO, hora em que o backup foi feito. */
   criadoEm: string;
-  cofre: Cofre;
+  /** Backup com senha (até 28/10). */
+  cofre?: Cofre;
+  /** Backup que abre pela conta. */
+  conta?: ContaDoBackup;
   /** Nonce da cifra dos dados, em base64. */
   nonce: string;
 };
@@ -29,9 +44,9 @@ export class BackupInvalido extends Error {
 const b64 = (b: Uint8Array) => sodium.to_base64(b, sodium.base64_variants.ORIGINAL);
 const deB64 = (s: string) => sodium.from_base64(s, sodium.base64_variants.ORIGINAL);
 
-/** Monta o arquivo. `chaveDados` é a chave que o `cofre` embrulha. */
+/** Monta o arquivo. `chaveDados` é a chave que o `cofre` (ou a `conta`) embrulha. */
 export async function montarBackup(
-  cofre: Cofre,
+  protecao: { cofre: Cofre } | { conta: ContaDoBackup },
   chaveDados: Uint8Array,
   banco: Uint8Array,
   agora = new Date(),
@@ -41,7 +56,7 @@ export async function montarBackup(
   const cabecalho: CabecalhoBackup = {
     versao: 1,
     criadoEm: agora.toISOString(),
-    cofre,
+    ...protecao,
     nonce: b64(nonce),
   };
   const json = new TextEncoder().encode(JSON.stringify(cabecalho));
@@ -95,8 +110,28 @@ export async function abrirBackup(
   senha: string,
 ): Promise<{ banco: Uint8Array; cofre: Cofre; chaveDados: Uint8Array; criadoEm: string }> {
   await sodium.ready;
-  const { cabecalho, json, cifrado } = lerCabecalhoBackup(arquivo);
+  const { cabecalho } = lerCabecalhoBackup(arquivo);
+  if (!cabecalho.cofre) throw new BackupInvalido('Este backup abre pela conta, sem senha.');
   const chaveDados = await abrirCofre(cabecalho.cofre, senha);
+  try {
+    const r = await abrirBackupComChave(arquivo, chaveDados);
+    return { ...r, cofre: cabecalho.cofre };
+  } catch (erro) {
+    sodium.memzero(chaveDados);
+    throw erro;
+  }
+}
+
+/**
+ * Abre o backup com a chave dos dados já aberta (backup pela conta). A chave fica com quem chamou.
+ * Arquivo alterado ou chave errada: `BackupInvalido`.
+ */
+export async function abrirBackupComChave(
+  arquivo: Uint8Array,
+  chaveDados: Uint8Array,
+): Promise<{ banco: Uint8Array; chaveDados: Uint8Array; criadoEm: string }> {
+  await sodium.ready;
+  const { cabecalho, json, cifrado } = lerCabecalhoBackup(arquivo);
   try {
     const banco = sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(
       null,
@@ -105,9 +140,8 @@ export async function abrirBackup(
       deB64(cabecalho.nonce),
       chaveDados,
     );
-    return { banco, cofre: cabecalho.cofre, chaveDados, criadoEm: cabecalho.criadoEm };
+    return { banco, chaveDados, criadoEm: cabecalho.criadoEm };
   } catch {
-    sodium.memzero(chaveDados);
     throw new BackupInvalido('O backup foi alterado ou está danificado.');
   }
 }

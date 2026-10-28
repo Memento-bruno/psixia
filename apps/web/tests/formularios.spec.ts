@@ -1,21 +1,6 @@
 // Configurações › Formulários: a psicóloga monta os formulários e a ficha muda junto.
 import { expect, type Page, test } from '@playwright/test';
-import { fazerKit } from './kit-apoio';
-
-const SENHA = 'uma senha de teste';
-
-async function usarExemplo(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Senha', { exact: true }).fill(SENHA);
-  await page.getByLabel('Repita a senha').fill(SENHA);
-  await page.getByRole('button', { name: 'Criar e entrar' }).click();
-  await fazerKit(page);
-  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
-  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
-}
-
-const nav = (page: Page) =>
-  page.getByRole('navigation', { name: 'Principal' }).filter({ visible: true });
+import { cifrado, nav, usarExemplo } from './apoio';
 
 async function abrirFormularios(page: Page) {
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
@@ -116,7 +101,11 @@ test('cria um formulário com escala e alerta, arrasta para reordenar e preenche
 test('relatório do histórico em PDF, sem o campo sensível, sem sair do site', async ({ page }) => {
   const deFora: string[] = [];
   page.on('request', (r) => {
-    if (!r.url().startsWith('http://localhost:4177') && !r.url().startsWith('blob:'))
+    if (
+      !r.url().startsWith('http://localhost:4177') &&
+      !r.url().startsWith('blob:') &&
+      !cifrado(r.url())
+    )
       deFora.push(r.url());
   });
   await usarExemplo(page);

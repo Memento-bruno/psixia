@@ -1,5 +1,5 @@
 // Abrir o app com digital, rosto ou Windows Hello: ligar em Configurações › Segurança e usar na tela de
-// bloqueio. A senha continua valendo sempre.
+// bloqueio. Sem ela, o app abre entrando na conta.
 import { Botao } from '@psieasy/ui';
 import { Fingerprint } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -98,7 +98,7 @@ export function SecaoBiometria() {
       {ligada ? (
         <>
           <p className="m-0 text-sm text-texto-suave">
-            Ligado neste aparelho desde {quando(ligada.criadoEm)}. A senha continua valendo.
+            Ligado neste aparelho desde {quando(ligada.criadoEm)}. Sem a digital, entre pela conta.
           </p>
           <Botao className="w-fit" onClick={() => void desligar()} disabled={ocupado}>
             Desligar
@@ -107,7 +107,7 @@ export function SecaoBiometria() {
       ) : tem ? (
         <>
           <p className="m-0 text-sm text-texto-suave">
-            Abre o Psixia sem digitar a senha, só neste aparelho. A senha continua valendo.
+            Abre o Psixia sem entrar na conta toda vez, só neste aparelho, e também sem internet.
           </p>
           <Botao className="w-fit" onClick={() => void ligar()} disabled={ocupado}>
             <Fingerprint size={16} aria-hidden />
@@ -116,7 +116,8 @@ export function SecaoBiometria() {
         </>
       ) : (
         <p className="m-0 text-sm text-texto-suave">
-          Este aparelho ou navegador não oferece digital, rosto ou Windows Hello. Fica a senha.
+          Este aparelho ou navegador não oferece digital, rosto ou Windows Hello. O Psixia abre
+          entrando na conta.
         </p>
       )}
       {erro && (

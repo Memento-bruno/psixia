@@ -1,13 +1,23 @@
-// Primeira abertura (criar a senha) e abertura com senha. Nada do banco aparece antes daqui.
-import { fraquezaDaSenha, SENHA_MINIMA } from '@psieasy/crypto/regras';
+// Primeira abertura e abertura do app. Desde 28/10 (ADR 0018), sem senha nem kit: entra-se pela
+// conta Google ou Microsoft, onde ficam os dados cifrados, e no dia a dia pela digital. Aparelhos
+// de antes abrem com a senha uma vez e passam para a conta. Nada do banco aparece antes daqui.
 import { Botao, CampoTexto, SeloPsixia } from '@psieasy/ui';
-import { type FormEvent, useState } from 'react';
+import { ShieldCheck } from 'lucide-react';
+import { type FormEvent, useEffect, useState } from 'react';
+import { depoisDeEntrar } from '../app/conta';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
+import type { ModoDeEntrada, Provedor } from '../banco/protocolo';
+import { type Acesso, provedorLembrado } from '../nuvem/conta';
 import { RestaurarBackup } from './Backup';
 import { EntrarComBiometria } from './Biometria';
-import { avisoDaSenha, FazerKit, RecuperarComKit } from './Kit';
-import { EntrarPelaNuvem } from './Sincronizacao';
+import {
+  BotoesConta,
+  NOME_CONTA,
+  nomePadraoDoAparelho,
+  OferecerDigital,
+  PASTA_DA_CONTA,
+} from './Conta';
 
 /**
  * O "usuário" que o gerenciador de senhas do navegador precisa para guardar a senha (o Safari do
@@ -40,114 +50,244 @@ function Moldura({ titulo, children }: { titulo: string; children: React.ReactNo
   );
 }
 
-export function TelaCriarSenha() {
-  const { definirSituacao } = useSessao();
+function AvisoDuasEtapas() {
+  return (
+    <p className="m-0 flex gap-2 rounded-ui bg-info-fundo p-3 text-xs text-texto">
+      <ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-primaria" />
+      <span>
+        Quem entrar na sua conta consegue abrir os prontuários. Deixe ligada a{' '}
+        <strong>verificação em duas etapas</strong> da conta Google ou Microsoft.
+      </span>
+    </p>
+  );
+}
+
+const mensagem = (e: unknown) =>
+  e instanceof TypeError
+    ? 'Sem conexão com a conta. Confira a internet e tente de novo.'
+    : e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso'
+      ? 'O acesso à conta venceu. Entre de novo.'
+      : (e as Error).message;
+
+/**
+ * Depois do login: entra no consultório da conta (ou começa um). Se o consultório é de antes de
+ * 28/10 e ainda abre com a senha, pede a senha antiga uma vez. `substituir`: este aparelho já tinha
+ * dados, e eles são trocados pelos da conta.
+ */
+function EntrarNoConsultorio({
+  acesso,
+  substituir = false,
+  aoEntrar,
+  aoVoltar,
+}: {
+  acesso: Acesso;
+  substituir?: boolean;
+  aoEntrar: () => void;
+  aoVoltar: () => void;
+}) {
+  const [senhaAntiga, setSenhaAntiga] = useState<boolean>(false);
   const [senha, setSenha] = useState('');
-  const [confirmar, setConfirmar] = useState('');
+  const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState<string>();
-  const [criando, setCriando] = useState(false);
-  const [kit, setKit] = useState(false);
 
-  const fraca = fraquezaDaSenha(senha) !== null;
-  const diferente = confirmar !== '' && confirmar !== senha;
-
-  async function criar(e: FormEvent) {
-    e.preventDefault();
-    if (fraca || senha !== confirmar) return;
-    setCriando(true);
+  async function entrar(comSenha?: string) {
+    setEntrando(true);
     setErro(undefined);
     try {
-      await pedir('criar', { senha });
-      // Pede ao navegador para não apagar os dados quando faltar espaço.
+      await pedir('entrarComConta', {
+        provedor: acesso.provedor,
+        token: acesso.token,
+        nome: nomePadraoDoAparelho(),
+        ...(comSenha ? { senha: comSenha } : {}),
+        ...(substituir ? { substituir } : {}),
+      });
       void navigator.storage?.persist?.();
-      // Antes de entrar, o kit de recuperação: sem ele, uma senha esquecida perde os dados.
-      setKit(true);
-    } catch (falha) {
-      setErro(falha instanceof Error ? falha.message : String(falha));
-      setCriando(false);
+      await depoisDeEntrar(acesso);
+      aoEntrar();
+    } catch (e) {
+      if (e instanceof ErroBanco && e.codigo === 'precisa_senha') setSenhaAntiga(true);
+      else setErro(mensagem(e));
+      setEntrando(false);
     }
   }
 
-  if (kit) {
-    return (
-      <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-6 px-4 py-10">
-        <h1 className="m-0 text-[22px] font-bold tracking-tight">Kit de recuperação</h1>
-        <FazerKit aoTerminar={() => definirSituacao('aberto')} />
-      </main>
-    );
-  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: entra uma vez, assim que o login volta.
+  useEffect(() => {
+    void entrar();
+  }, []);
 
-  return (
-    <Moldura titulo="Crie a senha do Psixia">
-      <p className="m-0 text-center text-sm text-texto-suave">
-        Os dados ficam só neste aparelho, cifrados com esta senha.
-      </p>
-      <p className="m-0 rounded-ui bg-superficie p-3 text-center text-sm text-texto-suave">
-        Usa a versão antiga? Crie a senha e depois toque em{' '}
-        <strong>Importar da versão antiga</strong>. O arquivo antigo não é alterado.
-      </p>
-      <form onSubmit={criar} className="flex flex-col gap-4">
+  if (senhaAntiga) {
+    return (
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          void entrar(senha);
+        }}
+      >
+        <p className="m-0 text-sm text-texto-suave">
+          Os dados desta conta são de antes do login pela conta e ainda abrem com a senha antiga do
+          Psixia. Digite-a uma vez: depois disso, nenhum aparelho pede mais senha.
+        </p>
         <UsuarioParaSalvarSenha />
         <CampoTexto
-          rotulo="Senha"
+          rotulo="Senha antiga do Psixia"
           type="password"
           name="password"
-          autoComplete="new-password"
+          autoComplete="current-password"
+          autoFocus
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
-          ajuda={`Pelo menos ${SENHA_MINIMA} caracteres. Uma frase curta é fácil de lembrar.`}
-          erro={avisoDaSenha(senha)}
+          erro={erro}
           required
         />
-        <CampoTexto
-          rotulo="Repita a senha"
-          type="password"
-          name="password"
-          autoComplete="new-password"
-          value={confirmar}
-          onChange={(e) => setConfirmar(e.target.value)}
-          erro={diferente ? 'As senhas não são iguais.' : erro}
-          required
-        />
-        <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
-          Ninguém consegue recuperar esta senha, nem o suporte do Psixia. Anote num lugar seguro.
-        </p>
-        <Botao type="submit" variante="primaria" disabled={fraca || senha !== confirmar || criando}>
-          {criando ? 'Criando…' : 'Criar e entrar'}
+        <Botao type="submit" variante="primaria" disabled={!senha || entrando}>
+          {entrando ? 'Abrindo os dados…' : 'Continuar'}
         </Botao>
       </form>
-      <details className="border-t border-borda pt-4">
-        <summary className="cursor-pointer text-center text-sm text-primaria">
-          Já uso o Psixia em outro aparelho
-        </summary>
-        <div className="pt-4">
-          <EntrarPelaNuvem aoEntrar={definirSituacao} />
-        </div>
-      </details>
-      <details className="border-t border-borda pt-4">
-        <summary className="cursor-pointer text-center text-sm text-primaria">
-          Já usa o Psixia? Restaure um backup
-        </summary>
-        <div className="pt-4">
-          <RestaurarBackup substitui={false} aoRestaurar={definirSituacao} />
-        </div>
-      </details>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-3 text-center">
+      {erro ? (
+        <>
+          <p className="m-0 text-sm text-perigo" role="alert">
+            {erro}
+          </p>
+          <Botao onClick={aoVoltar}>Voltar</Botao>
+        </>
+      ) : (
+        <p className="m-0 text-sm text-texto-suave" role="status">
+          Abrindo os dados do {PASTA_DA_CONTA[acesso.provedor]}…
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Aparelho novo: entrar pela conta Google ou Microsoft. */
+export function TelaEntrar() {
+  const { definirSituacao } = useSessao();
+  const [acesso, setAcesso] = useState<Acesso>();
+  const [digital, setDigital] = useState(false);
+
+  if (digital) {
+    return (
+      <Moldura titulo="Abrir com a digital?">
+        <OferecerDigital aoTerminar={() => definirSituacao('aberto')} />
+      </Moldura>
+    );
+  }
+  return (
+    <Moldura titulo="Entrar no Psixia">
+      {acesso ? (
+        <EntrarNoConsultorio
+          acesso={acesso}
+          aoEntrar={() => setDigital(true)}
+          aoVoltar={() => setAcesso(undefined)}
+        />
+      ) : (
+        <>
+          <p className="m-0 text-center text-sm text-texto-suave">
+            Entre com a conta onde o Psixia guarda os seus dados: uma pasta só dele no Google Drive
+            ou no OneDrive, sempre cifrada. Assim o computador e o celular ficam com os mesmos
+            dados, sem senha para lembrar.
+          </p>
+          <BotoesConta aoAcesso={setAcesso} />
+          <AvisoDuasEtapas />
+          <p className="m-0 rounded-ui bg-superficie p-3 text-center text-sm text-texto-suave">
+            Usa a versão antiga? Entre e depois toque em <strong>Importar da versão antiga</strong>.
+            O arquivo antigo não é alterado.
+          </p>
+          <details className="border-t border-borda pt-4">
+            <summary className="cursor-pointer text-center text-sm text-primaria">
+              Começar a partir de um backup
+            </summary>
+            <div className="pt-4">
+              <RestaurarBackup substitui={false} aoRestaurar={() => setDigital(true)} />
+            </div>
+          </details>
+        </>
+      )}
     </Moldura>
   );
 }
 
+/** App bloqueado (ou recém-aberto): digital, ou entrar pela conta. Aparelho antigo: a senha. */
 export function TelaDesbloquear() {
   const { definirSituacao } = useSessao();
+  const [modo, setModo] = useState<ModoDeEntrada | null>();
+  useEffect(() => {
+    void pedir('modoDeEntrada', {}).then(setModo);
+  }, []);
+  if (modo === undefined) return null;
+  if (modo?.modo === 'conta') return <DesbloquearPelaConta provedor={modo.provedor} />;
+  return <DesbloquearComSenha aoAbrir={() => definirSituacao('aberto')} />;
+}
+
+function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
+  const { definirSituacao } = useSessao();
+  const [abrindo, setAbrindo] = useState(false);
+  const [erro, setErro] = useState<string>();
+
+  async function abrir(acesso: Acesso) {
+    setAbrindo(true);
+    setErro(undefined);
+    try {
+      definirSituacao(
+        await pedir('entrarComConta', {
+          provedor: acesso.provedor,
+          token: acesso.token,
+          nome: nomePadraoDoAparelho(),
+        }),
+      );
+      if (acesso.renovacao) {
+        void pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
+      }
+    } catch (e) {
+      // Desligado em outro aparelho: os dados daqui foram apagados, e o app volta ao começo.
+      if (e instanceof ErroBanco && e.codigo === 'desligado') {
+        window.alert(e.message);
+        window.location.reload();
+        return;
+      }
+      setErro(mensagem(e));
+      setAbrindo(false);
+    }
+  }
+
+  return (
+    <Moldura titulo="Psixia bloqueado">
+      <EntrarComBiometria aoAbrir={definirSituacao} />
+      <BotoesConta provedores={[provedor]} reconectar ocupado={abrindo} aoAcesso={abrir} />
+      {abrindo && (
+        <p className="m-0 text-center text-sm text-texto-suave" role="status">
+          Abrindo…
+        </p>
+      )}
+      {erro && (
+        <p className="m-0 text-center text-sm text-perigo" role="alert">
+          {erro}
+        </p>
+      )}
+    </Moldura>
+  );
+}
+
+/** Aparelho de antes de 28/10: a senha abre uma última vez (depois vem a passagem para a conta). */
+function DesbloquearComSenha({ aoAbrir }: { aoAbrir: () => void }) {
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState<string>();
   const [abrindo, setAbrindo] = useState(false);
+  const { definirSituacao } = useSessao();
 
   async function abrir(e: FormEvent) {
     e.preventDefault();
     setAbrindo(true);
     setErro(undefined);
     try {
-      definirSituacao(await pedir('desbloquear', { senha }));
+      await pedir('desbloquear', { senha });
+      aoAbrir();
     } catch (falha) {
       setErro(
         falha instanceof ErroBanco && falha.codigo === 'senha_errada'
@@ -162,6 +302,10 @@ export function TelaDesbloquear() {
   return (
     <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
+      <p className="m-0 text-center text-sm text-texto-suave">
+        O Psixia agora entra pela conta Google ou Microsoft. Digite a senha antiga uma última vez
+        para passar este aparelho para a conta.
+      </p>
       <form onSubmit={abrir} className="flex flex-col gap-4">
         <UsuarioParaSalvarSenha />
         <CampoTexto
@@ -179,17 +323,129 @@ export function TelaDesbloquear() {
           {abrindo ? 'Abrindo…' : 'Entrar'}
         </Botao>
       </form>
-      <details className="border-t border-borda pt-4">
-        <summary className="cursor-pointer text-center text-sm text-primaria">
-          Esqueci a senha
-        </summary>
-        <div className="flex flex-col gap-3 pt-4">
-          <p className="m-0 text-sm text-texto-suave">
-            Digite as palavras do kit de recuperação e escolha uma senha nova.
+    </Moldura>
+  );
+}
+
+/**
+ * Aparelho de antes de 28/10, já aberto com a senha: passa a entrar pela conta. Se ele sincroniza,
+ * tem de ser a conta da sincronização (o consultório inteiro passa para a conta junto).
+ */
+export function TelaPassarParaConta({ aoTerminar }: { aoTerminar: () => void }) {
+  const { recarregar } = useSessao();
+  const [acesso, setAcesso] = useState<Acesso>();
+  const [passando, setPassando] = useState(false);
+  const [contaComDados, setContaComDados] = useState(false);
+  const [confirmado, setConfirmado] = useState(false);
+  const [trocar, setTrocar] = useState(false);
+  const [digital, setDigital] = useState(false);
+  const [erro, setErro] = useState<string>();
+  const [sincroniza, setSincroniza] = useState<boolean>();
+  const daSincronizacao = provedorLembrado();
+
+  useEffect(() => {
+    void pedir('syncSituacao', {}).then((s) => setSincroniza(s.ligada));
+  }, []);
+
+  async function passar(a: Acesso) {
+    setAcesso(a);
+    setPassando(true);
+    setErro(undefined);
+    try {
+      await pedir('passarParaConta', {
+        provedor: a.provedor,
+        token: a.token,
+        nome: nomePadraoDoAparelho(),
+      });
+      await depoisDeEntrar(a);
+      setDigital(true);
+    } catch (e) {
+      if (e instanceof ErroBanco && e.codigo === 'nuvem_ja_tem_consultorio') setContaComDados(true);
+      else setErro(mensagem(e));
+      setPassando(false);
+    }
+  }
+
+  if (digital) {
+    return (
+      <Moldura titulo="Abrir com a digital?">
+        <OferecerDigital aoTerminar={aoTerminar} />
+      </Moldura>
+    );
+  }
+  if (trocar && acesso) {
+    return (
+      <Moldura titulo="Usar os dados da conta">
+        <EntrarNoConsultorio
+          acesso={acesso}
+          substituir
+          aoEntrar={() => {
+            void recarregar();
+            setDigital(true);
+          }}
+          aoVoltar={() => setTrocar(false)}
+        />
+      </Moldura>
+    );
+  }
+  if (sincroniza === undefined) return null;
+  const provedores: Provedor[] =
+    sincroniza && daSincronizacao ? [daSincronizacao] : ['google', 'microsoft'];
+  return (
+    <Moldura titulo="Entre pela sua conta">
+      <p className="m-0 text-center text-sm text-texto-suave">
+        A partir de agora, o Psixia não usa mais senha nem as 24 palavras. Ele abre pela conta
+        Google ou Microsoft onde os dados ficam guardados, cifrados, e no dia a dia pela digital ou
+        pelo rosto.
+        {sincroniza && daSincronizacao
+          ? ` Entre com a conta ${NOME_CONTA[daSincronizacao]} da sincronização: os outros aparelhos passam junto.`
+          : ''}
+      </p>
+      {contaComDados && acesso ? (
+        <div className="flex flex-col gap-3">
+          <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+            Esta conta {NOME_CONTA[acesso.provedor]} já tem dados do Psixia, de outro aparelho. Você
+            pode usar os dados da conta aqui (os deste aparelho são trocados por eles) ou escolher
+            outra conta.
           </p>
-          <RecuperarComKit aoAbrir={definirSituacao} />
+          <label className="flex gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={confirmado}
+              onChange={(e) => setConfirmado(e.target.checked)}
+            />
+            <span>
+              Entendi: os dados deste aparelho serão trocados pelos da conta. Se houver algo só
+              aqui, faço um backup antes (Configurações › Backup).
+            </span>
+          </label>
+          <Botao variante="perigo" disabled={!confirmado} onClick={() => setTrocar(true)}>
+            Usar os dados da conta
+          </Botao>
+          <Botao
+            variante="fantasma"
+            onClick={() => {
+              setContaComDados(false);
+              setAcesso(undefined);
+            }}
+          >
+            Escolher outra conta
+          </Botao>
         </div>
-      </details>
+      ) : (
+        <BotoesConta provedores={provedores} ocupado={passando} aoAcesso={(a) => void passar(a)} />
+      )}
+      {passando && (
+        <p className="m-0 text-center text-sm text-texto-suave" role="status">
+          Passando para a conta…
+        </p>
+      )}
+      {erro && (
+        <p className="m-0 text-center text-sm text-perigo" role="alert">
+          {erro}
+        </p>
+      )}
+      <AvisoDuasEtapas />
     </Moldura>
   );
 }
