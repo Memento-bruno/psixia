@@ -9,6 +9,25 @@ import { EntrarComBiometria } from './Biometria';
 import { avisoDaSenha, FazerKit, RecuperarComKit } from './Kit';
 import { EntrarPelaNuvem } from './Sincronizacao';
 
+/**
+ * O "usuário" que o gerenciador de senhas do navegador precisa para guardar a senha (o Safari do
+ * iPhone não oferece salvar sem ele; Bruno, 28/10). Fica escondido: o Psixia não tem usuário.
+ */
+function UsuarioParaSalvarSenha() {
+  return (
+    <input
+      type="text"
+      name="username"
+      autoComplete="username"
+      value="Psixia"
+      readOnly
+      tabIndex={-1}
+      aria-hidden
+      className="sr-only"
+    />
+  );
+}
+
 function Moldura({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
@@ -64,13 +83,15 @@ export function TelaCriarSenha() {
         Os dados ficam só neste aparelho, cifrados com esta senha.
       </p>
       <p className="m-0 rounded-ui bg-superficie p-3 text-center text-sm text-texto-suave">
-        Usa o PsiEasy antigo? Crie a senha e depois toque em{' '}
-        <strong>Importar do PsiEasy antigo</strong>. O arquivo antigo não é alterado.
+        Usa a versão antiga? Crie a senha e depois toque em{' '}
+        <strong>Importar da versão antiga</strong>. O arquivo antigo não é alterado.
       </p>
       <form onSubmit={criar} className="flex flex-col gap-4">
+        <UsuarioParaSalvarSenha />
         <CampoTexto
           rotulo="Senha"
           type="password"
+          name="password"
           autoComplete="new-password"
           value={senha}
           onChange={(e) => setSenha(e.target.value)}
@@ -81,6 +102,7 @@ export function TelaCriarSenha() {
         <CampoTexto
           rotulo="Repita a senha"
           type="password"
+          name="password"
           autoComplete="new-password"
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
@@ -141,9 +163,11 @@ export function TelaDesbloquear() {
     <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
       <form onSubmit={abrir} className="flex flex-col gap-4">
+        <UsuarioParaSalvarSenha />
         <CampoTexto
           rotulo="Senha"
           type="password"
+          name="password"
           autoComplete="current-password"
           autoFocus
           value={senha}

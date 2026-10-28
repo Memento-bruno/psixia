@@ -10,7 +10,7 @@ test('ajuda: dúvidas comuns e informações para o suporte sem dado de paciente
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Ajuda e suporte/ }).click();
   await expect(page.getByRole('heading', { name: 'Ajuda e suporte' })).toBeVisible();
-  await page.getByText('Uso o PsiEasy antigo. Como trago meus dados?').click();
+  await page.getByText('Uso a versão antiga. Como trago meus dados?').click();
   await expect(page.getByText('Documentos\\PsiEasy\\data')).toBeVisible();
   const info = page.getByLabel('Informações para o suporte');
   await expect(info).toContainText(`Pacientes: ${PACIENTES_EXEMPLO.length}`);

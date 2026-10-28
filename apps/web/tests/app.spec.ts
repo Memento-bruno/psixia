@@ -32,7 +32,7 @@ test('primeira abertura: cria a senha e cai na lista vazia, com a importação o
     'aria-current',
     'page',
   );
-  await expect(page.getByText('Importar do PsiEasy antigo')).toBeVisible();
+  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
 });
 
 test('senha curta, fácil de adivinhar ou repetida errado não deixa criar', async ({ page }) => {
@@ -363,8 +363,8 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Fazer backup agora' }).click();
   const arquivo = await download;
-  expect(arquivo.suggestedFilename()).toMatch(/^Psixia backup .+\.psieasy$/);
-  const caminho = info.outputPath('backup.psieasy');
+  expect(arquivo.suggestedFilename()).toMatch(/^Psixia backup .+\.psixia$/);
+  const caminho = info.outputPath('backup.psixia');
   await arquivo.saveAs(caminho);
   await expect(page.getByText(/Último backup: /)).toBeVisible();
   // Nada legível no arquivo: nem nomes de pacientes.
