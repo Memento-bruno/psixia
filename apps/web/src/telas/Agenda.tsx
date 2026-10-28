@@ -21,7 +21,11 @@ import {
   semanasDoMes,
   type Visao,
 } from '../app/agenda';
-import { useCompromissosExternos, useSituacaoAgenda } from '../app/agendaExterna';
+import {
+  PROVEDORES_AGENDA,
+  useCompromissosExternos,
+  useSituacoesAgenda,
+} from '../app/agendaExterna';
 import { useSessao } from '../app/sessao';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
@@ -793,17 +797,23 @@ export function EscolherPaciente({
   );
 }
 
-/** Com o Google Agenda ou o Outlook ligado, mostra se está em dia (e leva às configurações). */
+/** Com o Google Agenda e/ou o Outlook ligados, mostra se estão em dia (e leva às configurações). */
 function LigacaoAgenda() {
-  const s = useSituacaoAgenda();
-  if (s.tipo === 'desligada') return null;
+  const s = useSituacoesAgenda();
+  const ligadas = PROVEDORES_AGENDA.filter((p) => s[p].tipo !== 'desligada');
+  if (ligadas.length === 0) return null;
   return (
-    <Link
-      to="/configuracoes/agenda"
-      className="flex h-9 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-2.5 text-xs text-texto no-underline hover:bg-superficie"
-    >
-      <span className="font-semibold">{NOME_AGENDA_EXTERNA[s.config.provedor]}</span>
-      <Situacao />
-    </Link>
+    <>
+      {ligadas.map((p) => (
+        <Link
+          key={p}
+          to="/configuracoes/agenda"
+          className="flex h-9 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-2.5 text-xs text-texto no-underline hover:bg-superficie"
+        >
+          <span className="font-semibold">{NOME_AGENDA_EXTERNA[p]}</span>
+          <Situacao provedor={p} />
+        </Link>
+      ))}
+    </>
   );
 }

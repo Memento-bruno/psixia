@@ -55,7 +55,7 @@ import {
   Sincronizador,
   semCaptura,
 } from '@psieasy/sync';
-import { obterAgendaExterna, salvarAgendaExterna } from './agendaExterna';
+import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -959,9 +959,13 @@ const tratadores: {
     arquivarModeloDocumento(aberto(), id, arquivar);
     return true;
   },
-  obterAgendaExterna: async () => obterAgendaExterna(aberto()),
+  obterAgendasExternas: async () => obterAgendasExternas(aberto()),
   salvarAgendaExterna: async ({ agenda }) => {
     salvarAgendaExterna(aberto(), agenda);
+    return true;
+  },
+  desligarAgendaExterna: async ({ provedor }) => {
+    desligarAgendaExterna(aberto(), provedor);
     return true;
   },
   obterIdentidade: async () => obterIdentidade(aberto()),

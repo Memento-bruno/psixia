@@ -168,8 +168,9 @@ export type Pedidos = {
   arquivarModeloDocumento: { pedido: { id: string; arquivar: boolean }; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
-  obterAgendaExterna: { pedido: Record<string, never>; resposta: AgendaExterna | null };
-  salvarAgendaExterna: { pedido: { agenda: AgendaExterna | null }; resposta: true };
+  obterAgendasExternas: { pedido: Record<string, never>; resposta: AgendaExterna[] };
+  salvarAgendaExterna: { pedido: { agenda: AgendaExterna }; resposta: true };
+  desligarAgendaExterna: { pedido: { provedor: Provedor }; resposta: true };
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };

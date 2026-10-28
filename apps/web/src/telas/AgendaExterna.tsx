@@ -1,13 +1,14 @@
 // Configurações › Google Agenda e Outlook (redesign, 2026-10-23): liga a Agenda do Psixia a uma
-// agenda "Psixia" na conta Google ou Microsoft da psicóloga. Só sai "Sessão" e, se ela quiser, as
-// iniciais do paciente; a agenda de fora não é cifrada.
+// agenda "Psixia" na conta Google e/ou Microsoft da psicóloga (as duas ao mesmo tempo desde 28/10).
+// Só sai "Sessão" e, se ela quiser, as iniciais do paciente; a agenda de fora não é cifrada.
 
 import { hojeLocal } from '@psieasy/core';
 import { Botao, Segmentado } from '@psieasy/ui';
 import { CalendarDays, RefreshCw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   esquecerCompromissos,
+  PROVEDORES_AGENDA,
   sincronizarAgenda,
   useCompromissosExternos,
   useLeituraAgendas,
@@ -25,39 +26,37 @@ import { CabecalhoInterno } from './comum';
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export function TelaAgendaExterna() {
-  const { pacientes } = useSessao();
-  const situacao = useSituacaoAgenda();
-  const [config, setConfig] = useState<AgendaExterna | null | undefined>();
+  const [configs, setConfigs] = useState<AgendaExterna[]>();
   const [abrindo, setAbrindo] = useState<Provedor>();
   const [bloqueada, setBloqueada] = useState<Provedor>();
   const [erro, setErro] = useState<string>();
+  const { pacientes } = useSessao();
 
+  const recarregar = useCallback(() => pedir('obterAgendasExternas', {}).then(setConfigs), []);
   useEffect(() => {
-    void pedir('obterAgendaExterna', {}).then(setConfig);
-  }, []);
+    void recarregar();
+  }, [recarregar]);
 
-  async function salvar(c: AgendaExterna | null) {
-    await pedir('salvarAgendaExterna', { agenda: c });
-    setConfig(c);
-  }
-
+  /** Entra na conta (e liga a agenda dela, se ainda não estava ligada). */
   async function entrar(p: Provedor) {
     setErro(undefined);
     setBloqueada(undefined);
     setAbrindo(p);
     try {
+      const atual = configs?.find((c) => c.provedor === p);
+      // O login primeiro, ainda dentro do toque (senão o Safari do iPhone bloqueia a janela).
+      const login = entrarNaNuvem(p, !!atual, 'agenda');
       const nova: AgendaExterna = {
         provedor: p,
-        // Trocando de Google para Outlook (ou o contrário), a agenda é outra.
-        calendarioId: config?.provedor === p ? config.calendarioId : null,
-        titulo: config?.titulo ?? 'iniciais',
-        compromissos: config?.compromissos ?? true,
+        calendarioId: null,
+        titulo: configs?.[0]?.titulo ?? 'iniciais',
+        sessoes: true,
+        compromissos: true,
       };
-      // O login primeiro, ainda dentro do toque (senão o Safari do iPhone bloqueia a janela).
-      const login = entrarNaNuvem(p, config?.provedor === p, 'agenda');
-      await Promise.all([login, config?.provedor !== p ? salvar(nova) : null]);
+      await Promise.all([login, atual ? null : pedir('salvarAgendaExterna', { agenda: nova })]);
+      esquecerCompromissos();
       await sincronizarAgenda(pacientes);
-      setConfig(await pedir('obterAgendaExterna', {}));
+      await recarregar();
     } catch (e) {
       if ((e as Error).message === 'janela_bloqueada') setBloqueada(p);
       else setErro((e as Error).message);
@@ -65,27 +64,6 @@ export function TelaAgendaExterna() {
       setAbrindo(undefined);
     }
   }
-
-  async function mudarTitulo(t: TituloEvento) {
-    if (!config) return;
-    await salvar({ ...config, titulo: t });
-    await sincronizarAgenda(pacientes);
-  }
-
-  async function mudarCompromissos(mostrar: boolean) {
-    if (!config) return;
-    esquecerCompromissos();
-    await salvar({ ...config, compromissos: mostrar });
-  }
-
-  async function desligar() {
-    esquecerAcesso('agenda');
-    esquecerCompromissos();
-    await salvar(null);
-    await sincronizarAgenda(pacientes);
-  }
-
-  const conectado = situacao.tipo === 'ok' || situacao.tipo === 'sincronizando';
 
   return (
     <>
@@ -100,7 +78,8 @@ export function TelaAgendaExterna() {
           celular, no relógio e onde mais você usa a agenda. O que muda no Psixia muda lá também. E
           o caminho contrário: os seus compromissos das outras agendas da conta aparecem na Agenda
           do Psixia, listrados, para você saber quando não dá para marcar sessão. Eles só são lidos,
-          nunca mudados, e não ficam guardados no Psixia.
+          nunca mudados, e não ficam guardados no Psixia. Dá para ligar o Google e o Outlook ao
+          mesmo tempo: os compromissos dos dois aparecem juntos.
         </p>
         <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-sm text-texto">
           A agenda do Google e a do Outlook <strong>não são cifradas</strong>. Por isso o evento sai
@@ -108,94 +87,35 @@ export function TelaAgendaExterna() {
           valores nunca saem do Psixia.
         </p>
 
-        {config === undefined ? null : config === null ? (
-          <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4">
-            <h2 className="m-0 text-[15px] font-semibold">Ligar a agenda</h2>
-            <div className="flex flex-wrap gap-2">
-              {(['google', 'microsoft'] as const).map((p) => (
+        {configs &&
+          PROVEDORES_AGENDA.map((p) => {
+            const config = configs.find((c) => c.provedor === p);
+            return config ? (
+              <CartaoAgenda
+                key={p}
+                config={config}
+                entrando={abrindo === p}
+                ocupado={abrindo !== undefined}
+                aoEntrar={() => void entrar(p)}
+                aoMudar={() => void recarregar()}
+              />
+            ) : (
+              <section
+                key={p}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+              >
+                <h2 className="m-0 text-[15px] font-semibold">{NOME_AGENDA_EXTERNA[p]}</h2>
                 <Botao
-                  key={p}
                   variante="primaria"
                   disabled={abrindo !== undefined}
                   onClick={() => void entrar(p)}
                 >
                   <CalendarDays size={16} aria-hidden />
-                  {abrindo === p ? 'Esperando o login…' : NOME_AGENDA_EXTERNA[p]}
+                  {abrindo === p ? 'Esperando o login…' : `Ligar ${NOME_AGENDA_EXTERNA[p]}`}
                 </Botao>
-              ))}
-            </div>
-          </section>
-        ) : (
-          <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="m-0 text-[15px] font-semibold">
-                {NOME_AGENDA_EXTERNA[config.provedor]}
-              </h2>
-              <Situacao />
-            </div>
-            {!conectado && (
-              <div className="flex flex-col gap-2">
-                <p className="m-0 text-sm text-texto-suave">
-                  {situacao.tipo === 'erro'
-                    ? 'Entre de novo para tentar outra vez.'
-                    : 'Para atualizar a agenda neste aparelho, entre na conta (o acesso vale por um tempo e depois pede de novo).'}
-                </p>
-                <Botao
-                  variante="primaria"
-                  className="w-fit"
-                  disabled={abrindo !== undefined}
-                  onClick={() => void entrar(config.provedor)}
-                >
-                  <CalendarDays size={16} aria-hidden />
-                  {abrindo
-                    ? 'Esperando o login…'
-                    : `Entrar no ${NOME_AGENDA_EXTERNA[config.provedor]}`}
-                </Botao>
-              </div>
-            )}
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">O que aparece no evento</span>
-              <Segmentado<TituloEvento>
-                rotulo="O que aparece no evento"
-                valor={config.titulo}
-                aoMudar={(t) => void mudarTitulo(t)}
-                opcoes={[
-                  { valor: 'iniciais', rotulo: 'Sessão · iniciais' },
-                  { valor: 'sessao', rotulo: 'Só “Sessão”' },
-                ]}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Meus compromissos na Agenda do Psixia</span>
-              <Segmentado<'sim' | 'nao'>
-                rotulo="Meus compromissos na Agenda do Psixia"
-                valor={config.compromissos ? 'sim' : 'nao'}
-                aoMudar={(v) => void mudarCompromissos(v === 'sim')}
-                opcoes={[
-                  { valor: 'sim', rotulo: 'Mostrar' },
-                  { valor: 'nao', rotulo: 'Não mostrar' },
-                ]}
-              />
-              {config.compromissos && conectado && <LeituraCompromissos />}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {conectado && (
-                <Botao
-                  disabled={situacao.tipo === 'sincronizando'}
-                  onClick={() => void sincronizarAgenda(pacientes)}
-                >
-                  <RefreshCw size={16} aria-hidden />
-                  Atualizar agora
-                </Botao>
-              )}
-              <Botao onClick={() => void desligar()}>Desligar</Botao>
-            </div>
-            <p className="m-0 text-xs text-texto-suave">
-              Desligar só para de atualizar: a agenda Psixia continua na sua conta, e você pode
-              apagá-la por lá.
-            </p>
-          </section>
-        )}
+              </section>
+            );
+          })}
 
         {abrindo && (
           <p className="m-0 text-xs text-texto-suave">
@@ -227,9 +147,138 @@ export function TelaAgendaExterna() {
   );
 }
 
-/** Uma linha curta com o estado da agenda de fora (também usada na Agenda). */
-export function Situacao() {
-  const s = useSituacaoAgenda();
+/** Uma conta ligada: situação, o que vai no evento, o que mostrar, atualizar e desligar. */
+function CartaoAgenda({
+  config,
+  entrando,
+  ocupado,
+  aoEntrar,
+  aoMudar,
+}: {
+  config: AgendaExterna;
+  entrando: boolean;
+  ocupado: boolean;
+  aoEntrar: () => void;
+  aoMudar: () => void;
+}) {
+  const { pacientes } = useSessao();
+  const p = config.provedor;
+  const situacao = useSituacaoAgenda(p);
+  const conectado = situacao.tipo === 'ok' || situacao.tipo === 'sincronizando';
+  const nome = NOME_AGENDA_EXTERNA[p];
+
+  async function salvar(c: AgendaExterna) {
+    await pedir('salvarAgendaExterna', { agenda: c });
+    aoMudar();
+  }
+
+  async function mudarTitulo(t: TituloEvento) {
+    await salvar({ ...config, titulo: t });
+    await sincronizarAgenda(pacientes);
+  }
+
+  async function mudarSessoes(copiar: boolean) {
+    await salvar({ ...config, sessoes: copiar });
+    await sincronizarAgenda(pacientes);
+  }
+
+  async function mudarCompromissos(mostrar: boolean) {
+    esquecerCompromissos();
+    await salvar({ ...config, compromissos: mostrar });
+  }
+
+  async function desligar() {
+    esquecerAcesso('agenda', p);
+    esquecerCompromissos();
+    await pedir('desligarAgendaExterna', { provedor: p });
+    aoMudar();
+    await sincronizarAgenda(pacientes);
+  }
+
+  return (
+    <section
+      aria-label={nome}
+      className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-[15px] font-semibold">{nome}</h2>
+        <Situacao provedor={p} />
+      </div>
+      {!conectado && (
+        <div className="flex flex-col gap-2">
+          <p className="m-0 text-sm text-texto-suave">
+            {situacao.tipo === 'erro'
+              ? 'Entre de novo para tentar outra vez.'
+              : 'Para atualizar a agenda neste aparelho, entre na conta (o acesso vale por um tempo e depois pede de novo).'}
+          </p>
+          <Botao variante="primaria" className="w-fit" disabled={ocupado} onClick={aoEntrar}>
+            <CalendarDays size={16} aria-hidden />
+            {entrando ? 'Esperando o login…' : `Entrar no ${nome}`}
+          </Botao>
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">Sessões do Psixia nesta agenda</span>
+        <Segmentado<'sim' | 'nao'>
+          rotulo={`Sessões do Psixia no ${nome}`}
+          valor={config.sessoes ? 'sim' : 'nao'}
+          aoMudar={(v) => void mudarSessoes(v === 'sim')}
+          opcoes={[
+            { valor: 'sim', rotulo: 'Copiar' },
+            { valor: 'nao', rotulo: 'Não copiar' },
+          ]}
+        />
+      </div>
+      {config.sessoes && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">O que aparece no evento</span>
+          <Segmentado<TituloEvento>
+            rotulo={`O que aparece no evento do ${nome}`}
+            valor={config.titulo}
+            aoMudar={(t) => void mudarTitulo(t)}
+            opcoes={[
+              { valor: 'iniciais', rotulo: 'Sessão · iniciais' },
+              { valor: 'sessao', rotulo: 'Só “Sessão”' },
+            ]}
+          />
+        </div>
+      )}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">Meus compromissos na Agenda do Psixia</span>
+        <Segmentado<'sim' | 'nao'>
+          rotulo={`Meus compromissos do ${nome} na Agenda do Psixia`}
+          valor={config.compromissos ? 'sim' : 'nao'}
+          aoMudar={(v) => void mudarCompromissos(v === 'sim')}
+          opcoes={[
+            { valor: 'sim', rotulo: 'Mostrar' },
+            { valor: 'nao', rotulo: 'Não mostrar' },
+          ]}
+        />
+        {config.compromissos && conectado && <LeituraCompromissos provedor={p} />}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {conectado && (
+          <Botao
+            disabled={situacao.tipo === 'sincronizando'}
+            onClick={() => void sincronizarAgenda(pacientes)}
+          >
+            <RefreshCw size={16} aria-hidden />
+            Atualizar agora
+          </Botao>
+        )}
+        <Botao onClick={() => void desligar()}>Desligar o {nome}</Botao>
+      </div>
+      <p className="m-0 text-xs text-texto-suave">
+        Desligar só para de atualizar: a agenda Psixia continua na sua conta, e você pode apagá-la
+        por lá.
+      </p>
+    </section>
+  );
+}
+
+/** Uma linha curta com o estado da agenda de uma conta (também usada na Agenda). */
+export function Situacao({ provedor }: { provedor: Provedor }) {
+  const s = useSituacaoAgenda(provedor);
   const [texto, tom] =
     s.tipo === 'ok'
       ? [`Atualizada às ${HORA.format(s.quando)}`, 'text-sucesso']
@@ -254,10 +303,10 @@ const diaCurto = (d: string) => DIA.format(new Date(`${d}T12:00`));
  * O que o app enxerga das outras agendas (Bruno, 27/10: os eventos do Google não apareciam e não
  * dava para saber por quê). Lê os próximos 30 dias e mostra quais agendas vieram e quantos eventos.
  */
-function LeituraCompromissos() {
+function LeituraCompromissos({ provedor }: { provedor: Provedor }) {
   const hoje = hojeLocal();
   useCompromissosExternos(hoje, somarDias(hoje, 30));
-  const l = useLeituraAgendas();
+  const l = useLeituraAgendas(provedor);
   if (!l) return <p className="m-0 text-xs text-texto-suave">Lendo suas agendas…</p>;
   return (
     <p className="m-0 text-xs text-texto-suave">
