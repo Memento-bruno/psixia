@@ -66,6 +66,9 @@ export type Pedidos = {
   /** Só aparelhos de antes de 28/10: a senha abre uma vez, e depois o app passa para a conta. */
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };
+  /** A chave do banco aberto, para a aba reabrir sozinha ao recarregar (F5). */
+  chaveDaAba: { pedido: Record<string, never>; resposta: ArrayBuffer };
+  abrirPelaAba: { pedido: { chave: ArrayBuffer }; resposta: Situacao };
   /** Passkeys ligadas neste aparelho (sem segredo nenhum): servem à tela de bloqueio. */
   passkeys: {
     pedido: Record<string, never>;

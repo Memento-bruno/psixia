@@ -2,7 +2,7 @@
 // (a mesma nuvem falsa da prova 2); o resto é o app de verdade, em navegadores separados. Desde
 // 28/10 (ADR 0018) o consultório entra pela conta, sem senha nem kit.
 import { type Browser, devices, expect, type Page, test } from '@playwright/test';
-import { nav, pularDigital, simularGoogle, tocarEntrarComGoogle } from './apoio';
+import { nav, pularDigital, reabrir, simularGoogle, tocarEntrarComGoogle } from './apoio';
 import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
 const SENHA_ANTIGA = 'uma senha de teste';
@@ -144,7 +144,7 @@ test('PC e celular entram pela mesma conta, trocam edições, resolvem um confli
 
   // O celular bloqueia e abre de novo pela conta.
   await nav(cel.page).getByRole('link', { name: 'Configurações' }).click();
-  await cel.page.getByRole('button', { name: 'Bloquear' }).click();
+  await cel.page.getByRole('button', { name: 'Sair', exact: true }).click();
   await tocarEntrarComGoogle(cel.page);
   await expect(cel.page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible({
     timeout: 20_000,
@@ -155,7 +155,7 @@ test('PC e celular entram pela mesma conta, trocam edições, resolvem um confli
   await pc.page.getByRole('button', { name: /Desligar Celular Android/ }).click();
   await pc.page.getByRole('button', { name: 'Desligar Celular Android' }).click();
   await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
-  await cel.page.reload();
+  await reabrir(cel.page);
   await expect(cel.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await tocarEntrarComGoogle(cel.page);
   // Os dados dele se apagam e ele volta à primeira tela.
@@ -212,7 +212,7 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
   await sincronizarAgora(cel.page);
 
   // O PC abre com a senha uma última vez e passa para a conta.
-  await pc.page.reload();
+  await reabrir(pc.page);
   await pc.page.getByLabel('Senha', { exact: true }).fill(SENHA_ANTIGA);
   await pc.page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(pc.page.getByRole('heading', { name: 'Entre pela sua conta' })).toBeVisible({
@@ -228,7 +228,7 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
     { timeout: 20_000 },
   );
   // Recarregado, o PC já não pede senha: abre pela conta.
-  await pc.page.reload();
+  await reabrir(pc.page);
   await expect(pc.page.getByLabel('Senha', { exact: true })).toHaveCount(0);
   await tocarEntrarComGoogle(pc.page);
   await expect(nav(pc.page)).toBeVisible({ timeout: 20_000 });

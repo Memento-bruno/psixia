@@ -9,7 +9,7 @@ import {
   HardDriveDownload,
   History,
   LifeBuoy,
-  Lock,
+  LogOut,
   type LucideIcon,
   Palette,
   RefreshCw,
@@ -26,7 +26,7 @@ import { FazerBackup, RestaurarBackup } from './Backup';
 import { ImportarDados } from './Importar';
 
 export function TelaMais() {
-  const { bloquear, definirSituacao, recarregar } = useSessao();
+  const { sair, definirSituacao, recarregar } = useSessao();
   const sync = useSincronia();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
@@ -38,9 +38,9 @@ export function TelaMais() {
       <Cabecalho
         titulo="Configurações"
         acao={
-          <Botao onClick={() => void bloquear()}>
-            <Lock size={16} aria-hidden />
-            Bloquear
+          <Botao onClick={() => void sair()}>
+            <LogOut size={16} aria-hidden />
+            Sair
           </Botao>
         }
       />

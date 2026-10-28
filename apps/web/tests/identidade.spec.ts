@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { desbloquear, nav, usarExemplo } from './apoio';
+import { desbloquear, nav, reabrir, usarExemplo } from './apoio';
 
 const primaria = (page: import('@playwright/test').Page) =>
   page.evaluate(() =>
@@ -34,8 +34,8 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   const pdf = Buffer.concat(await (await arquivo.createReadStream()).toArray());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
 
-  // Recarregar: a tela de senha já abre na cor da clínica, e o app também.
-  await page.reload();
+  // Reabrir: a tela de entrada já abre na cor da clínica, e o app também.
+  await reabrir(page);
   await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await expect.poll(() => primaria(page)).toBe('#6d28d9');
   await desbloquear(page, 'Identidade da clínica');

@@ -1,7 +1,7 @@
 // Sem internet: o app abre do cache do service worker, inclusive recarregando a página. Sem internet
 // não dá para entrar na conta: abre pela digital, ligada logo depois do primeiro login.
 import { expect, test } from '@playwright/test';
-import { ligarAutenticador, nav, simularGoogle, tocarEntrarComGoogle } from './apoio';
+import { ligarAutenticador, nav, reabrir, simularGoogle, tocarEntrarComGoogle } from './apoio';
 
 test('sem internet, o app recarrega, abre com a digital e salva', async ({ page, context }) => {
   test.setTimeout(90_000);
@@ -17,7 +17,7 @@ test('sem internet, o app recarrega, abre com a digital e salva', async ({ page,
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
   await context.setOffline(true);
-  await page.reload();
+  await reabrir(page);
   await page.getByRole('button', { name: /Entrar com digital/ }).click();
   await nav(page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: 'Novo', exact: true }).click();

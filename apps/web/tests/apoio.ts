@@ -124,3 +124,11 @@ export async function ligarAutenticador(page: Page, prf = true) {
  */
 export const cifrado = (url: string) =>
   url.startsWith('https://www.googleapis.com/') && /\/drive\/v3\//.test(url);
+
+/**
+ * Fecha a aba e abre de novo (o F5 sozinho mantém o app aberto naquela aba, veja app/sessao.tsx).
+ */
+export async function reabrir(page: Page) {
+  await page.evaluate(() => sessionStorage.removeItem('psixia.aba'));
+  await page.reload();
+}

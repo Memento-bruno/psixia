@@ -631,6 +631,17 @@ const tratadores: {
     fecharBanco();
     return situacao();
   },
+  chaveDaAba: async () => {
+    if (!banco || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+    return chaveAberta.slice().buffer;
+  },
+  abrirPelaAba: async ({ chave }) => {
+    if (banco) return 'aberto';
+    if (!lerCofre()) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
+    // Chave errada (de outro banco, de antes de restaurar um backup): o SQLite recusa ao abrir.
+    banco = abrirBancoCifrado(new Uint8Array(chave));
+    return 'aberto';
+  },
   passkeys: async () =>
     (lerCofre()?.passkeys ?? []).map(({ id, sal, criadoEm }) => ({ id, sal, criadoEm })),
   ligarPasskey: async ({ id, sal, prf }) => {

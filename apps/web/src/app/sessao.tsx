@@ -6,9 +6,56 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useS
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
+import { esquecerAcesso } from '../nuvem/conta';
 
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
 export const BLOQUEIO_MINUTOS = 10;
+
+// Atualizar a página (F5) não pede a conta de novo: a chave do banco fica nesta aba
+// (sessionStorage, que some ao fechar a aba) junto com a hora do último toque. Ao recarregar, a aba
+// reabre sozinha se não passou o tempo do bloqueio. Bloquear (ou o bloqueio por inatividade) apaga.
+const CHAVE_ABA = 'psixia.aba';
+type Aba = { chave: string; toque: number };
+
+function lerAba(): Aba | null {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(CHAVE_ABA) ?? 'null') as Aba | null;
+    return a && Date.now() - a.toque < BLOQUEIO_MINUTOS * 60_000 ? a : null;
+  } catch {
+    return null;
+  }
+}
+
+function gravarAba(a: Aba | null) {
+  try {
+    if (a) sessionStorage.setItem(CHAVE_ABA, JSON.stringify(a));
+    else sessionStorage.removeItem(CHAVE_ABA);
+  } catch {
+    // Sem sessionStorage (janela anônima restrita): o F5 volta a pedir a conta.
+  }
+}
+
+async function guardarChaveNaAba() {
+  const bytes = new Uint8Array(await pedir('chaveDaAba', {}));
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  bytes.fill(0);
+  gravarAba({ chave: btoa(bin), toque: Date.now() });
+}
+
+/** Ao abrir a página: reabre pela chave da aba, se ela ainda vale. */
+async function reabrirPelaAba(s: Situacao): Promise<Situacao> {
+  if (s !== 'bloqueado') return s;
+  const a = lerAba();
+  gravarAba(null);
+  if (!a) return s;
+  try {
+    const bytes = Uint8Array.from(atob(a.chave), (c) => c.charCodeAt(0));
+    return await pedir('abrirPelaAba', { chave: bytes.buffer });
+  } catch {
+    return s;
+  }
+}
 
 type Sessao = {
   situacao: Situacao | 'carregando';
@@ -22,6 +69,8 @@ type Sessao = {
   /** Quantos pacientes a regra dos 90 dias passou para inativo ao abrir o app. */
   inativadosAgora: number;
   bloquear: () => Promise<void>;
+  /** "Sair": fecha o app e esquece o login desta aba (a próxima entrada pede a conta ou a digital). */
+  sair: () => Promise<void>;
   /** Resultado da última importação, mostrado até o usuário fechar o aviso. */
   ultimaImportacao: ResumoImportacao | undefined;
   definirUltimaImportacao: (r: ResumoImportacao | undefined) => void;
@@ -56,13 +105,22 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, []);
 
   const bloquear = useCallback(async () => {
+    gravarAba(null);
     setSituacao(await pedir('bloquear', {}));
     setPacientes([]);
     setCarregado(false);
   }, []);
 
+  const sair = useCallback(async () => {
+    esquecerAcesso('nuvem');
+    esquecerAcesso('agenda');
+    await bloquear();
+  }, [bloquear]);
+
   useEffect(() => {
-    pedir('situacao', {}).then(setSituacao, (e: Error) => setErroAoAbrir(e.message));
+    pedir('situacao', {})
+      .then(reabrirPelaAba)
+      .then(setSituacao, (e: Error) => setErroAoAbrir(e.message));
   }, []);
 
   // Ao abrir: a regra dos 90 dias sem vir (vai para inativo) e depois a lista.
@@ -76,8 +134,11 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   // Bloqueio por inatividade: qualquer toque, tecla ou rolagem reinicia a contagem.
   useEffect(() => {
     if (situacao !== 'aberto') return;
+    void guardarChaveNaAba().catch(() => {});
     let timer = 0;
     const reiniciar = () => {
+      const a = lerAba();
+      if (a && Date.now() - a.toque > 15_000) gravarAba({ ...a, toque: Date.now() });
       clearTimeout(timer);
       timer = window.setTimeout(() => void bloquear(), BLOQUEIO_MINUTOS * 60_000);
     };
@@ -100,6 +161,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         definirSituacao: setSituacao,
         recarregar,
         bloquear,
+        sair,
         ultimaImportacao,
         definirUltimaImportacao,
         inativadosAgora,
