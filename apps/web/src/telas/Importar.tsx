@@ -59,7 +59,7 @@ export function ImportarDados({ mostrarExemplo = true }: { mostrarExemplo?: bool
         }`}
       >
         <FileUp size={18} aria-hidden />
-        {ocupado ? 'Importando…' : 'Importar do PsiEasy antigo'}
+        {ocupado ? 'Importando…' : 'Importar da versão antiga'}
       </label>
       <input
         id={idArquivo}

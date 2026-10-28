@@ -169,13 +169,20 @@ export async function entrarNaNuvem(
   reconectar = false,
   finalidade: Finalidade = 'nuvem',
 ): Promise<Acesso> {
-  const { url, estado } = await montarLogin(provedor, 'janela', reconectar, finalidade);
-  const canal = new BroadcastChannel(CANAL);
-  const janela = window.open(url, 'psieasy-entrar', 'popup,width=480,height=680');
-  if (!janela) {
-    canal.close();
-    throw new Error('janela_bloqueada');
+  // A janela abre já, ainda dentro do toque, e só depois recebe o endereço do login: o Safari do
+  // iPhone bloqueia a janela aberta depois de qualquer espera (Bruno, 28/10).
+  const janela = window.open('', 'psieasy-entrar', 'popup,width=480,height=680');
+  if (!janela) throw new Error('janela_bloqueada');
+  let url: URL;
+  let estado: string;
+  try {
+    ({ url, estado } = await montarLogin(provedor, 'janela', reconectar, finalidade));
+  } catch (e) {
+    janela.close();
+    throw e;
   }
+  janela.location.href = url.toString();
+  const canal = new BroadcastChannel(CANAL);
   return new Promise<Acesso>((ok, falhar) => {
     const desistir = window.setTimeout(() => {
       canal.close();

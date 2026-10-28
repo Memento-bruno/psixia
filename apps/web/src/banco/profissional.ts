@@ -256,7 +256,7 @@ export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): Docu
       else if (typeof dados.texto === 'string') detalhe = linhaDoTexto(dados.texto);
       else if (typeof dados.data_sessao === 'string') {
         const [a, m, dia] = dados.data_sessao.split('-');
-        detalhe = `Do PsiEasy antigo · sessão de ${dia}/${m}/${a}`;
+        detalhe = `Da versão antiga · sessão de ${dia}/${m}/${a}`;
       }
       return {
         id: d.id,

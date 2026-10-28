@@ -86,19 +86,19 @@ export function TelaAjuda() {
         titulo="Ajuda e suporte"
       />
       <h2 className="m-0 px-4 pt-4 pb-1 text-sm font-semibold">Dúvidas comuns</h2>
-      <Pergunta titulo="Uso o PsiEasy antigo. Como trago meus dados?">
+      <Pergunta titulo="Uso a versão antiga. Como trago meus dados?">
         <p>
-          No computador onde está o PsiEasy antigo, abra o Psixia, crie a senha e, na lista de
+          No computador onde está a versão antiga, abra o Psixia, crie a senha e, na lista de
           pacientes vazia (ou em{' '}
           <Link to="/configuracoes" className={linkInterno}>
             Mais
           </Link>
-          , no fim), toque em <strong>Importar do PsiEasy antigo</strong>.
+          , no fim), toque em <strong>Importar da versão antiga</strong>.
         </p>
         <p>
           Escolha o arquivo <code>minhaclinica.db</code>, que fica em{' '}
           <code>Documentos\PsiEasy\data</code>. O Psixia lê uma cópia dentro do navegador: o arquivo
-          antigo não muda e o PsiEasy antigo continua funcionando como antes.
+          antigo não muda e a versão antiga continua funcionando como antes.
         </p>
         <p>
           No fim aparece a conferência: quantos pacientes, sessões e valores vieram, comparados com
@@ -136,8 +136,8 @@ export function TelaAjuda() {
           <Link to="/configuracoes" className={linkInterno}>
             Configurações › Backup
           </Link>
-          , toque em fazer backup e guarde o arquivo <code>.psieasy</code> num pen drive ou na
-          nuvem. Ele só abre com a senha que valia quando foi feito.
+          , toque em fazer backup e guarde o arquivo <code>.psixia</code> num pen drive ou na nuvem.
+          Ele só abre com a senha que valia quando foi feito.
         </p>
       </Pergunta>
       <Pergunta titulo="Instalar o Psixia no computador ou no celular">

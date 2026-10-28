@@ -53,8 +53,9 @@ export function TelaAgendaExterna() {
         titulo: config?.titulo ?? 'iniciais',
         compromissos: config?.compromissos ?? true,
       };
-      if (config?.provedor !== p) await salvar(nova);
-      await entrarNaNuvem(p, config?.provedor === p, 'agenda');
+      // O login primeiro, ainda dentro do toque (senão o Safari do iPhone bloqueia a janela).
+      const login = entrarNaNuvem(p, config?.provedor === p, 'agenda');
+      await Promise.all([login, config?.provedor !== p ? salvar(nova) : null]);
       await sincronizarAgenda(pacientes);
       setConfig(await pedir('obterAgendaExterna', {}));
     } catch (e) {

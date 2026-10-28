@@ -32,7 +32,7 @@ export function FazerBackup() {
     setErro(undefined);
     try {
       const { bytes, criadoEm } = await pedir('exportarBackup', {});
-      const nome = `Psixia backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.psieasy`;
+      const nome = `Psixia backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.psixia`;
       await entregar(new File([bytes], nome, { type: 'application/octet-stream' }));
       setUltimo(criadoEm);
     } catch (e) {
@@ -142,7 +142,8 @@ export function RestaurarBackup({
         Escolher o arquivo do backup
         <input
           type="file"
-          accept=".psieasy"
+          // Aceita também os backups de antes do nome Psixia (.psieasy).
+          accept=".psixia,.psieasy"
           className="sr-only"
           aria-label="Escolher o arquivo do backup"
           onChange={(e) => void escolher(e.target.files?.[0])}

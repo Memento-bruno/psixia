@@ -116,7 +116,7 @@ export function TelaMais() {
       </ItemConfig>
       <section>
         <div className="px-4 pt-4">
-          <TituloSecao icone={History}>Dados do PsiEasy antigo</TituloSecao>
+          <TituloSecao icone={History}>Dados da versão antiga</TituloSecao>
         </div>
         <ImportarDados mostrarExemplo={false} />
       </section>
