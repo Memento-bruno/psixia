@@ -15,7 +15,7 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
-import { CalendarDays, House, Settings, Users, Wallet } from 'lucide-react';
+import { CalendarDays, House, Megaphone, Settings, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useSessao } from './app/sessao';
@@ -25,6 +25,7 @@ import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { Atalhos } from './telas/Atalhos';
+import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -49,10 +50,14 @@ const NAVEGACAO = [
   { para: '/painel', rotulo: 'Início', icone: House },
   { para: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
+  { para: '/campanhas', rotulo: 'Campanhas', icone: Megaphone },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
-/** No celular a ordem muda para o Início ficar no meio da barra. */
+/**
+ * No celular a ordem muda para o Início ficar no meio da barra. Campanhas não cabe na barra: no
+ * celular ela abre pelo botão no alto de Pacientes.
+ */
 const ORDEM_CELULAR = ['/agenda', '/pacientes', '/painel', '/financeiro', '/configuracoes'];
 const CHAVE_GAVETA = 'psieasy.gaveta';
 
@@ -255,6 +260,7 @@ const rotas = [
       return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
     },
   }),
+  createRoute({ getParentRoute: () => raiz, path: '/campanhas', component: TelaCampanhas }),
   createRoute({ getParentRoute: () => raiz, path: '/painel', component: () => <Painel /> }),
   // Endereço antigo de Mais (antes do redesign).
   createRoute({

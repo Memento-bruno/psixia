@@ -73,7 +73,8 @@ export function Shell({
           ) : (
             <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
               <SeloPsixia />
-              Psixia
+              {/* Entre 768 e 1023 px o menu (6 itens) ocupa o meio: fica só o selo. */}
+              <span className="hidden lg:inline">Psixia</span>
             </span>
           )}
         </div>
@@ -87,7 +88,7 @@ export function Shell({
                 <it.icone size={16} aria-hidden className="hidden xl:block" />
                 {it.rotulo}
               </>,
-              `flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm no-underline lg:px-4 ${
+              `flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm no-underline lg:px-3.5 xl:px-4 ${
                 it.ativo
                   ? 'bg-superficie-elevada font-semibold text-texto shadow-ui'
                   : 'font-medium text-texto-suave hover:text-texto'

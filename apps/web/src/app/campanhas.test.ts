@@ -1,0 +1,199 @@
+import { aplicarMigracoes } from '@psieasy/db';
+import { abrirBancoNode } from '@psieasy/db/node';
+import { describe, expect, it } from 'vitest';
+import {
+  definirNaoContatar,
+  obterCampanhas,
+  registrarContato,
+  salvarCampanha,
+} from '../banco/campanhas';
+import type { PacienteLista, SessaoResumo, StatusPaciente } from '../banco/consultas';
+import { ErroValidacao } from '../banco/pacientes';
+import { somarDias } from './analises';
+import {
+  alertaEtico,
+  CAMPANHAS_PADRAO,
+  type Campanha,
+  listaDaCampanha,
+  preencher,
+  publicoDe,
+  resultado,
+} from './campanhas';
+import { linkEmail, linkWhatsApp } from './mensagens';
+
+const HOJE = '2026-10-29';
+let n = 0;
+const sessao = (diasAtras: number, extra: Partial<SessaoResumo> = {}): SessaoResumo => ({
+  id: `s${n++}`,
+  data: somarDias(HOJE, -diasAtras),
+  hora_inicio: '14:00',
+  presenca: diasAtras < 0 ? null : 'presente',
+  paga: true,
+  valor_centavos: 15000,
+  ...extra,
+});
+const paciente = (
+  id: string,
+  status: StatusPaciente,
+  sessoes: SessaoResumo[],
+  extra: Partial<PacienteLista> = {},
+): PacienteLista => ({
+  id,
+  codigo: `P${id}`,
+  nome: `${id} Silva`,
+  cpf: null,
+  status,
+  nascimento: null,
+  alertas: [],
+  sessoes,
+  celular: '+5511999990000',
+  email: null,
+  ...extra,
+});
+const semanal = (desde: number, ate: number) => {
+  const r: SessaoResumo[] = [];
+  for (let d = desde; d >= ate; d -= 7) r.push(sessao(d));
+  return r;
+};
+
+const PACIENTES = [
+  // Vinha toda semana e sumiu há 40 dias: se afastando.
+  paciente('Afastada', 'ativo', semanal(110, 40)),
+  // Igual, mas já marcou a próxima: não entra.
+  paciente('Marcada', 'ativo', [...semanal(110, 40), sessao(-3)]),
+  // Veio há 10 dias e não tem a próxima.
+  paciente('Solta', 'ativo', [sessao(17), sessao(10)]),
+  // Inativos: um recente, um antigo demais, e um de alta (nunca entra).
+  paciente('Recente', 'inativo', [sessao(120)]),
+  paciente('Antigo', 'inativo', [sessao(900)]),
+  paciente('Alta', 'alta', [sessao(60)]),
+  // Aniversário daqui a 3 dias.
+  paciente('Aniversario', 'ativo', [sessao(7), sessao(-7)], {
+    nascimento: `1990-${somarDias(HOJE, 3).slice(5)}`,
+  }),
+];
+
+const campanha = (id: string) => CAMPANHAS_PADRAO.find((c) => c.id === id) as Campanha;
+const nomes = (xs: { paciente: PacienteLista }[]) => xs.map((x) => x.paciente.id);
+
+describe('quem cada campanha alcança', () => {
+  it('se afastando: ativo em risco e sem sessão marcada', () => {
+    const r = publicoDe('se_afastando', PACIENTES, HOJE);
+    expect(nomes(r)).toEqual(['Afastada']);
+    expect(r[0]?.motivo).toMatch(/dias sem vir/);
+  });
+
+  it('sem próxima: veio há pouco e nada marcado, sem repetir quem está se afastando', () => {
+    expect(nomes(publicoDe('sem_proxima', PACIENTES, HOJE))).toEqual(['Solta']);
+  });
+
+  it('inativos dos últimos 2 anos; alta nunca entra', () => {
+    const r = publicoDe('inativos', PACIENTES, HOJE);
+    expect(nomes(r)).toEqual(['Recente']);
+    expect(r[0]?.motivo).toMatch(/parou de vir em jul\/2026 \(há 4 meses\)/);
+    for (const p of [
+      'se_afastando',
+      'sem_proxima',
+      'inativos',
+      'aniversariantes',
+      'ativos',
+    ] as const)
+      expect(nomes(publicoDe(p, PACIENTES, HOJE))).not.toContain('Alta');
+  });
+
+  it('aniversariantes dos próximos 7 dias', () => {
+    const r = publicoDe('aniversariantes', PACIENTES, HOJE);
+    expect(nomes(r)).toEqual(['Aniversario']);
+    expect(r[0]?.motivo).toBe(`faz aniversário em ${somarDias(HOJE, 3).slice(8, 10)}/11`);
+  });
+});
+
+describe('lista, pausa depois do contato e resultado', () => {
+  it('contatado sai da lista por um tempo; quem pediu para não receber fica de fora', () => {
+    const c = campanha('inativos');
+    const contato = { paciente: 'Recente', campanha: c.id, canal: 'whatsapp' as const, em: HOJE };
+    let l = listaDaCampanha(c, PACIENTES, { contatos: [contato], naoContatar: {} }, HOJE);
+    expect(l.contatar).toEqual([]);
+    expect(l.contatados.map((a) => a.id)).toEqual(['Recente']);
+    expect(l.contatados[0]?.voltou).toBe(false);
+
+    // 180 dias depois, volta para a lista.
+    const depois = somarDias(HOJE, 181);
+    l = listaDaCampanha(c, PACIENTES, { contatos: [contato], naoContatar: {} }, depois);
+    expect(l.contatar.map((a) => a.id)).toEqual(['Recente']);
+    l = listaDaCampanha(c, PACIENTES, { contatos: [], naoContatar: { Recente: HOJE } }, HOJE);
+    expect(l.contatar).toEqual([]);
+    expect(l.naoQuerem.map((a) => a.id)).toEqual(['Recente']);
+  });
+
+  it('voltou: marcou ou veio depois do contato, e conta no resultado', () => {
+    const c = campanha('inativos');
+    const contatos = [
+      { paciente: 'Recente', campanha: c.id, canal: 'email' as const, em: somarDias(HOJE, -20) },
+    ];
+    const voltou = PACIENTES.map((p) =>
+      p.id === 'Recente'
+        ? { ...p, status: 'ativo' as const, sessoes: [...p.sessoes, sessao(-2)] }
+        : p,
+    );
+    const l = listaDaCampanha(c, voltou, { contatos, naoContatar: {} }, HOJE);
+    expect(l.contatados[0]).toMatchObject({ id: 'Recente', voltou: true });
+    expect(resultado(c.id, contatos, voltou)).toEqual({ contatados: 1, voltaram: 1 });
+    expect(resultado(c.id, contatos, PACIENTES)).toEqual({ contatados: 1, voltaram: 0 });
+  });
+});
+
+describe('texto e links', () => {
+  it('preenche o primeiro nome e o nome da psicóloga', () => {
+    expect(preencher('Olá, {nome}!\n\n{profissional}', 'Ana Beatriz Lopes', 'Dra. Paula')).toBe(
+      'Olá, Ana!\n\nDra. Paula',
+    );
+    expect(preencher('Olá, {nome}!\n\n{profissional}', 'Ana', '')).toBe('Olá, Ana!');
+  });
+
+  it('avisa quando o texto usa preço ou desconto como propaganda', () => {
+    expect(alertaEtico('Volte com 20% de desconto!')).toMatch(/art\. 20/);
+    expect(alertaEtico('Sessão por R$ 100')).not.toBeNull();
+    for (const c of CAMPANHAS_PADRAO) expect(alertaEtico(c.texto)).toBeNull();
+  });
+
+  it('WhatsApp e e-mail com o texto pronto, um destinatário por vez', () => {
+    expect(linkWhatsApp('+55 11 99999-0000', 'Oi, tudo bem?')).toBe(
+      'https://wa.me/5511999990000?text=Oi%2C%20tudo%20bem%3F',
+    );
+    expect(linkEmail('ana@exemplo.com', 'Oi', 'Linha 1\nLinha 2')).toBe(
+      'mailto:ana@exemplo.com?subject=Oi&body=Linha%201%0ALinha%202',
+    );
+  });
+});
+
+describe('guardado no banco', () => {
+  it('textos, contatos e pedidos de não receber', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    expect(obterCampanhas(b).campanhas).toEqual(CAMPANHAS_PADRAO);
+
+    const id = salvarCampanha(b, {
+      id: '',
+      nome: 'Férias',
+      publico: 'ativos',
+      assunto: '',
+      texto: 'Olá, {nome}! Estarei de férias.',
+    });
+    salvarCampanha(b, { ...campanha('inativos'), texto: 'Novo texto' });
+    const { campanhas } = obterCampanhas(b);
+    expect(campanhas).toHaveLength(CAMPANHAS_PADRAO.length + 1);
+    expect(campanhas.find((c) => c.id === id)).toMatchObject({ assunto: 'Férias' });
+    expect(campanhas.find((c) => c.id === 'inativos')?.texto).toBe('Novo texto');
+    expect(() =>
+      salvarCampanha(b, { id: '', nome: ' ', publico: 'ativos', assunto: '', texto: '' }),
+    ).toThrow(ErroValidacao);
+
+    registrarContato(b, { paciente: 'p1', campanha: id, canal: 'whatsapp', em: HOJE });
+    definirNaoContatar(b, 'p2', HOJE);
+    expect(obterCampanhas(b).contatos).toHaveLength(1);
+    expect(obterCampanhas(b).naoContatar).toEqual({ p2: HOJE });
+    definirNaoContatar(b, 'p2', null);
+    expect(obterCampanhas(b).naoContatar).toEqual({});
+  });
+});
