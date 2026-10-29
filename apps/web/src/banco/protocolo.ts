@@ -3,6 +3,7 @@
 
 import type { Presenca } from '@psieasy/core';
 import type { Resumo } from '@psieasy/sync';
+import type { Campanha, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
 import type { PacienteExemplo, PacienteLista } from './consultas';
@@ -155,6 +156,12 @@ export type Pedidos = {
   salvarConvenio: { pedido: { id: string | null; dados: DadosConvenio }; resposta: string };
   excluirConvenio: { pedido: { id: string }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
+  /** Campanhas: textos, contatos feitos e quem pediu para não receber mensagens. */
+  obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };
+  salvarCampanha: { pedido: { campanha: Campanha }; resposta: string };
+  apagarCampanha: { pedido: { id: string }; resposta: true };
+  registrarContato: { pedido: { contato: Contato }; resposta: true };
+  definirNaoContatar: { pedido: { pacienteId: string; dia: string | null }; resposta: true };
   exportarPlanilha: {
     pedido: { tipo: TipoPlanilha; filtro: FiltroPlanilha };
     resposta: { nome: string; csv: string; linhas: number };

@@ -41,6 +41,8 @@ export function ImportarDados({ mostrarExemplo = true }: { mostrarExemplo?: bool
           nome: p.nome,
           status: p.status,
           nascimento: p.nascimento,
+          ...(p.celular ? { celular: p.celular } : {}),
+          ...(p.email ? { email: p.email } : {}),
           sessoes: p.sessoes,
         })),
       });

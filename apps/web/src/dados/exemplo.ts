@@ -20,6 +20,9 @@ export type PacienteExemplo = {
   /** `AAAA-MM-DD`, só quando confirmado (nunca o 01/01/2000 padrão do app antigo). */
   nascimento: string | null;
   tomaMedicacao: boolean;
+  /** Contato inventado, para as campanhas (WhatsApp e e-mail). */
+  celular?: string;
+  email?: string;
   sessoes: SessaoExemplo[];
 };
 
@@ -92,6 +95,8 @@ export const PACIENTES_EXEMPLO: PacienteExemplo[] = [
     status: 'inativo',
     nascimento: null,
     tomaMedicacao: false,
+    celular: '+5511900000033',
+    email: 'gustavo@exemplo.invalid',
     sessoes: [paga(140)],
   },
   {
@@ -142,6 +147,7 @@ export const PACIENTES_EXEMPLO: PacienteExemplo[] = [
     status: 'ativo',
     nascimento: '1988-01-25',
     tomaMedicacao: false,
+    celular: '+5511900000077',
     sessoes: [paga(5, 20000)],
   },
   {
