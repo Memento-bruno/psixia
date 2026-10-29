@@ -1,0 +1,83 @@
+// "Destacar" o registro da sessão (pedido do Bruno, 29/10): no celular, as anotações na tela
+// inteira; no computador sem a janelinha do Chrome (Document Picture-in-Picture), uma janela
+// pequena ao lado da chamada. O que se escreve num lugar aparece no outro.
+import { expect, test } from '@playwright/test';
+import { nav, usarExemplo } from './apoio';
+
+async function abrirJuliana(page: import('@playwright/test').Page) {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page
+    .getByRole('list', { name: 'Lista de pacientes' })
+    .getByRole('link', { name: /Juliana Castro/ })
+    .click();
+}
+
+test('celular: Destacar deixa só as anotações na tela, e voltar mantém o texto', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'celular-chromium', 'No computador abre uma janela.');
+  await abrirJuliana(page);
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  await nova.getByRole('button', { name: 'Destacar' }).click();
+  const tela = page.getByRole('dialog', { name: 'Anotações da sessão' });
+  await expect(tela).toBeVisible();
+  await tela.getByLabel('Anotações da sessão').fill('Texto inventado durante a chamada.');
+  await tela.getByRole('button', { name: 'Voltar ao registro' }).click();
+  await expect(tela).toHaveCount(0);
+  await expect(nova.getByLabel('Evolução')).toHaveValue('Texto inventado durante a chamada.');
+});
+
+test('computador sem a janelinha do Chrome: abre uma janela pequena que escreve e registra', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'No celular é a tela inteira.');
+  await page.addInitScript(() => {
+    delete (globalThis as { documentPictureInPicture?: unknown }).documentPictureInPicture;
+  });
+  await abrirJuliana(page);
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  const abriu = page.waitForEvent('popup');
+  await nova.getByRole('button', { name: 'Destacar' }).click();
+  const janela = await abriu;
+  await janela.getByLabel('Anotações da sessão').fill('Escrito na janela ao lado.');
+  await expect(nova.getByLabel('Evolução')).toHaveValue('Escrito na janela ao lado.');
+  await expect(nova.getByText(/janelinha da chamada/)).toBeVisible();
+  await janela.getByLabel('Presença').selectOption('presente');
+  const fechou = janela.waitForEvent('close');
+  await janela.getByRole('button', { name: 'Registrar' }).click();
+  await fechou;
+  await expect(nova.getByText('Sessão registrada.')).toBeVisible();
+});
+
+test('tela da sessão (vinda da Agenda) também tem o Destacar', async ({ page }, info) => {
+  test.skip(info.project.name !== 'celular-chromium', 'Um aparelho basta.');
+  await abrirJuliana(page);
+  await page.goto(
+    `${page.url().replace(/#.*/, '')}#${new URL(page.url()).hash.slice(1)}/sessoes/nova`,
+  );
+  await page.getByRole('button', { name: 'Destacar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Anotações da sessão' })).toBeVisible();
+});
+
+test('tempo da sessão: inicia, continua depois do F5, aparece nas anotações destacadas e zera', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'celular-chromium', 'Um aparelho basta.');
+  await abrirJuliana(page);
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  await nova.getByRole('button', { name: /Iniciar \d+ min/ }).click();
+  const tempo = nova.getByRole('timer', { name: 'Tempo da sessão' });
+  await expect(tempo).toContainText(/00:0\d \/ \d+ min/);
+  await page.reload();
+  await expect(tempo).toBeVisible({ timeout: 20_000 });
+  await nova.getByRole('button', { name: 'Destacar' }).click();
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Anotações da sessão' })
+      .getByRole('timer', { name: 'Tempo da sessão' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Voltar ao registro' }).click();
+  await nova.getByRole('button', { name: 'Zerar o tempo' }).click();
+  await expect(nova.getByRole('button', { name: /Iniciar \d+ min/ })).toBeVisible();
+});
