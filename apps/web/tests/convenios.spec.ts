@@ -38,9 +38,9 @@ test('cadastra plataforma, liga o paciente e o custo aparece no Financeiro', asy
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Plataforma · Plataforma Inventada')).toBeVisible();
 
-  // Na sessão nova, "Atendimento por" vem com a plataforma do paciente e pode mudar só nela.
+  // Na sessão nova, "Tipo de atendimento" vem com a plataforma do paciente e pode mudar só nela.
   await page.getByRole('tab', { name: /Atendimento/ }).click();
-  const origem = page.getByLabel('Atendimento por');
+  const origem = page.getByLabel('Tipo de atendimento');
   await expect(origem.locator('option:checked')).toHaveText('Plataforma · Plataforma Inventada');
   await origem.selectOption({ label: 'Particular' });
   await page.getByLabel('Data').fill('2026-01-05');
@@ -65,4 +65,17 @@ test('cadastra plataforma, liga o paciente e o custo aparece no Financeiro', asy
   await page.getByRole('link', { name: /Tipos de paciente e convênios/ }).click();
   await page.getByRole('button', { name: 'Apagar Plataforma Inventada' }).click();
   await expect(page.getByRole('alert')).toContainText('1 paciente está ligado');
+});
+
+test('o tipo de atendimento aparece na sessão mesmo sem convênio cadastrado', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  const tipo = page.getByLabel('Tipo de atendimento');
+  await expect(tipo.locator('option:checked')).toHaveText('Particular');
+  await expect(tipo.locator('option')).toHaveText([
+    'Particular',
+    'Convênio',
+    'Plataforma',
+    'Outro',
+  ]);
 });
