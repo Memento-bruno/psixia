@@ -132,17 +132,24 @@ export function TelaSessao({
  * Os campos de uma sessão (nova ou existente), com rascunho e validação: usado na tela da sessão
  * e no "Nova sessão" da ficha. `gravar` devolve `true` quando salvou.
  */
+/** Hora e minuto de agora, no fuso deste aparelho. */
+function horaAgora(agora = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(agora.getHours())}:${p(agora.getMinutes())}`;
+}
+
 export function useCamposSessao(
   ficha: FichaPaciente,
   sessao?: SessaoCompleta,
   inicial?: { data?: string; hora?: string },
 ) {
   const app = useSessao();
-  // Sessão nova: mesmo horário e duração da última, valor do cadastro (ou da última).
+  // Sessão nova: a hora de agora no relógio deste aparelho (pedido do Bruno, 29/10), a duração
+  // da última e o valor do cadastro (ou da última).
   const ultima = ficha.sessoes[0];
   const comeco = (): Campos => ({
     data: sessao ? (sessao.data ?? '') : (inicial?.data ?? hojeLocal()),
-    hora: sessao ? (sessao.hora_inicio ?? '') : (inicial?.hora ?? ultima?.hora_inicio ?? ''),
+    hora: sessao ? (sessao.hora_inicio ?? '') : (inicial?.hora ?? horaAgora()),
     duracao: String(sessao ? (sessao.duracao_min ?? '') : (ultima?.duracao_min ?? 50)),
     presenca: sessao?.presenca ?? null,
     paga: sessao?.paga === undefined || sessao.paga === null ? null : sessao.paga ? 'sim' : 'nao',

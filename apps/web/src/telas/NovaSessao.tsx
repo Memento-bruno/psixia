@@ -13,6 +13,7 @@ import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESEN
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
+import { CamposOnline } from './SessaoOnline';
 
 const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).map((p) => ({
   valor: p,
@@ -34,6 +35,7 @@ export function NovaSessaoNaFicha({
     undefined,
     inicial,
   );
+  const navegar = useNavigate();
   const { destaque, abrir, fechar } = useDestaque();
   const cronometro = useCronometro(ficha.id);
   const minutos = Number(campos.duracao) || MINUTOS_PADRAO;
@@ -46,11 +48,18 @@ export function NovaSessaoNaFicha({
 
   async function registrar(e?: FormEvent) {
     e?.preventDefault();
-    if (!(await gravar(true))) return;
+    const online = !!campos.online;
+    const id = await gravar(true);
+    if (!id) return;
     fechar();
     cronometro.zerar();
-    setRegistrada(true);
-    aoRegistrar();
+    // Sessão online: vai para a tela dela, onde o link do Meet aparece e dá para avisar o paciente.
+    if (online)
+      await navegar({ to: '/pacientes/$id/sessoes/$sessao', params: { id: ficha.id, sessao: id } });
+    else {
+      setRegistrada(true);
+      aoRegistrar();
+    }
   }
 
   const presenca = (
@@ -120,6 +129,7 @@ export function NovaSessaoNaFicha({
           valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
           aoMudar={mudar('origem')}
         />
+        <CamposOnline ficha={ficha} campos={campos} mudar={mudar} erros={erros} />
         <ResumoIA sessoes={ficha.sessoes} />
         <AvisoDestaque destaque={destaque} />
         <CampoArea

@@ -1,11 +1,16 @@
 // O tempo da sessão no registro (pedido do Bruno, 29/10): quanto já passou, contra a duração da
 // sessão (50 minutos quando não há outra). Começa no toque em "Iniciar" e sobrevive ao F5; para ao
-// registrar a sessão ou no "Zerar".
+// registrar a sessão ou no "Zerar". Só um corre por vez: iniciar o de outro atendimento para o que
+// estava correndo (pedido do Bruno, 29/10).
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 export const MINUTOS_PADRAO = 50;
 const chaveDe = (paciente: string) => `psixia.cronometro.${paciente}`;
+/** O paciente cujo tempo está correndo. */
+const CHAVE_ATIVO = 'psixia.cronometro.ativo';
+/** Avisa as outras telas abertas nesta aba (o `storage` só chega às outras abas). */
+const MUDOU = 'psixia-cronometro';
 
 type Estado = { inicio: number; pausadoEm?: number };
 
@@ -23,9 +28,18 @@ function gravar(paciente: string, e: Estado | null) {
   try {
     if (e) localStorage.setItem(chaveDe(paciente), JSON.stringify(e));
     else localStorage.removeItem(chaveDe(paciente));
+    if (e && e.pausadoEm === undefined) {
+      // Este passa a correr: o de outro atendimento para onde está.
+      const outro = localStorage.getItem(CHAVE_ATIVO);
+      const dele = outro && outro !== paciente ? ler(outro) : null;
+      if (outro && dele && dele.pausadoEm === undefined)
+        localStorage.setItem(chaveDe(outro), JSON.stringify({ ...dele, pausadoEm: Date.now() }));
+      localStorage.setItem(CHAVE_ATIVO, paciente);
+    } else if (localStorage.getItem(CHAVE_ATIVO) === paciente) localStorage.removeItem(CHAVE_ATIVO);
   } catch {
     // Sem armazenamento: o tempo vale só enquanto a página estiver aberta.
   }
+  window.dispatchEvent(new Event(MUDOU));
 }
 
 export type Cronometro = ReturnType<typeof useCronometro>;
@@ -35,6 +49,17 @@ export function useCronometro(paciente: string) {
   const [estado, setEstado] = useState<Estado | null>(() => ler(paciente));
   const [agora, setAgora] = useState(Date.now);
   const rodando = !!estado && estado.pausadoEm === undefined;
+  // Outro atendimento iniciou (nesta aba ou em outra): relê o estado deste.
+  useEffect(() => {
+    const reler = () => setEstado(ler(paciente));
+    reler();
+    window.addEventListener(MUDOU, reler);
+    window.addEventListener('storage', reler);
+    return () => {
+      window.removeEventListener(MUDOU, reler);
+      window.removeEventListener('storage', reler);
+    };
+  }, [paciente]);
   useEffect(() => {
     if (!rodando) return;
     const i = window.setInterval(() => setAgora(Date.now()), 1000);
