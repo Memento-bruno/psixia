@@ -9,7 +9,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { FichaPaciente } from '../banco/pacientes';
 import { AvisoRascunho, NOME_PRESENCA } from './comum';
-import { type Pago, useCamposSessao } from './FormSessao';
+import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 
 type JanelaPiP = { requestWindow(o: { width: number; height: number }): Promise<Window> };
@@ -143,6 +143,10 @@ export function NovaSessaoNaFicha({
             />
           </div>
         </div>
+        <CampoOrigemSessao
+          valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
+          aoMudar={mudar('origem')}
+        />
         <ResumoIA sessoes={ficha.sessoes} />
         {janela && (
           <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-xs text-primaria" role="status">

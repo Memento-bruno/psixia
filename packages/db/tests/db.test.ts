@@ -21,7 +21,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4, 5] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -56,7 +56,7 @@ describe('migrações', () => {
       'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
       [uuidv7(), agora, agora, 'P000001', 'Paciente Sintético'],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([4]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([4, 5]);
     expect(banco.all('SELECT nome, tipo, convenio_id FROM pacientes')).toEqual([
       { nome: 'Paciente Sintético', tipo: null, convenio_id: null },
     ]);

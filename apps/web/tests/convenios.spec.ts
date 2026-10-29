@@ -38,6 +38,18 @@ test('cadastra plataforma, liga o paciente e o custo aparece no Financeiro', asy
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByText('Plataforma · Plataforma Inventada')).toBeVisible();
 
+  // Na sessão nova, "Atendimento por" vem com a plataforma do paciente e pode mudar só nela.
+  await page.getByRole('tab', { name: /Atendimento/ }).click();
+  const origem = page.getByLabel('Atendimento por');
+  await expect(origem.locator('option:checked')).toHaveText('Plataforma · Plataforma Inventada');
+  await origem.selectOption({ label: 'Particular' });
+  await page.getByLabel('Data').fill('2026-01-05');
+  await page.getByLabel('Valor').fill('150');
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(page.getByText('Sessão registrada.')).toBeVisible();
+  // A próxima sessão volta ao do paciente.
+  await expect(origem.locator('option:checked')).toHaveText('Plataforma · Plataforma Inventada');
+
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
   await expect(page.getByRole('group', { name: 'Números do financeiro' })).toContainText(
     'Custo de aquisição',
