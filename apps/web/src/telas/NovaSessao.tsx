@@ -3,11 +3,13 @@
 // só as anotações à vista durante a chamada de vídeo (Destacar.tsx).
 import type { Presenca } from '@psieasy/core';
 import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
+import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
+import { useFicha } from '../app/ficha';
 import type { FichaPaciente } from '../banco/pacientes';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
-import { AvisoRascunho, NOME_PRESENCA } from './comum';
+import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
@@ -20,11 +22,18 @@ const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).ma
 export function NovaSessaoNaFicha({
   ficha,
   aoRegistrar,
+  inicial,
 }: {
   ficha: FichaPaciente;
   aoRegistrar: () => void;
+  /** Vinda da Agenda: o dia e a hora escolhidos na grade. */
+  inicial?: { data?: string; hora?: string } | undefined;
 }) {
-  const { campos, mudar, erros, gravando, rascunho, gravar } = useCamposSessao(ficha);
+  const { campos, mudar, erros, gravando, rascunho, gravar } = useCamposSessao(
+    ficha,
+    undefined,
+    inicial,
+  );
   const { destaque, abrir, fechar } = useDestaque();
   const cronometro = useCronometro(ficha.id);
   const minutos = Number(campos.duracao) || MINUTOS_PADRAO;
@@ -176,5 +185,39 @@ export function NovaSessaoNaFicha({
         tempo={<TempoDaSessao cronometro={cronometro} minutos={minutos} compacto />}
       />
     </section>
+  );
+}
+
+/**
+ * "Nova sessão" do alto do app e da Agenda (pedido do Bruno, 29/10): o mesmo registro da ficha,
+ * com Destacar, tempo da sessão, tipo de atendimento e o resumo das últimas sessões. Registrada,
+ * volta à ficha do paciente.
+ */
+export function TelaNovaSessao({
+  id,
+  inicial,
+}: {
+  id: string;
+  inicial?: { data?: string; hora?: string };
+}) {
+  const { ficha } = useFicha(id);
+  const navegar = useNavigate();
+  if (ficha === undefined) return <Carregando />;
+  if (ficha === null) return <NaoEncontrado />;
+  return (
+    <>
+      <CabecalhoInterno
+        voltar={{ rotulo: ficha.nome, link: { to: '/pacientes/$id', params: { id } } }}
+        titulo="Nova sessão"
+        subtitulo={ficha.codigo}
+      />
+      <div className="px-4 pb-8 lg:px-6">
+        <NovaSessaoNaFicha
+          ficha={ficha}
+          inicial={inicial}
+          aoRegistrar={() => void navegar({ to: '/pacientes/$id', params: { id } })}
+        />
+      </div>
+    </>
   );
 }

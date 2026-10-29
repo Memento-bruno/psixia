@@ -37,6 +37,7 @@ import { TelaIdentidade } from './telas/Identidade';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
+import { TelaNovaSessao } from './telas/NovaSessao';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
@@ -249,7 +250,7 @@ const rotas = [
     component: function NovaSessao() {
       const { id } = useParams({ from: '/pacientes/$id/sessoes/nova' });
       const inicial = useSearch({ from: '/pacientes/$id/sessoes/nova' });
-      return <TelaSessao key={id} id={id} inicial={inicial} />;
+      return <TelaNovaSessao key={id} id={id} inicial={inicial} />;
     },
   }),
   createRoute({
