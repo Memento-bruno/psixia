@@ -219,6 +219,17 @@ export function excluirConvenio(banco: Banco, id: string, agora = new Date()) {
       [id],
     ) ?? 0,
   );
+  const sessoes = Number(
+    valor<number>(
+      banco,
+      'SELECT count(*) FROM sessoes WHERE convenio_id = ? AND excluido_em IS NULL',
+      [id],
+    ) ?? 0,
+  );
+  if (!n && sessoes)
+    throw new ErroValidacao({
+      convenio: `${sessoes} ${sessoes === 1 ? 'sessão foi registrada' : 'sessões foram registradas'} por este cadastro. Se você saiu, preencha "Até" em vez de apagar: o histórico do Financeiro continua certo.`,
+    });
   if (n)
     throw new ErroValidacao({
       convenio: `${n} ${n === 1 ? 'paciente está ligado' : 'pacientes estão ligados'} a este cadastro. Se você saiu, preencha "Até" em vez de apagar: o histórico do Financeiro continua certo.`,

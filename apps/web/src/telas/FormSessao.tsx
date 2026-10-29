@@ -1,7 +1,7 @@
 // Registrar e editar uma sessão. Presença e pagamento começam em branco: no app antigo a sessão
 // nascia como "Faltou" e "Não paga", e esquecer de mudar virava falta e dívida que não existiam.
 import { hojeLocal, lerReais, type Presenca } from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -9,6 +9,7 @@ import { useFicha } from '../app/ficha';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
+import { type Atendimento, TIPO_PADRAO } from '../banco/convenios';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
@@ -31,7 +32,61 @@ export type Campos = {
   evolucao: string;
   objetivo: string;
   observacoes: string;
+  /**
+   * Por onde veio a sessão: `c:<id do convênio>` ou `t:<id do tipo>` (sem convênio). Começa com o
+   * do paciente; trocar vale só para esta sessão.
+   */
+  origem: string;
 };
+
+/** O tipo e o convênio gravados viram o valor da lista "Atendimento por". */
+export const codificarOrigem = (tipo: string | null, convenio: string | null) =>
+  convenio ? `c:${convenio}` : `t:${tipo ?? TIPO_PADRAO}`;
+
+export function decodificarOrigem(
+  origem: string,
+  a: Atendimento,
+): { tipo: string; convenio_id: string | null } {
+  if (origem.startsWith('c:')) {
+    const id = origem.slice(2);
+    const c = a.convenios.find((x) => x.id === id);
+    if (c) return { tipo: c.tipo, convenio_id: id };
+  }
+  return { tipo: origem.startsWith('t:') ? origem.slice(2) : TIPO_PADRAO, convenio_id: null };
+}
+
+/** Só aparece quando há convênio ou plataforma cadastrado (ou a sessão já usa um tipo). */
+export function CampoOrigemSessao({
+  valor,
+  aoMudar,
+  erro,
+}: {
+  valor: string;
+  aoMudar: (v: string) => void;
+  erro?: string | undefined;
+}) {
+  const { tipos, convenios } = useSessao().atendimento;
+  if (convenios.length === 0 && valor === `t:${TIPO_PADRAO}`) return null;
+  const opcoes = tipos.flatMap((t) => {
+    if (!t.cadastro) return [{ valor: `t:${t.id}`, rotulo: t.nome }];
+    const doTipo = convenios.filter((c) => c.tipo === t.id);
+    return [
+      ...doTipo.map((c) => ({ valor: `c:${c.id}`, rotulo: `${t.nome} · ${c.nome}` })),
+      { valor: `t:${t.id}`, rotulo: doTipo.length ? `${t.nome} · outra` : t.nome },
+    ];
+  });
+  if (!opcoes.some((o) => o.valor === valor)) opcoes.push({ valor, rotulo: 'Cadastro apagado' });
+  return (
+    <CampoEscolha
+      rotulo="Atendimento por"
+      value={valor}
+      onChange={(e) => aoMudar(e.target.value)}
+      erro={erro}
+      ajuda="Vem o do paciente; trocar aqui vale só para esta sessão."
+      opcoes={opcoes}
+    />
+  );
+}
 
 export const reais = (c: number | null) =>
   c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
@@ -91,6 +146,9 @@ export function useCamposSessao(
     evolucao: sessao?.evolucao ?? '',
     objetivo: sessao?.objetivo ?? '',
     observacoes: sessao?.observacoes ?? '',
+    origem: sessao?.tipo
+      ? codificarOrigem(sessao.tipo, sessao.convenio_id ?? null)
+      : codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null),
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -109,7 +167,8 @@ export function useCamposSessao(
 
   /** Valida e grava. `continuar`: o formulário fica aberto e volta ao começo (na ficha). */
   async function gravar(continuar = false): Promise<boolean> {
-    const { data, hora, duracao, presenca, paga, valor, evolucao, objetivo, observacoes } = campos;
+    const { data, hora, duracao, presenca, paga, valor, evolucao, objetivo, observacoes, origem } =
+      campos;
     const e2: Record<string, string> = {};
     if (!data) e2.data = 'Escolha a data.';
     const centavos = valor.trim() ? lerReais(valor) : null;
@@ -129,6 +188,8 @@ export function useCamposSessao(
       objetivo,
       evolucao,
       observacoes,
+      // Rascunho de antes deste campo não tem `origem`: vale a do paciente.
+      ...decodificarOrigem(origem ?? comeco().origem, app.atendimento),
     };
     setGravando(true);
     try {
@@ -275,6 +336,10 @@ function FormSessao({
           />
         </div>
       </div>
+      <CampoOrigemSessao
+        valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
+        aoMudar={mudar('origem')}
+      />
       <CampoArea
         rotulo="Evolução"
         value={evolucao}

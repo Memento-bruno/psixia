@@ -9,7 +9,7 @@ import type { FichaPaciente } from '../banco/pacientes';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
-import { type Pago, useCamposSessao } from './FormSessao';
+import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 
 const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).map((p) => ({
@@ -107,6 +107,10 @@ export function NovaSessaoNaFicha({
             />
           </div>
         </div>
+        <CampoOrigemSessao
+          valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
+          aoMudar={mudar('origem')}
+        />
         <ResumoIA sessoes={ficha.sessoes} />
         <AvisoDestaque destaque={destaque} />
         <CampoArea

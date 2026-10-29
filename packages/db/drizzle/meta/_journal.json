@@ -29,6 +29,13 @@
       "when": 1793218818503,
       "tag": "0003_convenios",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1793301348617,
+      "tag": "0004_convenio_da_sessao",
+      "breakpoints": true
     }
   ]
 }
