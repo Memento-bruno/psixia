@@ -13,7 +13,9 @@ import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
+import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
+import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { IANoRegistro } from './IA';
 
 export type Pago = 'sim' | 'nao';
@@ -182,10 +184,16 @@ function FormSessao({
   const setObservacoes = mudar('observacoes');
 
   const voltar = () => navegar({ to: '/pacientes/$id', params: { id: ficha.id } });
+  const { destaque, abrir, fechar } = useDestaque();
+  const cronometro = useCronometro(ficha.id);
+  const minutos = Number(duracao) || MINUTOS_PADRAO;
 
-  async function salvar(e: FormEvent) {
-    e.preventDefault();
-    if (await gravar()) await voltar();
+  async function salvar(e?: FormEvent) {
+    e?.preventDefault();
+    if (!(await gravar())) return;
+    fechar();
+    if (!sessao) cronometro.zerar();
+    await voltar();
   }
 
   async function mandarParaLixeira() {
@@ -198,6 +206,16 @@ function FormSessao({
   return (
     <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
       <AvisoRascunho rascunho={rascunho} />
+      {(!sessao || !destaque) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-ui bg-info-fundo px-3 py-2">
+          <span className="min-w-40 flex-1 text-sm text-texto">
+            Na chamada de vídeo? Deixe só as anotações à vista.
+          </span>
+          {!sessao && <TempoDaSessao cronometro={cronometro} minutos={minutos} />}
+          {!destaque && <BotaoDestacar aoTocar={() => void abrir()} />}
+        </div>
+      )}
+      <AvisoDestaque destaque={destaque} />
       <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)] gap-3">
         <CampoTexto
           rotulo="Data"
@@ -286,6 +304,21 @@ function FormSessao({
           </Botao>
         )}
       </div>
+      <AnotacoesDestacadas
+        destaque={destaque}
+        nome={ficha.nome}
+        presenca={presenca}
+        aoMudarPresenca={setPresenca}
+        texto={evolucao}
+        aoMudarTexto={setEvolucao}
+        gravando={gravando}
+        rotuloRegistrar={sessao ? 'Salvar' : 'Registrar'}
+        aoRegistrar={() => void salvar()}
+        aoFechar={fechar}
+        {...(sessao
+          ? {}
+          : { tempo: <TempoDaSessao cronometro={cronometro} minutos={minutos} compacto /> })}
+      />
     </form>
   );
 }
