@@ -28,6 +28,9 @@ export type PacienteLista = {
   /** Tipo de paciente (`null` = Particular) e o convênio ou a plataforma, para o custo de aquisição. */
   tipo?: string | null;
   convenio_id?: string | null;
+  /** Para as campanhas: o celular normalizado (`+5511999999999`) e o e-mail. */
+  celular?: string | null;
+  email?: string | null;
   /** Só quando confirmado: o 01/01/2000 padrão do app antigo nunca vira aniversário. */
   nascimento: string | null;
   /** Campos marcados como alerta que estão preenchidos (ou "sim"), na ordem dos formulários. */
@@ -62,8 +65,11 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     nascimento_confirmado: number;
     tipo: string | null;
     convenio_id: string | null;
+    celular_e164: string | null;
+    email: string | null;
   }>(
-    `SELECT id, codigo, nome, cpf, status, nascimento, nascimento_confirmado, tipo, convenio_id
+    `SELECT id, codigo, nome, cpf, status, nascimento, nascimento_confirmado, tipo, convenio_id,
+            celular_e164, email
        FROM pacientes WHERE excluido_em IS NULL`,
   );
   const sessoes = banco.all<{
@@ -122,6 +128,8 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       status: p.status,
       tipo: p.tipo,
       convenio_id: p.convenio_id,
+      celular: p.celular_e164,
+      email: p.email,
       nascimento: Number(p.nascimento_confirmado) === 1 ? p.nascimento : null,
       alertas: [],
       sessoes: [],
@@ -158,6 +166,9 @@ export type PacienteExemplo = {
   nome: string;
   status: StatusPaciente;
   nascimento: string | null;
+  /** Celular já normalizado (`+5511…`) e e-mail, ambos inventados. */
+  celular?: string;
+  email?: string;
   sessoes: Omit<SessaoResumo, 'id'>[];
 };
 
@@ -176,6 +187,9 @@ export function gravarExemplo(banco: Banco, pacientes: readonly PacienteExemplo[
         nascimento: p.nascimento,
         nascimento_confirmado: p.nascimento !== null,
         cadastrado_em: agora.slice(0, 10),
+        celular: p.celular ?? null,
+        celular_e164: p.celular ?? null,
+        email: p.email ?? null,
       });
       for (const s of p.sessoes) {
         inserir(banco, schema.sessoes, {
