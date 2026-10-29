@@ -81,3 +81,46 @@ test('tempo da sessão: inicia, continua depois do F5, aparece nas anotações d
   await nova.getByRole('button', { name: 'Zerar o tempo' }).click();
   await expect(nova.getByRole('button', { name: /Iniciar \d+ min/ })).toBeVisible();
 });
+
+test('sessão nova vem com a hora de agora no relógio do aparelho', async ({ page }, info) => {
+  test.skip(info.project.name !== 'celular-chromium', 'Um aparelho basta.');
+  await abrirJuliana(page);
+  const hora = page.getByRole('region', { name: 'Nova sessão' }).getByLabel('Hora');
+  const agora = await page.evaluate(() => {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return [d, new Date(d.getTime() - 60_000)].map(
+      (x) => `${p(x.getHours())}:${p(x.getMinutes())}`,
+    );
+  });
+  expect(agora).toContain(await hora.inputValue());
+});
+
+test('iniciar o tempo de outro atendimento para o que estava correndo', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Um aparelho basta.');
+  await abrirJuliana(page);
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  await nova.getByRole('button', { name: /Iniciar \d+ min/ }).click();
+  await expect(nova.getByRole('button', { name: 'Pausar o tempo' })).toBeVisible();
+
+  // Outro paciente inventado do exemplo: inicia o dele.
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page
+    .getByRole('list', { name: 'Lista de pacientes' })
+    .getByRole('link')
+    .filter({ hasNotText: /Juliana Castro/ })
+    .first()
+    .click();
+  await nova.getByRole('button', { name: /Iniciar \d+ min/ }).click();
+  await expect(nova.getByRole('button', { name: 'Pausar o tempo' })).toBeVisible();
+
+  // O da Juliana parou onde estava.
+  await page.goBack();
+  await page.goBack();
+  await expect(nova.getByRole('button', { name: 'Continuar o tempo' })).toBeVisible({
+    timeout: 20_000,
+  });
+  const parado = await nova.getByRole('timer', { name: 'Tempo da sessão' }).textContent();
+  await page.waitForTimeout(1500);
+  await expect(nova.getByRole('timer', { name: 'Tempo da sessão' })).toHaveText(parado ?? '');
+});
