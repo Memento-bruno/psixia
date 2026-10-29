@@ -18,6 +18,7 @@ import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { IANoRegistro } from './IA';
+import { CamposOnline } from './SessaoOnline';
 
 export type Pago = 'sim' | 'nao';
 
@@ -37,9 +38,13 @@ export type Campos = {
    * do paciente; trocar vale só para esta sessão.
    */
   origem: string;
+  /** Sessão por vídeo, o link colado à mão (o do Meet vem do Google) e o convite por e-mail. */
+  online?: boolean;
+  link?: string;
+  convite?: boolean;
 };
 
-/** O tipo e o convênio gravados viram o valor da lista "Atendimento por". */
+/** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
 export const codificarOrigem = (tipo: string | null, convenio: string | null) =>
   convenio ? `c:${convenio}` : `t:${tipo ?? TIPO_PADRAO}`;
 
@@ -55,7 +60,7 @@ export function decodificarOrigem(
   return { tipo: origem.startsWith('t:') ? origem.slice(2) : TIPO_PADRAO, convenio_id: null };
 }
 
-/** Só aparece quando há convênio ou plataforma cadastrado (ou a sessão já usa um tipo). */
+/** Sempre à mostra (pedido do Bruno, 29/10), mesmo sem convênio cadastrado. */
 export function CampoOrigemSessao({
   valor,
   aoMudar,
@@ -66,7 +71,6 @@ export function CampoOrigemSessao({
   erro?: string | undefined;
 }) {
   const { tipos, convenios } = useSessao().atendimento;
-  if (convenios.length === 0 && valor === `t:${TIPO_PADRAO}`) return null;
   const opcoes = tipos.flatMap((t) => {
     if (!t.cadastro) return [{ valor: `t:${t.id}`, rotulo: t.nome }];
     const doTipo = convenios.filter((c) => c.tipo === t.id);
@@ -78,11 +82,15 @@ export function CampoOrigemSessao({
   if (!opcoes.some((o) => o.valor === valor)) opcoes.push({ valor, rotulo: 'Cadastro apagado' });
   return (
     <CampoEscolha
-      rotulo="Atendimento por"
+      rotulo="Tipo de atendimento"
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}
       erro={erro}
-      ajuda="Vem o do paciente; trocar aqui vale só para esta sessão."
+      ajuda={
+        convenios.length
+          ? 'Vem o do paciente; trocar aqui vale só para esta sessão.'
+          : 'Vem o do paciente. Convênios e plataformas se cadastram em Configurações › Tipos de paciente e convênios.'
+      }
       opcoes={opcoes}
     />
   );
@@ -149,6 +157,9 @@ export function useCamposSessao(
     origem: sessao?.tipo
       ? codificarOrigem(sessao.tipo, sessao.convenio_id ?? null)
       : codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null),
+    online: sessao?.online ?? false,
+    link: sessao?.link_reuniao ?? '',
+    convite: !!sessao?.convite_email,
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -165,8 +176,11 @@ export function useCamposSessao(
     (v: Campos[K]) =>
       setCampos((c) => ({ ...c, [k]: v }));
 
-  /** Valida e grava. `continuar`: o formulário fica aberto e volta ao começo (na ficha). */
-  async function gravar(continuar = false): Promise<boolean> {
+  /**
+   * Valida e grava. `continuar`: o formulário fica aberto e volta ao começo (na ficha). Devolve o id
+   * da sessão gravada (ou `false`).
+   */
+  async function gravar(continuar = false): Promise<string | false> {
     const { data, hora, duracao, presenca, paga, valor, evolucao, objetivo, observacoes, origem } =
       campos;
     const e2: Record<string, string> = {};
@@ -176,6 +190,10 @@ export function useCamposSessao(
     const min = duracao.trim() ? Number(duracao) : null;
     if (min !== null && !(Number.isInteger(min) && min > 0 && min <= 600))
       e2.duracao = 'Duração em minutos.';
+    const link = campos.online ? (campos.link ?? '').trim() : '';
+    if (link && !/^https:\/\/\S+$/.test(link))
+      e2.link = 'Cole o link inteiro, começando com https://';
+    if (campos.online && campos.convite && !ficha.email) e2.convite = 'O paciente está sem e-mail.';
     setErros(e2);
     if (Object.keys(e2).length) return false;
     const dados: DadosSessao = {
@@ -190,11 +208,16 @@ export function useCamposSessao(
       observacoes,
       // Rascunho de antes deste campo não tem `origem`: vale a do paciente.
       ...decodificarOrigem(origem ?? comeco().origem, app.atendimento),
+      online: !!campos.online,
+      // Campo vazio numa sessão que já tem o link do Meet: fica o do Google.
+      link_reuniao: link || (campos.online ? (sessao?.link_reuniao ?? null) : null),
+      convite_email: campos.online && campos.convite ? ficha.email : null,
     };
     setGravando(true);
     try {
-      if (sessao) await pedir('editarSessao', { id: sessao.id, dados });
-      else await pedir('criarSessao', { pacienteId: ficha.id, dados });
+      let id = sessao?.id;
+      if (id) await pedir('editarSessao', { id, dados });
+      else id = await pedir('criarSessao', { pacienteId: ficha.id, dados });
       if (continuar) {
         // A próxima sessão nova começa com o horário e o valor desta.
         const nova: Campos = {
@@ -207,7 +230,7 @@ export function useCamposSessao(
         setCampos(nova);
       } else await rascunho.salvo();
       await app.recarregar();
-      return true;
+      return id;
     } finally {
       setGravando(false);
     }
@@ -299,6 +322,7 @@ function FormSessao({
           erro={erros.duracao}
         />
       </div>
+      <CamposOnline ficha={ficha} campos={campos} mudar={mudar} erros={erros} sessao={sessao} />
       <div className="flex flex-col gap-1.5">
         <span className="text-sm font-medium">Presença</span>
         <Segmentado<Presenca>

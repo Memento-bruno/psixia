@@ -17,6 +17,7 @@ import {
   criarSessao,
   type DadosSessao,
   editarSessao,
+  guardarLinksReuniao,
   marcarPagas,
 } from './sessoes';
 
@@ -157,5 +158,38 @@ describe('sessões', () => {
     const p = criarPaciente(b, DADOS);
     expect(() => criarSessao(b, p, { ...SESSAO, data: '21/10/2026' })).toThrow('data');
     expect(() => criarSessao(b, p, { ...SESSAO, hora_inicio: '25:00' })).toThrow('Hora');
+  });
+
+  it('sessão online: guarda o convite, recebe o link do Meet e a edição sem os campos não mexe', () => {
+    const b = novo();
+    const p = criarPaciente(b, DADOS);
+    const s = criarSessao(b, p, {
+      ...SESSAO,
+      online: true,
+      link_reuniao: '',
+      convite_email: 'renata@exemplo.com',
+    });
+    expect(obterPaciente(b, p)?.sessoes[0]).toMatchObject({
+      online: true,
+      link_reuniao: null,
+      convite_email: 'renata@exemplo.com',
+    });
+    expect(guardarLinksReuniao(b, [{ sessaoId: s, link: 'https://meet.google.com/abc' }])).toBe(1);
+    expect(guardarLinksReuniao(b, [{ sessaoId: s, link: 'https://meet.google.com/abc' }])).toBe(0);
+    editarSessao(b, s, { ...SESSAO, presenca: 'presente' });
+    expect(listarPacientes(b)[0]?.sessoes[0]).toMatchObject({
+      online: true,
+      link_reuniao: 'https://meet.google.com/abc',
+    });
+    // Voltou a ser presencial: o link e o convite saem juntos.
+    editarSessao(b, s, { ...SESSAO, online: false, link_reuniao: 'x', convite_email: 'y' });
+    expect(obterPaciente(b, p)?.sessoes[0]).toMatchObject({
+      online: false,
+      link_reuniao: null,
+      convite_email: null,
+    });
+    expect(() =>
+      criarSessao(b, p, { ...SESSAO, online: true, link_reuniao: 'meet.google.com/x' }),
+    ).toThrow('https');
   });
 });

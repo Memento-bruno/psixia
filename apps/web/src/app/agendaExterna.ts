@@ -121,9 +121,11 @@ async function rodadaDe(config: AgendaExterna, pacientes: readonly PacienteLista
     const plano = planejar(eventosDesejados(pacientes, atual, hoje), existentes);
     const total = plano.criar.length + plano.atualizar.length + plano.apagar.length;
     if (total) mudar(p, { tipo: 'sincronizando', config: atual, feitos: 0, total });
-    await aplicar(cal, id, plano, (feitos, t) =>
+    const links = await aplicar(cal, id, plano, (feitos, t) =>
       mudar(p, { tipo: 'sincronizando', config: atual, feitos, total: t }),
     );
+    // O link do Meet volta para a sessão (a tela e o aviso pelo WhatsApp usam).
+    if (links.length && (await pedir('guardarLinksReuniao', { links }))) aoGuardarLinks?.();
     mudar(p, { tipo: 'ok', config: atual, quando: Date.now(), mudancas: total });
   } catch (e) {
     if (e instanceof ErroAgenda && e.status === 401) {
@@ -142,6 +144,9 @@ async function rodadaDe(config: AgendaExterna, pacientes: readonly PacienteLista
     });
   }
 }
+
+/** Recarrega as sessões quando um link do Meet chega do Google (o app aberto define). */
+let aoGuardarLinks: (() => void) | null = null;
 
 let rodando: Promise<void> | null = null;
 /** Sessões que mudaram durante uma rodada: roda de novo logo depois, com elas. */
@@ -170,7 +175,13 @@ export function sincronizarAgenda(pacientes: readonly PacienteLista[]): Promise<
 
 /** Fica no app aberto: sincroniza quando as sessões mudam (com uma pequena espera) e de tempos em tempos. */
 export function useAgendaExternaAutomatica() {
-  const { pacientes, carregado } = useSessao();
+  const { pacientes, carregado, recarregar } = useSessao();
+  useEffect(() => {
+    aoGuardarLinks = () => void recarregar();
+    return () => {
+      aoGuardarLinks = null;
+    };
+  }, [recarregar]);
   useEffect(() => {
     if (!carregado) return;
     const t = window.setTimeout(() => void sincronizarAgenda(pacientes), ESPERA_MS);

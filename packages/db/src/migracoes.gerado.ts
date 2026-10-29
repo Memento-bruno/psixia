@@ -82,5 +82,14 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `sessoes` ADD `tipo` text;",
       "ALTER TABLE `sessoes` ADD `convenio_id` text;"
     ]
+  },
+  {
+    "versao": 6,
+    "nome": "0005_sessao_online",
+    "comandos": [
+      "ALTER TABLE `sessoes` ADD `online` integer;",
+      "ALTER TABLE `sessoes` ADD `link_reuniao` text;",
+      "ALTER TABLE `sessoes` ADD `convite_email` text;"
+    ]
   }
 ];
