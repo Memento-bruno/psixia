@@ -1,5 +1,5 @@
 // Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
-import type { Presenca } from '@psieasy/core';
+import { emailValido, type Presenca } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psieasy/db';
 import { ErroValidacao } from './pacientes';
 
@@ -15,6 +15,13 @@ export type DadosSessao = {
   objetivo: string | null;
   evolucao: string | null;
   observacoes: string | null;
+  /**
+   * Sessão por vídeo (pedido do Bruno, 2026-10-29). Sem estes campos, a edição não mexe neles.
+   * `convite_email`: quem recebe o convite do Google Agenda com o link do Meet.
+   */
+  online?: boolean;
+  link_reuniao?: string | null;
+  convite_email?: string | null;
 };
 
 export type SessaoCompleta = Omit<DadosSessao, 'data'> & {
@@ -31,7 +38,19 @@ function conferir(d: DadosSessao): DadosSessao {
   if (d.hora_inicio && !HORA.test(d.hora_inicio)) throw new Error('Hora inválida.');
   if (d.valor_centavos !== null && d.valor_centavos < 0) throw new Error('Valor inválido.');
   const t = (s: string | null) => (s?.trim() ? s : null);
-  return { ...d, objetivo: t(d.objetivo), evolucao: t(d.evolucao), observacoes: t(d.observacoes) };
+  const r = {
+    ...d,
+    objetivo: t(d.objetivo),
+    evolucao: t(d.evolucao),
+    observacoes: t(d.observacoes),
+  };
+  if (d.online === undefined) return r;
+  const link = d.online ? d.link_reuniao?.trim() || null : null;
+  if (link && !/^https:\/\/\S+$/.test(link))
+    throw new Error('O link da reunião precisa começar com https://');
+  const email = d.online ? d.convite_email?.trim() || null : null;
+  if (email && !emailValido(email)) throw new Error('E-mail do convite inválido.');
+  return { ...r, online: d.online, link_reuniao: link, convite_email: email };
 }
 
 export function criarSessao(
@@ -73,6 +92,41 @@ export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora
       id,
     ],
   );
+  if (d.online !== undefined)
+    banco.run(
+      `UPDATE sessoes SET online = ?, link_reuniao = ?, convite_email = ?
+       WHERE id = ? AND excluido_em IS NULL`,
+      [d.online ? 1 : 0, d.link_reuniao ?? null, d.convite_email ?? null, id],
+    );
+}
+
+/**
+ * Guarda o link do Meet que o Google Agenda criou para cada sessão online. Só a sessão que ainda é
+ * online e está sem link (ou com outro) muda, para não mexer à toa no que sincroniza.
+ */
+export function guardarLinksReuniao(
+  banco: Banco,
+  links: readonly { sessaoId: string; link: string }[],
+  agora = new Date(),
+): number {
+  const iso = agora.toISOString();
+  let mudou = 0;
+  emTransacao(banco, () => {
+    for (const { sessaoId, link } of links) {
+      const [r] = banco.all<{ link_reuniao: string | null }>(
+        'SELECT link_reuniao FROM sessoes WHERE id = ? AND online = 1 AND excluido_em IS NULL',
+        [sessaoId],
+      );
+      if (!r || r.link_reuniao === link) continue;
+      banco.run('UPDATE sessoes SET link_reuniao = ?, atualizado_em = ? WHERE id = ?', [
+        link,
+        iso,
+        sessaoId,
+      ]);
+      mudou++;
+    }
+  });
+  return mudou;
 }
 
 /** Lixeira: a sessão some das telas e das contas, mas não é apagada. */

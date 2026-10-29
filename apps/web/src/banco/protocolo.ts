@@ -110,6 +110,11 @@ export type Pedidos = {
   arquivarPaciente: { pedido: { id: string }; resposta: true };
   criarSessao: { pedido: { pacienteId: string; dados: DadosSessao }; resposta: string };
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };
+  /** Os links do Meet que o Google Agenda criou; responde quantas sessões mudaram. */
+  guardarLinksReuniao: {
+    pedido: { links: { sessaoId: string; link: string }[] };
+    resposta: number;
+  };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
   marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
   definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };

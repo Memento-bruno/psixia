@@ -99,6 +99,7 @@ import {
   criarSessao,
   definirValor,
   editarSessao,
+  guardarLinksReuniao,
   marcarPagas,
   marcarPresenca,
 } from './sessoes';
@@ -860,6 +861,7 @@ const tratadores: {
     editarSessao(aberto(), id, dados);
     return true;
   },
+  guardarLinksReuniao: async ({ links }) => guardarLinksReuniao(aberto(), links),
   arquivarSessoes: async ({ ids }) => {
     arquivarSessoes(aberto(), ids);
     return true;

@@ -21,7 +21,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4, 5] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -56,9 +56,28 @@ describe('migrações', () => {
       'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
       [uuidv7(), agora, agora, 'P000001', 'Paciente Sintético'],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([4]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([4, 5]);
     expect(banco.all('SELECT nome, tipo, convenio_id FROM pacientes')).toEqual([
       { nome: 'Paciente Sintético', tipo: null, convenio_id: null },
+    ]);
+  });
+
+  it('banco de antes da sessão online sobe sem mudar as sessões (vazio = presencial)', () => {
+    const banco = abrirBancoNode();
+    for (const m of MIGRACOES.slice(0, 4)) for (const c of m.comandos) banco.exec(c);
+    banco.exec('PRAGMA user_version = 4');
+    const p = uuidv7();
+    banco.run(
+      'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
+      [p, agora, agora, 'P000001', 'Paciente Sintético'],
+    );
+    banco.run(
+      "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data) VALUES (?, ?, ?, ?, '2026-10-29')",
+      [uuidv7(), agora, agora, p],
+    );
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([5]);
+    expect(banco.all('SELECT data, online, link_reuniao, convite_email FROM sessoes')).toEqual([
+      { data: '2026-10-29', online: null, link_reuniao: null, convite_email: null },
     ]);
   });
 

@@ -6,7 +6,7 @@
 import { buscarPacientes, dataBr, hojeLocal, type Presenca } from '@psieasy/core';
 import { Cabecalho, CampoBusca, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   andar,
@@ -300,9 +300,23 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
           <span className="text-xs text-texto-suave tabular-nums">
             {mostrarData && s.data ? `${dataBr(s.data)} · ` : ''}
             {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
+            {s.online ? ' · Online' : ''}
           </span>
         </span>
       </Link>
+      {s.online && s.link_reuniao && (
+        <a
+          href={s.link_reuniao}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`${s.paciente.nome}: entrar na chamada`}
+          title="Entrar na chamada"
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-ui bg-info-fundo px-2.5 text-sm font-semibold text-primaria no-underline"
+        >
+          <Video size={16} aria-hidden />
+          Entrar
+        </a>
+      )}
       {s.presenca === null && (
         <div className="flex shrink-0 gap-1.5">
           <button
