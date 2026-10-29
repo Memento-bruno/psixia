@@ -22,7 +22,7 @@ export function Atalhos() {
         className={`${BASE} border border-borda bg-superficie-elevada text-texto hover:border-primaria`}
       >
         <UserPlus size={17} aria-hidden />
-        <span className="hidden lg:inline">Novo paciente</span>
+        <span className="hidden 2xl:inline">Novo paciente</span>
       </Link>
       <button
         type="button"
@@ -32,7 +32,7 @@ export function Atalhos() {
         className={`${BASE} bg-primaria text-sobre-primaria hover:opacity-90`}
       >
         <CalendarPlus size={17} aria-hidden />
-        <span className="hidden lg:inline">Nova sessão</span>
+        <span className="hidden 2xl:inline">Nova sessão</span>
       </button>
       {escolher && (
         <EscolherPaciente

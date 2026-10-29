@@ -56,6 +56,13 @@ import {
   semCaptura,
 } from '@psieasy/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
+import {
+  apagarCampanha,
+  definirNaoContatar,
+  obterCampanhas,
+  registrarContato,
+  salvarCampanha,
+} from './campanhas';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import { exportarPlanilha } from './exportar';
@@ -934,6 +941,20 @@ const tratadores: {
   },
   salvarPalavrasIgnoradas: async ({ palavras }) => {
     salvarPalavrasIgnoradas(aberto(), palavras);
+    return true;
+  },
+  obterCampanhas: async () => obterCampanhas(aberto()),
+  salvarCampanha: async ({ campanha }) => salvarCampanha(aberto(), campanha),
+  apagarCampanha: async ({ id }) => {
+    apagarCampanha(aberto(), id);
+    return true;
+  },
+  registrarContato: async ({ contato }) => {
+    registrarContato(aberto(), contato);
+    return true;
+  },
+  definirNaoContatar: async ({ pacienteId, dia }) => {
+    definirNaoContatar(aberto(), pacienteId, dia);
     return true;
   },
   exportarPlanilha: async ({ tipo, filtro }) => exportarPlanilha(aberto(), tipo, filtro),
