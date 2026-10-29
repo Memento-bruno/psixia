@@ -37,7 +37,7 @@ export type Campos = {
   origem: string;
 };
 
-/** O tipo e o convênio gravados viram o valor da lista "Atendimento por". */
+/** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
 export const codificarOrigem = (tipo: string | null, convenio: string | null) =>
   convenio ? `c:${convenio}` : `t:${tipo ?? TIPO_PADRAO}`;
 
@@ -53,7 +53,7 @@ export function decodificarOrigem(
   return { tipo: origem.startsWith('t:') ? origem.slice(2) : TIPO_PADRAO, convenio_id: null };
 }
 
-/** Só aparece quando há convênio ou plataforma cadastrado (ou a sessão já usa um tipo). */
+/** Sempre à mostra (pedido do Bruno, 29/10), mesmo sem convênio cadastrado. */
 export function CampoOrigemSessao({
   valor,
   aoMudar,
@@ -64,7 +64,6 @@ export function CampoOrigemSessao({
   erro?: string | undefined;
 }) {
   const { tipos, convenios } = useSessao().atendimento;
-  if (convenios.length === 0 && valor === `t:${TIPO_PADRAO}`) return null;
   const opcoes = tipos.flatMap((t) => {
     if (!t.cadastro) return [{ valor: `t:${t.id}`, rotulo: t.nome }];
     const doTipo = convenios.filter((c) => c.tipo === t.id);
@@ -76,11 +75,15 @@ export function CampoOrigemSessao({
   if (!opcoes.some((o) => o.valor === valor)) opcoes.push({ valor, rotulo: 'Cadastro apagado' });
   return (
     <CampoEscolha
-      rotulo="Atendimento por"
+      rotulo="Tipo de atendimento"
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}
       erro={erro}
-      ajuda="Vem o do paciente; trocar aqui vale só para esta sessão."
+      ajuda={
+        convenios.length
+          ? 'Vem o do paciente; trocar aqui vale só para esta sessão.'
+          : 'Vem o do paciente. Convênios e plataformas se cadastram em Configurações › Tipos de paciente e convênios.'
+      }
       opcoes={opcoes}
     />
   );
