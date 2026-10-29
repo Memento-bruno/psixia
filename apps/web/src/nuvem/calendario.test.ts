@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { iniciais, planejar, somarMinutos, tituloDoEvento } from './calendario';
+import {
+  aplicar,
+  type Calendario,
+  descricaoOnline,
+  eventosDesejados,
+  iniciais,
+  planejar,
+  somarMinutos,
+  tituloDoEvento,
+} from './calendario';
 
 const d = (sessaoId: string, inicio = '2026-10-23T14:00', titulo = 'Sessão') => ({
   sessaoId,
@@ -33,7 +42,7 @@ describe('agenda de fora', () => {
 
   it('nada a fazer quando já está igual', () => {
     const p = planejar([d('a')], [{ id: 'e1', ...d('a') }]);
-    expect(p).toEqual({ criar: [], atualizar: [], apagar: [] });
+    expect(p).toEqual({ criar: [], atualizar: [], apagar: [], links: [] });
   });
 
   it('a sessão perto da meia-noite acaba no dia seguinte', () => {
@@ -44,5 +53,142 @@ describe('agenda de fora', () => {
     expect(iniciais('Ana Beatriz da Silva Lopes')).toBe('A. B. S. L.');
     expect(tituloDoEvento('Ana Beatriz Lopes', 'iniciais')).toBe('Sessão · A. B. L.');
     expect(tituloDoEvento('Ana Beatriz Lopes', 'sessao')).toBe('Sessão');
+  });
+
+  it('o título diz quando a sessão é online', () => {
+    expect(tituloDoEvento('Ana Lopes', 'iniciais', true)).toBe('Sessão online · A. L.');
+  });
+});
+
+describe('sessão online', () => {
+  const online = (sessaoId: string) => ({
+    ...d(sessaoId, '2026-10-23T14:00', 'Sessão online'),
+    descricao: descricaoOnline(null),
+    meet: true,
+    convidado: 'ana@exemplo.com',
+  });
+
+  it('pede o Meet e o convite no evento que já existia sem eles', () => {
+    const p = planejar([online('a')], [{ id: 'e1', ...d('a') }]);
+    expect(p.atualizar).toEqual([{ id: 'e1', evento: online('a'), reuniao: true }]);
+  });
+
+  it('com o Meet e o convidado já no evento, só guarda o link', () => {
+    const p = planejar(
+      [online('a')],
+      [
+        {
+          id: 'e1',
+          ...online('a'),
+          link: 'https://meet.google.com/abc',
+          convidados: ['Ana@exemplo.com'],
+        },
+      ],
+    );
+    expect(p.atualizar).toEqual([]);
+    expect(p.links).toEqual([{ sessaoId: 'a', link: 'https://meet.google.com/abc' }]);
+  });
+
+  it('a psicóloga desmarcou o convite: tira o convidado, mantém o Meet', () => {
+    const sem = { ...online('a'), convidado: null };
+    const p = planejar(
+      [sem],
+      [
+        {
+          id: 'e1',
+          ...online('a'),
+          link: 'https://meet.google.com/abc',
+          convidados: ['ana@exemplo.com'],
+        },
+      ],
+    );
+    expect(p.atualizar).toEqual([{ id: 'e1', evento: sem }]);
+  });
+
+  it('voltou a ser presencial: tira o Meet', () => {
+    const p = planejar([d('a')], [{ id: 'e1', ...d('a'), link: 'https://meet.google.com/abc' }]);
+    expect(p.atualizar).toEqual([{ id: 'e1', evento: d('a'), reuniao: false }]);
+  });
+
+  it('cópias repetidas: fica a que já tem o Meet', () => {
+    const p = planejar(
+      [online('a')],
+      [
+        { id: 'sem', ...online('a') },
+        {
+          id: 'com',
+          ...online('a'),
+          link: 'https://meet.google.com/abc',
+          convidados: ['ana@exemplo.com'],
+        },
+      ],
+    );
+    expect(p.apagar).toEqual(['sem']);
+    expect(p.atualizar).toEqual([]);
+  });
+
+  it('o Meet e o convite saem só pelo Google; link colado à mão não pede outro Meet', () => {
+    const pac = {
+      id: 'p',
+      codigo: 'P1',
+      nome: 'Ana Lopes',
+      cpf: null,
+      status: 'ativo' as const,
+      nascimento: null,
+      alertas: [],
+      sessoes: [
+        {
+          id: 's1',
+          data: '2026-10-30',
+          hora_inicio: '14:00',
+          presenca: null,
+          paga: null,
+          valor_centavos: null,
+          online: true,
+          link_reuniao: null,
+          convite_email: 'ana@exemplo.com',
+        },
+        {
+          id: 's2',
+          data: '2026-10-31',
+          hora_inicio: '14:00',
+          presenca: null,
+          paga: null,
+          valor_centavos: null,
+          online: true,
+          link_reuniao: 'https://zoom.us/j/1',
+          convite_email: null,
+        },
+      ],
+    };
+    const [g1, g2] = eventosDesejados(
+      [pac],
+      { titulo: 'sessao', provedor: 'google' },
+      '2026-10-29',
+    );
+    expect(g1).toMatchObject({ meet: true, convidado: 'ana@exemplo.com', titulo: 'Sessão online' });
+    expect(g2).toMatchObject({ meet: false, convidado: null });
+    expect(g2?.descricao).toContain('https://zoom.us/j/1');
+    const [m1] = eventosDesejados([pac], { titulo: 'sessao', provedor: 'microsoft' }, '2026-10-29');
+    expect(m1?.meet).toBeUndefined();
+    expect(m1?.convidado).toBeUndefined();
+  });
+
+  it('devolve o link que o Google acabou de criar', async () => {
+    const cal = {
+      criar: async () => 'https://meet.google.com/novo',
+      atualizar: async () => null,
+      apagar: async () => {},
+    } as unknown as Calendario;
+    const links = await aplicar(cal, 'psixia', {
+      criar: [online('a'), d('b')],
+      atualizar: [],
+      apagar: [],
+      links: [{ sessaoId: 'c', link: 'https://meet.google.com/velho' }],
+    });
+    expect(links).toEqual([
+      { sessaoId: 'c', link: 'https://meet.google.com/velho' },
+      { sessaoId: 'a', link: 'https://meet.google.com/novo' },
+    ]);
   });
 });

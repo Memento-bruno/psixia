@@ -6,6 +6,10 @@
 //
 // A agenda de fora NÃO é cifrada: o evento sai como "Sessão" e, se ela quiser, as iniciais do
 // paciente. Nome, evolução e valor nunca saem do aparelho.
+//
+// Sessão online (pedido do Bruno, 2026-10-29): no Google, o evento pede um link do Meet e, se a
+// psicóloga marcar o convite, leva o e-mail do paciente como convidado. Quem manda o e-mail com o
+// link é o próprio Google, da conta dela, de graça. O Outlook continua só com a cópia ("Sessão").
 import { DURACAO_PADRAO } from '../app/agenda';
 import { somarDias } from '../app/analises';
 import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
@@ -19,13 +23,28 @@ export const DIAS_DEPOIS = 180;
 /** Um horário local do consultório, `AAAA-MM-DDTHH:MM`. */
 export type Local = string;
 
-export type EventoDesejado = { sessaoId: string; inicio: Local; fim: Local; titulo: string };
+export type EventoDesejado = {
+  sessaoId: string;
+  inicio: Local;
+  fim: Local;
+  titulo: string;
+  /** O texto do evento (o paciente convidado lê). Vazio na sessão presencial. */
+  descricao?: string;
+  /** Pede ao Google um link do Meet (só no Google). */
+  meet?: boolean;
+  /** O e-mail do paciente convidado (só no Google). */
+  convidado?: string | null;
+};
 export type EventoExterno = {
   id: string;
   sessaoId: string | null;
   inicio: Local;
   fim: Local;
   titulo: string;
+  descricao?: string;
+  /** O link do Meet do evento, quando tem. */
+  link?: string | null;
+  convidados?: string[];
 };
 
 /** Um compromisso das outras agendas da conta, só para ver na Agenda (nunca é gravado). */
@@ -44,9 +63,16 @@ export type CompromissoExterno = {
 
 export type Plano = {
   criar: EventoDesejado[];
-  atualizar: { id: string; evento: EventoDesejado }[];
+  /** `reuniao`: o Meet precisa ser criado (`true`) ou tirado (`false`); sem ele, fica como está. */
+  atualizar: { id: string; evento: EventoDesejado; reuniao?: boolean }[];
   apagar: string[];
+  /** Os links do Meet que já existem, para o app guardar na sessão. */
+  links: { sessaoId: string; link: string }[];
 };
+
+const convidadosIguais = (d: EventoDesejado, e: EventoExterno) =>
+  (e.convidados ?? []).map((c) => c.toLowerCase()).join(',') ===
+  (d.convidado ? d.convidado.toLowerCase() : '');
 
 /**
  * O que fazer na agenda de fora para ela ficar igual à do Psixia. Eventos sem o id de sessão
@@ -63,15 +89,34 @@ export function planejar(
     if (l) l.push(e);
     else porSessao.set(e.sessaoId, [e]);
   }
-  const plano: Plano = { criar: [], atualizar: [], apagar: [] };
+  const plano: Plano = { criar: [], atualizar: [], apagar: [], links: [] };
   const vistos = new Set<string>();
   for (const d of desejados) {
     vistos.add(d.sessaoId);
-    const [primeiro, ...repetidos] = porSessao.get(d.sessaoId) ?? [];
+    // Repetido (dois aparelhos ao mesmo tempo): fica o que já tem o Meet.
+    const [primeiro, ...repetidos] = [...(porSessao.get(d.sessaoId) ?? [])].sort(
+      (a, b) => Number(!!b.link) - Number(!!a.link),
+    );
     plano.apagar.push(...repetidos.map((e) => e.id));
-    if (!primeiro) plano.criar.push(d);
-    else if (primeiro.inicio !== d.inicio || primeiro.fim !== d.fim || primeiro.titulo !== d.titulo)
-      plano.atualizar.push({ id: primeiro.id, evento: d });
+    if (!primeiro) {
+      plano.criar.push(d);
+      continue;
+    }
+    const reuniao = !!d.meet !== !!primeiro.link ? !!d.meet : undefined;
+    if (d.meet && primeiro.link) plano.links.push({ sessaoId: d.sessaoId, link: primeiro.link });
+    if (
+      primeiro.inicio !== d.inicio ||
+      primeiro.fim !== d.fim ||
+      primeiro.titulo !== d.titulo ||
+      (primeiro.descricao ?? '') !== (d.descricao ?? '') ||
+      !convidadosIguais(d, primeiro) ||
+      reuniao !== undefined
+    )
+      plano.atualizar.push({
+        id: primeiro.id,
+        evento: d,
+        ...(reuniao !== undefined ? { reuniao } : {}),
+      });
   }
   for (const [sessaoId, es] of porSessao)
     if (!vistos.has(sessaoId)) plano.apagar.push(...es.map((e) => e.id));
@@ -102,15 +147,28 @@ export const iniciais = (nome: string) =>
     .map((p) => `${p[0]?.toUpperCase()}.`)
     .join(' ');
 
-export const tituloDoEvento = (nome: string, titulo: TituloEvento) =>
-  titulo === 'iniciais' ? `Sessão · ${iniciais(nome)}` : 'Sessão';
+export const tituloDoEvento = (nome: string, titulo: TituloEvento, online = false) => {
+  const base = online ? 'Sessão online' : 'Sessão';
+  return titulo === 'iniciais' ? `${base} · ${iniciais(nome)}` : base;
+};
+
+const MEET = /^https:\/\/meet\.google\.com\//;
+
+/** O texto do evento de uma sessão online, que o paciente convidado lê no convite. */
+export function descricaoOnline(link: string | null | undefined): string {
+  return link && !MEET.test(link)
+    ? `Sessão online. Link da chamada: ${link}`
+    : 'Sessão online. Entre pelo link do Google Meet deste convite no horário marcado.';
+}
 
 /** As sessões com horário dentro da janela, como eventos. */
 export function eventosDesejados(
   pacientes: readonly PacienteLista[],
-  config: Pick<AgendaExterna, 'titulo'>,
+  config: Pick<AgendaExterna, 'titulo'> & { provedor?: Provedor },
   hoje: string,
 ): EventoDesejado[] {
+  // O Meet e o convite saem só pelo Google (com as duas contas ligadas, o paciente não recebe dois).
+  const google = config.provedor === 'google';
   const de = somarDias(hoje, -DIAS_ANTES);
   const ate = somarDias(hoje, DIAS_DEPOIS);
   const r: EventoDesejado[] = [];
@@ -118,12 +176,20 @@ export function eventosDesejados(
     for (const s of p.sessoes) {
       if (!s.data || !s.hora_inicio || s.data < de || s.data > ate) continue;
       const inicio = `${s.data}T${s.hora_inicio}`;
-      r.push({
+      const online = !!s.online;
+      const e: EventoDesejado = {
         sessaoId: s.id,
         inicio,
         fim: somarMinutos(inicio, s.duracao_min ?? DURACAO_PADRAO),
-        titulo: tituloDoEvento(p.nome, config.titulo),
-      });
+        titulo: tituloDoEvento(p.nome, config.titulo, online),
+      };
+      if (online && google) {
+        // Link colado à mão (Zoom, a sala fixa dela): o Google não cria outro.
+        e.meet = !s.link_reuniao || MEET.test(s.link_reuniao);
+        e.descricao = descricaoOnline(s.link_reuniao);
+        e.convidado = s.convite_email ?? null;
+      }
+      r.push(e);
     }
   return r;
 }
@@ -166,8 +232,14 @@ export type Calendario = {
   /** A agenda "Psixia": a guardada, se ainda existir, ou uma nova. */
   garantir(id: string | null): Promise<string>;
   listar(id: string, de: Local, ate: Local): Promise<EventoExterno[]>;
-  criar(id: string, e: EventoDesejado): Promise<void>;
-  atualizar(id: string, eventoId: string, e: EventoDesejado): Promise<void>;
+  /** Devolve o link do Meet, quando o Google já criou. */
+  criar(id: string, e: EventoDesejado): Promise<string | null>;
+  atualizar(
+    id: string,
+    eventoId: string,
+    e: EventoDesejado,
+    reuniao?: boolean,
+  ): Promise<string | null>;
   apagar(id: string, eventoId: string): Promise<void>;
   /** Os compromissos de todas as outras agendas da conta (menos a "Psixia"), e quais foram lidas. */
   compromissos(
@@ -187,15 +259,39 @@ const NOME_DA_AGENDA = (a: {
   name?: string;
 }) => a.summaryOverride ?? a.summary ?? a.name ?? a.id;
 
+type EventoGoogle = { hangoutLink?: string };
+
 function google(token: string): Calendario {
-  const corpo = (e: EventoDesejado) =>
+  const corpo = (e: EventoDesejado, reuniao?: boolean) =>
     JSON.stringify({
       summary: e.titulo,
+      description: e.descricao ?? '',
       start: { dateTime: `${e.inicio}:00`, timeZone: fuso() },
       end: { dateTime: `${e.fim}:00`, timeZone: fuso() },
       visibility: 'private',
+      attendees: e.convidado ? [{ email: e.convidado }] : [],
+      // O paciente convidado não pode chamar outras pessoas nem ver quem mais foi chamado.
+      guestsCanInviteOthers: false,
+      guestsCanSeeOtherGuests: false,
+      ...(reuniao === true
+        ? {
+            conferenceData: {
+              createRequest: {
+                requestId: `psixia-${e.sessaoId}-${Date.now()}`,
+                conferenceSolutionKey: { type: 'hangoutsMeet' },
+              },
+            },
+          }
+        : reuniao === false
+          ? { conferenceData: null }
+          : {}),
       extendedProperties: { private: { psixia: '1', psixiaSessao: e.sessaoId } },
     });
+  // conferenceDataVersion: o Google só cria o Meet com ela. sendUpdates: o convidado recebe o
+  // convite, a mudança de horário e o cancelamento por e-mail (sem convidado, nada é enviado).
+  const comAvisos = (url: string) => `${url}?conferenceDataVersion=1&sendUpdates=all`;
+  const link = async (r: Response) =>
+    r.ok ? (((await r.json()) as EventoGoogle).hangoutLink ?? null) : null;
   return {
     async garantir(id) {
       if (id) {
@@ -224,6 +320,9 @@ function google(token: string): Calendario {
             id: string;
             status?: string;
             summary?: string;
+            description?: string;
+            hangoutLink?: string;
+            attendees?: { email?: string; organizer?: boolean; self?: boolean }[];
             start?: { dateTime?: string };
             end?: { dateTime?: string };
             extendedProperties?: { private?: Record<string, string> };
@@ -238,6 +337,11 @@ function google(token: string): Calendario {
             inicio: paraLocal(new Date(it.start.dateTime)),
             fim: paraLocal(new Date(it.end.dateTime)),
             titulo: it.summary ?? '',
+            descricao: it.description ?? '',
+            link: it.hangoutLink ?? null,
+            convidados: (it.attendees ?? [])
+              .filter((a) => a.email && !a.organizer && !a.self)
+              .map((a) => a.email as string),
           });
         }
         pagina = j.nextPageToken;
@@ -245,22 +349,30 @@ function google(token: string): Calendario {
       return r;
     },
     async criar(id, e) {
-      await chamar(token, `${GOOGLE}/calendars/${encodeURIComponent(id)}/events`, {
-        method: 'POST',
-        body: corpo(e),
-      });
+      return link(
+        await chamar(token, comAvisos(`${GOOGLE}/calendars/${encodeURIComponent(id)}/events`), {
+          method: 'POST',
+          body: corpo(e, e.meet || undefined),
+        }),
+      );
     },
-    async atualizar(id, eventoId, e) {
-      await chamar(
-        token,
-        `${GOOGLE}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventoId)}`,
-        { method: 'PATCH', body: corpo(e) },
+    async atualizar(id, eventoId, e, reuniao) {
+      return link(
+        await chamar(
+          token,
+          comAvisos(
+            `${GOOGLE}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventoId)}`,
+          ),
+          { method: 'PATCH', body: corpo(e, reuniao) },
+        ),
       );
     },
     async apagar(id, eventoId) {
       await chamar(
         token,
-        `${GOOGLE}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventoId)}`,
+        comAvisos(
+          `${GOOGLE}/calendars/${encodeURIComponent(id)}/events/${encodeURIComponent(eventoId)}`,
+        ),
         { method: 'DELETE' },
       );
     },
@@ -394,12 +506,14 @@ function microsoft(token: string): Calendario {
         method: 'POST',
         body: corpo(e),
       });
+      return null;
     },
     async atualizar(_id, eventoId, e) {
       await chamar(token, `${GRAPH}/me/events/${encodeURIComponent(eventoId)}`, {
         method: 'PATCH',
         body: corpo(e),
       });
+      return null;
     },
     async apagar(_id, eventoId) {
       await chamar(token, `${GRAPH}/me/events/${encodeURIComponent(eventoId)}`, {
@@ -469,17 +583,26 @@ export const NOME_AGENDA_EXTERNA: Record<Provedor, string> = {
   microsoft: 'Outlook',
 };
 
-/** Faz as mudanças do plano, poucas por vez (as agendas limitam pedidos por segundo). */
+/**
+ * Faz as mudanças do plano, poucas por vez (as agendas limitam pedidos por segundo). Devolve os
+ * links do Meet das sessões online: os que já existiam e os que o Google acabou de criar.
+ */
 export async function aplicar(
   cal: Calendario,
   id: string,
   plano: Plano,
   aoAndar?: (feitos: number, total: number) => void,
-): Promise<void> {
+): Promise<{ sessaoId: string; link: string }[]> {
+  const links = new Map(plano.links.map((l) => [l.sessaoId, l.link]));
+  const guardar = (e: EventoDesejado) => (link: string | null) => {
+    if (link && e.meet) links.set(e.sessaoId, link);
+  };
   const tarefas: (() => Promise<void>)[] = [
     ...plano.apagar.map((e) => () => cal.apagar(id, e)),
-    ...plano.atualizar.map((a) => () => cal.atualizar(id, a.id, a.evento)),
-    ...plano.criar.map((e) => () => cal.criar(id, e)),
+    ...plano.atualizar.map(
+      (a) => () => cal.atualizar(id, a.id, a.evento, a.reuniao).then(guardar(a.evento)),
+    ),
+    ...plano.criar.map((e) => () => cal.criar(id, e).then(guardar(e))),
   ];
   let feitos = 0;
   let proxima = 0;
@@ -492,4 +615,5 @@ export async function aplicar(
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, tarefas.length) }, trabalhador));
+  return [...links].map(([sessaoId, link]) => ({ sessaoId, link }));
 }

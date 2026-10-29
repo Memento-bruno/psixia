@@ -199,6 +199,12 @@ export const sessoes = sqliteTable(
     presenca: text({ enum: PRESENCA }),
     paga: booleano('paga'),
     valor_centavos: integer(),
+    /** Sessão por vídeo: o app pede ao Google Agenda um link do Meet (vazio = presencial). */
+    online: booleano('online'),
+    /** O link da chamada: o do Meet, que o Google cria, ou um colado à mão. */
+    link_reuniao: text(),
+    /** O e-mail do paciente que recebe o convite do Google Agenda (vazio = sem convite). */
+    convite_email: text(),
     agenda_evento_id: text().references((): AnySQLiteColumn => agenda_eventos.id, {
       onDelete: 'set null',
     }),

@@ -36,6 +36,13 @@
       "when": 1793301348617,
       "tag": "0004_convenio_da_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1793303158897,
+      "tag": "0005_sessao_online",
+      "breakpoints": true
     }
   ]
 }

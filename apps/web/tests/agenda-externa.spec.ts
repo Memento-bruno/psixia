@@ -11,6 +11,10 @@ type Evento = {
   start: { dateTime: string };
   end: { dateTime: string };
   transparency?: string;
+  description?: string;
+  hangoutLink?: string;
+  attendees?: { email: string }[];
+  conferenceData?: unknown;
   extendedProperties?: { private?: Record<string, string> };
 };
 
@@ -45,6 +49,16 @@ class GoogleAgendaFalsa {
     ],
   ]);
   private n = 1;
+  /** O `sendUpdates` de cada criação, mudança e apagamento (quem recebe e-mail do Google). */
+  avisos: (string | null)[] = [];
+  /** O Google cria o Meet quando o evento pede (`createRequest`) e o tira com `conferenceData: null`. */
+  private reuniao(e: Evento) {
+    const c = e.conferenceData as { createRequest?: unknown } | null | undefined;
+    if (c?.createRequest) e.hangoutLink = `https://meet.google.com/abc-defg-${this.n++}`;
+    else if (c === null) delete e.hangoutLink;
+    delete e.conferenceData;
+    return e;
+  }
   atender(metodo: string, url: URL, corpo: string): { status: number; json?: unknown } {
     const p = url.pathname.replace('/calendar/v3', '');
     if (metodo === 'GET' && p === '/users/me/calendarList')
@@ -78,14 +92,18 @@ class GoogleAgendaFalsa {
           ),
         },
       };
+    if (metodo !== 'GET') this.avisos.push(url.searchParams.get('sendUpdates'));
     if (metodo === 'POST') {
-      const e = { ...JSON.parse(corpo), id: `ev${this.n++}` } as Evento;
+      const e = this.reuniao({ ...JSON.parse(corpo), id: `ev${this.n++}` } as Evento);
       agenda.set(e.id, e);
       return { status: 200, json: e };
     }
     if (!eventoId || !agenda.has(eventoId)) return { status: 404 };
     if (metodo === 'PATCH') {
-      agenda.set(eventoId, { ...(agenda.get(eventoId) as Evento), ...JSON.parse(corpo) });
+      agenda.set(
+        eventoId,
+        this.reuniao({ ...(agenda.get(eventoId) as Evento), ...JSON.parse(corpo) }),
+      );
       return { status: 200, json: agenda.get(eventoId) };
     }
     if (metodo === 'DELETE') {
@@ -192,4 +210,79 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
     antes.length + 1,
   );
   expect(falsa.agendas.size).toBe(2);
+});
+
+test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsApp abre pronto', async ({
+  page,
+}) => {
+  const falsa = new GoogleAgendaFalsa();
+  await simular(page, falsa);
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  const janela = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Ligar Google Agenda' }).click();
+  await (await janela).waitForEvent('close');
+  await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // Paciente INVENTADA com e-mail e celular.
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await page.getByRole('link', { name: 'Novo', exact: true }).click();
+  await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+  await page.getByLabel('E-mail').fill('teresa@exemplo.com');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
+
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('teresa');
+  await dialogo.getByRole('button', { name: /Teresa Inventada/ }).click();
+  await page.getByLabel('Hora').fill('10:30');
+  await page.getByLabel('Sessão online (por vídeo)').check();
+  // O convite começa desmarcado: a psicóloga decide.
+  const convite = page.getByLabel(/Enviar convite por e-mail para teresa@exemplo\.com/);
+  await expect(convite).not.toBeChecked();
+  await convite.check();
+  await page.getByRole('button', { name: 'Registrar sessão' }).click();
+
+  // Fica na tela da sessão: o link do Meet chega do Google e o WhatsApp abre com a mensagem.
+  const link = page.getByRole('link', { name: /^https:\/\/meet\.google\.com\// });
+  await expect(link).toBeVisible({ timeout: 20_000 });
+  const meet = (await link.textContent()) ?? '';
+  const whats = page.getByRole('link', { name: 'Avisar pelo WhatsApp' });
+  await expect(whats).toHaveAttribute('href', /^https:\/\/wa\.me\/5511988887777\?text=/);
+  const texto = new URL((await whats.getAttribute('href')) ?? '').searchParams.get('text') ?? '';
+  expect(texto).toContain('Olá, Teresa!');
+  expect(texto).toContain('às 10:30');
+  expect(texto).toContain(meet);
+  await expect(
+    page.getByText('Convite por e-mail: o Google envia para teresa@exemplo.com.'),
+  ).toBeVisible();
+
+  const evento = falsa.eventos().find((e) => e.start.dateTime.includes('T10:30'));
+  expect(evento?.summary).toBe('Sessão online · T. I. S.');
+  expect(evento?.attendees).toEqual([{ email: 'teresa@exemplo.com' }]);
+  expect(evento?.hangoutLink).toBe(meet);
+  expect(falsa.avisos.every((a) => a === 'all')).toBe(true);
+
+  // Tirou o convite: o evento fica sem o paciente, o Meet continua.
+  await page.getByLabel(/Enviar convite por e-mail/).uncheck();
+  await page.getByRole('button', { name: 'Salvar sessão' }).click();
+  await expect
+    .poll(() => falsa.eventos().find((e) => e.start.dateTime.includes('T10:30'))?.attendees, {
+      timeout: 20_000,
+    })
+    .toEqual([]);
+  expect(falsa.eventos().find((e) => e.start.dateTime.includes('T10:30'))?.hangoutLink).toBe(meet);
+
+  // Na Agenda, a sessão online tem o botão de entrar na chamada.
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('radio', { name: 'Dia', exact: true }).click();
+  await expect(
+    page.getByRole('link', { name: 'Teresa Inventada Silva: entrar na chamada' }),
+  ).toHaveAttribute('href', meet);
 });
