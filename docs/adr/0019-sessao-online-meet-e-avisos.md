@@ -4,7 +4,7 @@
 - Data: 2026-10-29
 - Código: `apps/web/src/nuvem/calendario.ts`, `apps/web/src/app/agendaExterna.ts`,
   `apps/web/src/telas/SessaoOnline.tsx`, `apps/web/src/app/avisoSessao.ts`,
-  `apps/web/src/app/mensagens.ts`, `packages/db/drizzle/0004_sessao_online.sql`
+  `apps/web/src/app/mensagens.ts`, `packages/db/drizzle/0005_sessao_online.sql`
 
 ## Contexto
 
@@ -14,7 +14,7 @@ talvez ele não queira que isso aconteça". Nenhum serviço pago (a API do Whats
 
 ## Decisão
 
-- A sessão ganha `online`, `link_reuniao` e `convite_email` (migração 4, sincroniza).
+- A sessão ganha `online`, `link_reuniao` e `convite_email` (migração 6, sincroniza).
 - O link do Meet vem do próprio evento que o app já mantém na agenda "Psixia" do Google
   (`conferenceData.createRequest`, `conferenceDataVersion=1`). O link volta para a sessão na
   rodada da agenda. Um link colado à mão (Zoom, sala fixa) é respeitado e o Google não cria outro.

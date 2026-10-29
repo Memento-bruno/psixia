@@ -14,6 +14,9 @@ export type SessaoResumo = {
   presenca: Presenca | null;
   paga: boolean | null;
   valor_centavos: number | null;
+  /** Tipo e convênio só desta sessão; vazio = o do paciente (custo de aquisição). */
+  tipo?: string | null;
+  convenio_id?: string | null;
   /** Sessão por vídeo, o link da chamada e quem recebe o convite (vazios na sessão presencial). */
   online?: boolean;
   link_reuniao?: string | null;
@@ -76,12 +79,14 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     presenca: Presenca | null;
     paga: number | null;
     valor_centavos: number | null;
+    tipo: string | null;
+    convenio_id: string | null;
     online: number | null;
     link_reuniao: string | null;
     convite_email: string | null;
   }>(
     `SELECT id, paciente_id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos,
-            online, link_reuniao, convite_email
+            tipo, convenio_id, online, link_reuniao, convite_email
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
   // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
@@ -138,6 +143,8 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       presenca: s.presenca,
       paga: bool(s.paga),
       valor_centavos: s.valor_centavos === null ? null : Number(s.valor_centavos),
+      tipo: s.tipo,
+      convenio_id: s.convenio_id,
       ...(Number(s.online) === 1
         ? { online: true, link_reuniao: s.link_reuniao, convite_email: s.convite_email }
         : {}),

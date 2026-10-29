@@ -27,6 +27,7 @@ import {
   editarPaciente,
   obterPaciente,
 } from './pacientes';
+import { criarSessao, editarSessao } from './sessoes';
 
 beforeAll(prontoCaixa);
 
@@ -174,6 +175,46 @@ describe('convênios e plataformas', () => {
       t.id === 'plataforma' ? { ...t, cadastro: false } : t,
     );
     expect(erroDe(() => salvarTipos(b, tipos)).tipos).toMatch(/apague o cadastro/);
+  });
+});
+
+describe('convênio na sessão', () => {
+  const SESSAO = {
+    data: '2026-10-01',
+    hora_inicio: '10:00',
+    duracao_min: 50,
+    presenca: 'presente' as const,
+    paga: true,
+    valor_centavos: 15000,
+    objetivo: null,
+    evolucao: null,
+    observacoes: null,
+  };
+
+  it('nasce com o do paciente, troca só na sessão e não muda quando o paciente muda', () => {
+    const b = novo();
+    const id = salvarConvenio(b, null, PLATAFORMA);
+    const p = criarPaciente(b, { ...PACIENTE, tipo: 'plataforma', convenio_id: id });
+    const s1 = criarSessao(b, p, SESSAO);
+    const s2 = criarSessao(b, p, {
+      ...SESSAO,
+      data: '2026-10-08',
+      tipo: 'particular',
+      convenio_id: id,
+    });
+    const daSessao = (sid: string) => obterPaciente(b, p)?.sessoes.find((s) => s.id === sid);
+    expect(daSessao(s1)).toMatchObject({ tipo: 'plataforma', convenio_id: id });
+    expect(daSessao(s2)).toMatchObject({ tipo: 'particular', convenio_id: null });
+
+    editarPaciente(b, p, { ...PACIENTE, tipo: 'particular' });
+    expect(daSessao(s1)).toMatchObject({ tipo: 'plataforma', convenio_id: id });
+    // Editar sem mandar a origem não mexe nela.
+    editarSessao(b, s1, { ...SESSAO, evolucao: 'Texto inventado.' });
+    expect(daSessao(s1)).toMatchObject({ tipo: 'plataforma', convenio_id: id });
+    expect(listarPacientes(b)[0]?.sessoes.map((s) => s.convenio_id)).toEqual([id, null]);
+
+    // Com sessão registrada por ele, o cadastro não se apaga.
+    expect(erroDe(() => excluirConvenio(b, id)).convenio).toMatch(/1 sessão/);
   });
 });
 

@@ -101,4 +101,36 @@ describe('custo de aquisição', () => {
       descontosCentavos: 4000,
     });
   });
+
+  it('o convênio escolhido na sessão vale no lugar do paciente', () => {
+    const OUTRA: ConvenioCusto = {
+      ...PLAT,
+      id: 'outra',
+      mensalidade_centavos: null,
+      desconto_percentual: 50,
+    };
+    const pacientes = [
+      paciente('a', 'plat', [
+        sessao('2026-04-01'), // sem escolha: a do paciente (10%)
+        sessao('2026-04-08', { tipo: 'particular', convenio_id: null }), // particular: sem desconto
+        sessao('2026-04-15', { tipo: 'plataforma', convenio_id: 'outra' }), // outra: 50%
+      ]),
+    ];
+    const r = custoAquisicao(
+      pacientes,
+      [PLAT, OUTRA],
+      (d) => !!d?.startsWith('2026-04'),
+      '2026-04-30',
+    );
+    expect(r.descontosCentavos).toBe(2000 + 10000);
+    expect(r.porConvenio.find((c) => c.id === 'outra')).toMatchObject({
+      sessoes: 1,
+      pacientes: 1,
+      novos: 0,
+    });
+    expect(r.porConvenio.find((c) => c.id === 'plat')).toMatchObject({ sessoes: 1, novos: 1 });
+    expect(
+      custoPorMes(pacientes, [PLAT, OUTRA], '2026-04-30').get('2026-04')?.descontosCentavos,
+    ).toBe(12000);
+  });
 });

@@ -1,6 +1,7 @@
 // Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
 import { emailValido, type Presenca } from '@psieasy/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psieasy/db';
+import { conferirTipoDoPaciente } from './convenios';
 import { ErroValidacao } from './pacientes';
 
 export type DadosSessao = {
@@ -15,6 +16,12 @@ export type DadosSessao = {
   objetivo: string | null;
   evolucao: string | null;
   observacoes: string | null;
+  /**
+   * Tipo e convênio/plataforma só desta sessão. `null` = o do paciente. `undefined` = sessão nova
+   * pega o do paciente; editar não mexe.
+   */
+  tipo?: string | null;
+  convenio_id?: string | null;
   /**
    * Sessão por vídeo (pedido do Bruno, 2026-10-29). Sem estes campos, a edição não mexe neles.
    * `convite_email`: quem recebe o convite do Google Agenda com o link do Meet.
@@ -62,12 +69,23 @@ export function criarSessao(
   const d = conferir(dados);
   const iso = agora.toISOString();
   const id = uuidv7();
+  // Sem escolha na tela, a sessão nasce com o tipo e o convênio que o paciente tem hoje: mudar o
+  // paciente depois não reescreve as sessões que já aconteceram.
+  const doPaciente = banco.all<{ tipo: string | null; convenio_id: string | null }>(
+    'SELECT tipo, convenio_id FROM pacientes WHERE id = ?',
+    [pacienteId],
+  )[0];
+  const origem =
+    d.tipo === undefined
+      ? { tipo: doPaciente?.tipo ?? null, convenio_id: doPaciente?.convenio_id ?? null }
+      : conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
   inserir(banco, schema.sessoes, {
     id,
     criado_em: iso,
     atualizado_em: iso,
     paciente_id: pacienteId,
     ...d,
+    ...origem,
   });
   return id;
 }
@@ -92,6 +110,14 @@ export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora
       id,
     ],
   );
+  if (d.tipo !== undefined) {
+    const o = conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
+    banco.run('UPDATE sessoes SET tipo = ?, convenio_id = ? WHERE id = ?', [
+      o.tipo,
+      o.convenio_id,
+      id,
+    ]);
+  }
   if (d.online !== undefined)
     banco.run(
       `UPDATE sessoes SET online = ?, link_reuniao = ?, convite_email = ?

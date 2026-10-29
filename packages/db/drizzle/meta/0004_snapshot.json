@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "df11838a-fbd8-431d-96b2-0685d64e8f8b",
+  "id": "b90bd524-225f-4ecd-86d1-f5fb07cd8419",
   "prevId": "deb1586b-662c-4356-93b9-1d5103fc80fd",
   "tables": {
     "agenda_eventos": {
@@ -2051,29 +2051,22 @@
           "notNull": false,
           "autoincrement": false
         },
-        "online": {
-          "name": "online",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "link_reuniao": {
-          "name": "link_reuniao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "convite_email": {
-          "name": "convite_email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "agenda_evento_id": {
           "name": "agenda_evento_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "convenio_id": {
+          "name": "convenio_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

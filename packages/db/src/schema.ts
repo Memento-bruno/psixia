@@ -208,6 +208,12 @@ export const sessoes = sqliteTable(
     agenda_evento_id: text().references((): AnySQLiteColumn => agenda_eventos.id, {
       onDelete: 'set null',
     }),
+    /**
+     * Por onde veio esta sessão (pedido do Bruno, 29/10): o tipo e o convênio ou a plataforma só
+     * desta sessão. Vazio = o do paciente (todas as sessões de antes, inclusive as do app antigo).
+     */
+    tipo: text(),
+    convenio_id: text(),
   },
   (t) => [
     index('sessoes_paciente_data').on(t.paciente_id, t.data),

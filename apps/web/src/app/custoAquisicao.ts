@@ -43,6 +43,13 @@ const faturada = (s: SessaoResumo) => {
   return sit === 'recebido' || sit === 'a_receber';
 };
 
+/**
+ * O convênio de uma sessão: o escolhido nela (pedido do Bruno, 29/10) ou, nas sessões sem escolha
+ * (as de antes e as do app antigo), o do paciente. Particular escolhido na sessão = nenhum.
+ */
+export const convenioDaSessao = (p: PacienteLista, s: SessaoResumo): string | null =>
+  s.tipo ? (s.convenio_id ?? null) : (p.convenio_id ?? null);
+
 /** O convênio vale nesta data (`AAAA-MM-DD`)? */
 export const vigente = (c: ConvenioCusto, data: string) =>
   data >= c.inicio && (!c.fim || data <= c.fim);
@@ -98,23 +105,29 @@ export function custoAquisicao(
   const conv = new Map(convenios.map((c) => [c.id, c]));
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
-    const c = p.convenio_id ? conv.get(p.convenio_id) : undefined;
-    const linha = c ? porId.get(c.id) : undefined;
-    if (!c || !linha) continue;
-    let atendido = false;
-    let primeira: string | null = null;
+    const atendidoPor = new Set<CustoConvenio>();
+    let primeira: SessaoResumo | null = null;
     for (const s of p.sessoes) {
-      if (s.data && (!primeira || s.data < primeira)) primeira = s.data;
+      if (s.data && (!primeira?.data || s.data < primeira.data)) primeira = s;
       if (!noPeriodo(s.data) || !faturada(s)) continue;
-      atendido = true;
+      const id = convenioDaSessao(p, s);
+      const c = id ? conv.get(id) : undefined;
+      const linha = c ? porId.get(c.id) : undefined;
+      if (!c || !linha) continue;
+      atendidoPor.add(linha);
       linha.sessoes++;
       linha.faturadoCentavos += s.valor_centavos ?? 0;
       const d = descontoDaSessao(c, s);
       linha.descontosCentavos += d;
       linha.custoCentavos += d;
     }
-    if (atendido) linha.pacientes++;
-    if (primeira && noPeriodo(primeira)) linha.novos++;
+    for (const linha of atendidoPor) linha.pacientes++;
+    // Paciente novo conta para o convênio por onde veio a primeira sessão dele.
+    if (primeira && noPeriodo(primeira.data)) {
+      const id = convenioDaSessao(p, primeira);
+      const linha = id ? porId.get(id) : undefined;
+      if (linha) linha.novos++;
+    }
   }
   const porConvenio = [...porId.values()].sort(
     (a, b) => b.custoCentavos - a.custoCentavos || a.nome.localeCompare(b.nome, 'pt-BR'),
@@ -148,14 +161,13 @@ export function custoPorMes(
     for (const k of mesesDaMensalidade(c, hoje))
       mes(k).mensalidadesCentavos += c.mensalidade_centavos ?? 0;
   const conv = new Map(convenios.map((c) => [c.id, c]));
-  for (const p of pacientes) {
-    const c = p.convenio_id ? conv.get(p.convenio_id) : undefined;
-    if (!c?.desconto_percentual) continue;
+  for (const p of pacientes)
     for (const s of p.sessoes) {
-      const d = descontoDaSessao(c, s);
+      const id = convenioDaSessao(p, s);
+      const c = id ? conv.get(id) : undefined;
+      const d = c ? descontoDaSessao(c, s) : 0;
       if (d && s.data) mes(s.data.slice(0, 7)).descontosCentavos += d;
     }
-  }
   return r;
 }
 
