@@ -760,3 +760,86 @@ export function dividas(
   devedores.sort((a, b) => b.centavos - a.centavos || a.nome.localeCompare(b.nome, 'pt-BR'));
   return { faixas, devedores };
 }
+
+// ─── Financeiro: gráficos novos (pedido do Bruno, 30/10) ───────────────────────────────────
+
+const faturada = (s: SessaoResumo) => {
+  const sit = situacaoFinanceira(s);
+  return sit === 'recebido' || sit === 'a_receber';
+};
+
+/** Faturado acumulado mês a mês (12 posições, de janeiro a dezembro) de um ano. */
+export function acumuladoNoAno(meses: readonly Mes[], ano: string): number[] {
+  const porMes = new Map(meses.map((m) => [m.chave, m.faturadoCentavos]));
+  let total = 0;
+  return Array.from({ length: 12 }, (_, i) => {
+    total += porMes.get(`${ano}-${doisDigitos(i + 1)}`) ?? 0;
+    return total;
+  });
+}
+
+export type FaltasMes = {
+  /** Faltas cobradas (pagas ou a receber): dinheiro que entrou ou vai entrar. */
+  cobradasCentavos: number;
+  /** Faltas não cobradas (justificadas): o valor da sessão que deixou de entrar. */
+  naoCobradasCentavos: number;
+  faltas: number;
+};
+
+/** As faltas de cada mês de um ano (12 posições), cobradas e não cobradas, em dinheiro. */
+export function faltasPorMes(pacientes: readonly PacienteLista[], ano: string): FaltasMes[] {
+  const r: FaltasMes[] = Array.from({ length: 12 }, () => ({
+    cobradasCentavos: 0,
+    naoCobradasCentavos: 0,
+    faltas: 0,
+  }));
+  for (const p of pacientes)
+    for (const s of p.sessoes) {
+      if (!s.data?.startsWith(ano)) continue;
+      if (s.presenca !== 'falta' && s.presenca !== 'falta_justificada') continue;
+      const m = r[Number(s.data.slice(5, 7)) - 1];
+      if (!m) continue;
+      m.faltas++;
+      if (faturada(s)) m.cobradasCentavos += s.valor_centavos ?? 0;
+      else m.naoCobradasCentavos += s.valor_centavos ?? 0;
+    }
+  return r;
+}
+
+/** Faturado e sessões faturadas por dia da semana (0 = domingo), para ver quais dias rendem mais. */
+export function faturadoPorDiaDaSemana(
+  pacientes: readonly PacienteLista[],
+  filtro: (data: string | null) => boolean,
+): { dia: number; centavos: number; sessoes: number }[] {
+  const r = DIAS_SEMANA.map((_, d) => ({ dia: d, centavos: 0, sessoes: 0 }));
+  for (const p of pacientes)
+    for (const s of p.sessoes) {
+      if (!s.data || !filtro(s.data) || !faturada(s)) continue;
+      const c = r[new Date(dia(s.data)).getUTCDay()];
+      if (!c) continue;
+      c.centavos += s.valor_centavos ?? 0;
+      c.sessoes++;
+    }
+  return r;
+}
+
+/**
+ * Faturado por tipo de paciente (Particular, Convênio, Plataforma...): o tipo escolhido na sessão
+ * ou, sem escolha, o do paciente; sem nenhum, Particular. Do maior para o menor.
+ */
+export function faturadoPorTipo(
+  pacientes: readonly PacienteLista[],
+  filtro: (data: string | null) => boolean,
+): { tipo: string; centavos: number; sessoes: number }[] {
+  const m = new Map<string, { tipo: string; centavos: number; sessoes: number }>();
+  for (const p of pacientes)
+    for (const s of p.sessoes) {
+      if (!filtro(s.data) || !faturada(s)) continue;
+      const tipo = s.tipo || p.tipo || 'particular';
+      const c = m.get(tipo) ?? { tipo, centavos: 0, sessoes: 0 };
+      c.centavos += s.valor_centavos ?? 0;
+      c.sessoes++;
+      m.set(tipo, c);
+    }
+  return [...m.values()].sort((a, b) => b.centavos - a.centavos);
+}

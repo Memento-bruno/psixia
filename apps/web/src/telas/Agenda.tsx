@@ -358,11 +358,22 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
   );
 }
 
+/** De qual conta veio o compromisso (pedido do Bruno, 30/10): Google ou Outlook. */
+function Conta({ e }: { e: CompromissoExterno }) {
+  return (
+    <span
+      className={`font-semibold ${e.conta === 'Google' ? 'text-primaria' : 'text-[#0f6cbd] dark:text-[#62abf5]'}`}
+    >
+      {e.conta}
+    </span>
+  );
+}
+
 /** Um compromisso do Google Agenda ou do Outlook: só para ver, não abre nada no Psixia. */
 function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
   return (
     <li
-      aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.agenda})`}
+      aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
       className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 text-texto-suave first:border-t-0"
     >
       <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
@@ -370,7 +381,7 @@ function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-[15px] font-medium">{e.titulo}</span>
         <span className="truncate text-xs">
-          {e.agenda}
+          <Conta e={e} /> · {e.agenda}
           {e.diaInteiro ? '' : ` · até ${e.fim.slice(11, 16)}`}
         </span>
       </span>
@@ -602,14 +613,17 @@ function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boo
   return (
     <div
       role="note"
-      aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.agenda})`}
-      title={`${hora} · ${e.titulo} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
+      aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
+      title={`${hora} · ${e.titulo} · ${e.conta} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
       className={`flex flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-[11px] leading-tight text-texto-suave ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
       // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
       style={e.livre ? undefined : { backgroundImage: LISTRAS }}
     >
       <span className="truncate font-semibold">{e.titulo}</span>
-      {!e.diaInteiro && <span className="truncate tabular-nums opacity-75">{hora}</span>}
+      <span className="truncate tabular-nums opacity-75">
+        <Conta e={e} />
+        {e.diaInteiro ? '' : ` · ${hora}`}
+      </span>
     </div>
   );
 }
@@ -707,9 +721,11 @@ function VisaoMes({
                     {deFora.slice(0, Math.max(0, 3 - cs.length)).map((e) => (
                       <span
                         key={e.id}
+                        title={`${e.titulo} · ${e.conta} · ${e.agenda}`}
                         className="truncate rounded border-l-2 border-l-texto-fraco bg-superficie px-1 text-[11px] leading-4 text-texto-suave"
                         style={{ backgroundImage: LISTRAS }}
                       >
+                        <Conta e={e} />{' '}
                         <span className="tabular-nums opacity-75">
                           {e.diaInteiro ? '' : e.inicio.slice(11, 16)}
                         </span>{' '}

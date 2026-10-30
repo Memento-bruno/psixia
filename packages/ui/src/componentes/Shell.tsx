@@ -86,7 +86,7 @@ export function Shell({
             it.link(
               <>
                 <it.icone size={16} aria-hidden className="hidden xl:block" />
-                {it.rotulo}
+                <RotuloFixo rotulo={it.rotulo} />
               </>,
               `flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm no-underline lg:px-3.5 xl:px-4 ${
                 it.ativo
@@ -179,6 +179,22 @@ export function Shell({
         )}
       </nav>
     </div>
+  );
+}
+
+/**
+ * O item ativo fica em negrito, e o negrito é mais largo: sem reservar a largura dele, o menu todo
+ * mudava de tamanho e a faixa do alto "rebolava" a cada troca de página (pedido do Bruno, 30/10).
+ * Uma cópia invisível em negrito, no mesmo lugar, fixa a largura do item.
+ */
+function RotuloFixo({ rotulo }: { rotulo: string }) {
+  return (
+    <span className="grid">
+      <span className="col-start-1 row-start-1">{rotulo}</span>
+      <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+        {rotulo}
+      </span>
+    </span>
   );
 }
 

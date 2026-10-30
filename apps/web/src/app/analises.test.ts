@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
+  acumuladoNoAno,
   aniversariosProximos,
   comparacao,
   concentracao,
   dataDeSaida,
   dividas,
   faixasEtarias,
+  faltasPorMes,
+  faturadoPorDiaDaSemana,
+  faturadoPorTipo,
   fluxoMensal,
   historicoMensal,
   indicadores,
@@ -336,6 +340,78 @@ describe('dividas', () => {
     expect(r.devedores.map((d) => [d.id, d.centavos, d.sessoes, d.desde])).toEqual([
       ['b', 50000, 1, '2025-01-10'],
       ['a', 30000, 2, '2026-07-01'],
+    ]);
+  });
+});
+
+describe('gráficos novos do financeiro', () => {
+  it('soma o faturado do ano mês a mês', () => {
+    const meses = [
+      {
+        chave: '2025-12',
+        faturadoCentavos: 999,
+        recebidoCentavos: 0,
+        ticketMedioCentavos: null,
+        presenca: null,
+        sessoes: 1,
+      },
+      {
+        chave: '2026-01',
+        faturadoCentavos: 100,
+        recebidoCentavos: 0,
+        ticketMedioCentavos: null,
+        presenca: null,
+        sessoes: 1,
+      },
+      {
+        chave: '2026-03',
+        faturadoCentavos: 50,
+        recebidoCentavos: 0,
+        ticketMedioCentavos: null,
+        presenca: null,
+        sessoes: 1,
+      },
+    ];
+    const a = acumuladoNoAno(meses, '2026');
+    expect(a.slice(0, 4)).toEqual([100, 100, 150, 150]);
+    expect(a[11]).toBe(150);
+  });
+
+  it('separa as faltas cobradas das que deixaram de entrar', () => {
+    const f = faltasPorMes(
+      [
+        paciente('1', [
+          sessao('2026-02-03', { presenca: 'falta', paga: false }),
+          sessao('2026-02-10', {
+            presenca: 'falta_justificada',
+            paga: false,
+            valor_centavos: 20000,
+          }),
+          sessao('2026-02-17'),
+          sessao('2025-02-17', { presenca: 'falta' }),
+        ]),
+      ],
+      '2026',
+    );
+    expect(f[1]).toEqual({ cobradasCentavos: 15000, naoCobradasCentavos: 20000, faltas: 2 });
+    expect(f[0]?.faltas).toBe(0);
+  });
+
+  it('soma o faturado por dia da semana e por tipo de paciente', () => {
+    const ps = [
+      // 2026-10-26 é segunda; 2026-10-27, terça.
+      paciente('1', [sessao('2026-10-26'), sessao('2026-10-27', { paga: false })]),
+      paciente('2', [sessao('2026-10-26', { presenca: 'falta_justificada', paga: false })], {
+        tipo: 'convenio',
+      }),
+      paciente('3', [sessao('2026-10-26', { tipo: 'plataforma' })], { tipo: 'convenio' }),
+    ];
+    const d = faturadoPorDiaDaSemana(ps, () => true);
+    expect(d[1]).toEqual({ dia: 1, centavos: 30000, sessoes: 2 });
+    expect(d[2]).toEqual({ dia: 2, centavos: 15000, sessoes: 1 });
+    expect(faturadoPorTipo(ps, () => true)).toEqual([
+      { tipo: 'particular', centavos: 30000, sessoes: 2 },
+      { tipo: 'plataforma', centavos: 15000, sessoes: 1 },
     ]);
   });
 });
