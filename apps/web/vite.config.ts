@@ -21,13 +21,22 @@ export const CONEXOES_NUVEM = [
   'https://*.microsoftpersonalcontent.com',
   'https://*.livefilestore.com',
 ];
+// A IA que o Psixia baixa para os navegadores sem IA embutida (app/ia-local.ts, ADR 0021): os
+// arquivos do modelo vêm do Hugging Face (que redireciona para os servidores dele em *.hf.co) e o
+// programa do modelo, do GitHub. Só downloads de arquivos públicos; o texto clínico não sai.
+export const CONEXOES_IA = [
+  'https://huggingface.co',
+  'https://*.huggingface.co',
+  'https://*.hf.co',
+  'https://raw.githubusercontent.com',
+];
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${CONEXOES_NUVEM.join(' ')}`,
+  `connect-src 'self' ${[...CONEXOES_NUVEM, ...CONEXOES_IA].join(' ')}`,
   "worker-src 'self'",
   "form-action 'none'",
   "base-uri 'none'",
@@ -114,7 +123,8 @@ const icones: Plugin = {
 };
 
 // Service worker (src/sw/sw.js) com a lista de todos os arquivos do build, para o app abrir sem
-// internet. O compilador de PDF fica de fora da lista (11 MB): é guardado no primeiro uso.
+// internet. O compilador de PDF (11 MB) e a biblioteca da IA baixada (6 MB) ficam de fora da lista:
+// são guardados no primeiro uso.
 const serviceWorker: Plugin = {
   name: 'psieasy-sw',
   apply: 'build',
@@ -123,6 +133,10 @@ const serviceWorker: Plugin = {
       './',
       ...Object.keys(bundle)
         .filter((f) => !f.startsWith('assets/typst_ts_web_compiler') && !f.endsWith('.map'))
+        .filter((f) => {
+          const item = bundle[f];
+          return !(item?.type === 'chunk' && item.moduleIds.some((m) => m.includes('web-llm')));
+        })
         .sort(),
     ];
     const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);

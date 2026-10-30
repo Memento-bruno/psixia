@@ -1,6 +1,6 @@
 # 0017. IA no registro da sessão: só a do Chrome, no próprio computador
 
-- Situação: aceita
+- Situação: aceita; ampliada pela [0021](0021-ia-em-qualquer-navegador.md) (outros navegadores)
 - Data: 2026-10-23
 - Código: `apps/web/src/app/ia.ts`, `apps/web/src/telas/IA.tsx`
 
