@@ -102,6 +102,6 @@ ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
 ${regra('/sobre/*', csp(''))}
-${regra('/app/*', csp('', ' https://www.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://*.livefilestore.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com'))}`,
+${regra('/app/*', csp('', ' https://www.googleapis.com https://gmail.googleapis.com https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://*.livefilestore.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com'))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);

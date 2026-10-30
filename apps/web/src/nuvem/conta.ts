@@ -39,7 +39,7 @@ const ID = {
  * Para que é o acesso: os dados cifrados na nuvem, a agenda, ou os dois juntos ("conta": entrar no
  * Psixia pela conta Google ou Microsoft já liga a agenda, pedido do Bruno em 28/10).
  */
-export type Finalidade = 'nuvem' | 'agenda' | 'conta';
+export type Finalidade = 'nuvem' | 'agenda' | 'conta' | 'email';
 const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   nuvem: {
     google: 'https://www.googleapis.com/auth/drive.appdata',
@@ -50,6 +50,12 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
     google:
       'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
     microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
+  },
+  // Campanhas (30/10): enviar e-mail pela conta da psicóloga, um por paciente. Só enviar: o app
+  // não lê a caixa de entrada.
+  email: {
+    google: 'https://www.googleapis.com/auth/gmail.send',
+    microsoft: 'https://graph.microsoft.com/Mail.Send offline_access',
   },
   conta: {
     google:
@@ -73,9 +79,12 @@ const RECADO = '/api/recado';
 /** Logins "nesta janela" ainda sem resposta: o recado pode chegar pela ponte. */
 const CHAVE_PENDENTES = 'psieasy.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
-/** O acesso da aba: um para a nuvem e um para a agenda de cada conta (Google e Outlook juntos). */
+/**
+ * O acesso da aba: um para a nuvem e, de cada conta (Google e Outlook juntos), um para a agenda e
+ * um para o e-mail das campanhas.
+ */
 const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
-  finalidade === 'nuvem' ? 'psieasy.nuvem.acesso' : `psieasy.agenda.acesso.${provedor}`;
+  finalidade === 'nuvem' ? 'psieasy.nuvem.acesso' : `psieasy.${finalidade}.acesso.${provedor}`;
 const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
 const CHAVE_PROVEDOR = 'psieasy.nuvem.provedor';
 const CHAVE_VOLTA = 'psieasy.nuvem.volta';
@@ -503,6 +512,8 @@ function faltaPermissao(dadas: string | undefined, finalidade: Finalidade | unde
     finalidade === 'conta' ? ESCOPOS.nuvem.google : ESCOPOS[finalidade ?? 'nuvem'].google;
   const faltam = exigidos.split(' ').filter((e) => !dadas.includes(e));
   if (!faltam.length) return undefined;
+  if (finalidade === 'email')
+    return 'Faltou marcar a permissão de enviar e-mail na tela do Google. Entre de novo e marque a caixa.';
   return finalidade === 'agenda'
     ? 'Faltou marcar uma permissão na tela do Google. Entre de novo e marque as duas caixas (criar a agenda do Psixia e ver suas agendas).'
     : finalidade === 'conta'
