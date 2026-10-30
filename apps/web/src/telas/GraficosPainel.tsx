@@ -597,12 +597,17 @@ export function ColunasPares({
   nomes,
   rotulo,
   aoEscolher,
+  formatar = String,
+  cores = ['var(--primaria)', '#e8875a'],
 }: {
   pontos: readonly { curto: string; longo: string; a: number; b: number; marcado?: boolean }[];
   nomes: [string, string];
   rotulo: string;
   /** Tocar num mês escolhe esse mês no filtro. */
   aoEscolher?: (i: number) => void;
+  /** O número em cima de cada barra (padrão: a contagem; no Financeiro, reais curtos). */
+  formatar?: (v: number) => string;
+  cores?: [string, string];
 }) {
   const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
   const algumMarcado = pontos.some((p) => p.marcado);
@@ -610,7 +615,7 @@ export function ColunasPares({
     <div className="flex flex-col gap-2">
       <div
         role="img"
-        aria-label={`${rotulo}: ${pontos.map((p) => `${p.longo} ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`).join('; ')}`}
+        aria-label={`${rotulo}: ${pontos.map((p) => `${p.longo} ${formatar(p.a)} ${nomes[0].toLowerCase()}, ${formatar(p.b)} ${nomes[1].toLowerCase()}`).join('; ')}`}
         className="flex h-36 items-end gap-1"
       >
         {pontos.map((p, i) => (
@@ -622,23 +627,23 @@ export function ColunasPares({
             className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-[6px] ${
               p.marcado ? 'bg-info-fundo' : ''
             } ${algumMarcado && !p.marcado ? 'opacity-40' : ''} ${aoEscolher ? 'cursor-pointer' : ''}`}
-            title={`${p.longo}: ${p.a} ${nomes[0].toLowerCase()}, ${p.b} ${nomes[1].toLowerCase()}`}
+            title={`${p.longo}: ${formatar(p.a)} ${nomes[0].toLowerCase()}, ${formatar(p.b)} ${nomes[1].toLowerCase()}`}
           >
-            <div className="flex h-28 items-end gap-0.5">
+            <div className="flex h-28 items-end gap-1">
               {[
-                { v: p.a, cor: 'var(--primaria)' },
-                { v: p.b, cor: '#e8875a' },
+                { v: p.a, cor: cores[0] },
+                { v: p.b, cor: cores[1] },
               ].map((b, k) => (
                 // O número em cima de cada barra: lê sem passar o mouse.
                 <span
                   key={k === 0 ? 'a' : 'b'}
-                  className="flex h-full w-2 flex-col items-center justify-end @2xl:w-3"
+                  className="flex h-full w-2 flex-col items-center justify-end @2xl:w-4"
                 >
                   <span
                     aria-hidden
                     className="text-[9px] leading-3 font-semibold text-texto-suave tabular-nums"
                   >
-                    {b.v || ''}
+                    {b.v ? formatar(b.v) : ''}
                   </span>
                   <span
                     className="anim-barra w-full rounded-t-[3px]"
@@ -663,8 +668,8 @@ export function ColunasPares({
       </div>
       <Legenda
         itens={[
-          { nome: nomes[0], marca: marcaBarra('var(--primaria)') },
-          { nome: nomes[1], marca: marcaBarra('#e8875a') },
+          { nome: nomes[0], marca: marcaBarra(cores[0]) },
+          { nome: nomes[1], marca: marcaBarra(cores[1]) },
         ]}
       />
     </div>
