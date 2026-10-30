@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   aplicar,
   type Calendario,
+  calendario,
   descricaoOnline,
   eventosDesejados,
   iniciais,
@@ -190,5 +191,35 @@ describe('sessão online', () => {
       { sessaoId: 'c', link: 'https://meet.google.com/velho' },
       { sessaoId: 'a', link: 'https://meet.google.com/novo' },
     ]);
+  });
+});
+
+describe('religar a agenda depois de desligar (Bruno, 30/10)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  /** Uma conta que já tem a agenda "Psixia"; registra o que o app pediu. */
+  function conta(lista: unknown) {
+    const pedidos: string[] = [];
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      pedidos.push(`${init?.method ?? 'GET'} ${url}`);
+      return new Response(JSON.stringify(lista), { status: 200 });
+    });
+    return pedidos;
+  }
+
+  it('Outlook: reaproveita a "Psixia" que ficou na conta, sem criar outra', async () => {
+    const pedidos = conta({
+      value: [
+        { id: 'trabalho', name: 'Trabalho' },
+        { id: 'px', name: 'Psixia' },
+      ],
+    });
+    expect(await calendario('microsoft', 't').garantir(null)).toBe('px');
+    expect(pedidos.some((p) => p.startsWith('POST'))).toBe(false);
+  });
+
+  it('Google: também reaproveita, em vez de ficar com duas "Psixia"', async () => {
+    const pedidos = conta({ items: [{ id: 'px@group', summary: 'Psixia' }] });
+    expect(await calendario('google', 't').garantir(null)).toBe('px@group');
+    expect(pedidos.some((p) => p.startsWith('POST'))).toBe(false);
   });
 });

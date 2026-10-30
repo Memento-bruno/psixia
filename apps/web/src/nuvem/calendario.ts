@@ -300,6 +300,12 @@ function google(token: string): Calendario {
         const r = await chamar(token, `${GOOGLE}/calendars/${encodeURIComponent(id)}`);
         if (r.ok) return id;
       }
+      // Religada depois de desligar: reaproveita a "Psixia" que ficou na conta, em vez de outra.
+      const lista = (await (
+        await chamar(token, `${GOOGLE}/users/me/calendarList?minAccessRole=owner`)
+      ).json()) as { items?: { id: string; summary?: string }[] };
+      const existente = lista.items?.find((a) => a.summary === NOME_AGENDA);
+      if (existente) return existente.id;
       const r = await chamar(token, `${GOOGLE}/calendars`, {
         method: 'POST',
         body: JSON.stringify({ summary: NOME_AGENDA, timeZone: fuso() }),
@@ -461,6 +467,13 @@ function microsoft(token: string): Calendario {
         const r = await chamar(token, `${GRAPH}/me/calendars/${encodeURIComponent(id)}`);
         if (r.ok) return id;
       }
+      // Religada depois de desligar: o Outlook não aceita outra agenda com o mesmo nome (Bruno,
+      // 30/10), então reaproveita a "Psixia" que ficou na conta.
+      const lista = (await (
+        await chamar(token, `${GRAPH}/me/calendars?$select=id,name&$top=100`)
+      ).json()) as { value?: { id: string; name?: string }[] };
+      const existente = lista.value?.find((a) => a.name === NOME_AGENDA);
+      if (existente) return existente.id;
       const r = await chamar(token, `${GRAPH}/me/calendars`, {
         method: 'POST',
         body: JSON.stringify({ name: NOME_AGENDA }),
