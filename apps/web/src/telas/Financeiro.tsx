@@ -276,12 +276,12 @@ export function TelaFinanceiro() {
 
   const maiorFaixa = Math.max(1, ...faixas.map((f) => f.centavos));
 
-  // Para a contabilidade (pedido do Bruno): o mês fechado mais recente do ano escolhido.
+  // Para a contabilidade (pedido do Bruno): abre sempre no mês mais recente do ano escolhido
+  // (o mês atual, no ano corrente); a psicóloga troca de mês se quiser.
   const mesesDoAno = MESES.map((_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(
     (k) => k <= mesHoje,
   );
-  const mesPadrao =
-    ano === anoAtual ? (mesesDoAno.at(-2) ?? mesesDoAno.at(-1) ?? mesHoje) : `${ano}-12`;
+  const mesPadrao = mesesDoAno.at(-1) ?? mesHoje;
   const [mesContador, setMesContador] = useState<string>();
   const mesEscolhido = mesContador && mesesDoAno.includes(mesContador) ? mesContador : mesPadrao;
   const doMes = useMemo(
