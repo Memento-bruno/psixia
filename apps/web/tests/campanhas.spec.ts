@@ -137,3 +137,38 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
   await (await aba).close();
   await expect(fila).toContainText('Fila concluída: 1 mensagem aberta');
 });
+
+test('lembrete da sessão de amanhã: quem agendou aparece com dia e horário', async ({ page }) => {
+  await usarExemplo(page);
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const ddmm = `${amanha.slice(8, 10)}/${amanha.slice(5, 7)}`;
+
+  await nav(page).getByRole('link', { name: 'Financeiro' }).click();
+  await page.getByRole('button', { name: 'Agendar nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Agendar nova sessão' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('carlos');
+  await dialogo
+    .getByRole('list', { name: 'Pacientes ativos' })
+    .getByRole('button', { name: /Carlos Eduardo Nunes/ })
+    .click();
+  await dialogo.getByLabel('Data').fill(amanha);
+  await dialogo.getByLabel('Hora').fill('08:30');
+  await dialogo.getByRole('button', { name: 'Agendar', exact: true }).click();
+  await dialogo.getByRole('button', { name: 'Pronto' }).click();
+
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else {
+    await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+    await page.getByRole('link', { name: 'Campanhas' }).click();
+  }
+  await page.getByRole('button', { name: /Lembrete da sessão de amanhã/ }).click();
+  const lembrete = page.getByRole('region', { name: 'Lembrete da sessão de amanhã' });
+  const contatar = lembrete.getByRole('list', { name: 'Para contatar' });
+  await expect(contatar).toContainText('Carlos Eduardo Nunes');
+  await expect(contatar).toContainText('sessão amanhã às 08:30');
+  await expect(lembrete.getByRole('blockquote')).toContainText(`amanhã, ${ddmm}, às 08:30.`);
+  await expect(lembrete.getByRole('blockquote')).not.toContainText('{link}');
+});

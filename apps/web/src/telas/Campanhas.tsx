@@ -35,6 +35,7 @@ import {
   padraoDe,
   preencher,
   resultado,
+  SESSAO_EXEMPLO,
 } from '../app/campanhas';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
@@ -91,7 +92,7 @@ export function TelaCampanhas() {
         }
       >
         <p className="m-0 text-sm text-texto-suave">
-          Mensagens para quem está se afastando e para quem parou de vir.
+          Lembretes de sessão e mensagens para quem está se afastando ou parou de vir.
         </p>
       </Cabecalho>
       <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
@@ -188,7 +189,12 @@ export function TelaCampanhas() {
             <Resultado campanha={atual} estado={estado} />
             {atual.publico === 'tempo_medio' && <TempoMedio />}
             <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-              {preencher(atual.texto, lista.contatar[0]?.nome ?? 'Maria', profissional)}
+              {preencher(
+                atual.texto,
+                lista.contatar[0]?.nome ?? 'Maria',
+                profissional,
+                lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
+              )}
             </blockquote>
             {/DD\/MM/.test(atual.texto) && (
               <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
@@ -300,6 +306,8 @@ export function TelaCampanhas() {
 }
 
 function vazioDe(p: Publico): string {
+  if (p === 'sessao_amanha')
+    return 'Ninguém tem sessão marcada para amanhã (ou todos já foram avisados).';
   if (p === 'se_afastando')
     return 'Ninguém se afastando agora. Quando um paciente faltar seguido, vier menos ou passar do costume sem vir, ele aparece aqui.';
   if (p === 'sem_proxima') return 'Todos os ativos que vieram há pouco já têm a próxima sessão.';
@@ -329,9 +337,18 @@ function TempoMedio() {
 
 function Resultado({ campanha, estado }: { campanha: Campanha; estado: EstadoCampanhas }) {
   const { pacientes } = useSessao();
-  const r = resultado(campanha.id, estado.contatos, pacientes);
+  const r = resultado(campanha.id, estado.contatos, pacientes, campanha.publico);
   if (!r.contatados) return null;
   const pct = Math.round((r.voltaram / r.contatados) * 100);
+  if (campanha.publico === 'sessao_amanha')
+    return (
+      <p className="m-0 text-sm">
+        <strong className="tabular-nums">{r.contatados}</strong>{' '}
+        {r.contatados === 1 ? 'paciente avisado' : 'pacientes avisados'} ·{' '}
+        <strong className="tabular-nums">{r.voltaram}</strong>{' '}
+        {r.voltaram === 1 ? 'veio à sessão' : 'vieram à sessão'} ({pct}%)
+      </p>
+    );
   return (
     <p className="m-0 text-sm">
       <strong className="tabular-nums">{r.contatados}</strong>{' '}
@@ -401,7 +418,7 @@ function LinhaAlvo({
   profissional: string;
   aoMudar: () => Promise<void>;
 }) {
-  const texto = preencher(campanha.texto, a.nome, profissional);
+  const texto = preencher(campanha.texto, a.nome, profissional, a.sessao);
   const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
   return (
     <li className="flex flex-col gap-2 border-t border-borda-suave py-2.5 sm:flex-row sm:items-center">
@@ -414,7 +431,9 @@ function LinhaAlvo({
         )}
         {a.contato &&
           (a.voltou ? (
-            <Etiqueta tom="sucesso">Voltou</Etiqueta>
+            <Etiqueta tom="sucesso">
+              {campanha.publico === 'sessao_amanha' ? 'Veio' : 'Voltou'}
+            </Etiqueta>
           ) : (
             <Etiqueta tom="neutro">Aguardando</Etiqueta>
           ))}
@@ -529,7 +548,7 @@ function EditorCampanha({
         rotulo="Mensagem"
         value={c.texto}
         onChange={(e) => muda('texto', e.target.value)}
-        ajuda="{nome} vira o primeiro nome do paciente e {profissional}, o seu nome. Não escreva nada clínico: outra pessoa pode ver a mensagem."
+        ajuda={`{nome} vira o primeiro nome do paciente e {profissional}, o seu nome.${c.publico === 'sessao_amanha' ? ' {data} e {horario} vêm da sessão de amanhã; {link}, o link da chamada (some na sessão presencial).' : ''} Não escreva nada clínico: outra pessoa pode ver a mensagem.`}
         rows={6}
         {...(erros.texto ? { erro: erros.texto } : {})}
       />
@@ -541,7 +560,7 @@ function EditorCampanha({
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-texto-suave">Como fica</span>
         <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-          {preencher(c.texto, exemplo, profissional)}
+          {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO)}
         </blockquote>
       </div>
       <div className="flex flex-wrap justify-end gap-2">
@@ -645,7 +664,7 @@ function EnvioEmail({
             a,
             alvo.email ?? '',
             campanha.assunto,
-            preencher(campanha.texto, alvo.nome, profissional),
+            preencher(campanha.texto, alvo.nome, profissional, alvo.sessao),
           );
           setSituacao((s) => ({ ...s, [alvo.id]: 'enviado' }));
           await registrarContato(alvo.id, campanha.id, 'email');
@@ -800,7 +819,7 @@ function FilaWhatsApp({
             <a
               href={linkWhatsApp(
                 atual.celular ?? '',
-                preencher(campanha.texto, atual.nome, profissional),
+                preencher(campanha.texto, atual.nome, profissional, atual.sessao),
               )}
               target="_blank"
               rel="noopener noreferrer"
