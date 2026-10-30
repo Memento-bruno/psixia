@@ -22,6 +22,7 @@ import {
 import type { EmailVisual } from './emailVisual';
 
 export type Publico =
+  | 'sessao_amanha'
   | 'se_afastando'
   | 'sem_proxima'
   | 'faltou_sem_remarcar'
@@ -33,9 +34,10 @@ export type Publico =
   | 'aniversario_terapia'
   | 'ativos';
 
-export type Objetivo = 'reter' | 'recuperar' | 'relacionamento';
+export type Objetivo = 'lembrete' | 'reter' | 'recuperar' | 'relacionamento';
 
 export const OBJETIVOS: { valor: Objetivo; nome: string }[] = [
+  { valor: 'lembrete', nome: 'Lembretes' },
   { valor: 'reter', nome: 'Evitar a saída' },
   { valor: 'recuperar', nome: 'Recuperar' },
   { valor: 'relacionamento', nome: 'Relacionamento' },
@@ -47,7 +49,10 @@ export type Campanha = {
   publico: Publico;
   /** Assunto do e-mail. */
   assunto: string;
-  /** O texto, com {nome} (primeiro nome do paciente) e {profissional}. */
+  /**
+   * O texto, com {nome} (primeiro nome do paciente) e {profissional}. No lembrete de sessão também
+   * {data}, {horario} e {link} (o link da chamada, só na sessão online).
+   */
   texto: string;
   /**
    * O e-mail com visual (30/10): sem ele, o e-mail vai só com o texto. O WhatsApp usa sempre o
@@ -77,6 +82,14 @@ export const PUBLICOS: Record<
     pausa: number;
   }
 > = {
+  sessao_amanha: {
+    nome: 'Sessão amanhã',
+    descricao:
+      'Pacientes com sessão marcada para amanhã, com o dia, o horário e, na sessão online, o link da chamada.',
+    objetivo: 'lembrete',
+    // Um lembrete por sessão: no dia seguinte o paciente volta à lista se tiver outra amanhã.
+    pausa: 1,
+  },
   se_afastando: {
     nome: 'Se afastando',
     descricao:
@@ -148,6 +161,13 @@ export const PUBLICOS: Record<
 const ASSINATURA = '\n\n{profissional}';
 
 export const CAMPANHAS_PADRAO: readonly Campanha[] = [
+  {
+    id: 'sessao_amanha',
+    nome: 'Lembrete da sessão de amanhã',
+    publico: 'sessao_amanha',
+    assunto: 'Nossa sessão amanhã',
+    texto: `Olá, {nome}! Passando para lembrar da nossa sessão amanhã, {data}, às {horario}.\n{link}\nSe precisar remarcar, me avise o quanto antes.${ASSINATURA}`,
+  },
   {
     id: 'se_afastando',
     nome: 'Sentimos sua falta',
@@ -229,14 +249,33 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
 
 export const padraoDe = (id: string) => CAMPANHAS_PADRAO.find((c) => c.id === id);
 
-/** O texto pronto para um paciente: {nome} vira o primeiro nome; {profissional}, o nome dela. */
-export function preencher(texto: string, paciente: string, profissional: string): string {
+/** Os dados da sessão que o lembrete usa: {data}, {horario} e {link}. */
+export type DadosSessao = { data: string; horario: string; link: string };
+
+/** Para a prévia, quando ainda não há ninguém com sessão amanhã. */
+export const SESSAO_EXEMPLO: DadosSessao = { data: '31/10', horario: '14:00', link: '' };
+
+/**
+ * O texto pronto para um paciente: {nome} vira o primeiro nome; {profissional}, o nome dela; e, no
+ * lembrete, {data}, {horario} e {link}. A linha que fica vazia (o {link} da sessão presencial) some.
+ */
+export function preencher(
+  texto: string,
+  paciente: string,
+  profissional: string,
+  sessao?: DadosSessao,
+): string {
   const primeiro = paciente.trim().split(/\s+/)[0] ?? '';
-  return texto
-    .replaceAll('{nome}', primeiro)
-    .replaceAll('{profissional}', profissional.trim())
-    .replace(/[ \t]+$/gm, '')
-    .trim();
+  let t = texto.replaceAll('{nome}', primeiro).replaceAll('{profissional}', profissional.trim());
+  if (sessao) {
+    const link = sessao.link ? `O link da chamada: ${sessao.link}` : '';
+    t = t
+      .replaceAll('{data}', sessao.data)
+      .replaceAll('{horario}', sessao.horario)
+      .replace(/^[ \t]*\{link\}[ \t]*\n/gm, link ? `${link}\n` : '')
+      .replaceAll('{link}', link);
+  }
+  return t.replace(/[ \t]+$/gm, '').trim();
 }
 
 /**
@@ -263,8 +302,10 @@ export type Alvo = {
   email: string | null;
   /** O último contato desta campanha com o paciente. */
   contato: Contato | null;
-  /** Veio ou marcou sessão depois do contato. */
+  /** Veio ou marcou sessão depois do contato (no lembrete: veio à sessão lembrada). */
   voltou: boolean;
+  /** Só no lembrete de sessão. */
+  sessao?: DadosSessao;
 };
 
 export type Lista = {
@@ -299,6 +340,29 @@ const temMarcada = (p: PacienteLista, hoje: string) =>
 export const voltouDesde = (p: PacienteLista, dia: string) =>
   p.sessoes.some((s) => !!s.data && s.data >= dia && veio(s));
 
+/**
+ * O que conta como resultado: no lembrete, ter vindo (presença marcada) à sessão do dia seguinte
+ * ao aviso; nas outras, ter vindo ou marcado sessão depois do contato.
+ */
+const deuCerto = (publico: Publico | undefined, p: PacienteLista, dia: string) =>
+  publico === 'sessao_amanha'
+    ? p.sessoes.some((s) => s.data === somarDias(dia, 1) && s.presenca === 'presente')
+    : voltouDesde(p, dia);
+
+/** A primeira sessão de amanhã ainda sem presença, já no formato do lembrete. */
+export function sessaoDeAmanha(p: PacienteLista, hoje: string): DadosSessao | null {
+  const amanha = somarDias(hoje, 1);
+  const s = p.sessoes
+    .filter((x) => x.data === amanha && x.presenca === null)
+    .sort((a, b) => (a.hora_inicio ?? '99').localeCompare(b.hora_inicio ?? '99'))[0];
+  if (!s) return null;
+  return {
+    data: `${amanha.slice(8, 10)}/${amanha.slice(5, 7)}`,
+    horario: s.hora_inicio?.slice(0, 5) || 'o horário combinado',
+    link: (s.online && s.link_reuniao) || '',
+  };
+}
+
 /** O próximo aniversário (`AAAA-MM-DD`) a partir de hoje. */
 function proximoAniversario(nascimento: string, hoje: string): string {
   const ano = Number(hoje.slice(0, 4));
@@ -316,8 +380,24 @@ export function publicoDe(
   publico: Publico,
   pacientes: readonly PacienteLista[],
   hoje: string,
-): { paciente: PacienteLista; motivo: string }[] {
+): { paciente: PacienteLista; motivo: string; sessao?: DadosSessao }[] {
   const ativos = pacientes.filter((p) => p.status === 'ativo');
+  if (publico === 'sessao_amanha') {
+    // Pedido do Bruno (30/10): avisar quem tem sessão amanhã. Vale para qualquer status, menos alta:
+    // quem tem sessão marcada vai vir, mesmo que o cadastro ainda diga inativo.
+    return pacientes
+      .filter((p) => p.status !== 'alta')
+      .flatMap((p) => {
+        const sessao = sessaoDeAmanha(p, hoje);
+        return sessao ? [{ paciente: p, sessao }] : [];
+      })
+      .sort((a, b) => a.sessao.horario.localeCompare(b.sessao.horario))
+      .map(({ paciente, sessao }) => ({
+        paciente,
+        sessao,
+        motivo: `sessão amanhã às ${sessao.horario}${sessao.link ? ' (online)' : ''}`,
+      }));
+  }
   if (publico === 'se_afastando') {
     const porId = new Map(ativos.map((p) => [p.id, p]));
     return riscoDeAbandono(ativos, hoje)
@@ -485,7 +565,8 @@ function ultimos(contatos: readonly Contato[], campanha: string): Map<string, Co
 export function listaDaCampanha(
   campanha: Campanha,
   pacientes: readonly PacienteLista[],
-  estado: Pick<EstadoCampanhas, 'contatos' | 'naoContatar'>,
+  estado: Pick<EstadoCampanhas, 'contatos' | 'naoContatar'> &
+    Partial<Pick<EstadoCampanhas, 'campanhas'>>,
   hoje: string,
 ): Lista {
   const ultimo = ultimos(estado.contatos, campanha.id);
@@ -495,15 +576,20 @@ export function listaDaCampanha(
   // Contatado há pouco por outra campanha: aparece no motivo, para não mandar duas mensagens seguidas.
   const outras = new Map<string, Contato>();
   const recente = somarDias(hoje, -OUTRA_CAMPANHA_DIAS);
+  // O lembrete de sessão é um aviso de agenda, não uma campanha: não conta como contato recente.
+  const lembretes = new Set(
+    (estado.campanhas ?? []).filter((c) => c.publico === 'sessao_amanha').map((c) => c.id),
+  );
   for (const c of estado.contatos)
-    if (c.campanha !== campanha.id && c.em >= recente) {
+    if (c.campanha !== campanha.id && !lembretes.has(c.campanha) && c.em >= recente) {
       const atual = outras.get(c.paciente);
       if (!atual || c.em > atual.em) outras.set(c.paciente, c);
     }
-  const alvo = (p: PacienteLista, motivo: string): Alvo => {
+  const alvo = (p: PacienteLista, motivo: string, sessao?: DadosSessao): Alvo => {
     const contato = ultimo.get(p.id) ?? null;
     const outra = outras.get(p.id);
     return {
+      ...(sessao ? { sessao } : {}),
       id: p.id,
       nome: p.nome,
       codigo: p.codigo,
@@ -513,12 +599,12 @@ export function listaDaCampanha(
       celular: p.celular ?? null,
       email: p.email ?? null,
       contato,
-      voltou: !!contato && voltouDesde(p, contato.em),
+      voltou: !!contato && deuCerto(campanha.publico, p, contato.em),
     };
   };
-  for (const { paciente: p, motivo } of publicoDe(campanha.publico, pacientes, hoje)) {
+  for (const { paciente: p, motivo, sessao } of publicoDe(campanha.publico, pacientes, hoje)) {
     vistos.add(p.id);
-    const a = alvo(p, motivo);
+    const a = alvo(p, motivo, sessao);
     if (estado.naoContatar[p.id]) r.naoQuerem.push(a);
     else if (a.contato && a.contato.em > pausa) r.contatados.push(a);
     else r.contatar.push(a);
@@ -540,6 +626,7 @@ export function resultado(
   campanha: string,
   contatos: readonly Contato[],
   pacientes: readonly PacienteLista[],
+  publico?: Publico,
 ): { contatados: number; voltaram: number } {
   const primeiro = new Map<string, string>();
   for (const c of contatos)
@@ -551,7 +638,7 @@ export function resultado(
   let voltaram = 0;
   for (const [id, em] of primeiro) {
     const p = porId.get(id);
-    if (p && voltouDesde(p, em)) voltaram++;
+    if (p && deuCerto(publico, p, em)) voltaram++;
   }
   return { contatados: primeiro.size, voltaram };
 }
