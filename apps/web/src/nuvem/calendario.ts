@@ -55,6 +55,8 @@ export type CompromissoExterno = {
   /** Fim exclusivo; no dia inteiro, a meia-noite do dia seguinte ao último. */
   fim: Local;
   diaInteiro: boolean;
+  /** A conta de onde veio, à vista na Agenda (pedido do Bruno, 30/10). */
+  conta: 'Google' | 'Outlook';
   /** O nome da agenda de onde veio ("Trabalho", "Família"). */
   agenda: string;
   /** Marcado como "livre": não impede marcar sessão. */
@@ -422,6 +424,7 @@ function google(token: string): Calendario {
                 inicio: diaInteiro ? `${ini}T00:00` : paraLocal(new Date(ini)),
                 fim: diaInteiro ? `${fim}T00:00` : paraLocal(new Date(fim)),
                 diaInteiro,
+                conta: 'Google',
                 agenda: a.summaryOverride ?? a.summary ?? 'Google Agenda',
                 livre: it.transparency === 'transparent',
               });
@@ -561,6 +564,7 @@ function microsoft(token: string): Calendario {
                   : deUtc(it.start.dateTime),
                 fim: diaInteiro ? `${it.end.dateTime.slice(0, 10)}T00:00` : deUtc(it.end.dateTime),
                 diaInteiro,
+                conta: 'Outlook',
                 agenda: a.name ?? 'Outlook',
                 livre: it.showAs === 'free',
               });

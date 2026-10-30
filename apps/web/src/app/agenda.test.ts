@@ -105,6 +105,7 @@ describe('grade do dia', () => {
       inicio,
       fim,
       diaInteiro: false,
+      conta: 'Google' as const,
       agenda: 'Trabalho',
       livre: false,
       ...extra,
