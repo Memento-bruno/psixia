@@ -72,3 +72,68 @@ test('campanha de inativos: WhatsApp com texto pronto, contatado e quem não que
   await editor.getByRole('button', { name: 'Salvar' }).click();
   await expect(editor).toHaveCount(0);
 });
+
+test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', async ({
+  page,
+  context,
+}) => {
+  await context.route('https://wa.me/**', (r) => r.fulfill({ body: 'WhatsApp' }));
+  const enviados: string[] = [];
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+  };
+  await context.route('https://gmail.googleapis.com/**', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    enviados.push(r.request().postData() ?? '');
+    await r.fulfill({ json: { id: 'x' }, headers: cors });
+  });
+  await usarExemplo(page);
+  // Já com a permissão de enviar e-mail dada nesta aba (o login em si é testado na Agenda).
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      'psieasy.email.acesso.google',
+      JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
+    ),
+  );
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  // As campanhas novas, separadas por objetivo.
+  await expect(page.getByRole('list', { name: 'Campanhas: Recuperar' })).toContainText(
+    'Um alô depois de um tempo',
+  );
+  await expect(page.getByRole('list', { name: 'Campanhas: Relacionamento' })).toContainText(
+    'Aviso de férias',
+  );
+
+  await page.getByRole('button', { name: /Retomar a terapia/ }).click();
+  const campanha = page.getByRole('region', { name: 'Retomar a terapia' });
+  await campanha.getByRole('button', { name: 'E-mail para todos (1)' }).click();
+  const envio = page.getByRole('region', { name: 'E-mail para todos' });
+  await envio.getByLabel('Enviar pela conta').selectOption('google');
+  await expect(envio.getByRole('list', { name: 'Quem vai receber' })).toContainText(
+    'gustavo@exemplo.invalid',
+  );
+  await envio.getByRole('button', { name: 'Enviar 1 e-mail' }).click();
+  await expect(envio).toContainText('Enviado');
+  expect(enviados).toHaveLength(1);
+  const raw = (JSON.parse(enviados[0] ?? '{}') as { raw: string }).raw;
+  const mime = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  expect(mime).toContain('To: gustavo@exemplo.invalid');
+  await envio.getByRole('button', { name: 'Fechar' }).click();
+  await expect(campanha.getByRole('list', { name: 'Já contatados' })).toContainText(
+    'Gustavo Prado',
+  );
+
+  await page.getByRole('button', { name: /Marcar a próxima sessão/ }).click();
+  const proxima = page.getByRole('region', { name: 'Marcar a próxima sessão' });
+  await proxima.getByRole('button', { name: /WhatsApp em sequência/ }).click();
+  const fila = page.getByRole('region', { name: 'WhatsApp em sequência' });
+  await expect(fila).toContainText('Paciente 1 de 1: Mariana Duarte');
+  const aba = context.waitForEvent('page');
+  await fila.getByRole('link', { name: 'Abrir WhatsApp de Mariana' }).click();
+  await (await aba).close();
+  await expect(fila).toContainText('Fila concluída: 1 mensagem aberta');
+});

@@ -2,13 +2,16 @@ import { aplicarMigracoes } from '@psieasy/db';
 import { abrirBancoNode } from '@psieasy/db/node';
 import { describe, expect, it } from 'vitest';
 import {
+  apagarCampanha,
   definirNaoContatar,
   obterCampanhas,
-  registrarContato,
+  registrarContatos,
+  restaurarSugeridas,
   salvarCampanha,
 } from '../banco/campanhas';
 import type { PacienteLista, SessaoResumo, StatusPaciente } from '../banco/consultas';
 import { ErroValidacao } from '../banco/pacientes';
+import { mensagemMime } from '../nuvem/email';
 import { somarDias } from './analises';
 import {
   alertaEtico,
@@ -189,11 +192,112 @@ describe('guardado no banco', () => {
       salvarCampanha(b, { id: '', nome: ' ', publico: 'ativos', assunto: '', texto: '' }),
     ).toThrow(ErroValidacao);
 
-    registrarContato(b, { paciente: 'p1', campanha: id, canal: 'whatsapp', em: HOJE });
+    registrarContatos(b, [{ paciente: 'p1', campanha: id, canal: 'whatsapp', em: HOJE }]);
     definirNaoContatar(b, 'p2', HOJE);
     expect(obterCampanhas(b).contatos).toHaveLength(1);
     expect(obterCampanhas(b).naoContatar).toEqual({ p2: HOJE });
     definirNaoContatar(b, 'p2', null);
     expect(obterCampanhas(b).naoContatar).toEqual({});
+  });
+});
+
+describe('mais públicos (30/10)', () => {
+  const lista = [
+    // Faltou há 5 dias e não remarcou.
+    paciente('Faltou', 'ativo', [...semanal(40, 12), sessao(5, { presenca: 'falta' })]),
+    // Faltou, mas já remarcou.
+    paciente('Remarcou', 'ativo', [sessao(12), sessao(5, { presenca: 'falta' }), sessao(-2)]),
+    // Veio 2 vezes e sumiu há 20 dias (mesmo já inativo).
+    paciente('Comecou', 'inativo', [sessao(27), sessao(20)]),
+    // Veio 2 vezes há 3 dias: cedo demais para chamar.
+    paciente('Cedo', 'ativo', [sessao(10), sessao(3)]),
+    // Inativo há 3 anos.
+    paciente('Antigo', 'inativo', [sessao(1100)]),
+    // 2 anos de terapia daqui a 2 dias.
+    paciente('Veterana', 'ativo', [sessao(365 * 2 - 2), sessao(7), sessao(-7)]),
+    paciente('Alta', 'alta', [sessao(20)]),
+  ];
+
+  it('faltou e não remarcou', () => {
+    const r = publicoDe('faltou_sem_remarcar', lista, HOJE);
+    expect(nomes(r)).toEqual(['Faltou']);
+    expect(r[0]?.motivo).toMatch(/^faltou em \d\d\/\d\d/);
+  });
+
+  it('não voltou depois do início: 1 a 3 vindas, a última há mais de 10 dias; alta não entra', () => {
+    const r = publicoDe('nao_voltou_inicio', lista, HOJE);
+    expect(nomes(r)).toEqual(['Comecou']);
+    expect(r[0]?.motivo).toBe('veio 2 vezes, a última há 20 dias');
+  });
+
+  it('inativos de 2 a 5 anos ficam numa campanha à parte', () => {
+    expect(nomes(publicoDe('inativos_antigos', lista, HOJE))).toEqual(['Antigo']);
+    expect(nomes(publicoDe('inativos', lista, HOJE))).not.toContain('Antigo');
+  });
+
+  it('perto do tempo médio em terapia de quem já saiu', () => {
+    const comSaidas = [
+      // Saíram depois de ~4 meses: o tempo médio é ~4 meses.
+      paciente('Saiu1', 'inativo', semanal(200, 80)),
+      paciente('Saiu2', 'inativo', semanal(220, 100)),
+      // Há ~3,5 meses vindo toda semana: perto do tempo médio.
+      paciente('Perto', 'ativo', semanal(105, 0)),
+      // Começou há 1 mês: ainda longe.
+      paciente('Longe', 'ativo', semanal(30, 0)),
+    ];
+    const r = publicoDe('tempo_medio', comSaidas, HOJE);
+    expect(nomes(r)).toEqual(['Perto']);
+    expect(r[0]?.motivo).toMatch(/meses em terapia; quem sai fica, em média, 3,9 meses/);
+  });
+
+  it('aniversário de terapia', () => {
+    const r = publicoDe('aniversario_terapia', lista, HOJE);
+    expect(nomes(r)).toEqual(['Veterana']);
+    expect(r[0]?.motivo).toMatch(/^2 anos de terapia em /);
+  });
+
+  it('avisa quando outra campanha contatou há pouco', () => {
+    const c = campanha('faltou_sem_remarcar');
+    const l = listaDaCampanha(
+      c,
+      lista,
+      {
+        contatos: [{ paciente: 'Faltou', campanha: 'se_afastando', canal: 'email', em: HOJE }],
+        naoContatar: {},
+      },
+      HOJE,
+    );
+    expect(l.contatar[0]?.motivo).toMatch(/contatado por outra campanha em/);
+  });
+});
+
+describe('campanhas sugeridas no banco', () => {
+  it('as novas sugeridas aparecem mesmo depois de editar; apagada não volta sozinha', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    salvarCampanha(b, { ...campanha('inativos'), texto: 'Meu texto' });
+    // Uma lista gravada antes das campanhas novas: só com a editada.
+    b.run("UPDATE configuracoes SET valor = ? WHERE chave = 'campanhas.lista'", [
+      JSON.stringify([{ ...campanha('inativos'), texto: 'Meu texto' }]),
+    ]);
+    let todas = obterCampanhas(b).campanhas;
+    expect(todas.map((c) => c.id)).toEqual(CAMPANHAS_PADRAO.map((c) => c.id));
+    expect(todas.find((c) => c.id === 'inativos')?.texto).toBe('Meu texto');
+
+    apagarCampanha(b, 'ferias');
+    todas = obterCampanhas(b).campanhas;
+    expect(todas.map((c) => c.id)).not.toContain('ferias');
+    restaurarSugeridas(b);
+    expect(obterCampanhas(b).campanhas.map((c) => c.id)).toContain('ferias');
+  });
+});
+
+describe('e-mail pela conta', () => {
+  it('monta a mensagem com acentos no assunto e no corpo', () => {
+    const m = mensagemMime('ana@exemplo.com', 'Olá', 'Oi, Ana!\nAbraço');
+    expect(m).toContain('To: ana@exemplo.com\r\n');
+    expect(m).toContain(`Subject: =?UTF-8?B?${Buffer.from('Olá').toString('base64')}?=`);
+    const corpo = m.split('\r\n\r\n')[1]?.replace(/\r\n/g, '') ?? '';
+    expect(Buffer.from(corpo, 'base64').toString('utf8')).toBe('Oi, Ana!\r\nAbraço');
   });
 });
