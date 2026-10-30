@@ -7,6 +7,15 @@ import { somarDias, somarMeses } from './analises';
 
 export type Visao = 'dia' | 'semana' | 'mes';
 
+/**
+ * A data e a visão da Agenda sobrevivem à troca de tela (abrir uma sessão e voltar mantém a
+ * semana). "Ver na agenda", depois de agendar, põe aqui o dia da sessão.
+ */
+export const agendaLembrada: { data: string | null; visao: Visao | null } = {
+  data: null,
+  visao: null,
+};
+
 /** Duração de uma sessão sem duração gravada (a mais comum na clínica). */
 export const DURACAO_PADRAO = 50;
 
@@ -163,4 +172,41 @@ export function arrumar<T>(cs: readonly { c: T; inicio: number; fim: number }[])
   }
   if (grupo.length) fechar();
   return r;
+}
+
+/**
+ * "Agendar nova sessão" (pedido do Bruno, 30/10): o horário reservado fica travado. Devolve as
+ * sessões daquele dia que se sobrepõem a `hora` por `duracao` minutos (a falta justificada libera
+ * o horário). `ignorar`: a própria sessão, quando ela muda de horário.
+ */
+export function sessoesNoHorario(
+  pacientes: readonly PacienteLista[],
+  d: string,
+  hora: string,
+  duracao: number,
+  ignorar?: string,
+): Compromisso[] {
+  const ini = minutos(hora);
+  const fim = ini + duracao;
+  return compromissos(pacientes, d, d).filter((c) => {
+    if (!c.hora_inicio || c.id === ignorar || c.presenca === 'falta_justificada') return false;
+    const i = minutos(c.hora_inicio);
+    return i < fim && ini < i + (c.duracao_min ?? DURACAO_PADRAO);
+  });
+}
+
+/** Os compromissos do Google ou do Outlook marcados como ocupado que caem no mesmo horário. */
+export function externosNoHorario(
+  lista: readonly CompromissoExterno[],
+  d: string,
+  hora: string,
+  duracao: number,
+): CompromissoExterno[] {
+  const ini = minutos(hora);
+  const fim = ini + duracao;
+  const { diaInteiro, comHora } = externosDoDia(lista, d);
+  return [
+    ...diaInteiro.filter((e) => !e.livre),
+    ...comHora.filter((x) => !x.e.livre && x.inicio < fim && ini < x.fim).map((x) => x.e),
+  ];
 }
