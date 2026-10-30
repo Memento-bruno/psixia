@@ -160,7 +160,8 @@ export type Pedidos = {
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };
   salvarCampanha: { pedido: { campanha: Campanha }; resposta: string };
   apagarCampanha: { pedido: { id: string }; resposta: true };
-  registrarContato: { pedido: { contato: Contato }; resposta: true };
+  registrarContatos: { pedido: { contatos: Contato[] }; resposta: true };
+  restaurarSugeridas: { pedido: Record<string, never>; resposta: true };
   definirNaoContatar: { pedido: { pacienteId: string; dia: string | null }; resposta: true };
   exportarPlanilha: {
     pedido: { tipo: TipoPlanilha; filtro: FiltroPlanilha };
