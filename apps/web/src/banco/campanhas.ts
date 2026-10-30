@@ -79,10 +79,27 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
     if (grande) problemas.push('Uma imagem ficou grande demais. Escolha outra, menor.');
     if (problemas.length) erros.visual = problemas.join(' ');
   }
+  if (c.publico === 'personalizado') {
+    const f = c.filtro;
+    if (!f) erros.filtro = 'Monte o público da campanha.';
+    else if (
+      [
+        [f.semVirMin, f.semVirMax],
+        [f.idadeMin, f.idadeMax],
+        [f.sessoesMin, f.sessoesMax],
+      ].some(([min, max]) => min != null && max != null && min > max)
+    )
+      erros.filtro = 'Um "de" ficou maior que o "até". Confira os números.';
+    else if (f.soEscolhidos && !f.incluir.length) erros.filtro = 'Escolha pelo menos um paciente.';
+  }
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   const todas = lista(banco);
   const id = c.id || uuidv7();
   const nova: Campanha = { id, nome, publico: c.publico, assunto: c.assunto.trim() || nome, texto };
+  if (c.publico === 'personalizado' && c.filtro) {
+    nova.filtro = c.filtro;
+    if (c.objetivo) nova.objetivo = c.objetivo;
+  }
   if (c.visual) {
     // Só as imagens que algum bloco usa.
     const usadas = new Set(c.visual.blocos.flatMap((b) => (b.tipo === 'imagem' ? [b.id] : [])));

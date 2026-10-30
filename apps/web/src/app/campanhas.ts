@@ -31,7 +31,8 @@ export type Publico =
   | 'inativos_antigos'
   | 'aniversariantes'
   | 'aniversario_terapia'
-  | 'ativos';
+  | 'ativos'
+  | 'personalizado';
 
 export type Objetivo = 'reter' | 'recuperar' | 'relacionamento';
 
@@ -54,6 +55,61 @@ export type Campanha = {
    * texto.
    */
   visual?: EmailVisual;
+  /** Público `personalizado` (30/10): os filtros e a escolha à mão da psicóloga. */
+  filtro?: Filtro;
+  /** Só no `personalizado`: em que grupo a campanha aparece. */
+  objetivo?: Objetivo;
+};
+
+/**
+ * O público montado pela psicóloga (pedido do Bruno, 30/10). Os filtros se somam (o paciente
+ * precisa passar em todos); `null` ou lista vazia = não filtra. Alta nunca entra, nem escolhida à
+ * mão.
+ */
+export type Filtro = {
+  situacao: 'ativos' | 'inativos' | 'todos';
+  /** Tipos de paciente (Particular, Convênio...); vazio = todos. Sem tipo conta como Particular. */
+  tipos: string[];
+  /** Convênios ou plataformas; vazio = todos. */
+  convenios: string[];
+  /** Dias desde a última sessão em que veio. */
+  semVirMin: number | null;
+  semVirMax: number | null;
+  /** Só quem não tem sessão marcada. */
+  semMarcada: boolean;
+  idadeMin: number | null;
+  idadeMax: number | null;
+  /** Sessões em que veio, no total. */
+  sessoesMin: number | null;
+  sessoesMax: number | null;
+  /** Pelo menos tantas faltas nos últimos 90 dias. */
+  faltasMin: number | null;
+  /** Faz aniversário hoje ou nos próximos N dias. */
+  aniversarioDias: number | null;
+  /** Escolhidos à mão: entram mesmo fora dos filtros. */
+  incluir: string[];
+  /** Tirados à mão: ficam de fora mesmo dentro dos filtros. */
+  excluir: string[];
+  /** Só os escolhidos à mão (ignora os filtros). */
+  soEscolhidos: boolean;
+};
+
+export const FILTRO_VAZIO: Filtro = {
+  situacao: 'ativos',
+  tipos: [],
+  convenios: [],
+  semVirMin: null,
+  semVirMax: null,
+  semMarcada: false,
+  idadeMin: null,
+  idadeMax: null,
+  sessoesMin: null,
+  sessoesMax: null,
+  faltasMin: null,
+  aniversarioDias: null,
+  incluir: [],
+  excluir: [],
+  soEscolhidos: false,
 };
 
 export type Canal = 'whatsapp' | 'email';
@@ -143,7 +199,18 @@ export const PUBLICOS: Record<
     objetivo: 'relacionamento',
     pausa: 7,
   },
+  personalizado: {
+    nome: 'Escolhido por você',
+    descricao:
+      'Você monta o público: situação, tipo de paciente, convênio, tempo sem vir, idade, faltas, aniversário, ou escolhe os pacientes um a um.',
+    objetivo: 'relacionamento',
+    pausa: 30,
+  },
 };
+
+/** O grupo da campanha: o do público, ou o que ela escolheu no público personalizado. */
+export const objetivoDe = (c: Campanha): Objetivo =>
+  c.publico === 'personalizado' && c.objetivo ? c.objetivo : PUBLICOS[c.publico].objetivo;
 
 const ASSINATURA = '\n\n{profissional}';
 
@@ -318,6 +385,7 @@ export function publicoDe(
   hoje: string,
 ): { paciente: PacienteLista; motivo: string }[] {
   const ativos = pacientes.filter((p) => p.status === 'ativo');
+  if (publico === 'personalizado') return [];
   if (publico === 'se_afastando') {
     const porId = new Map(ativos.map((p) => [p.id, p]));
     return riscoDeAbandono(ativos, hoje)
@@ -467,6 +535,85 @@ export function publicoDe(
     .map((p) => ({ paciente: p, motivo: 'ativo' }));
 }
 
+/** A idade completa em `hoje`. */
+function idade(nascimento: string, hoje: string): number {
+  const anos = Number(hoje.slice(0, 4)) - Number(nascimento.slice(0, 4));
+  return hoje.slice(5) < nascimento.slice(5) ? anos - 1 : anos;
+}
+
+const haDias = (d: number) => (d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`);
+
+/** O público montado pela psicóloga, em ordem alfabética, com o porquê de cada um. */
+export function filtrarPublico(
+  f: Filtro,
+  pacientes: readonly PacienteLista[],
+  hoje: string,
+): { paciente: PacienteLista; motivo: string }[] {
+  const incluir = new Set(f.incluir);
+  const excluir = new Set(f.excluir);
+  const corteFaltas = somarDias(hoje, -90);
+  const dentro = (v: number, min: number | null, max: number | null) =>
+    (min === null || v >= min) && (max === null || v <= max);
+  const r: { paciente: PacienteLista; motivo: string }[] = [];
+  for (const p of pacientes) {
+    if (p.status === 'alta' || excluir.has(p.id)) continue;
+    const vs = vindas(p, hoje);
+    const ultima = vs.at(-1);
+    const semVir = ultima ? diasEntre(ultima, hoje) : null;
+    const partes = [ultima && semVir !== null ? `última sessão ${haDias(semVir)}` : 'nunca veio'];
+    if (incluir.has(p.id)) {
+      r.push({ paciente: p, motivo: `escolhido por você · ${partes[0]}` });
+      continue;
+    }
+    if (f.soEscolhidos) continue;
+    if (f.situacao === 'ativos' && p.status !== 'ativo') continue;
+    if (f.situacao === 'inativos' && p.status !== 'inativo') continue;
+    if (f.tipos.length && !f.tipos.includes(p.tipo ?? 'particular')) continue;
+    if (f.convenios.length && !(p.convenio_id && f.convenios.includes(p.convenio_id))) continue;
+    if (f.semVirMin !== null || f.semVirMax !== null) {
+      if (semVir === null || !dentro(semVir, f.semVirMin, f.semVirMax)) continue;
+    }
+    if (f.semMarcada && temMarcada(p, hoje)) continue;
+    if (f.idadeMin !== null || f.idadeMax !== null) {
+      if (!p.nascimento) continue;
+      const anos = idade(p.nascimento, hoje);
+      if (!dentro(anos, f.idadeMin, f.idadeMax)) continue;
+      partes.push(`${anos} anos`);
+    }
+    if (f.sessoesMin !== null || f.sessoesMax !== null) {
+      if (!dentro(vs.length, f.sessoesMin, f.sessoesMax)) continue;
+      partes.push(vs.length === 1 ? '1 sessão' : `${vs.length} sessões`);
+    }
+    if (f.faltasMin !== null) {
+      const faltas = p.sessoes.filter(
+        (s) => !!s.data && s.data >= corteFaltas && s.data <= hoje && s.presenca === 'falta',
+      ).length;
+      if (faltas < f.faltasMin) continue;
+      partes.push(`${faltas} ${faltas === 1 ? 'falta' : 'faltas'} em 90 dias`);
+    }
+    if (f.aniversarioDias !== null) {
+      if (!p.nascimento) continue;
+      const dia = proximoAniversario(p.nascimento, hoje);
+      if (dia > somarDias(hoje, f.aniversarioDias)) continue;
+      partes.push(
+        dia === hoje ? 'aniversário hoje' : `aniversário em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`,
+      );
+    }
+    r.push({ paciente: p, motivo: partes.join(' · ') });
+  }
+  return r.sort((a, b) => a.paciente.nome.localeCompare(b.paciente.nome, 'pt-BR'));
+}
+
+/** Quem a campanha alcança: o público pronto ou o montado pela psicóloga. */
+export const publicoDaCampanha = (
+  c: Campanha,
+  pacientes: readonly PacienteLista[],
+  hoje: string,
+) =>
+  c.publico === 'personalizado'
+    ? filtrarPublico(c.filtro ?? FILTRO_VAZIO, pacientes, hoje)
+    : publicoDe(c.publico, pacientes, hoje);
+
 /** Até quantos dias um contato de outra campanha aparece como aviso na lista. */
 const OUTRA_CAMPANHA_DIAS = 14;
 
@@ -516,7 +663,7 @@ export function listaDaCampanha(
       voltou: !!contato && voltouDesde(p, contato.em),
     };
   };
-  for (const { paciente: p, motivo } of publicoDe(campanha.publico, pacientes, hoje)) {
+  for (const { paciente: p, motivo } of publicoDaCampanha(campanha, pacientes, hoje)) {
     vistos.add(p.id);
     const a = alvo(p, motivo);
     if (estado.naoContatar[p.id]) r.naoQuerem.push(a);

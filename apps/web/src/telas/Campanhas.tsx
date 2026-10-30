@@ -26,10 +26,12 @@ import {
   type Campanha,
   type Canal,
   type EstadoCampanhas,
+  FILTRO_VAZIO,
   type Lista,
   listaDaCampanha,
   mesesTexto,
   OBJETIVOS,
+  objetivoDe,
   PUBLICOS,
   type Publico,
   padraoDe,
@@ -50,10 +52,20 @@ import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { enviarEmail } from '../nuvem/email';
 import { EditorVisual, paraBase64 } from './EmailVisual';
+import { PublicoCampanha } from './PublicoCampanha';
 
 const CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'e-mail' };
 
-const NOVA: Campanha = { id: '', nome: '', publico: 'inativos', assunto: '', texto: '' };
+// Campanha nova (30/10): começa com o público montado por ela (só os ativos, sem outro filtro).
+const NOVA: Campanha = {
+  id: '',
+  nome: '',
+  publico: 'personalizado',
+  assunto: '',
+  texto: 'Olá, {nome}!\n\n{profissional}',
+  filtro: FILTRO_VAZIO,
+  objetivo: 'relacionamento',
+};
 
 /** Nome, CRP, cor e logo da clínica: a assinatura e o visual do e-mail. */
 type Marca = Omit<DadosEnvio, 'nome'>;
@@ -149,7 +161,7 @@ export function TelaCampanhas() {
         )}
 
         {OBJETIVOS.map((o) => {
-          const doObjetivo = campanhas.filter((c) => PUBLICOS[c.publico].objetivo === o.valor);
+          const doObjetivo = campanhas.filter((c) => objetivoDe(c) === o.valor);
           if (!doObjetivo.length) return null;
           return (
             <div key={o.valor} className="flex flex-col gap-2">
@@ -353,6 +365,8 @@ function vazioDe(p: Publico): string {
   if (p === 'nao_voltou_inicio') return 'Todos que começaram nos últimos meses continuaram.';
   if (p === 'inativos_antigos') return 'Nenhum inativo de 2 a 5 anos atrás para contatar agora.';
   if (p === 'aniversario_terapia') return 'Ninguém completa ano de terapia nos próximos 7 dias.';
+  if (p === 'personalizado')
+    return 'Ninguém neste público agora. Toque em Editar mensagem para mudar quem recebe.';
   return 'Nenhum paciente ativo para contatar agora.';
 }
 
@@ -571,11 +585,36 @@ function EditorCampanha({
         <CampoEscolha
           rotulo="Para quem"
           value={c.publico}
-          onChange={(e) => muda('publico', e.target.value as Publico)}
+          onChange={(e) => {
+            const publico = e.target.value as Publico;
+            setC((x) =>
+              publico === 'personalizado'
+                ? {
+                    ...x,
+                    publico,
+                    filtro: x.filtro ?? FILTRO_VAZIO,
+                    objetivo: x.objetivo ?? PUBLICOS[x.publico].objetivo,
+                  }
+                : { ...x, publico },
+            );
+          }}
           opcoes={Object.entries(PUBLICOS).map(([valor, p]) => ({ valor, rotulo: p.nome }))}
           ajuda={PUBLICOS[c.publico].descricao}
         />
       </div>
+      {c.publico === 'personalizado' && (
+        <PublicoCampanha
+          filtro={c.filtro ?? FILTRO_VAZIO}
+          objetivo={c.objetivo ?? 'relacionamento'}
+          aoMudar={(f) => muda('filtro', f)}
+          aoMudarObjetivo={(o) => muda('objetivo', o)}
+        />
+      )}
+      {erros.filtro && (
+        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+          {erros.filtro}
+        </p>
+      )}
       <CampoTexto
         rotulo="Assunto do e-mail"
         value={c.assunto}

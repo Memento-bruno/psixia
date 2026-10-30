@@ -83,3 +83,17 @@ marketing mesmo".
   sai pela conta (o `mailto:` só leva texto).
 - Descartado: editor arrastar-e-soltar e serviços de e-mail marketing (Mailchimp, Brevo etc.),
   pagos ou com dados de pacientes fora da conta dela.
+
+## Atualização de 30/10: público escolhido pela psicóloga
+
+Pedido do Bruno: "quero que seja possível criar novas campanhas e o próprio psicólogo escolher o
+público".
+
+- Novo público `personalizado` ("Escolhido por você"), padrão de toda campanha nova. Filtros que se
+  somam: situação (ativos, inativos ou os dois), tipo de paciente, convênio ou plataforma, dias
+  desde a última sessão, idade, sessões feitas, faltas nos últimos 90 dias, aniversário nos próximos
+  N dias e "só quem não tem sessão marcada". Ela também inclui pacientes pelo nome, tira um a um, ou
+  usa só os escolhidos à mão.
+- A contagem e a lista de quem entra mudam enquanto ela mexe. Alta nunca entra, nem escolhida à mão.
+- Fica em `Campanha.filtro`, com o grupo da campanha em `Campanha.objetivo`; o filtro é refeito a
+  cada abertura, então quem passa a se encaixar entra sozinho.

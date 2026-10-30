@@ -17,6 +17,8 @@ import {
   alertaEtico,
   CAMPANHAS_PADRAO,
   type Campanha,
+  FILTRO_VAZIO,
+  filtrarPublico,
   listaDaCampanha,
   preencher,
   publicoDe,
@@ -299,5 +301,92 @@ describe('e-mail pela conta', () => {
     expect(m).toContain(`Subject: =?UTF-8?B?${Buffer.from('Olá').toString('base64')}?=`);
     const corpo = m.split('\r\n\r\n')[1]?.replace(/\r\n/g, '') ?? '';
     expect(Buffer.from(corpo, 'base64').toString('utf8')).toBe('Oi, Ana!\r\nAbraço');
+  });
+});
+
+describe('público escolhido pela psicóloga (30/10)', () => {
+  const ids = (f: Partial<typeof FILTRO_VAZIO>) =>
+    nomes(filtrarPublico({ ...FILTRO_VAZIO, ...f }, PACIENTES, HOJE));
+  const extras = [
+    ...PACIENTES,
+    paciente(
+      'Convenio',
+      'ativo',
+      [sessao(30, { presenca: 'falta' }), sessao(20, { presenca: 'falta' })],
+      {
+        tipo: 'convenio',
+        convenio_id: 'c1',
+        nascimento: '2000-01-15',
+      },
+    ),
+  ];
+  const de = (f: Partial<typeof FILTRO_VAZIO>) =>
+    nomes(filtrarPublico({ ...FILTRO_VAZIO, ...f }, extras, HOJE));
+
+  it('filtros se somam, em ordem alfabética, e alta nunca entra', () => {
+    expect(ids({})).toEqual(['Afastada', 'Aniversario', 'Marcada', 'Solta']);
+    expect(ids({ situacao: 'inativos' })).toEqual(['Antigo', 'Recente']);
+    expect(ids({ situacao: 'todos' })).not.toContain('Alta');
+    expect(ids({ semVirMin: 30, semVirMax: 60 })).toEqual(['Afastada', 'Marcada']);
+    expect(ids({ semVirMin: 30, semMarcada: true })).toEqual(['Afastada']);
+    expect(ids({ aniversarioDias: 7 })).toEqual(['Aniversario']);
+    expect(ids({ sessoesMax: 2 })).toEqual(['Aniversario', 'Solta']);
+    expect(de({ tipos: ['convenio'] })).toEqual(['Convenio']);
+    expect(de({ tipos: ['particular'] })).not.toContain('Convenio');
+    expect(de({ convenios: ['c1'] })).toEqual(['Convenio']);
+    expect(de({ faltasMin: 2 })).toEqual(['Convenio']);
+    expect(de({ idadeMin: 20, idadeMax: 30 })).toEqual(['Convenio']);
+    const [conv] = filtrarPublico({ ...FILTRO_VAZIO, faltasMin: 2, idadeMin: 18 }, extras, HOJE);
+    expect(conv?.motivo).toBe('nunca veio · 26 anos · 2 faltas em 90 dias');
+  });
+
+  it('escolhidos e tirados à mão', () => {
+    expect(ids({ incluir: ['Recente'], excluir: ['Solta'] })).toEqual([
+      'Afastada',
+      'Aniversario',
+      'Marcada',
+      'Recente',
+    ]);
+    expect(ids({ soEscolhidos: true, incluir: ['Recente', 'Alta'] })).toEqual(['Recente']);
+    const lista = listaDaCampanha(
+      {
+        ...campanha('ferias'),
+        id: 'minha',
+        publico: 'personalizado',
+        filtro: { ...FILTRO_VAZIO, soEscolhidos: true, incluir: ['Solta'] },
+      },
+      PACIENTES,
+      { contatos: [], naoContatar: {} },
+      HOJE,
+    );
+    expect(lista.contatar.map((a) => a.id)).toEqual(['Solta']);
+    expect(lista.contatar[0]?.motivo).toMatch(/^escolhido por você/);
+  });
+
+  it('guarda o público e confere os números', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    const base = {
+      id: '',
+      nome: 'Grupo',
+      publico: 'personalizado' as const,
+      assunto: '',
+      texto: 'Oi',
+    };
+    const id = salvarCampanha(b, {
+      ...base,
+      filtro: { ...FILTRO_VAZIO, idadeMin: 18 },
+      objetivo: 'reter',
+    });
+    expect(obterCampanhas(b).campanhas.find((c) => c.id === id)).toMatchObject({
+      filtro: { idadeMin: 18 },
+      objetivo: 'reter',
+    });
+    expect(() =>
+      salvarCampanha(b, { ...base, filtro: { ...FILTRO_VAZIO, idadeMin: 40, idadeMax: 20 } }),
+    ).toThrow(ErroValidacao);
+    expect(() =>
+      salvarCampanha(b, { ...base, filtro: { ...FILTRO_VAZIO, soEscolhidos: true } }),
+    ).toThrow(ErroValidacao);
   });
 });
