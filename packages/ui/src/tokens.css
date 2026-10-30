@@ -135,6 +135,11 @@ html {
   -webkit-text-size-adjust: 100%;
   /* A barra fixa no alto não cobre o que se rola para a vista (foco do teclado, âncoras). */
   scroll-padding-top: 4rem;
+  /*
+   * Lugar da barra de rolagem sempre reservado: sem isso, ao passar de uma tela curta para uma
+   * comprida a barra aparecia, a página encolhia e a faixa do alto pulava para o lado (30/10).
+   */
+  scrollbar-gutter: stable;
 }
 
 body {
