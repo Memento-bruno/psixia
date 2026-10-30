@@ -102,22 +102,21 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Exportar: Quem está devendo/ }).click();
   expect((await download).suggestedFilename()).toBe('psixia-quem-deve.csv');
-  // Para a contabilidade: a planilha de um mês, sem nada clínico.
-  const contador = page.getByRole('region', { name: 'Para a contabilidade' });
-  const mes = await contador
-    .getByLabel('Mês para a contabilidade')
-    .locator('option')
-    .last()
-    .getAttribute('value');
-  await contador.getByLabel('Mês para a contabilidade').selectOption(mes ?? '');
-  await expect(contador).toContainText(/\d+ sess/);
-  const planilha = page.waitForEvent('download');
-  await contador.getByRole('button', { name: 'Baixar planilha do mês' }).click();
-  expect((await planilha).suggestedFilename()).toBe(`Psixia contabilidade ${mes}.csv`);
   // Mês a mês do ano: 12 meses e o total.
-  const meses = page.getByRole('region', { name: /Mês a mês/ }).getByRole('row');
+  const tabela = page.getByRole('region', { name: /Mês a mês/ });
+  const meses = tabela.getByRole('row');
   await expect(meses).toHaveCount(14);
   await expect(meses.last()).toContainText('Total');
+  // Para a contabilidade (na própria tabela): a planilha de um mês com sessões, sem nada clínico.
+  const planilha = page.waitForEvent('download');
+  await tabela
+    .getByRole('button', { name: /^Baixar para a contabilidade:/, disabled: false })
+    .last()
+    .click();
+  expect((await planilha).suggestedFilename()).toMatch(/^Psixia contabilidade \d{4}-\d{2}\.csv$/);
+  // Os gráficos novos.
+  for (const nome of ['Acumulado no ano', /Faltas em/, 'Por dia da semana'])
+    await expect(page.getByRole('region', { name: nome })).toBeVisible();
 });
 
 test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ page }) => {

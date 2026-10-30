@@ -2,15 +2,23 @@
 // comparados com o ano anterior até o mesmo dia; receita mês a mês contra o ano anterior; há quanto
 // tempo o dinheiro está em aberto; quem deve; quem mais fatura; e a tabela mês a mês. Cada caixa
 // baixa a sua planilha. As contas são as mesmas da ficha e da lista (packages/core/src/financeiro.ts).
+// 30/10 (pedido do Bruno): gráficos novos (acumulado no ano, faltas em dinheiro, dia da semana e
+// tipo de paciente), "Quem está devendo" numa caixa menor e a planilha da contabilidade em cada
+// linha da tabela mês a mês.
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
 import { Cabecalho } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { AlertTriangle, ChevronRight, Download } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  acumuladoNoAno,
   comparacao,
   concentracao,
+  DIAS_SEMANA,
   dividas,
+  faltasPorMes,
+  faturadoPorDiaDaSemana,
+  faturadoPorTipo,
   historicoMensal,
   type Indicadores,
   indicadores,
@@ -36,7 +44,14 @@ import {
   reaisCurtos,
   textoDelta,
 } from './Blocos';
-import { BarrasDeitadas, GraficoMensal, Legenda, marcaBarra, marcaLinha } from './GraficosPainel';
+import {
+  BarrasDeitadas,
+  ColunasPares,
+  GraficoMensal,
+  Legenda,
+  marcaBarra,
+  marcaLinha,
+} from './GraficosPainel';
 import { baixarPlanilha } from './Planilhas';
 
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -127,6 +142,15 @@ export function TelaFinanceiro() {
         if (s.data?.startsWith(ano) && s.data < hoje && situacaoFinanceira(s) === 'a_marcar') n++;
     return n;
   }, [pacientes, ano, hoje]);
+  const faltas = useMemo(() => faltasPorMes(pacientes, ano), [pacientes, ano]);
+  const porDia = useMemo(
+    () => faturadoPorDiaDaSemana(pacientes, (d) => !!d?.startsWith(ano)),
+    [pacientes, ano],
+  );
+  const porTipo = useMemo(
+    () => faturadoPorTipo(pacientes, (d) => !!d?.startsWith(ano)),
+    [pacientes, ano],
+  );
 
   // Fechamento previsto do ano corrente: o já faturado mais o cenário médio dos meses que faltam.
   const previsto = useMemo(() => {
@@ -178,6 +202,35 @@ export function TelaFinanceiro() {
     comparado: m.anterior,
     parcial: m.chave === mesHoje,
   }));
+
+  // Acumulado no ano contra o ano anterior: está à frente ou atrás do ano passado?
+  const acumulado = acumuladoNoAno(historico, ano);
+  const acumuladoAntes = acumuladoNoAno(historico, String(Number(ano) - 1));
+  const pontosAcumulado = meses.map((m, i) => ({
+    curto: m.nome.slice(0, 3),
+    longo: `${m.nome} de ${ano}`,
+    valor: m.futuro ? null : (acumulado[i] ?? 0),
+    comparado: acumuladoAntes[11] ? (acumuladoAntes[i] ?? null) : null,
+  }));
+  const ultimoAcumulado = [...pontosAcumulado].reverse().find((q) => q.valor !== null);
+  const frenteAoAnterior =
+    ultimoAcumulado?.valor != null && ultimoAcumulado.comparado
+      ? variacao(ultimoAcumulado.valor, ultimoAcumulado.comparado, 'quantidade')
+      : null;
+
+  const faltasNoAno = faltas.reduce(
+    (t, f) => ({
+      cobradas: t.cobradas + f.cobradasCentavos,
+      naoCobradas: t.naoCobradas + f.naoCobradasCentavos,
+      n: t.n + f.faltas,
+    }),
+    { cobradas: 0, naoCobradas: 0, n: 0 },
+  );
+  // Segunda a sábado; o domingo só aparece se teve sessão.
+  const diasComValor = [1, 2, 3, 4, 5, 6, 0]
+    .map((d) => porDia[d])
+    .filter((d): d is NonNullable<typeof d> => !!d && (d.dia !== 0 || d.sessoes > 0));
+  const mostrarTipos = porTipo.length > 1;
 
   const nomeTipo = (id: string) => atendimento.tipos.find((t) => t.id === id)?.nome ?? id;
 
@@ -276,28 +329,15 @@ export function TelaFinanceiro() {
 
   const maiorFaixa = Math.max(1, ...faixas.map((f) => f.centavos));
 
-  // Para a contabilidade (pedido do Bruno): o mês fechado mais recente do ano escolhido.
-  const mesesDoAno = MESES.map((_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`).filter(
-    (k) => k <= mesHoje,
-  );
-  const mesPadrao =
-    ano === anoAtual ? (mesesDoAno.at(-2) ?? mesesDoAno.at(-1) ?? mesHoje) : `${ano}-12`;
-  const [mesContador, setMesContador] = useState<string>();
-  const mesEscolhido = mesContador && mesesDoAno.includes(mesContador) ? mesContador : mesPadrao;
-  const doMes = useMemo(
-    () => indicadores(pacientes, null, (d) => !!d?.startsWith(mesEscolhido)),
-    [pacientes, mesEscolhido],
-  );
-  const [baixando, setBaixando] = useState(false);
-  const baixarContabilidade = async () => {
-    setBaixando(true);
+  // Para a contabilidade (pedido do Bruno, 30/10: na própria tabela mês a mês): cada linha baixa
+  // as sessões daquele mês, com data, paciente, CPF, situação e valor, sem nada clínico.
+  const [baixando, setBaixando] = useState<string | null>(null);
+  const baixarContabilidade = async (chave: string) => {
+    setBaixando(chave);
     try {
-      await baixarPlanilha('contabilidade', {
-        ano: mesEscolhido.slice(0, 4),
-        mes: mesEscolhido.slice(5, 7),
-      });
+      await baixarPlanilha('contabilidade', { ano: chave.slice(0, 4), mes: chave.slice(5, 7) });
     } finally {
-      setBaixando(false);
+      setBaixando(null);
     }
   };
 
@@ -346,48 +386,6 @@ export function TelaFinanceiro() {
           {numeros}
         </div>
 
-        <section
-          aria-label="Para a contabilidade"
-          className="flex flex-wrap items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3"
-        >
-          <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-[15px] font-semibold">Para a contabilidade</h2>
-            <p className="m-0 text-xs text-texto-suave">
-              As sessões de um mês: data, paciente, CPF, situação e valor, com os totais. Sem
-              evolução nem nada clínico.
-            </p>
-          </div>
-          <select
-            aria-label="Mês para a contabilidade"
-            value={mesEscolhido}
-            onChange={(e) => setMesContador(e.target.value)}
-            className="h-10 rounded-ui border border-borda bg-superficie px-2 text-sm"
-          >
-            {mesesDoAno.map((k) => {
-              const nome = MESES[Number(k.slice(5, 7)) - 1] ?? '';
-              return (
-                <option key={k} value={k}>
-                  {nome.charAt(0).toUpperCase() + nome.slice(1)} de {ano}
-                </option>
-              );
-            })}
-          </select>
-          <span className="text-xs text-texto-suave tabular-nums" aria-live="polite">
-            {doMes.sessoes} {doMes.sessoes === 1 ? 'sessão' : 'sessões'} · recebido{' '}
-            {formatarReais(doMes.recebidoCentavos)}
-            {doMes.aReceberCentavos ? ` · a receber ${formatarReais(doMes.aReceberCentavos)}` : ''}
-          </span>
-          <button
-            type="button"
-            disabled={baixando || doMes.sessoes === 0}
-            onClick={() => void baixarContabilidade()}
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte disabled:opacity-50"
-          >
-            <Download size={16} aria-hidden />
-            Baixar planilha do mês
-          </button>
-        </section>
-
         <div className="grid grid-cols-1 gap-3 @4xl:grid-cols-3">
           <div className="@4xl:col-span-2">
             <Cartao
@@ -419,45 +417,142 @@ export function TelaFinanceiro() {
             </Cartao>
           </div>
 
-          {/* No computador, a lista ocupa a altura das duas linhas e rola por dentro. */}
-          <div className="@4xl:row-span-2 @4xl:h-0 @4xl:min-h-full">
+          <Cartao
+            titulo="Acumulado no ano"
+            sub={`Faturado somado mês a mês em ${ano}, contra ${Number(ano) - 1}`}
+            {...(frenteAoAnterior !== null
+              ? {
+                  destaque: (
+                    <Destaque
+                      valor={textoDelta(frenteAoAnterior, 'quantidade')}
+                      rotulo={`vs. ${Number(ano) - 1} até ${ultimoAcumulado?.curto ?? ''}`}
+                    />
+                  ),
+                }
+              : {})}
+            baixar={() =>
+              baixarTabela(
+                `acumulado-${ano}`,
+                ['Mês', `Acumulado ${ano} (R$)`, `Acumulado ${Number(ano) - 1} (R$)`],
+                pontosAcumulado.map((q) => [
+                  q.longo,
+                  celulaReais(q.valor),
+                  celulaReais(q.comparado),
+                ]),
+              )
+            }
+          >
+            <GraficoMensal
+              titulo="Acumulado no ano"
+              tipo="linha"
+              pontos={pontosAcumulado}
+              formatar={reais}
+              formatarEixo={reaisCurtos}
+              rotuloComparado={String(Number(ano) - 1)}
+            />
+            <Legenda
+              itens={[
+                { nome: ano, marca: marcaLinha('var(--primaria)') },
+                { nome: String(Number(ano) - 1), marca: marcaLinha('var(--texto-fraco)', '1 4') },
+              ]}
+            />
+          </Cartao>
+
+          <div className={mostrarTipos ? '' : '@4xl:col-span-2'}>
             <Cartao
-              titulo={`Quem está devendo (${devedores.length})`}
-              sub="De todos os anos, do maior valor para o menor"
-              baixar={devedores.length ? baixarDevedores : undefined}
+              titulo={`Faltas em ${ano}`}
+              sub={
+                faltasNoAno.n
+                  ? `${faltasNoAno.n} ${faltasNoAno.n === 1 ? 'falta' : 'faltas'}: ${reais(faltasNoAno.cobradas)} cobrados e ${reais(faltasNoAno.naoCobradas)} que deixaram de entrar`
+                  : 'O que as faltas renderam e o que deixou de entrar'
+              }
+              baixar={() =>
+                baixarTabela(
+                  `faltas-${ano}`,
+                  ['Mês', 'Faltas', 'Cobradas (R$)', 'Não cobradas (R$)'],
+                  faltas.map((f, i) => [
+                    MESES[i],
+                    f.faltas,
+                    celulaReais(f.cobradasCentavos),
+                    celulaReais(f.naoCobradasCentavos),
+                  ]),
+                )
+              }
             >
-              {devedores.length === 0 ? (
-                <p className="m-0 text-sm text-texto-suave">Ninguém devendo.</p>
+              {faltasNoAno.n === 0 ? (
+                <p className="m-0 text-sm text-texto-suave">Nenhuma falta em {ano}.</p>
               ) : (
-                <ul
-                  aria-label="Pacientes com valor a receber"
-                  className="-mx-4 m-0 max-h-[26rem] min-h-0 flex-1 list-none overflow-y-auto p-0 @4xl:max-h-none"
-                >
-                  {devedores.map((d) => (
-                    <li key={d.id} className="border-t border-borda-suave">
-                      <Link
-                        to="/pacientes/$id"
-                        params={{ id: d.id }}
-                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-texto no-underline hover:bg-superficie"
-                      >
-                        <div className="flex min-w-0 flex-col">
-                          <span className="truncate text-sm font-semibold">{d.nome}</span>
-                          <span className="text-xs text-texto-suave">
-                            {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'} · desde{' '}
-                            {dataBr(d.desde)}
-                          </span>
-                        </div>
-                        <span className="flex items-center gap-1 text-sm font-bold text-perigo tabular-nums">
-                          {formatarReais(d.centavos)}
-                          <ChevronRight size={14} aria-hidden className="text-texto-fraco" />
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <ColunasPares
+                  rotulo={`Faltas em ${ano}`}
+                  nomes={['Cobradas', 'Não cobradas']}
+                  cores={['var(--primaria)', '#dc2626']}
+                  formatar={reaisCurtos}
+                  pontos={faltas.map((f, i) => ({
+                    curto: (MESES[i] ?? '').slice(0, 3),
+                    longo: `${MESES[i]} de ${ano}`,
+                    a: f.cobradasCentavos,
+                    b: f.naoCobradasCentavos,
+                    marcado: `${ano}-${String(i + 1).padStart(2, '0')}` === mesHoje,
+                  }))}
+                />
               )}
             </Cartao>
           </div>
+
+          <Cartao
+            titulo="Por dia da semana"
+            sub={`Faturado em ${ano} pelo dia da sessão`}
+            baixar={() =>
+              baixarTabela(
+                `dia-da-semana-${ano}`,
+                ['Dia', 'Sessões', 'Faturado (R$)'],
+                diasComValor.map((d) => [DIAS_SEMANA[d.dia], d.sessoes, celulaReais(d.centavos)]),
+              )
+            }
+          >
+            {diasComValor.every((d) => d.sessoes === 0) ? (
+              <p className="m-0 text-sm text-texto-suave">Nenhuma sessão em {ano}.</p>
+            ) : (
+              <BarrasDeitadas
+                rotulo={`Faturado por dia da semana em ${ano}`}
+                itens={diasComValor.map((d) => ({
+                  nome: DIAS_SEMANA[d.dia] ?? '',
+                  valor: d.centavos,
+                  dica: `${d.sessoes} ${d.sessoes === 1 ? 'sessão' : 'sessões'}`,
+                }))}
+                formatar={reaisCurtos}
+              />
+            )}
+          </Cartao>
+
+          {mostrarTipos && (
+            <Cartao
+              titulo="Por tipo de paciente"
+              sub={`De onde veio o faturado de ${ano}`}
+              baixar={() =>
+                baixarTabela(
+                  `tipo-de-paciente-${ano}`,
+                  ['Tipo', 'Sessões', 'Faturado (R$)', '% do faturado'],
+                  porTipo.map((t) => [
+                    nomeTipo(t.tipo),
+                    t.sessoes,
+                    celulaReais(t.centavos),
+                    celulaTaxa(doAno.faturadoCentavos ? t.centavos / doAno.faturadoCentavos : null),
+                  ]),
+                )
+              }
+            >
+              <BarrasDeitadas
+                rotulo={`Faturado por tipo de paciente em ${ano}`}
+                itens={porTipo.map((t) => ({
+                  nome: nomeTipo(t.tipo),
+                  valor: t.centavos,
+                  dica: `${t.sessoes} ${t.sessoes === 1 ? 'sessão' : 'sessões'} · ${porcento(doAno.faturadoCentavos ? t.centavos / doAno.faturadoCentavos : null)} do faturado`,
+                }))}
+                formatar={reaisCurtos}
+              />
+            </Cartao>
+          )}
 
           <Cartao
             titulo="Há quanto tempo está em aberto"
@@ -500,6 +595,46 @@ export function TelaFinanceiro() {
               </ul>
             )}
           </Cartao>
+
+          {/* Pedido do Bruno (30/10): caixa do tamanho das outras; a lista rola por dentro. */}
+          <div>
+            <Cartao
+              titulo={`Quem está devendo (${devedores.length})`}
+              sub="De todos os anos, do maior valor para o menor"
+              baixar={devedores.length ? baixarDevedores : undefined}
+            >
+              {devedores.length === 0 ? (
+                <p className="m-0 text-sm text-texto-suave">Ninguém devendo.</p>
+              ) : (
+                <ul
+                  aria-label="Pacientes com valor a receber"
+                  className="-mx-4 m-0 max-h-56 min-h-0 list-none overflow-y-auto p-0"
+                >
+                  {devedores.map((d) => (
+                    <li key={d.id} className="border-t border-borda-suave">
+                      <Link
+                        to="/pacientes/$id"
+                        params={{ id: d.id }}
+                        className="flex items-center justify-between gap-3 px-4 py-1.5 text-texto no-underline hover:bg-superficie"
+                      >
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <span className="truncate text-sm font-semibold">{d.nome}</span>
+                          <span className="shrink-0 text-xs text-texto-suave">
+                            {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'} · desde{' '}
+                            {dataBr(d.desde)}
+                          </span>
+                        </div>
+                        <span className="flex items-center gap-1 text-sm font-bold text-perigo tabular-nums">
+                          {formatarReais(d.centavos)}
+                          <ChevronRight size={14} aria-hidden className="text-texto-fraco" />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          </div>
 
           <Cartao
             titulo={`Quem mais faturou em ${ano}`}
@@ -663,7 +798,7 @@ export function TelaFinanceiro() {
           <div className="@4xl:col-span-3">
             <Cartao
               titulo="Mês a mês"
-              sub={`Sessões, presença e dinheiro de cada mês de ${ano}`}
+              sub={`Sessões, presença e dinheiro de cada mês de ${ano}. "Contabilidade" baixa as sessões do mês para o contador: data, paciente, CPF, situação e valor, sem nada clínico.`}
               baixar={() =>
                 baixarTabela(
                   `mes-a-mes-${ano}`,
@@ -724,6 +859,7 @@ export function TelaFinanceiro() {
                       <th className="hidden py-2 text-right font-medium @3xl:table-cell">
                         vs. {Number(ano) - 1}
                       </th>
+                      <th className="py-2 pl-3 text-right font-medium">Contabilidade</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -768,6 +904,19 @@ export function TelaFinanceiro() {
                           >
                             {v === null ? '–' : textoDelta(v, 'quantidade')}
                           </td>
+                          <td className="py-1 pl-3 text-right">
+                            <button
+                              type="button"
+                              disabled={baixando !== null || m.futuro || m.sessoes === 0}
+                              onClick={() => void baixarContabilidade(m.chave)}
+                              aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
+                              title="Planilha do mês para a contabilidade"
+                              className="inline-flex h-8 items-center gap-1 rounded-ui border border-borda px-2 text-xs font-semibold text-primaria hover:bg-superficie disabled:border-transparent disabled:text-texto-fraco disabled:opacity-50"
+                            >
+                              <FileSpreadsheet size={14} aria-hidden />
+                              {baixando === m.chave ? 'Baixando…' : 'Baixar'}
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -792,6 +941,7 @@ export function TelaFinanceiro() {
                       )}
                       <td className="py-2" />
                       <td className="hidden py-2 @3xl:table-cell" />
+                      <td className="py-2" />
                     </tr>
                   </tfoot>
                 </table>
