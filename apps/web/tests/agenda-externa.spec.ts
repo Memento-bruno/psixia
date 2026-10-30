@@ -173,8 +173,8 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   // Os compromissos da agenda pessoal aparecem na Agenda do Psixia; o marcado como livre também,
   // sem as listras de ocupado.
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
-  await expect(page.getByLabel(/ocupado: Dentista \(Pessoal\)/)).toBeVisible();
-  await expect(page.getByLabel(/livre: Lembrete livre \(Pessoal\)/)).toBeVisible();
+  await expect(page.getByLabel(/ocupado: Dentista \(Google · Pessoal\)/)).toBeVisible();
+  await expect(page.getByLabel(/livre: Lembrete livre \(Google · Pessoal\)/)).toBeVisible();
 
   // Uma sessão nova na Agenda aparece lá sozinha.
   await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();
