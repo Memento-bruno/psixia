@@ -137,3 +137,77 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
   await (await aba).close();
   await expect(fila).toContainText('Fila concluída: 1 mensagem aberta');
 });
+
+test('e-mail com visual: imagem com link, botão, prévia e envio com a imagem dentro', async ({
+  page,
+}) => {
+  const enviados: string[] = [];
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+  };
+  await page.context().route('https://gmail.googleapis.com/**', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    enviados.push(r.request().postData() ?? '');
+    await r.fulfill({ json: { id: 'x' }, headers: cors });
+  });
+  await usarExemplo(page);
+  await page.evaluate(() =>
+    sessionStorage.setItem(
+      'psieasy.email.acesso.google',
+      JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
+    ),
+  );
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  await page.getByRole('button', { name: /Retomar a terapia/ }).click();
+  const campanha = page.getByRole('region', { name: 'Retomar a terapia' });
+  await campanha.getByRole('button', { name: 'Editar mensagem' }).click();
+  const editor = page.getByRole('form', { name: 'Editar campanha' });
+  await editor.getByLabel('E-mail com visual').check();
+  const blocos = editor.getByRole('list', { name: 'Blocos do e-mail' });
+  await expect(blocos.getByRole('listitem')).toHaveCount(2);
+
+  await editor.getByRole('button', { name: '+ Imagem' }).click();
+  // Um PNG de 1 pixel.
+  await editor.locator('input[type=file]').setInputFiles({
+    name: 'consultorio.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await editor.getByLabel('Link ao tocar na imagem (opcional)').fill('https://exemplo.com/agenda');
+  await editor.getByRole('button', { name: '+ Botão' }).click();
+  await editor.getByLabel('Link do botão').fill('nada');
+  await expect(editor.getByRole('alert')).toContainText('Link inválido');
+  await editor.getByLabel('Link do botão').fill('https://wa.me/5511900000000');
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+
+  const previa = editor.frameLocator('iframe[title="Prévia do e-mail"]');
+  await expect(previa.getByText('Olá, Gustavo!')).toBeVisible();
+  await expect(previa.getByRole('link', { name: 'Agendar um horário' })).toHaveAttribute(
+    'href',
+    'https://wa.me/5511900000000',
+  );
+  await expect(previa.getByRole('link', { name: 'consultorio' })).toHaveAttribute(
+    'href',
+    'https://exemplo.com/agenda',
+  );
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect(editor).toHaveCount(0);
+
+  // O botão E-mail da linha agora envia pela conta, com o visual.
+  await campanha.getByRole('button', { name: 'E-mail para Gustavo Prado' }).click();
+  const envio = page.getByRole('region', { name: 'E-mail para todos' });
+  await envio.getByLabel('Enviar pela conta').selectOption('google');
+  await envio.getByRole('button', { name: 'Enviar 1 e-mail' }).click();
+  await expect(envio).toContainText('Enviado');
+  const raw = (JSON.parse(enviados[0] ?? '{}') as { raw: string }).raw;
+  const mime = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  expect(mime).toContain('Content-Type: multipart/related');
+  expect(mime).toMatch(/Content-ID: <img\w+@psixia>/);
+});

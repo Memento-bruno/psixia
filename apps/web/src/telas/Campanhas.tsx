@@ -4,7 +4,7 @@
 // Em massa (30/10): o e-mail sai pela conta Google ou Outlook dela, um por paciente, depois de ela
 // conferir e confirmar; o WhatsApp vira uma fila que abre um paciente por vez (sem envio automático,
 // que o WhatsApp só permite pago e bane quando feito por fora).
-import { dataBr, hojeLocal } from '@psieasy/core';
+import { COR_PADRAO, dataBr, hojeLocal } from '@psieasy/core';
 import { Botao, Cabecalho, CampoArea, CampoEscolha, CampoTexto, Etiqueta } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
@@ -36,34 +36,64 @@ import {
   preencher,
   resultado,
 } from '../app/campanhas';
+import {
+  type DadosEnvio,
+  type EmailVisual,
+  montarHtml,
+  textoDoVisual,
+  visualInicial,
+} from '../app/emailVisual';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { enviarEmail } from '../nuvem/email';
+import { EditorVisual, paraBase64 } from './EmailVisual';
 
 const CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'e-mail' };
 
 const NOVA: Campanha = { id: '', nome: '', publico: 'inativos', assunto: '', texto: '' };
 
+/** Nome, CRP, cor e logo da clínica: a assinatura e o visual do e-mail. */
+type Marca = Omit<DadosEnvio, 'nome'>;
+
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? '';
+
 function useEstado() {
   const [estado, setEstado] = useState<EstadoCampanhas>();
-  const [profissional, setProfissional] = useState('');
+  const [marca, setMarca] = useState<Marca>({
+    profissional: '',
+    crp: '',
+    corClinica: COR_PADRAO,
+    logo: null,
+  });
   const recarregar = useCallback(async () => setEstado(await pedir('obterCampanhas', {})), []);
   useEffect(() => {
     void recarregar();
-    void pedir('obterProfissional', {}).then((d) => setProfissional(d?.nome ?? ''));
+    void Promise.all([
+      pedir('obterProfissional', {}),
+      pedir('obterIdentidade', {}),
+      pedir('obterImagens', {}),
+    ]).then(([p, i, imgs]) =>
+      setMarca({
+        profissional: p?.nome ?? '',
+        crp: p?.crp ?? '',
+        corClinica: i.cor ?? COR_PADRAO,
+        logo: imgs.logo ? { mime: imgs.logo.mime, base64: paraBase64(imgs.logo.bytes) } : null,
+      }),
+    );
   }, [recarregar]);
-  return { estado, profissional, recarregar };
+  return { estado, marca, profissional: marca.profissional, recarregar };
 }
 
 export function TelaCampanhas() {
   const { pacientes } = useSessao();
-  const { estado, profissional, recarregar } = useEstado();
+  const { estado, marca, profissional, recarregar } = useEstado();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
-  const [emMassa, setEmMassa] = useState<'email' | 'whatsapp' | null>(null);
+  // `so`: o e-mail com visual para um paciente só (o botão E-mail da linha dele).
+  const [emMassa, setEmMassa] = useState<{ tipo: 'email' | 'whatsapp'; so?: string } | null>(null);
   const hoje = hojeLocal();
 
   const campanhas = estado?.campanhas ?? [];
@@ -108,7 +138,7 @@ export function TelaCampanhas() {
           <EditorCampanha
             campanha={editando}
             exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
-            profissional={profissional}
+            marca={marca}
             aoFechar={() => setEditando(null)}
             aoGravar={async (id) => {
               setEditando(null);
@@ -185,6 +215,12 @@ export function TelaCampanhas() {
               </div>
               <Botao onClick={() => setEditando(atual)}>Editar mensagem</Botao>
             </header>
+            {atual.visual && (
+              <p className="m-0 flex items-center gap-2 text-xs text-texto-suave">
+                <Etiqueta tom="info">E-mail com visual</Etiqueta>O e-mail sai com imagens, botões e
+                cores; o WhatsApp leva o texto abaixo.
+              </p>
+            )}
             <Resultado campanha={atual} estado={estado} />
             {atual.publico === 'tempo_medio' && <TempoMedio />}
             <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
@@ -198,14 +234,14 @@ export function TelaCampanhas() {
             {!emMassa && lista.contatar.length > 0 && !/DD\/MM/.test(atual.texto) && (
               <div className="flex flex-wrap gap-2">
                 <Botao
-                  onClick={() => setEmMassa('email')}
+                  onClick={() => setEmMassa({ tipo: 'email' })}
                   disabled={!lista.contatar.some((a) => a.email)}
                 >
                   <Send size={16} aria-hidden />
                   E-mail para todos ({lista.contatar.filter((a) => a.email).length})
                 </Botao>
                 <Botao
-                  onClick={() => setEmMassa('whatsapp')}
+                  onClick={() => setEmMassa({ tipo: 'whatsapp' })}
                   disabled={!lista.contatar.some((a) => a.celular)}
                 >
                   <ListOrdered size={16} aria-hidden />
@@ -213,17 +249,21 @@ export function TelaCampanhas() {
                 </Botao>
               </div>
             )}
-            {emMassa === 'email' && (
+            {emMassa?.tipo === 'email' && (
               <EnvioEmail
-                key={atual.id}
-                alvos={lista.contatar.filter((a) => a.email)}
+                key={`${atual.id}:${emMassa.so ?? ''}`}
+                alvos={
+                  emMassa.so
+                    ? [...lista.contatar, ...lista.contatados].filter((a) => a.id === emMassa.so)
+                    : lista.contatar.filter((a) => a.email)
+                }
                 campanha={atual}
-                profissional={profissional}
+                marca={marca}
                 aoRegistrar={recarregar}
                 aoFechar={() => setEmMassa(null)}
               />
             )}
-            {emMassa === 'whatsapp' && (
+            {emMassa?.tipo === 'whatsapp' && (
               <FilaWhatsApp
                 key={atual.id}
                 alvos={lista.contatar.filter((a) => a.celular)}
@@ -242,6 +282,7 @@ export function TelaCampanhas() {
                   campanha={atual}
                   profissional={profissional}
                   aoMudar={recarregar}
+                  aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
                 />
               )}
             </Grupo>
@@ -258,6 +299,7 @@ export function TelaCampanhas() {
                     campanha={atual}
                     profissional={profissional}
                     aoMudar={recarregar}
+                    aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
                   />
                 )}
               </Grupo>
@@ -395,11 +437,14 @@ function LinhaAlvo({
   campanha,
   profissional,
   aoMudar,
+  aoEmailVisual,
 }: {
   alvo: Alvo;
   campanha: Campanha;
   profissional: string;
   aoMudar: () => Promise<void>;
+  /** Com visual, o e-mail sai pela conta (o `mailto:` só leva texto). */
+  aoEmailVisual: () => void;
 }) {
   const texto = preencher(campanha.texto, a.nome, profissional);
   const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
@@ -431,7 +476,17 @@ function LinhaAlvo({
             WhatsApp
           </a>
         ) : null}
-        {a.email ? (
+        {a.email && campanha.visual ? (
+          <button
+            type="button"
+            onClick={aoEmailVisual}
+            aria-label={`E-mail para ${a.nome}`}
+            className={`${BOTAO_LINK} bg-superficie text-texto hover:bg-borda`}
+          >
+            <Mail size={15} aria-hidden />
+            E-mail
+          </button>
+        ) : a.email ? (
           <a
             href={linkEmail(a.email, campanha.assunto, texto)}
             onClick={() => registrar('email')}
@@ -470,20 +525,21 @@ function LinhaAlvo({
 function EditorCampanha({
   campanha,
   exemplo,
-  profissional,
+  marca,
   aoFechar,
   aoGravar,
 }: {
   campanha: Campanha;
   exemplo: string;
-  profissional: string;
+  marca: Marca;
   aoFechar: () => void;
   aoGravar: (id: string) => Promise<void>;
 }) {
   const [c, setC] = useState(campanha);
   const [erros, setErros] = useState<Record<string, string>>({});
   const padrao = padraoDe(campanha.id);
-  const alerta = alertaEtico(`${c.assunto} ${c.texto}`);
+  const profissional = marca.profissional;
+  const alerta = alertaEtico(`${c.assunto} ${c.texto} ${c.visual ? textoDoVisual(c.visual) : ''}`);
   const muda = <K extends keyof Campanha>(k: K, v: Campanha[K]) => setC((x) => ({ ...x, [k]: v }));
 
   async function salvar(e: FormEvent) {
@@ -544,6 +600,37 @@ function EditorCampanha({
           {preencher(c.texto, exemplo, profissional)}
         </blockquote>
       </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={!!c.visual}
+          onChange={(e) => {
+            const { visual: _, ...sem } = c;
+            setC(e.target.checked ? { ...sem, visual: visualInicial(c.texto) } : sem);
+          }}
+          className="mt-0.5 size-4 accent-[var(--primaria)]"
+        />
+        <span>
+          <span className="font-medium">E-mail com visual</span>
+          <span className="block text-xs text-texto-suave">
+            Título, imagens com link, botões, cores e o logo da clínica. Sai pela sua conta Google
+            ou Outlook; o WhatsApp continua com o texto acima.
+          </span>
+        </span>
+      </label>
+      {c.visual && (
+        <EditorVisual
+          visual={c.visual}
+          aoMudar={(v: EmailVisual) => muda('visual', v)}
+          marca={marca}
+          exemplo={exemplo}
+        />
+      )}
+      {erros.visual && (
+        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+          {erros.visual}
+        </p>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
         {padrao && (
           <Botao
@@ -587,13 +674,13 @@ type Situacao = 'esperando' | 'enviando' | 'enviado' | { erro: string };
 function EnvioEmail({
   alvos,
   campanha,
-  profissional,
+  marca,
   aoRegistrar,
   aoFechar,
 }: {
   alvos: Alvo[];
   campanha: Campanha;
-  profissional: string;
+  marca: Marca;
   aoRegistrar: () => Promise<void>;
   aoFechar: () => void;
 }) {
@@ -615,6 +702,10 @@ function EnvioEmail({
     };
   }, [provedor]);
 
+  const profissional = marca.profissional;
+  const visual = campanha.visual;
+  const html = (nome: string) =>
+    visual ? montarHtml(visual, { ...marca, nome: primeiroNome(nome) }) : undefined;
   const escolhidos = fixos.filter((a) => marcados.has(a.id) && situacao[a.id] !== 'enviado');
   const enviados = fixos.filter((a) => situacao[a.id] === 'enviado').length;
 
@@ -646,6 +737,7 @@ function EnvioEmail({
             alvo.email ?? '',
             campanha.assunto,
             preencher(campanha.texto, alvo.nome, profissional),
+            html(alvo.nome),
           );
           setSituacao((s) => ({ ...s, [alvo.id]: 'enviado' }));
           await registrarContato(alvo.id, campanha.id, 'email');
@@ -691,6 +783,17 @@ function EnvioEmail({
           `Vão os primeiros ${MAX_POR_ENVIO}; os outros ficam para o próximo envio.`}
         {!acesso && ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
       </p>
+      {visual && fixos[0] && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-primaria">Ver o e-mail</summary>
+          <iframe
+            title="E-mail que será enviado"
+            sandbox=""
+            srcDoc={montarHtml(visual, { ...marca, nome: primeiroNome(fixos[0].nome) }, true).html}
+            className="mt-2 h-[480px] w-full rounded-ui border border-borda bg-white"
+          />
+        </details>
+      )}
       <ul
         aria-label="Quem vai receber"
         className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0"

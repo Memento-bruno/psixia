@@ -1,6 +1,7 @@
 // E-mail das campanhas (pedido do Bruno, 30/10): sai pela conta Google (Gmail) ou Outlook da
 // psicóloga, de graça e sem servidor nosso. Um e-mail por paciente, só com o endereço dele: nunca
 // uma lista de pacientes no mesmo e-mail (um veria o endereço do outro).
+import type { HtmlPronto } from '../app/emailVisual';
 import type { Acesso } from './conta';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
@@ -16,17 +17,55 @@ function base64(texto: string): string {
 const base64url = (texto: string) =>
   base64(texto).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-/** A mensagem no formato da internet (RFC 5322), com acentos no assunto e no corpo. */
-export function mensagemMime(para: string, assunto: string, corpo: string): string {
-  const linhas = base64(corpo.replace(/\r?\n/g, '\r\n')).match(/.{1,76}/g) ?? [];
-  return [
+const quebrar = (b64: string) => b64.match(/.{1,76}/g) ?? [];
+
+const parte = (tipo: string, texto: string) => [
+  `Content-Type: ${tipo}; charset=UTF-8`,
+  'Content-Transfer-Encoding: base64',
+  '',
+  ...quebrar(base64(texto.replace(/\r?\n/g, '\r\n'))),
+];
+
+/**
+ * A mensagem no formato da internet (RFC 5322), com acentos no assunto e no corpo. Com `html`:
+ * texto e HTML juntos (o programa de e-mail mostra o que souber) e as imagens em linha (`cid:`).
+ */
+export function mensagemMime(
+  para: string,
+  assunto: string,
+  corpo: string,
+  html?: HtmlPronto,
+): string {
+  const cabecalho = [
     `To: ${para.trim()}`,
     `Subject: =?UTF-8?B?${base64(assunto)}?=`,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: base64',
+  ];
+  if (!html) return [...cabecalho, ...parte('text/plain', corpo)].join('\r\n');
+  const alt = `alt-${crypto.randomUUID()}`;
+  const rel = `rel-${crypto.randomUUID()}`;
+  return [
+    ...cabecalho,
+    `Content-Type: multipart/related; boundary="${rel}"`,
     '',
-    ...linhas,
+    `--${rel}`,
+    `Content-Type: multipart/alternative; boundary="${alt}"`,
+    '',
+    `--${alt}`,
+    ...parte('text/plain', corpo),
+    `--${alt}`,
+    ...parte('text/html', html.html),
+    `--${alt}--`,
+    ...html.anexos.flatMap((a) => [
+      `--${rel}`,
+      `Content-Type: ${a.mime}`,
+      'Content-Transfer-Encoding: base64',
+      `Content-ID: <${a.cid}>`,
+      `Content-Disposition: inline; filename="${a.cid.split('@')[0]}.${a.mime.split('/')[1] ?? 'img'}"`,
+      '',
+      ...quebrar(a.base64),
+    ]),
+    `--${rel}--`,
   ].join('\r\n');
 }
 
@@ -49,13 +88,14 @@ export async function enviarEmail(
   para: string,
   assunto: string,
   corpo: string,
+  html?: HtmlPronto,
 ): Promise<void> {
   const r =
     acesso.provedor === 'google'
       ? await fetch(GMAIL, {
           method: 'POST',
           headers: { Authorization: `Bearer ${acesso.token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ raw: base64url(mensagemMime(para, assunto, corpo)) }),
+          body: JSON.stringify({ raw: base64url(mensagemMime(para, assunto, corpo, html)) }),
         })
       : await fetch(GRAPH, {
           method: 'POST',
@@ -63,8 +103,22 @@ export async function enviarEmail(
           body: JSON.stringify({
             message: {
               subject: assunto,
-              body: { contentType: 'Text', content: corpo },
+              body: html
+                ? { contentType: 'HTML', content: html.html }
+                : { contentType: 'Text', content: corpo },
               toRecipients: [{ emailAddress: { address: para.trim() } }],
+              ...(html?.anexos.length
+                ? {
+                    attachments: html.anexos.map((a) => ({
+                      '@odata.type': '#microsoft.graph.fileAttachment',
+                      name: a.cid.split('@')[0],
+                      contentType: a.mime,
+                      contentBytes: a.base64,
+                      contentId: a.cid,
+                      isInline: true,
+                    })),
+                  }
+                : {}),
             },
             saveToSentItems: true,
           }),
