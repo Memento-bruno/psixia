@@ -261,7 +261,7 @@ function CamposAgendar({
         chave: `e:${x.e.id}`,
         de: somarMinutos('00:00', x.inicio),
         ate: somarMinutos('00:00', x.fim),
-        nome: `Ocupado (${x.e.agenda})`,
+        nome: `Ocupado (${x.e.conta} · ${x.e.agenda})`,
       }));
     return [...sessoes, ...fora].sort((a, b) => a.de.localeCompare(b.de));
   }, [pacientes, externos, dia]);
@@ -333,7 +333,8 @@ function CamposAgendar({
       {ocupadas.length === 0 && deFora.length > 0 && (
         <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-sm text-primaria">
           Nesse horário há um compromisso ocupado em outra agenda:{' '}
-          {deFora.map((x) => `${x.titulo} (${x.agenda})`).join(', ')}. Dá para agendar mesmo assim.
+          {deFora.map((x) => `${x.titulo} (${x.conta} · ${x.agenda})`).join(', ')}. Dá para agendar
+          mesmo assim.
         </p>
       )}
       {dia && (

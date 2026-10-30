@@ -164,6 +164,7 @@ describe('horário travado ao agendar', () => {
       fim,
       diaInteiro,
       agenda: 'Trabalho',
+      conta: 'Google' as const,
       livre,
     });
     const lista = [
