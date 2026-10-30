@@ -1,8 +1,12 @@
-// IA do Chrome (Gemini Nano), que roda no próprio computador (ADR 0017). Escolha do Bruno em
-// 2026-10-23: grátis e o texto clínico nunca sai do aparelho; por isso nada aqui chama a internet.
-// Só existe no Chrome do computador; no celular e em outros navegadores os botões não aparecem.
+// IA do registro da sessão, sempre no próprio aparelho: grátis e o texto clínico nunca sai dele.
+// Duas portas, nesta ordem:
+// 1. A IA embutida do navegador (Prompt API, `LanguageModel`): Gemini Nano no Chrome do computador
+//    (ADR 0017) e Phi no Edge. Nada a baixar além do que o navegador já traz.
+// 2. Nos outros (Firefox, Safari, iPhone, Chrome do celular), um modelo aberto que o Psixia baixa
+//    uma vez e roda pela placa de vídeo (ia-local.ts, ADR 0021).
 // A IA só sugere: o texto dela aparece ao lado e só entra no registro se a psicóloga aceitar.
 import { useEffect, useState } from 'react';
+import { jaBaixado, type ModeloLocal, modeloLocal, pedirLocal } from './ia-local';
 
 export type SituacaoIA = 'pronta' | 'baixar' | 'baixando' | 'indisponivel';
 export type TarefaIA = 'organizar' | 'corrigir' | 'resumir' | 'plano';
@@ -62,12 +66,35 @@ async function opcoesQueServem(m: ModeloDeLinguagem): Promise<OpcoesModelo | nul
   return null;
 }
 
-async function conferir(): Promise<SituacaoIA> {
+/** Qual IA este navegador usa: a embutida dele ou a que o Psixia baixa. */
+export type MotorIA =
+  | { tipo: 'navegador'; opcoes: OpcoesModelo }
+  | { tipo: 'local'; modelo: ModeloLocal };
+
+async function escolherMotor(): Promise<MotorIA | null> {
   const m = modelo();
-  if (!m) return 'indisponivel';
-  const opcoes = await opcoesQueServem(m);
-  if (!opcoes) return 'indisponivel';
-  const d = await m.availability(opcoes);
+  const opcoes = m && (await opcoesQueServem(m));
+  if (opcoes) return { tipo: 'navegador', opcoes };
+  const local = await modeloLocal();
+  return local && { tipo: 'local', modelo: local };
+}
+
+// Escolhido uma vez por página; a ordem de preferência não muda enquanto ela está aberta.
+let escolha: Promise<MotorIA | null> | undefined;
+export const motorIA = () => {
+  escolha ??= escolherMotor();
+  return escolha;
+};
+/** Só para os testes, que trocam a API de mentira entre um caso e outro. */
+export const esquecerMotor = () => {
+  escolha = undefined;
+};
+
+async function conferir(): Promise<SituacaoIA> {
+  const motor = await motorIA();
+  if (!motor) return 'indisponivel';
+  if (motor.tipo === 'local') return jaBaixado(motor.modelo) ? 'pronta' : 'baixar';
+  const d = await (modelo() as ModeloDeLinguagem).availability(motor.opcoes);
   return d === 'available' ? 'pronta' : d === 'downloading' ? 'baixando' : 'baixar';
 }
 
@@ -80,19 +107,20 @@ export function situacaoIA(espera = 3_000): Promise<SituacaoIA> {
 }
 
 /**
- * Faz uma tarefa com a IA do Chrome. Na primeira vez o Chrome baixa o modelo (uns 2 GB);
- * `aoBaixar` recebe o andamento de 0 a 1.
+ * Faz uma tarefa com a IA do aparelho. Na primeira vez o navegador ou o Psixia baixa o modelo
+ * (de 700 MB a 2 GB); `aoBaixar` recebe o andamento de 0 a 1.
  */
 export async function pedirIA(
   tarefa: TarefaIA,
   texto: string,
   aoBaixar?: (fracao: number) => void,
 ): Promise<string> {
-  const m = modelo();
-  const opcoes = m && (await opcoesQueServem(m));
-  if (!m || !opcoes) throw new Error('A IA do Chrome não está disponível neste navegador.');
-  const sessao = await m.create({
-    ...opcoes,
+  const motor = await motorIA();
+  if (!motor) throw new Error('não há IA disponível neste navegador.');
+  if (motor.tipo === 'local')
+    return (await pedirLocal(motor.modelo, INSTRUCOES[tarefa], texto, aoBaixar)).trim();
+  const sessao = await (modelo() as ModeloDeLinguagem).create({
+    ...motor.opcoes,
     initialPrompts: [{ role: 'system', content: INSTRUCOES[tarefa] }],
     monitor: (alvo) =>
       alvo.addEventListener('downloadprogress', (e) =>
@@ -106,20 +134,29 @@ export async function pedirIA(
   }
 }
 
-/** Situação da IA, conferida uma vez por tela. */
-export function useSituacaoIA(): [SituacaoIA | undefined, (s: SituacaoIA) => void] {
+/** Situação da IA, conferida uma vez por tela, e qual IA é (para os avisos). */
+export function useSituacaoIA(): [
+  SituacaoIA | undefined,
+  (s: SituacaoIA) => void,
+  MotorIA | null | undefined,
+] {
   const [situacao, setSituacao] = useState<SituacaoIA>();
+  const [motor, setMotor] = useState<MotorIA | null>();
   useEffect(() => {
     let vivo = true;
     situacaoIA().then(
       (s) => vivo && setSituacao(s),
       () => vivo && setSituacao('indisponivel'),
     );
+    motorIA().then(
+      (m) => vivo && setMotor(m),
+      () => vivo && setMotor(null),
+    );
     return () => {
       vivo = false;
     };
   }, []);
-  return [situacao, setSituacao];
+  return [situacao, setSituacao, motor];
 }
 
 /** Os registros mais recentes, com data, para resumir ou revisar o plano. */
