@@ -45,89 +45,97 @@ export function TelaMais() {
           </Botao>
         }
       />
-      <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
-        {sync.situacao?.ligada
-          ? sync.situacao.conflitos > 0
-            ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-            : 'Ligada: computador e celular com os mesmos dados'
-          : 'Usar os mesmos dados no computador e no celular'}
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/agenda" icone={CalendarSync} titulo="Google Agenda e Outlook">
-        As sessões da Agenda também na agenda do celular
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/profissional" icone={BadgeCheck} titulo="Dados profissionais">
-        Nome, CRP, logo e assinatura dos documentos
-      </ItemConfig>
-      <ItemConfig
-        to="/configuracoes/convenios"
-        icone={Building2}
-        titulo="Tipos de paciente e convênios"
-      >
-        Particular, convênio, plataforma: mensalidade e desconto de cada um
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
-        A cor e o logo da clínica no app e nos documentos
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
-        O texto do recibo e da declaração, e documentos novos como atestado
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
-        Montar a anamnese, o histórico e formulários novos do seu jeito
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-        Pacientes e sessões apagados, para restaurar
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/planilhas" icone={Sheet} titulo="Planilhas">
-        Exportar para o Excel e cadastrar pacientes de uma planilha
-      </ItemConfig>
-      <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
-        As que não contam nas palavras mais frequentes do painel
-      </ItemConfig>
-      <section className="flex flex-col gap-2 border-b border-borda px-4 py-4">
-        <TituloSecao icone={SunMoon}>Aparência</TituloSecao>
-        <Segmentado<Tema>
-          rotulo="Tema"
-          valor={tema}
-          aoMudar={mudarTema}
-          opcoes={[
-            { valor: 'claro', rotulo: 'Claro' },
-            { valor: 'escuro', rotulo: 'Escuro' },
-            { valor: 'automatico', rotulo: 'Automático' },
-          ]}
-        />
-        <p className="m-0 text-xs text-texto-suave">
-          Automático segue o tema do celular ou do computador.
-        </p>
-      </section>
-      <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-        Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
-        {BLOQUEIO_MINUTOS} minutos sem uso.
-      </ItemConfig>
-      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>
-        <FazerBackup />
-        <details className="mt-1">
-          <summary className="cursor-pointer text-sm text-primaria">Restaurar um backup</summary>
-          <div className="pt-3">
-            <RestaurarBackup
-              substitui
-              aoRestaurar={(s) => {
-                definirSituacao(s);
-                void recarregar();
-              }}
-            />
-          </div>
-        </details>
-      </section>
-      <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
-        Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
-      </ItemConfig>
-      <section>
-        <div className="px-4 pt-4">
+      <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-3">
+        <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+          {sync.situacao?.ligada
+            ? sync.situacao.conflitos > 0
+              ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+              : 'Ligada: computador e celular com os mesmos dados'
+            : 'Usar os mesmos dados no computador e no celular'}
+        </ItemConfig>
+        <ItemConfig
+          to="/configuracoes/agenda"
+          icone={CalendarSync}
+          titulo="Google Agenda e Outlook"
+        >
+          As sessões da Agenda também na agenda do celular
+        </ItemConfig>
+        <ItemConfig
+          to="/configuracoes/profissional"
+          icone={BadgeCheck}
+          titulo="Dados profissionais"
+        >
+          Nome, CRP, logo e assinatura dos documentos
+        </ItemConfig>
+        <ItemConfig
+          to="/configuracoes/convenios"
+          icone={Building2}
+          titulo="Tipos de paciente e convênios"
+        >
+          Particular, convênio, plataforma: mensalidade e desconto de cada um
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
+          A cor e o logo da clínica no app e nos documentos
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
+          O texto do recibo e da declaração, e documentos novos como atestado
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
+          Montar a anamnese, o histórico e formulários novos do seu jeito
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
+          Pacientes e sessões apagados, para restaurar
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/planilhas" icone={Sheet} titulo="Planilhas">
+          Exportar para o Excel e cadastrar pacientes de uma planilha
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
+          As que não contam nas palavras mais frequentes do painel
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+          Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
+          {BLOQUEIO_MINUTOS} minutos sem uso.
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
+          Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+        </ItemConfig>
+        <CardSecao>
+          <TituloSecao icone={SunMoon}>Aparência</TituloSecao>
+          <Segmentado<Tema>
+            rotulo="Tema"
+            valor={tema}
+            aoMudar={mudarTema}
+            opcoes={[
+              { valor: 'claro', rotulo: 'Claro' },
+              { valor: 'escuro', rotulo: 'Escuro' },
+              { valor: 'automatico', rotulo: 'Automático' },
+            ]}
+          />
+          <p className="m-0 text-xs text-texto-suave">
+            Automático segue o tema do celular ou do computador.
+          </p>
+        </CardSecao>
+        <CardSecao>
+          <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>
+          <FazerBackup />
+          <details className="mt-1">
+            <summary className="cursor-pointer text-sm text-primaria">Restaurar um backup</summary>
+            <div className="pt-3">
+              <RestaurarBackup
+                substitui
+                aoRestaurar={(s) => {
+                  definirSituacao(s);
+                  void recarregar();
+                }}
+              />
+            </div>
+          </details>
+        </CardSecao>
+        <CardSecao>
           <TituloSecao icone={History}>Dados da versão antiga</TituloSecao>
-        </div>
-        <ImportarDados mostrarExemplo={false} />
-      </section>
+          <ImportarDados mostrarExemplo={false} className="" />
+        </CardSecao>
+      </div>
     </>
   );
 }
@@ -158,15 +166,31 @@ function ItemConfig({
   return (
     <Link
       to={to}
-      className="flex min-h-11 items-center gap-3 border-b border-borda px-4 py-3 text-texto no-underline hover:bg-superficie"
+      className="group flex min-h-11 flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 text-texto no-underline transition-colors hover:border-primaria hover:bg-superficie"
     >
-      <Selo icone={icone} />
-      <span className="flex flex-1 flex-col gap-px">
-        <span className="text-sm font-semibold">{titulo}</span>
-        <span className="text-xs text-texto-suave">{children}</span>
+      <span className="flex items-center justify-between gap-3">
+        <Selo icone={icone} />
+        <ChevronRight
+          size={16}
+          aria-hidden
+          className="hidden text-texto-fraco group-hover:text-primaria sm:block"
+        />
       </span>
-      <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+      <span className="flex flex-col gap-1">
+        <span className="text-sm font-semibold">{titulo}</span>
+        {/* No celular só o título, para caberem dois cards por linha. */}
+        <span className="hidden text-xs text-texto-suave sm:block">{children}</span>
+      </span>
     </Link>
+  );
+}
+
+/** Card de uma configuração que se resolve ali mesmo (tema, backup, importar). */
+function CardSecao({ children }: { children: ReactNode }) {
+  return (
+    <section className="col-span-2 flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 sm:col-span-1">
+      {children}
+    </section>
   );
 }
 
