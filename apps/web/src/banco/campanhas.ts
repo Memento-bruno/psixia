@@ -8,6 +8,7 @@ import {
   type EstadoCampanhas,
   PUBLICOS,
 } from '../app/campanhas';
+import { MAX_BYTES_IMAGEM, problemasDoVisual } from '../app/emailVisual';
 import { ErroValidacao } from './pacientes';
 
 const CHAVE_LISTA = 'campanhas.lista';
@@ -70,10 +71,26 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
   if (!nome) erros.nome = 'Dê um nome à campanha.';
   if (!texto) erros.texto = 'Escreva a mensagem.';
   if (!(c.publico in PUBLICOS)) erros.publico = 'Escolha para quem é a campanha.';
+  if (c.visual) {
+    const problemas = problemasDoVisual(c.visual);
+    const grande = Object.values(c.visual.imagens).some(
+      (i) => (i.base64.length * 3) / 4 > MAX_BYTES_IMAGEM,
+    );
+    if (grande) problemas.push('Uma imagem ficou grande demais. Escolha outra, menor.');
+    if (problemas.length) erros.visual = problemas.join(' ');
+  }
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   const todas = lista(banco);
   const id = c.id || uuidv7();
   const nova: Campanha = { id, nome, publico: c.publico, assunto: c.assunto.trim() || nome, texto };
+  if (c.visual) {
+    // Só as imagens que algum bloco usa.
+    const usadas = new Set(c.visual.blocos.flatMap((b) => (b.tipo === 'imagem' ? [b.id] : [])));
+    nova.visual = {
+      ...c.visual,
+      imagens: Object.fromEntries(Object.entries(c.visual.imagens).filter(([k]) => usadas.has(k))),
+    };
+  }
   const i = todas.findIndex((x) => x.id === id);
   if (i >= 0) todas[i] = nova;
   else todas.push(nova);

@@ -63,3 +63,23 @@ Pedidos do Bruno: mais alternativas de campanha, e-mail em massa e WhatsApp em m
   pronto, e ela envia e passa ao próximo. Envio automático só existe pela API oficial da Meta
   (paga por mensagem, CNPJ verificado, textos aprovados) ou por programas não oficiais, que levam
   ao banimento do número.
+
+## Atualização de 30/10: e-mail com visual
+
+Pedido do Bruno: "adicionar uma imagem com hyperlink e outras possibilidades para enviar um e-mail
+marketing mesmo".
+
+- Cada campanha pode ter um **e-mail com visual** (`Campanha.visual`): blocos de título, texto,
+  imagem (com link opcional), botão com link, divisor e espaço, na ordem que ela quiser, mais a cor
+  (padrão: a cor da clínica) e o logo da clínica no alto. O texto simples continua sendo o do
+  WhatsApp e a versão em texto do e-mail.
+- O HTML é de tabelas com estilo na própria tag (o que Gmail e Outlook mostram igual). Texto sempre
+  escapado; só links `https`, `http`, `mailto` e `tel`. Assinatura (nome e CRP) e a frase para pedir
+  para não receber (LGPD) entram sozinhas no fim.
+- **Imagens dentro do e-mail** (anexos em linha, `cid:`), reduzidas no próprio aparelho (JPEG até
+  1200 px e 450 KB; até 4 por e-mail). Nada fica hospedado: sem servidor e sem custo, e ficam
+  guardadas com a campanha na nuvem dela, cifradas como o resto.
+- Prévia ao vivo num `iframe` com `sandbox` vazio. Com visual, o botão E-mail de um paciente também
+  sai pela conta (o `mailto:` só leva texto).
+- Descartado: editor arrastar-e-soltar e serviços de e-mail marketing (Mailchimp, Brevo etc.),
+  pagos ou com dados de pacientes fora da conta dela.
