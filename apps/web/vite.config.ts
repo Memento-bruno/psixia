@@ -12,6 +12,8 @@ import { defineConfig, type Plugin } from 'vitest/config';
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
 export const CONEXOES_NUVEM = [
   'https://www.googleapis.com',
+  // E-mail das campanhas (Gmail API).
+  'https://gmail.googleapis.com',
   'https://graph.microsoft.com',
   'https://login.microsoftonline.com',
   'https://*.1drv.com',

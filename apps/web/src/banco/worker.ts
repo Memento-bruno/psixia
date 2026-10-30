@@ -60,7 +60,8 @@ import {
   apagarCampanha,
   definirNaoContatar,
   obterCampanhas,
-  registrarContato,
+  registrarContatos,
+  restaurarSugeridas,
   salvarCampanha,
 } from './campanhas';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
@@ -951,8 +952,12 @@ const tratadores: {
     apagarCampanha(aberto(), id);
     return true;
   },
-  registrarContato: async ({ contato }) => {
-    registrarContato(aberto(), contato);
+  registrarContatos: async ({ contatos }) => {
+    registrarContatos(aberto(), contatos);
+    return true;
+  },
+  restaurarSugeridas: async () => {
+    restaurarSugeridas(aberto());
     return true;
   },
   definirNaoContatar: async ({ pacienteId, dia }) => {

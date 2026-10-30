@@ -13,6 +13,8 @@ import { ErroValidacao } from './pacientes';
 const CHAVE_LISTA = 'campanhas.lista';
 const CHAVE_CONTATOS = 'campanhas.contatos';
 const CHAVE_NAO_CONTATAR = 'campanhas.naoContatar';
+/** As campanhas sugeridas que a psicóloga apagou (as outras aparecem mesmo depois de editar a lista). */
+const CHAVE_REMOVIDAS = 'campanhas.removidas';
 /** Os contatos mais antigos saem do registro depois disso (o resultado fica com os recentes). */
 const MAX_CONTATOS = 5000;
 
@@ -39,9 +41,22 @@ function gravar(banco: Banco, chave: string, dados: unknown, agora: Date) {
   );
 }
 
+/** A lista guardada mais as campanhas sugeridas que ainda não estão nela (as novas aparecem sozinhas). */
+function lista(banco: Banco): Campanha[] {
+  const guardada = ler<Campanha[]>(banco, CHAVE_LISTA, []);
+  const removidas = new Set(ler<string[]>(banco, CHAVE_REMOVIDAS, []));
+  const ids = new Set(guardada.map((c) => c.id));
+  const faltam = CAMPANHAS_PADRAO.filter((c) => !ids.has(c.id) && !removidas.has(c.id));
+  // Na ordem das sugeridas; as criadas pela psicóloga ficam no fim.
+  const ordem = new Map(CAMPANHAS_PADRAO.map((c, i) => [c.id, i]));
+  return [...guardada, ...faltam].sort(
+    (a, b) => (ordem.get(a.id) ?? Infinity) - (ordem.get(b.id) ?? Infinity),
+  );
+}
+
 export function obterCampanhas(banco: Banco): EstadoCampanhas {
   return {
-    campanhas: ler<Campanha[]>(banco, CHAVE_LISTA, [...CAMPANHAS_PADRAO]),
+    campanhas: lista(banco),
     contatos: ler<Contato[]>(banco, CHAVE_CONTATOS, []),
     naoContatar: ler<Record<string, string>>(banco, CHAVE_NAO_CONTATAR, {}),
   };
@@ -56,24 +71,37 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
   if (!texto) erros.texto = 'Escreva a mensagem.';
   if (!(c.publico in PUBLICOS)) erros.publico = 'Escolha para quem é a campanha.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
-  const lista = obterCampanhas(banco).campanhas;
+  const todas = lista(banco);
   const id = c.id || uuidv7();
   const nova: Campanha = { id, nome, publico: c.publico, assunto: c.assunto.trim() || nome, texto };
-  const i = lista.findIndex((x) => x.id === id);
-  if (i >= 0) lista[i] = nova;
-  else lista.push(nova);
-  gravar(banco, CHAVE_LISTA, lista, agora);
+  const i = todas.findIndex((x) => x.id === id);
+  if (i >= 0) todas[i] = nova;
+  else todas.push(nova);
+  gravar(banco, CHAVE_LISTA, todas, agora);
   return id;
 }
 
 /** Apaga a campanha; os contatos que ela fez ficam no registro. */
 export function apagarCampanha(banco: Banco, id: string, agora = new Date()) {
-  const lista = obterCampanhas(banco).campanhas.filter((c) => c.id !== id);
-  gravar(banco, CHAVE_LISTA, lista, agora);
+  gravar(
+    banco,
+    CHAVE_LISTA,
+    lista(banco).filter((c) => c.id !== id),
+    agora,
+  );
+  if (CAMPANHAS_PADRAO.some((c) => c.id === id)) {
+    const removidas = ler<string[]>(banco, CHAVE_REMOVIDAS, []);
+    gravar(banco, CHAVE_REMOVIDAS, [...new Set([...removidas, id])], agora);
+  }
 }
 
-export function registrarContato(banco: Banco, contato: Contato, agora = new Date()) {
-  const contatos = [...obterCampanhas(banco).contatos, contato].slice(-MAX_CONTATOS);
+/** Traz de volta as campanhas sugeridas que foram apagadas. */
+export function restaurarSugeridas(banco: Banco, agora = new Date()) {
+  gravar(banco, CHAVE_REMOVIDAS, [], agora);
+}
+
+export function registrarContatos(banco: Banco, novos: readonly Contato[], agora = new Date()) {
+  const contatos = [...obterCampanhas(banco).contatos, ...novos].slice(-MAX_CONTATOS);
   gravar(banco, CHAVE_CONTATOS, contatos, agora);
 }
 

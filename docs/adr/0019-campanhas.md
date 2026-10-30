@@ -41,3 +41,25 @@ inativo quem fica 90 dias sem vir.
 - Dois aparelhos registrando contatos ao mesmo tempo: vale a última gravação da lista (mesma
   regra das outras configurações); no pior caso some um registro de contato.
 - Pacientes sem celular nem e-mail aparecem com o atalho para completar o cadastro.
+
+## Atualização de 30/10: mais campanhas e envio em massa
+
+Pedidos do Bruno: mais alternativas de campanha, e-mail em massa e WhatsApp em massa.
+
+- **Campanhas novas**: *Faltou e não remarcou* (falta nos últimos 30 dias, nada marcado), *Não
+  voltou depois do início* (1 a 3 vindas, a última entre 10 dias e 6 meses), *Inativos há mais
+  tempo* (2 a 5 anos), *Aniversário de terapia* (1 ano ou mais da primeira sessão), *Boas festas*
+  e *Aviso de férias* (todos os ativos), e *Perto do tempo médio* (pedido do Bruno: aumentar o
+  tempo médio em terapia): ativos entre 75% e 110% do tempo médio de quem já saiu, com um convite
+  para rever o caminho e os objetivos; a tela mostra esse tempo médio, o número a subir. Os cartões ficam agrupados por objetivo. As sugeridas novas
+  aparecem também para quem já tinha editado a lista; as apagadas ficam em `campanhas.removidas` e
+  voltam por um botão. Um contato de outra campanha nos últimos 14 dias aparece no motivo.
+- **E-mail em massa** pela conta da psicóloga: Gmail API (`gmail.send`, só enviar) ou Microsoft
+  Graph (`Mail.Send`), com uma permissão à parte, pedida no primeiro envio. Um e-mail por paciente,
+  com o nome dele, depois de ela conferir a lista e confirmar; até 100 por envio, com pausa entre
+  eles. Grátis (limite do Gmail gratuito: cerca de 500 por dia). No Google Cloud, a Gmail API
+  precisa estar ativada no projeto.
+- **WhatsApp em massa** vira uma fila: o app abre o `wa.me` de um paciente por vez, com o texto
+  pronto, e ela envia e passa ao próximo. Envio automático só existe pela API oficial da Meta
+  (paga por mensagem, CNPJ verificado, textos aprovados) ou por programas não oficiais, que levam
+  ao banimento do número.

@@ -10,9 +10,35 @@
 //   preço ou desconto (Código de Ética do psicólogo, art. 20).
 // - Depois de um contato, o paciente sai da lista por um tempo, para não insistir.
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
-import { diasEntre, riscoDeAbandono, somarDias, somarMeses, veio } from './analises';
+import {
+  dataDeSaida,
+  diasEntre,
+  riscoDeAbandono,
+  somarDias,
+  somarMeses,
+  tempoMedioEmTerapia,
+  veio,
+} from './analises';
 
-export type Publico = 'se_afastando' | 'sem_proxima' | 'inativos' | 'aniversariantes' | 'ativos';
+export type Publico =
+  | 'se_afastando'
+  | 'sem_proxima'
+  | 'faltou_sem_remarcar'
+  | 'nao_voltou_inicio'
+  | 'tempo_medio'
+  | 'inativos'
+  | 'inativos_antigos'
+  | 'aniversariantes'
+  | 'aniversario_terapia'
+  | 'ativos';
+
+export type Objetivo = 'reter' | 'recuperar' | 'relacionamento';
+
+export const OBJETIVOS: { valor: Objetivo; nome: string }[] = [
+  { valor: 'reter', nome: 'Evitar a saída' },
+  { valor: 'recuperar', nome: 'Recuperar' },
+  { valor: 'relacionamento', nome: 'Relacionamento' },
+];
 
 export type Campanha = {
   id: string;
@@ -41,7 +67,7 @@ export const PUBLICOS: Record<
   {
     nome: string;
     descricao: string;
-    objetivo: 'reter' | 'recuperar' | 'relacionamento';
+    objetivo: Objetivo;
     pausa: number;
   }
 > = {
@@ -58,6 +84,27 @@ export const PUBLICOS: Record<
     objetivo: 'reter',
     pausa: 14,
   },
+  faltou_sem_remarcar: {
+    nome: 'Faltou e não remarcou',
+    descricao:
+      'Ativos cuja última sessão, nos últimos 30 dias, foi uma falta, e sem sessão marcada.',
+    objetivo: 'reter',
+    pausa: 14,
+  },
+  nao_voltou_inicio: {
+    nome: 'Não voltou depois do início',
+    descricao:
+      'Vieram de 1 a 3 vezes, a última há mais de 10 dias (até 6 meses), e não marcaram a próxima.',
+    objetivo: 'reter',
+    pausa: 60,
+  },
+  tempo_medio: {
+    nome: 'Perto do tempo médio',
+    descricao:
+      'Ativos que estão chegando ao tempo que, em média, os pacientes ficam em terapia antes de sair. Um convite para rever o caminho e os próximos objetivos ajuda a aumentar esse tempo.',
+    objetivo: 'reter',
+    pausa: 120,
+  },
   inativos: {
     nome: 'Inativos',
     descricao:
@@ -65,9 +112,22 @@ export const PUBLICOS: Record<
     objetivo: 'recuperar',
     pausa: 180,
   },
+  inativos_antigos: {
+    nome: 'Inativos há mais tempo',
+    descricao: 'Pararam de vir entre 2 e 5 anos atrás (os de alta não entram).',
+    objetivo: 'recuperar',
+    pausa: 365,
+  },
   aniversariantes: {
     nome: 'Aniversariantes',
     descricao: 'Ativos que fazem aniversário hoje ou nos próximos 7 dias.',
+    objetivo: 'relacionamento',
+    pausa: 300,
+  },
+  aniversario_terapia: {
+    nome: 'Aniversário de terapia',
+    descricao:
+      'Ativos que completam 1 ano (ou mais) da primeira sessão hoje ou nos próximos 7 dias.',
     objetivo: 'relacionamento',
     pausa: 300,
   },
@@ -97,6 +157,27 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
     texto: `Olá, {nome}! Tudo bem? Ainda não temos o nosso próximo encontro marcado. Quer que eu reserve um horário para você?${ASSINATURA}`,
   },
   {
+    id: 'faltou_sem_remarcar',
+    nome: 'Remarcar depois da falta',
+    publico: 'faltou_sem_remarcar',
+    assunto: 'Vamos remarcar?',
+    texto: `Olá, {nome}! Tudo bem? Não nos vimos no nosso último horário. Quando puder, me diga um dia e horário que funcionem para você e remarcamos.${ASSINATURA}`,
+  },
+  {
+    id: 'nao_voltou_inicio',
+    nome: 'Continuar depois do início',
+    publico: 'nao_voltou_inicio',
+    assunto: 'Como você está?',
+    texto: `Olá, {nome}! Tudo bem? Gostei de te conhecer nos nossos primeiros encontros. Se quiser continuar, me avise para combinarmos o próximo horário. E se tiver ficado alguma dúvida sobre como funciona o atendimento, fique à vontade para perguntar.${ASSINATURA}`,
+  },
+  {
+    id: 'tempo_medio',
+    nome: 'Balanço do caminho',
+    publico: 'tempo_medio',
+    assunto: 'Nosso caminho até aqui',
+    texto: `Olá, {nome}! Tudo bem? Já são alguns meses de caminhada juntos. Que tal reservarmos um tempo do nosso próximo encontro para olhar o que já mudou e o que você quer trabalhar daqui para frente?${ASSINATURA}`,
+  },
+  {
     id: 'inativos',
     nome: 'Retomar a terapia',
     publico: 'inativos',
@@ -104,11 +185,39 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
     texto: `Olá, {nome}! Tudo bem? Faz um tempo que não nos falamos e lembrei de você. Se sentir que é um bom momento para retomar, tenho horários disponíveis. Se preferir não receber mensagens como esta, é só me avisar.${ASSINATURA}`,
   },
   {
+    id: 'inativos_antigos',
+    nome: 'Um alô depois de um tempo',
+    publico: 'inativos_antigos',
+    assunto: 'Um alô',
+    texto: `Olá, {nome}! Tudo bem? Faz bastante tempo desde o nosso último encontro e passei para deixar um abraço. Se em algum momento quiser voltar a conversar, sigo atendendo. Se preferir não receber mensagens como esta, é só me avisar.${ASSINATURA}`,
+  },
+  {
     id: 'aniversariantes',
     nome: 'Feliz aniversário',
     publico: 'aniversariantes',
     assunto: 'Feliz aniversário!',
     texto: `Olá, {nome}! Feliz aniversário! Desejo um novo ano cheio de coisas boas.${ASSINATURA}`,
+  },
+  {
+    id: 'aniversario_terapia',
+    nome: 'Aniversário de terapia',
+    publico: 'aniversario_terapia',
+    assunto: 'Mais um ano de caminhada',
+    texto: `Olá, {nome}! Esta semana completamos mais um ano desde o nosso primeiro encontro. Agradeço a confiança em seguir esse caminho comigo.${ASSINATURA}`,
+  },
+  {
+    id: 'boas_festas',
+    nome: 'Boas festas',
+    publico: 'ativos',
+    assunto: 'Boas festas!',
+    texto: `Olá, {nome}! Desejo a você boas festas e um novo ano com saúde e tranquilidade.${ASSINATURA}`,
+  },
+  {
+    id: 'ferias',
+    nome: 'Aviso de férias',
+    publico: 'ativos',
+    assunto: 'Aviso de férias',
+    texto: `Olá, {nome}! Passando para avisar que estarei de férias de DD/MM a DD/MM. Nossos encontros voltam a partir de DD/MM. Qualquer coisa, me chame.${ASSINATURA}`,
   },
 ];
 
@@ -163,6 +272,12 @@ export type Lista = {
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const mesAno = (d: string) => `${MESES[Number(d.slice(5, 7)) - 1]}/${d.slice(0, 4)}`;
+
+/** `4,5 meses`, `1 mês`. */
+export const mesesTexto = (m: number) => {
+  const r = Math.round(m * 10) / 10;
+  return `${r.toLocaleString('pt-BR')} ${r === 1 ? 'mês' : 'meses'}`;
+};
 
 const vindas = (p: PacienteLista, hoje: string) =>
   p.sessoes
@@ -225,21 +340,87 @@ export function publicoDe(
         };
       });
   }
-  if (publico === 'inativos') {
-    const corte = somarMeses(hoje, -24);
+  if (publico === 'faltou_sem_remarcar') {
+    const corte = somarDias(hoje, -30);
+    return ativos
+      .flatMap((p) => {
+        const ultima = p.sessoes
+          .filter(
+            (s): s is SessaoResumo & { data: string } =>
+              !!s.data && s.data <= hoje && s.presenca !== null,
+          )
+          .sort((a, b) => a.data.localeCompare(b.data))
+          .at(-1);
+        return ultima && !veio(ultima) && ultima.data >= corte && !temMarcada(p, hoje)
+          ? [{ paciente: p, dia: ultima.data }]
+          : [];
+      })
+      .sort((a, b) => b.dia.localeCompare(a.dia))
+      .map(({ paciente, dia }) => ({
+        paciente,
+        motivo: `faltou em ${dia.slice(8, 10)}/${dia.slice(5, 7)} e não há sessão marcada`,
+      }));
+  }
+  if (publico === 'nao_voltou_inicio') {
+    const de = somarMeses(hoje, -6);
+    const ate = somarDias(hoje, -10);
+    return pacientes
+      .filter((p) => p.status !== 'alta')
+      .flatMap((p) => {
+        const vs = vindas(p, hoje);
+        const ultima = vs.at(-1);
+        return vs.length >= 1 &&
+          vs.length <= 3 &&
+          ultima &&
+          ultima >= de &&
+          ultima <= ate &&
+          !temMarcada(p, hoje)
+          ? [{ paciente: p, n: vs.length, ultima }]
+          : [];
+      })
+      .sort((a, b) => b.ultima.localeCompare(a.ultima))
+      .map(({ paciente, n, ultima }) => ({
+        paciente,
+        motivo: `${n === 1 ? 'veio 1 vez' : `veio ${n} vezes`}, a última há ${diasEntre(ultima, hoje)} dias`,
+      }));
+  }
+  if (publico === 'tempo_medio') {
+    // Pedido do Bruno (30/10): aumentar o tempo médio em terapia. Quem está entre 75% e 110% do
+    // tempo médio de quem já saiu está na fase em que a maioria sai: hora de rever objetivos.
+    const medio = tempoMedioEmTerapia(pacientes, hoje);
+    if (medio === null || medio < 1) return [];
+    return ativos
+      .flatMap((p) => {
+        const primeira = vindas(p, hoje)[0];
+        if (!primeira || dataDeSaida(p, hoje)) return [];
+        const meses = diasEntre(primeira, hoje) / 30.44;
+        return meses >= medio * 0.75 && meses <= medio * 1.1 ? [{ paciente: p, meses }] : [];
+      })
+      .sort((a, b) => b.meses - a.meses)
+      .map(({ paciente, meses }) => ({
+        paciente,
+        motivo: `${mesesTexto(meses)} em terapia; quem sai fica, em média, ${mesesTexto(medio)}`,
+      }));
+  }
+  if (publico === 'inativos' || publico === 'inativos_antigos') {
+    const [de, ate] =
+      publico === 'inativos'
+        ? [somarMeses(hoje, -24), hoje]
+        : [somarMeses(hoje, -60), somarDias(somarMeses(hoje, -24), -1)];
     return pacientes
       .filter((p) => p.status === 'inativo')
       .flatMap((p) => {
         const ultima = vindas(p, hoje).at(-1);
-        return ultima && ultima >= corte ? [{ paciente: p, ultima }] : [];
+        return ultima && ultima >= de && ultima <= ate ? [{ paciente: p, ultima }] : [];
       })
       .sort((a, b) => b.ultima.localeCompare(a.ultima))
       .map(({ paciente, ultima }) => {
         const meses = Math.max(1, Math.round(diasEntre(ultima, hoje) / 30.44));
-        return {
-          paciente,
-          motivo: `parou de vir em ${mesAno(ultima)} (há ${meses} ${meses === 1 ? 'mês' : 'meses'})`,
-        };
+        const ha =
+          meses >= 24
+            ? `${Math.floor(meses / 12)} anos`
+            : `${meses} ${meses === 1 ? 'mês' : 'meses'}`;
+        return { paciente, motivo: `parou de vir em ${mesAno(ultima)} (há ${ha})` };
       });
   }
   if (publico === 'aniversariantes') {
@@ -259,10 +440,29 @@ export function publicoDe(
             : `faz aniversário em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`,
       }));
   }
+  if (publico === 'aniversario_terapia') {
+    const ate = somarDias(hoje, 7);
+    return ativos
+      .flatMap((p) => {
+        const primeira = vindas(p, hoje)[0];
+        if (!primeira) return [];
+        const dia = proximoAniversario(primeira, hoje);
+        const anos = Number(dia.slice(0, 4)) - Number(primeira.slice(0, 4));
+        return anos >= 1 && dia <= ate ? [{ paciente: p, dia, anos }] : [];
+      })
+      .sort((a, b) => a.dia.localeCompare(b.dia))
+      .map(({ paciente, dia, anos }) => ({
+        paciente,
+        motivo: `${anos} ${anos === 1 ? 'ano' : 'anos'} de terapia ${dia === hoje ? 'hoje' : `em ${dia.slice(8, 10)}/${dia.slice(5, 7)}`}`,
+      }));
+  }
   return [...ativos]
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     .map((p) => ({ paciente: p, motivo: 'ativo' }));
 }
+
+/** Até quantos dias um contato de outra campanha aparece como aviso na lista. */
+const OUTRA_CAMPANHA_DIAS = 14;
 
 /** O último contato de cada paciente por esta campanha. */
 function ultimos(contatos: readonly Contato[], campanha: string): Map<string, Contato> {
@@ -286,13 +486,24 @@ export function listaDaCampanha(
   const pausa = somarDias(hoje, -PUBLICOS[campanha.publico].pausa);
   const r: Lista = { contatar: [], contatados: [], naoQuerem: [] };
   const vistos = new Set<string>();
+  // Contatado há pouco por outra campanha: aparece no motivo, para não mandar duas mensagens seguidas.
+  const outras = new Map<string, Contato>();
+  const recente = somarDias(hoje, -OUTRA_CAMPANHA_DIAS);
+  for (const c of estado.contatos)
+    if (c.campanha !== campanha.id && c.em >= recente) {
+      const atual = outras.get(c.paciente);
+      if (!atual || c.em > atual.em) outras.set(c.paciente, c);
+    }
   const alvo = (p: PacienteLista, motivo: string): Alvo => {
     const contato = ultimo.get(p.id) ?? null;
+    const outra = outras.get(p.id);
     return {
       id: p.id,
       nome: p.nome,
       codigo: p.codigo,
-      motivo,
+      motivo: outra
+        ? `${motivo} · contatado por outra campanha em ${outra.em.slice(8, 10)}/${outra.em.slice(5, 7)}`
+        : motivo,
       celular: p.celular ?? null,
       email: p.email ?? null,
       contato,

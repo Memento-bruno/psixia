@@ -8,7 +8,14 @@ import { pedir } from '../banco/cliente';
 import type { ResumoImportacao } from '../banco/protocolo';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 
-export function ImportarDados({ mostrarExemplo = true }: { mostrarExemplo?: boolean }) {
+export function ImportarDados({
+  mostrarExemplo = true,
+  className = 'px-4 py-6',
+}: {
+  mostrarExemplo?: boolean;
+  /** Espaçamento em volta; em Configurações o card já dá o seu. */
+  className?: string;
+}) {
   const { recarregar, ultimaImportacao: resumo, definirUltimaImportacao: setResumo } = useSessao();
   const idArquivo = useId();
   const [ocupado, setOcupado] = useState(false);
@@ -53,7 +60,7 @@ export function ImportarDados({ mostrarExemplo = true }: { mostrarExemplo?: bool
   }
 
   return (
-    <section className="flex flex-col gap-3 px-4 py-6">
+    <section className={`flex flex-col gap-3 ${className}`}>
       <label
         htmlFor={idArquivo}
         className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-ui bg-primaria px-4 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte ${

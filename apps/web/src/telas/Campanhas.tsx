@@ -1,18 +1,35 @@
 // Campanhas (pedido do Bruno, 29/10): mensagens prontas para quem está se afastando e para quem
 // parou de vir. O app monta a lista e o texto; a psicóloga toca em WhatsApp ou E-mail, o app dela
-// abre com a mensagem escrita, e ela revisa e decide se envia. Um paciente por vez, nunca em massa.
+// abre com a mensagem escrita, e ela revisa e decide se envia.
+// Em massa (30/10): o e-mail sai pela conta Google ou Outlook dela, um por paciente, depois de ela
+// conferir e confirmar; o WhatsApp vira uma fila que abre um paciente por vez (sem envio automático,
+// que o WhatsApp só permite pago e bane quando feito por fora).
 import { dataBr, hojeLocal } from '@psieasy/core';
 import { Botao, Cabecalho, CampoArea, CampoEscolha, CampoTexto, Etiqueta } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
-import { Mail, Megaphone, MessageCircle, Plus, ShieldCheck, UserX } from 'lucide-react';
+import {
+  ListOrdered,
+  Mail,
+  Megaphone,
+  MessageCircle,
+  Plus,
+  Send,
+  ShieldCheck,
+  UserX,
+} from 'lucide-react';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
   alertaEtico,
+  CAMPANHAS_PADRAO,
   type Campanha,
   type Canal,
   type EstadoCampanhas,
+  type Lista,
   listaDaCampanha,
+  mesesTexto,
+  OBJETIVOS,
   PUBLICOS,
   type Publico,
   padraoDe,
@@ -22,12 +39,9 @@ import {
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
-
-const OBJETIVO: Record<(typeof PUBLICOS)[Publico]['objetivo'], string> = {
-  reter: 'Evitar a saída',
-  recuperar: 'Recuperar',
-  relacionamento: 'Relacionamento',
-};
+import type { Provedor } from '../banco/protocolo';
+import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
+import { enviarEmail } from '../nuvem/email';
 
 const CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'e-mail' };
 
@@ -49,6 +63,7 @@ export function TelaCampanhas() {
   const { estado, profissional, recarregar } = useEstado();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
+  const [emMassa, setEmMassa] = useState<'email' | 'whatsapp' | null>(null);
   const hoje = hojeLocal();
 
   const campanhas = estado?.campanhas ?? [];
@@ -57,7 +72,7 @@ export function TelaCampanhas() {
     () =>
       estado
         ? new Map(campanhas.map((c) => [c.id, listaDaCampanha(c, pacientes, estado, hoje)]))
-        : new Map(),
+        : new Map<string, Lista>(),
     [estado, campanhas, pacientes, hoje],
   );
 
@@ -83,9 +98,9 @@ export function TelaCampanhas() {
         <p className="m-0 flex items-start gap-2 rounded-2xl bg-info-fundo p-3 text-sm text-texto">
           <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-primaria" />
           <span>
-            Nada é enviado sozinho. Ao tocar em WhatsApp ou E-mail, o seu aplicativo abre com a
-            mensagem pronta, e você revisa e decide se envia, um paciente por vez. Pacientes de alta
-            não entram, e quem pedir para não receber fica de fora.
+            Nada é enviado sem você confirmar. Cada paciente recebe uma mensagem só dele, com o nome
+            dele: ninguém vê o contato de outro paciente. Pacientes de alta não entram, e quem pedir
+            para não receber fica de fora.
           </span>
         </p>
 
@@ -103,40 +118,54 @@ export function TelaCampanhas() {
           />
         )}
 
-        <ul
-          aria-label="Campanhas"
-          className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          {campanhas.map((c) => {
-            const l = listas.get(c.id);
-            const r = resultado(c.id, estado.contatos, pacientes);
-            const ativa = c.id === atual?.id;
-            return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  aria-pressed={ativa}
-                  onClick={() => setEscolhida(c.id)}
-                  className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
-                    ativa
-                      ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
-                      : 'border-borda bg-superficie-elevada hover:bg-superficie'
-                  }`}
-                >
-                  <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
-                    {OBJETIVO[PUBLICOS[c.publico].objetivo]} · {PUBLICOS[c.publico].nome}
-                  </span>
-                  <span className="text-sm font-semibold">{c.nome}</span>
-                  <span className="text-xs text-texto-suave tabular-nums">
-                    {l?.contatar.length ?? 0} para contatar
-                    {r.contatados > 0 &&
-                      ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {OBJETIVOS.map((o) => {
+          const doObjetivo = campanhas.filter((c) => PUBLICOS[c.publico].objetivo === o.valor);
+          if (!doObjetivo.length) return null;
+          return (
+            <div key={o.valor} className="flex flex-col gap-2">
+              <h2 className="m-0 text-xs font-semibold tracking-wide text-texto-suave uppercase">
+                {o.nome}
+              </h2>
+              <ul
+                aria-label={`Campanhas: ${o.nome}`}
+                className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
+              >
+                {doObjetivo.map((c) => {
+                  const l = listas.get(c.id);
+                  const r = resultado(c.id, estado.contatos, pacientes);
+                  const ativa = c.id === atual?.id;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        aria-pressed={ativa}
+                        onClick={() => {
+                          setEscolhida(c.id);
+                          setEmMassa(null);
+                        }}
+                        className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
+                          ativa
+                            ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
+                            : 'border-borda bg-superficie-elevada hover:bg-superficie'
+                        }`}
+                      >
+                        <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
+                          {PUBLICOS[c.publico].nome}
+                        </span>
+                        <span className="text-sm font-semibold">{c.nome}</span>
+                        <span className="text-xs text-texto-suave tabular-nums">
+                          {l?.contatar.length ?? 0} para contatar
+                          {r.contatados > 0 &&
+                            ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
 
         {atual && lista && (
           <section
@@ -157,9 +186,53 @@ export function TelaCampanhas() {
               <Botao onClick={() => setEditando(atual)}>Editar mensagem</Botao>
             </header>
             <Resultado campanha={atual} estado={estado} />
+            {atual.publico === 'tempo_medio' && <TempoMedio />}
             <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
               {preencher(atual.texto, lista.contatar[0]?.nome ?? 'Maria', profissional)}
             </blockquote>
+            {/DD\/MM/.test(atual.texto) && (
+              <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
+                Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
+              </p>
+            )}
+            {!emMassa && lista.contatar.length > 0 && !/DD\/MM/.test(atual.texto) && (
+              <div className="flex flex-wrap gap-2">
+                <Botao
+                  onClick={() => setEmMassa('email')}
+                  disabled={!lista.contatar.some((a) => a.email)}
+                >
+                  <Send size={16} aria-hidden />
+                  E-mail para todos ({lista.contatar.filter((a) => a.email).length})
+                </Botao>
+                <Botao
+                  onClick={() => setEmMassa('whatsapp')}
+                  disabled={!lista.contatar.some((a) => a.celular)}
+                >
+                  <ListOrdered size={16} aria-hidden />
+                  WhatsApp em sequência ({lista.contatar.filter((a) => a.celular).length})
+                </Botao>
+              </div>
+            )}
+            {emMassa === 'email' && (
+              <EnvioEmail
+                key={atual.id}
+                alvos={lista.contatar.filter((a) => a.email)}
+                campanha={atual}
+                profissional={profissional}
+                aoRegistrar={recarregar}
+                aoFechar={() => setEmMassa(null)}
+              />
+            )}
+            {emMassa === 'whatsapp' && (
+              <FilaWhatsApp
+                key={atual.id}
+                alvos={lista.contatar.filter((a) => a.celular)}
+                campanha={atual}
+                profissional={profissional}
+                aoRegistrar={recarregar}
+                aoFechar={() => setEmMassa(null)}
+              />
+            )}
 
             <Grupo titulo="Para contatar" itens={lista.contatar} vazio={vazioDe(atual.publico)}>
               {(a) => (
@@ -212,6 +285,15 @@ export function TelaCampanhas() {
             )}
           </section>
         )}
+        {CAMPANHAS_PADRAO.some((p) => !campanhas.some((c) => c.id === p.id)) && (
+          <Botao
+            variante="fantasma"
+            className="self-start"
+            onClick={() => void pedir('restaurarSugeridas', {}).then(recarregar)}
+          >
+            Trazer de volta as campanhas sugeridas apagadas
+          </Botao>
+        )}
       </div>
     </>
   );
@@ -222,8 +304,27 @@ function vazioDe(p: Publico): string {
     return 'Ninguém se afastando agora. Quando um paciente faltar seguido, vier menos ou passar do costume sem vir, ele aparece aqui.';
   if (p === 'sem_proxima') return 'Todos os ativos que vieram há pouco já têm a próxima sessão.';
   if (p === 'inativos') return 'Nenhum inativo dos últimos 2 anos para contatar agora.';
+  if (p === 'tempo_medio')
+    return 'Ninguém está perto do tempo médio em terapia agora (ou ainda não há pacientes que saíram para calcular a média).';
   if (p === 'aniversariantes') return 'Ninguém faz aniversário nos próximos 7 dias.';
+  if (p === 'faltou_sem_remarcar') return 'Ninguém faltou sem remarcar nos últimos 30 dias.';
+  if (p === 'nao_voltou_inicio') return 'Todos que começaram nos últimos meses continuaram.';
+  if (p === 'inativos_antigos') return 'Nenhum inativo de 2 a 5 anos atrás para contatar agora.';
+  if (p === 'aniversario_terapia') return 'Ninguém completa ano de terapia nos próximos 7 dias.';
   return 'Nenhum paciente ativo para contatar agora.';
+}
+
+/** O número que esta campanha quer aumentar. */
+function TempoMedio() {
+  const { pacientes } = useSessao();
+  const medio = useMemo(() => tempoMedioEmTerapia(pacientes, hojeLocal()), [pacientes]);
+  if (medio === null) return null;
+  return (
+    <p className="m-0 text-sm">
+      Tempo médio em terapia de quem já saiu: <strong>{mesesTexto(medio)}</strong>. A meta desta
+      campanha é fazer esse número subir.
+    </p>
+  );
 }
 
 function Resultado({ campanha, estado }: { campanha: Campanha; estado: EstadoCampanhas }) {
@@ -301,10 +402,7 @@ function LinhaAlvo({
   aoMudar: () => Promise<void>;
 }) {
   const texto = preencher(campanha.texto, a.nome, profissional);
-  const registrar = (canal: Canal) =>
-    void pedir('registrarContato', {
-      contato: { paciente: a.id, campanha: campanha.id, canal, em: hojeLocal() },
-    }).then(aoMudar);
+  const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
   return (
     <li className="flex flex-col gap-2 border-t border-borda-suave py-2.5 sm:flex-row sm:items-center">
       <NomeAlvo alvo={a} />
@@ -471,5 +569,279 @@ function EditorCampanha({
         </Botao>
       </div>
     </form>
+  );
+}
+
+const registrarContato = (paciente: string, campanha: string, canal: Canal) =>
+  pedir('registrarContatos', { contatos: [{ paciente, campanha, canal, em: hojeLocal() }] });
+
+const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** Um envio por vez, com uma pausa entre eles: o Gmail e o Outlook barram rajadas. */
+const PAUSA_ENTRE_EMAILS_MS = 1200;
+/** O Gmail gratuito aceita cerca de 500 por dia; um envio de cada vez fica bem abaixo disso. */
+const MAX_POR_ENVIO = 100;
+
+type Situacao = 'esperando' | 'enviando' | 'enviado' | { erro: string };
+
+/** E-mail para todos: confere a lista, escolhe a conta e envia um e-mail por paciente. */
+function EnvioEmail({
+  alvos,
+  campanha,
+  profissional,
+  aoRegistrar,
+  aoFechar,
+}: {
+  alvos: Alvo[];
+  campanha: Campanha;
+  profissional: string;
+  aoRegistrar: () => Promise<void>;
+  aoFechar: () => void;
+}) {
+  // A lista fica parada durante o envio (quem recebe sai da lista "Para contatar").
+  const [fixos] = useState(() => alvos.slice(0, MAX_POR_ENVIO));
+  const [marcados, setMarcados] = useState(() => new Set(fixos.map((a) => a.id)));
+  const [provedor, setProvedor] = useState<Provedor>(() => provedorLembrado() ?? 'google');
+  const [acesso, setAcesso] = useState<Acesso | null>(null);
+  const [situacao, setSituacao] = useState<Record<string, Situacao>>({});
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string>();
+
+  useEffect(() => {
+    let vivo = true;
+    setAcesso(null);
+    void acessoValido('email', provedor).then((a) => vivo && setAcesso(a));
+    return () => {
+      vivo = false;
+    };
+  }, [provedor]);
+
+  const escolhidos = fixos.filter((a) => marcados.has(a.id) && situacao[a.id] !== 'enviado');
+  const enviados = fixos.filter((a) => situacao[a.id] === 'enviado').length;
+
+  async function enviar() {
+    setErro(undefined);
+    let a = acesso;
+    if (!a) {
+      try {
+        // Direto do toque: o navegador só deixa abrir a janela do login assim.
+        a = await entrarNaNuvem(provedor, false, 'email');
+        setAcesso(a);
+      } catch (e) {
+        setErro(
+          (e as Error).message === 'janela_bloqueada'
+            ? 'O navegador bloqueou a janela do login. Permita janelas para este site e tente de novo.'
+            : (e as Error).message,
+        );
+        return;
+      }
+    }
+    setEnviando(true);
+    try {
+      for (const [i, alvo] of escolhidos.entries()) {
+        if (i > 0) await espera(PAUSA_ENTRE_EMAILS_MS);
+        setSituacao((s) => ({ ...s, [alvo.id]: 'enviando' }));
+        try {
+          await enviarEmail(
+            a,
+            alvo.email ?? '',
+            campanha.assunto,
+            preencher(campanha.texto, alvo.nome, profissional),
+          );
+          setSituacao((s) => ({ ...s, [alvo.id]: 'enviado' }));
+          await registrarContato(alvo.id, campanha.id, 'email');
+        } catch (e) {
+          const motivo = (e as Error).message;
+          setSituacao((s) => ({ ...s, [alvo.id]: { erro: motivo } }));
+          // Acesso vencido, API desligada ou limite do dia: os próximos falhariam igual.
+          if (!/recusou \(\d+\)/.test(motivo)) {
+            setErro(motivo);
+            if (/venceu/.test(motivo)) setAcesso(null);
+            break;
+          }
+        }
+      }
+    } finally {
+      setEnviando(false);
+      await aoRegistrar();
+    }
+  }
+
+  return (
+    <section
+      aria-label="E-mail para todos"
+      className="flex flex-col gap-3 rounded-ui border border-primaria p-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="m-0 flex-1 text-sm font-semibold">E-mail para todos</h3>
+        <CampoEscolha
+          rotulo="Enviar pela conta"
+          value={provedor}
+          onChange={(e) => setProvedor(e.target.value as Provedor)}
+          opcoes={[
+            { valor: 'google', rotulo: 'Google (Gmail)' },
+            { valor: 'microsoft', rotulo: 'Microsoft (Outlook)' },
+          ]}
+          disabled={enviando}
+        />
+      </div>
+      <p className="m-0 text-xs text-texto-suave">
+        Sai do seu e-mail, um para cada paciente, com o assunto "{campanha.assunto}" e o nome dele
+        no texto. Fica nos seus enviados.{' '}
+        {alvos.length > MAX_POR_ENVIO &&
+          `Vão os primeiros ${MAX_POR_ENVIO}; os outros ficam para o próximo envio.`}
+        {!acesso && ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
+      </p>
+      <ul
+        aria-label="Quem vai receber"
+        className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0"
+      >
+        {fixos.map((a) => {
+          const s = situacao[a.id];
+          return (
+            <li key={a.id} className="flex items-center gap-2 border-t border-borda-suave py-1.5">
+              <input
+                type="checkbox"
+                aria-label={`Enviar para ${a.nome}`}
+                checked={marcados.has(a.id)}
+                disabled={enviando || s === 'enviado'}
+                onChange={(e) =>
+                  setMarcados((m) => {
+                    const n = new Set(m);
+                    if (e.target.checked) n.add(a.id);
+                    else n.delete(a.id);
+                    return n;
+                  })
+                }
+                className="size-4 accent-[var(--primaria)]"
+              />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm">{a.nome}</span>
+                <span className="truncate text-xs text-texto-suave">{a.email}</span>
+              </span>
+              {s === 'enviando' && <Etiqueta tom="info">Enviando</Etiqueta>}
+              {s === 'enviado' && <Etiqueta tom="sucesso">Enviado</Etiqueta>}
+              {typeof s === 'object' && (
+                <Etiqueta tom="perigo" titulo={s.erro}>
+                  Não foi
+                </Etiqueta>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {erro && (
+        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {enviados > 0 && (
+          <span className="mr-auto text-sm text-texto-suave tabular-nums">
+            {enviados} de {fixos.length} enviados
+          </span>
+        )}
+        <Botao onClick={aoFechar} disabled={enviando}>
+          {enviados ? 'Fechar' : 'Cancelar'}
+        </Botao>
+        <Botao
+          variante="primaria"
+          onClick={() => void enviar()}
+          disabled={enviando || escolhidos.length === 0}
+        >
+          <Send size={16} aria-hidden />
+          {enviando
+            ? 'Enviando…'
+            : `Enviar ${escolhidos.length} ${escolhidos.length === 1 ? 'e-mail' : 'e-mails'}`}
+        </Botao>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * WhatsApp em sequência: o envio automático só existe pago (API oficial) ou por programas que levam
+ * ao banimento do número. A fila abre o WhatsApp de um paciente por vez, com a mensagem pronta; ela
+ * envia, volta e passa ao próximo.
+ */
+function FilaWhatsApp({
+  alvos,
+  campanha,
+  profissional,
+  aoRegistrar,
+  aoFechar,
+}: {
+  alvos: Alvo[];
+  campanha: Campanha;
+  profissional: string;
+  aoRegistrar: () => Promise<void>;
+  aoFechar: () => void;
+}) {
+  const [fila] = useState(alvos);
+  const [i, setI] = useState(0);
+  const [abertos, setAbertos] = useState(0);
+  const atual = fila[i];
+
+  return (
+    <section
+      aria-label="WhatsApp em sequência"
+      className="flex flex-col gap-3 rounded-ui border border-primaria p-3"
+    >
+      <h3 className="m-0 text-sm font-semibold">WhatsApp em sequência</h3>
+      {atual ? (
+        <>
+          <p className="m-0 text-xs text-texto-suave">
+            Toque em abrir, envie no WhatsApp e volte aqui: o próximo já fica pronto. O WhatsApp não
+            permite envio automático sem pagar, e quem tenta por fora tem o número bloqueado.
+          </p>
+          <p className="m-0 text-sm tabular-nums">
+            Paciente {i + 1} de {fila.length}: <strong>{atual.nome}</strong>
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={linkWhatsApp(
+                atual.celular ?? '',
+                preencher(campanha.texto, atual.nome, profissional),
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                setAbertos((n) => n + 1);
+                setI((n) => n + 1);
+                void registrarContato(atual.id, campanha.id, 'whatsapp');
+              }}
+              className={`${BOTAO_LINK} h-10 bg-sucesso-fundo text-sucesso hover:brightness-95`}
+            >
+              <MessageCircle size={16} aria-hidden />
+              Abrir WhatsApp de {atual.nome.split(' ')[0]}
+            </a>
+            <Botao onClick={() => setI((n) => n + 1)}>Pular</Botao>
+            <Botao
+              variante="fantasma"
+              onClick={() => {
+                aoFechar();
+                void aoRegistrar();
+              }}
+            >
+              Parar
+            </Botao>
+          </div>
+        </>
+      ) : (
+        <div className="flex items-center gap-2">
+          <p className="m-0 flex-1 text-sm">
+            Fila concluída: {abertos} {abertos === 1 ? 'mensagem aberta' : 'mensagens abertas'} no
+            WhatsApp.
+          </p>
+          <Botao
+            onClick={() => {
+              aoFechar();
+              void aoRegistrar();
+            }}
+          >
+            Fechar
+          </Botao>
+        </div>
+      )}
+    </section>
   );
 }
