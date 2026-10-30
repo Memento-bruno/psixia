@@ -109,6 +109,8 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
     .locator('option')
     .last()
     .getAttribute('value');
+  // Abre no mês mais recente (o atual); os outros meses continuam escolhíveis.
+  await expect(contador.getByLabel('Mês para a contabilidade')).toHaveValue(mes ?? '');
   await contador.getByLabel('Mês para a contabilidade').selectOption(mes ?? '');
   await expect(contador).toContainText(/\d+ sess/);
   const planilha = page.waitForEvent('download');
