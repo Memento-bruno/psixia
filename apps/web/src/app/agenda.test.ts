@@ -6,9 +6,11 @@ import {
   compromissos,
   diasDaSemana,
   externosDoDia,
+  externosNoHorario,
   faixaDeHoras,
   inicioDaSemana,
   semanasDoMes,
+  sessoesNoHorario,
 } from './agenda';
 
 let n = 0;
@@ -128,5 +130,52 @@ describe('grade do dia', () => {
       externosDoDia(lista, '2026-10-24').comHora.map((x) => [x.e.id, x.inicio, x.fim]),
     ).toEqual([['plantao', 0, 120]]);
     expect(externosDoDia(lista, '2026-10-24').diaInteiro).toEqual([]);
+  });
+});
+
+describe('horário travado ao agendar', () => {
+  const fixa = { ...sessao('2026-11-05', '14:00'), id: 'a' };
+  const justificada = { ...sessao('2026-11-05', '16:00'), presenca: 'falta_justificada' as const };
+  const longa = { ...sessao('2026-11-05', '09:00', 90), id: 'b' };
+  const ps = [paciente('Ana', [fixa, justificada]), paciente('Bia', [longa])];
+
+  it('acha a sessão que se sobrepõe, e só ela', () => {
+    expect(sessoesNoHorario(ps, '2026-11-05', '14:30', 50).map((c) => c.paciente.nome)).toEqual([
+      'Ana',
+    ]);
+    expect(sessoesNoHorario(ps, '2026-11-05', '13:30', 50)).toHaveLength(1);
+    // Encostar não é sobrepor.
+    expect(sessoesNoHorario(ps, '2026-11-05', '13:00', 60)).toHaveLength(0);
+    expect(sessoesNoHorario(ps, '2026-11-05', '14:50', 50)).toHaveLength(0);
+    expect(sessoesNoHorario(ps, '2026-11-06', '14:00', 50)).toHaveLength(0);
+  });
+
+  it('usa a duração gravada, libera a falta justificada e ignora a própria sessão', () => {
+    expect(sessoesNoHorario(ps, '2026-11-05', '10:00', 50).map((c) => c.id)).toEqual(['b']);
+    expect(sessoesNoHorario(ps, '2026-11-05', '16:00', 50)).toHaveLength(0);
+    expect(sessoesNoHorario(ps, '2026-11-05', '14:00', 50, 'a')).toHaveLength(0);
+  });
+
+  it('avisa do compromisso ocupado de fora, não do livre', () => {
+    const ext = (id: string, inicio: string, fim: string, livre = false, diaInteiro = false) => ({
+      id,
+      titulo: id,
+      inicio,
+      fim,
+      diaInteiro,
+      agenda: 'Trabalho',
+      conta: 'Google' as const,
+      livre,
+    });
+    const lista = [
+      ext('reuniao', '2026-11-05T14:30', '2026-11-05T15:00'),
+      ext('almoco', '2026-11-05T14:00', '2026-11-05T15:00', true),
+      ext('feriado', '2026-11-05T00:00', '2026-11-06T00:00', false, true),
+    ];
+    expect(externosNoHorario(lista, '2026-11-05', '14:00', 50).map((e) => e.id)).toEqual([
+      'feriado',
+      'reuniao',
+    ]);
+    expect(externosNoHorario(lista.slice(0, 2), '2026-11-05', '15:00', 50)).toHaveLength(0);
   });
 });

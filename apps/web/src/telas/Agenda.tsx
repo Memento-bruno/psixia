@@ -3,12 +3,13 @@
 // receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
-import { buscarPacientes, dataBr, hojeLocal, type Presenca } from '@psieasy/core';
-import { Cabecalho, CampoBusca, Segmentado } from '@psieasy/ui';
+import { dataBr, hojeLocal, type Presenca } from '@psieasy/core';
+import { Cabecalho, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
+import { CalendarClock, ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  agendaLembrada,
   andar,
   arrumar,
   type Compromisso,
@@ -31,6 +32,7 @@ import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
 import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { Situacao } from './AgendaExterna';
+import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { NOME_PRESENCA } from './comum';
 
 const DIA_LONGO = new Intl.DateTimeFormat('pt-BR', {
@@ -56,8 +58,7 @@ const COR: Record<Presenca | 'marcar', string> = {
 };
 const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
 
-// A data e a visão sobrevivem à troca de tela (abrir uma sessão e voltar mantém a semana).
-const lembrado: { data: string | null; visao: Visao | null } = { data: null, visao: null };
+const lembrado = agendaLembrada;
 
 function visaoInicial(larga: boolean): Visao {
   if (lembrado.visao) return lembrado.visao;
@@ -76,6 +77,7 @@ export function TelaAgenda() {
   const [dia, setDiaLocal] = useState(lembrado.data ?? hoje);
   const [visao, setVisaoLocal] = useState<Visao>(() => visaoInicial(larga));
   const [escolher, setEscolher] = useState<{ data: string; hora?: string } | null>(null);
+  const [agendar, setAgendar] = useState<{ data: string } | null>(null);
   const setDia = (d: string) => {
     lembrado.data = d;
     setDiaLocal(d);
@@ -103,14 +105,26 @@ export function TelaAgenda() {
       <Cabecalho
         titulo="Agenda"
         acao={
-          <button
-            type="button"
-            onClick={() => setEscolher({ data: dia })}
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
-          >
-            <Plus size={16} strokeWidth={2.4} aria-hidden />
-            Nova sessão
-          </button>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setAgendar({ data: dia })}
+              aria-label="Agendar nova sessão"
+              className="inline-flex h-10 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-3.5 text-sm font-semibold text-texto hover:border-primaria"
+            >
+              <CalendarClock size={16} aria-hidden />
+              <span className="sm:hidden">Agendar</span>
+              <span className="hidden sm:inline">Agendar nova sessão</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setEscolher({ data: dia })}
+              className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
+            >
+              <Plus size={16} strokeWidth={2.4} aria-hidden />
+              Nova sessão
+            </button>
+          </div>
         }
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -186,6 +200,7 @@ export function TelaAgenda() {
           pacientes={pacientes}
         />
       )}
+      {agendar && <AgendarSessao data={agendar.data} naAgenda aoFechar={() => setAgendar(null)} />}
     </>
   );
 }
@@ -748,18 +763,9 @@ export function EscolherPaciente({
 }) {
   const navegar = useNavigate();
   const dialogo = useRef<HTMLDialogElement>(null);
-  const [termo, setTermo] = useState('');
   useEffect(() => {
     dialogo.current?.showModal();
   }, []);
-  const ativos = useMemo(
-    () =>
-      buscarPacientes(
-        pacientes.filter((p) => p.status === 'ativo'),
-        termo,
-      ).slice(0, 50),
-    [pacientes, termo],
-  );
 
   return (
     <dialog
@@ -786,42 +792,17 @@ export function EscolherPaciente({
             <X size={16} aria-hidden />
           </button>
         </div>
-        <CampoBusca
-          rotulo="Buscar paciente"
-          placeholder="Nome ou P000123"
-          value={termo}
-          onChange={(e) => setTermo(e.target.value)}
-          autoFocus
+        <ListaPacientesAtivos
+          pacientes={pacientes}
+          aoEscolher={(id) => {
+            dialogo.current?.close();
+            void navegar({
+              to: '/pacientes/$id/sessoes/nova',
+              params: { id },
+              search: { data: d, ...(hora ? { hora } : {}) },
+            });
+          }}
         />
-        <ul
-          className="m-0 max-h-[50vh] list-none overflow-y-auto p-0"
-          aria-label="Pacientes ativos"
-        >
-          {ativos.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  dialogo.current?.close();
-                  void navegar({
-                    to: '/pacientes/$id/sessoes/nova',
-                    params: { id: p.id },
-                    search: { data: d, ...(hora ? { hora } : {}) },
-                  });
-                }}
-                className="flex w-full items-center justify-between gap-2 rounded-ui px-2 py-2 text-left hover:bg-superficie"
-              >
-                <span className="truncate text-sm font-semibold">{p.nome}</span>
-                <span className="shrink-0 text-xs text-texto-suave tabular-nums">{p.codigo}</span>
-              </button>
-            </li>
-          ))}
-          {ativos.length === 0 && (
-            <li className="px-2 py-4 text-center text-sm text-texto-suave">
-              Nenhum paciente ativo encontrado.
-            </li>
-          )}
-        </ul>
       </div>
     </dialog>
   );

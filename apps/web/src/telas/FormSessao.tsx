@@ -142,6 +142,8 @@ export function useCamposSessao(
   ficha: FichaPaciente,
   sessao?: SessaoCompleta,
   inicial?: { data?: string; hora?: string },
+  /** "Agendar nova sessão": sem rascunho (não mistura com o da sessão nova que está sendo escrita). */
+  semRascunho = false,
 ) {
   const app = useSessao();
   // Sessão nova: a hora de agora no relógio deste aparelho (pedido do Bruno, 29/10), a duração
@@ -177,6 +179,7 @@ export function useCamposSessao(
     sessao ? `sessao:${sessao.id}` : `nova:${ficha.id}`,
     campos,
     setCampos,
+    !semRascunho,
   );
   const mudar =
     <K extends keyof Campos>(k: K) =>
