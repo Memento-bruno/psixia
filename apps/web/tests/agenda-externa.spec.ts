@@ -177,7 +177,7 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   await expect(page.getByLabel(/livre: Lembrete livre \(Pessoal\)/)).toBeVisible();
 
   // Uma sessão nova na Agenda aparece lá sozinha.
-  await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Nova sessão', exact: true }).click();
   const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
   await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
   await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
@@ -237,7 +237,7 @@ test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsA
   await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
 
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
-  await page.getByRole('main').getByRole('button', { name: 'Nova sessão' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Nova sessão', exact: true }).click();
   const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
   await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('teresa');
   await dialogo.getByRole('button', { name: /Teresa Inventada/ }).click();

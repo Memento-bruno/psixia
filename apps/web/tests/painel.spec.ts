@@ -76,7 +76,7 @@ test('painel: comparação em botões, previsão, trimestre e risco de abandono'
 test('atalhos no alto: novo paciente e nova sessão de qualquer tela', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
-  await page.getByRole('button', { name: 'Nova sessão' }).click();
+  await page.getByRole('button', { name: 'Nova sessão', exact: true }).click();
   const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
   await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('carlos');
   await dialogo.getByRole('button', { name: /Carlos Eduardo Nunes/ }).click();
