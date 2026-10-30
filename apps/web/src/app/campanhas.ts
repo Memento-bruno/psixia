@@ -19,6 +19,7 @@ import {
   tempoMedioEmTerapia,
   veio,
 } from './analises';
+import type { EmailVisual } from './emailVisual';
 
 export type Publico =
   | 'sessao_amanha'
@@ -53,6 +54,11 @@ export type Campanha = {
    * {data}, {horario} e {link} (o link da chamada, só na sessão online).
    */
   texto: string;
+  /**
+   * O e-mail com visual (30/10): sem ele, o e-mail vai só com o texto. O WhatsApp usa sempre o
+   * texto.
+   */
+  visual?: EmailVisual;
 };
 
 export type Canal = 'whatsapp' | 'email';

@@ -28,7 +28,6 @@ import {
   useSituacoesAgenda,
 } from '../app/agendaExterna';
 import { useSessao } from '../app/sessao';
-import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
 import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { Situacao } from './AgendaExterna';
@@ -48,7 +47,6 @@ const data = (d: string) =>
 const MAX_PENDENTES = 30;
 /** Altura de uma hora na grade da semana, em pixels. */
 const HORA_PX = 52;
-const CHAVE_VISAO = 'psieasy.agenda.visao';
 
 const COR: Record<Presenca | 'marcar', string> = {
   presente: 'border-l-sucesso bg-sucesso-fundo text-texto',
@@ -60,22 +58,17 @@ const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
 
 const lembrado = agendaLembrada;
 
-function visaoInicial(larga: boolean): Visao {
-  if (lembrado.visao) return lembrado.visao;
-  try {
-    const v = localStorage.getItem(CHAVE_VISAO);
-    if (v === 'dia' || v === 'semana' || v === 'mes') return v;
-  } catch {}
-  // No computador, a semana; no celular, o dia.
-  return larga ? 'semana' : 'dia';
+// A Agenda sempre abre na semana (computador e celular). Mês e dia ficam a
+// um toque; a escolha vale enquanto o app está aberto, mas não é guardada.
+function visaoInicial(): Visao {
+  return lembrado.visao ?? 'semana';
 }
 
 export function TelaAgenda() {
   const { pacientes } = useSessao();
   const hoje = hojeLocal();
-  const larga = useTelaMedia();
   const [dia, setDiaLocal] = useState(lembrado.data ?? hoje);
-  const [visao, setVisaoLocal] = useState<Visao>(() => visaoInicial(larga));
+  const [visao, setVisaoLocal] = useState<Visao>(visaoInicial);
   const [escolher, setEscolher] = useState<{ data: string; hora?: string } | null>(null);
   const [agendar, setAgendar] = useState<{ data: string } | null>(null);
   const setDia = (d: string) => {
@@ -85,9 +78,6 @@ export function TelaAgenda() {
   const setVisao = (v: Visao) => {
     lembrado.visao = v;
     setVisaoLocal(v);
-    try {
-      localStorage.setItem(CHAVE_VISAO, v);
-    } catch {}
   };
 
   const titulo =
