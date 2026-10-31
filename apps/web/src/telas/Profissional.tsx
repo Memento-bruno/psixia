@@ -1,6 +1,6 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura. E a foto
 // do profissional, que aparece no círculo do alto.
-import { formatarCpf } from '@psieasy/core';
+import { formatarCpf, mascararCpf } from '@psieasy/core';
 import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
@@ -89,8 +89,10 @@ export function TelaProfissional() {
           <CampoTexto
             rotulo="CPF (opcional)"
             inputMode="numeric"
+            autoComplete="off"
+            placeholder="000.000.000-00"
             value={c.cpf}
-            onChange={mudar('cpf')}
+            onChange={(e) => mudar('cpf')({ target: { value: mascararCpf(e.target.value) } })}
             erro={erros.cpf}
             ajuda="Alguns planos de saúde pedem no recibo."
           />

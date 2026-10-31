@@ -1,5 +1,5 @@
 // Cadastro e edição do paciente. Só o nome é obrigatório; o resto pode vir depois.
-import { formatarCpf, lerReais } from '@psieasy/core';
+import { formatarCpf, lerReais, mascararCpf } from '@psieasy/core';
 import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -226,8 +226,9 @@ export function CampoCadastro({
         <CampoTexto
           rotulo="CPF"
           inputMode="numeric"
+          autoComplete="off"
           value={c.cpf}
-          onChange={mudar}
+          onChange={(e) => mudar({ target: { value: mascararCpf(e.target.value) } })}
           erro={erros.cpf}
           placeholder="000.000.000-00"
         />

@@ -10,6 +10,7 @@ import {
   hojeLocal,
   idade,
   lerDataBr,
+  mascararCpf,
   normalizarCelular,
 } from '../src';
 
@@ -45,6 +46,17 @@ describe('validações', () => {
     expect(cpfValido('52998224724')).toBe(false);
     expect(cpfValido('111.111.111-11')).toBe(false);
     expect(formatarCpf('52998224725')).toBe('529.982.247-25');
+  });
+  it('máscara do CPF ao digitar', () => {
+    expect(mascararCpf('')).toBe('');
+    expect(mascararCpf('529')).toBe('529');
+    expect(mascararCpf('5299')).toBe('529.9');
+    expect(mascararCpf('5299822')).toBe('529.982.2');
+    expect(mascararCpf('5299822472')).toBe('529.982.247-2');
+    expect(mascararCpf('52998224725')).toBe('529.982.247-25');
+    expect(mascararCpf('529982247259999')).toBe('529.982.247-25');
+    expect(mascararCpf('529.982.247-25')).toBe('529.982.247-25');
+    expect(mascararCpf('abc5 2-9x')).toBe('529');
   });
   it('e-mail', () => {
     expect(emailValido('ana@exemplo.com.br')).toBe(true);
