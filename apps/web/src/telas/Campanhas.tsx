@@ -17,7 +17,15 @@ import {
   ShieldCheck,
   UserX,
 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
@@ -52,6 +60,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { enviarEmail } from '../nuvem/email';
+import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
 
@@ -570,6 +579,7 @@ function EditorCampanha({
 }) {
   const [c, setC] = useState(campanha);
   const [erros, setErros] = useState<Record<string, string>>({});
+  const mensagem = useRef<HTMLTextAreaElement>(null);
   const padrao = padraoDe(campanha.id);
   const profissional = marca.profissional;
   const alerta = alertaEtico(`${c.assunto} ${c.texto} ${c.visual ? textoDoVisual(c.visual) : ''}`);
@@ -640,12 +650,19 @@ function EditorCampanha({
         onChange={(e) => muda('assunto', e.target.value)}
       />
       <CampoArea
+        ref={mensagem}
         rotulo="Mensagem"
         value={c.texto}
         onChange={(e) => muda('texto', e.target.value)}
         ajuda={`{nome} vira o primeiro nome do paciente e {profissional}, o seu nome.${c.publico === 'sessao_amanha' ? ' {data} e {horario} vêm da sessão de amanhã; {link}, o link da chamada (some na sessão presencial).' : ''} Não escreva nada clínico: outra pessoa pode ver a mensagem.`}
         rows={6}
         {...(erros.texto ? { erro: erros.texto } : {})}
+      />
+      <BotaoVariaveis
+        campo={mensagem}
+        valor={c.texto}
+        aoMudar={(t) => muda('texto', t)}
+        lembrete={c.publico === 'sessao_amanha'}
       />
       {alerta && (
         <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
@@ -682,6 +699,7 @@ function EditorCampanha({
           aoMudar={(v: EmailVisual) => muda('visual', v)}
           marca={marca}
           exemplo={exemplo}
+          lembrete={c.publico === 'sessao_amanha'}
         />
       )}
       {erros.visual && (
