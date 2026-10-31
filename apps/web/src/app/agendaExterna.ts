@@ -16,12 +16,14 @@ import {
   DIAS_DEPOIS,
   ErroAgenda,
   eventosDesejados,
+  NOME_AGENDA_EXTERNA,
   planejar,
 } from '../nuvem/calendario';
 import {
   type Acesso,
   acessoValido,
   deuAgenda,
+  EDITAR_EVENTOS,
   esquecerAcesso,
   guardarAcesso,
   renovarGoogle,
@@ -294,8 +296,11 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
     };
     document.addEventListener('visibilitychange', aoVoltar);
     window.addEventListener('focus', aoVoltar);
+    const aoCancelar = (id: string) => setItens((l) => l.filter((x) => x.id !== id));
+    ouvintesCancelados.add(aoCancelar);
     return () => {
       vivo = false;
+      ouvintesCancelados.delete(aoCancelar);
       window.clearInterval(i);
       document.removeEventListener('visibilitychange', aoVoltar);
       window.removeEventListener('focus', aoVoltar);
@@ -326,6 +331,55 @@ export const useLeituraAgendas = (p: Provedor) =>
     },
     () => leituras[p] ?? null,
   );
+
+// ─── Cancelar um compromisso do Google Agenda ou do Outlook (pedido do Bruno, 31/10) ──────────
+
+/** O Google ainda não deu ao Psixia a permissão de editar eventos: é preciso entrar de novo. */
+export class SemPermissaoDeEditar extends Error {
+  constructor() {
+    super(
+      'O Google ainda não deu ao Psixia a permissão de editar seus eventos. Entre de novo no Google e marque a caixa de ver e editar eventos.',
+    );
+  }
+}
+
+const ouvintesCancelados = new Set<(id: string) => void>();
+
+/**
+ * Cancela o compromisso na conta de onde veio (no repetido, só esta vez) e tira da Agenda na hora.
+ * Quem a psicóloga convidou recebe o aviso de cancelamento do próprio Google ou Outlook.
+ */
+export async function cancelarCompromisso(c: CompromissoExterno): Promise<void> {
+  const p: Provedor = c.conta === 'Google' ? 'google' : 'microsoft';
+  const config = (await pedir('obterAgendasExternas', {})).find((x) => x.provedor === p);
+  if (!config) throw new Error(`O ${NOME_AGENDA_EXTERNA[p]} não está mais ligado ao Psixia.`);
+  const acesso = await acessoDaAgenda(config);
+  if (!acesso)
+    throw new Error(
+      `Entre de novo no ${NOME_AGENDA_EXTERNA[p]} (Configurações › Google Agenda e Outlook) e tente outra vez.`,
+    );
+  if (p === 'google' && acesso.escopos !== undefined && !acesso.escopos.includes(EDITAR_EVENTOS))
+    throw new SemPermissaoDeEditar();
+  try {
+    await calendario(p, acesso.token).cancelarCompromisso(c.agendaId, c.eventoId);
+  } catch (e) {
+    if (e instanceof ErroAgenda && e.status === 403 && p === 'google')
+      throw /insufficient|scope/i.test(e.message)
+        ? new SemPermissaoDeEditar()
+        : new Error('O Google não deixou cancelar este evento (a agenda é só de leitura).');
+    if (e instanceof ErroAgenda && e.status === 401) {
+      esquecerAcesso('agenda', p);
+      mudar(p, { tipo: 'entrar', config });
+      throw new Error(`Entre de novo no ${NOME_AGENDA_EXTERNA[p]} e tente outra vez.`);
+    }
+    if (/Failed to fetch|NetworkError|Load failed/i.test((e as Error).message))
+      throw new Error('Sem internet agora. Tente de novo daqui a pouco.');
+    throw e;
+  }
+  for (const [chave, g] of guardados)
+    guardados.set(chave, { ...g, itens: g.itens.filter((i) => i.id !== c.id) });
+  for (const o of ouvintesCancelados) o(c.id);
+}
 
 /** Esquece os compromissos guardados (ao desligar ou mudar uma conta). */
 export function esquecerCompromissos() {
