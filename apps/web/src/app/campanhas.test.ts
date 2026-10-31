@@ -289,11 +289,11 @@ describe('campanhas sugeridas no banco', () => {
     expect(todas.map((c) => c.id)).toEqual(CAMPANHAS_PADRAO.map((c) => c.id));
     expect(todas.find((c) => c.id === 'inativos')?.texto).toBe('Meu texto');
 
-    apagarCampanha(b, 'aniversario');
+    apagarCampanha(b, 'ferias');
     todas = obterCampanhas(b).campanhas;
-    expect(todas.map((c) => c.id)).not.toContain('aniversario');
+    expect(todas.map((c) => c.id)).not.toContain('ferias');
     restaurarSugeridas(b);
-    expect(obterCampanhas(b).campanhas.map((c) => c.id)).toContain('aniversario');
+    expect(obterCampanhas(b).campanhas.map((c) => c.id)).toContain('ferias');
   });
 });
 
@@ -353,7 +353,7 @@ describe('público escolhido pela psicóloga (30/10)', () => {
     expect(ids({ soEscolhidos: true, incluir: ['Recente', 'Alta'] })).toEqual(['Recente']);
     const lista = listaDaCampanha(
       {
-        ...campanha('aniversario'),
+        ...campanha('ferias'),
         id: 'minha',
         publico: 'personalizado',
         filtro: { ...FILTRO_VAZIO, soEscolhidos: true, incluir: ['Solta'] },
