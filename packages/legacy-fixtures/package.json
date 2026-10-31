@@ -5,7 +5,8 @@
   "description": "Bancos do PsiEasy 1.x INVENTADOS, com todos os formatos do banco real, para testar o migrador",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./exemplo": "./src/exemplo.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

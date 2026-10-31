@@ -11,8 +11,11 @@ import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 export function ImportarDados({
   mostrarExemplo = true,
   className = 'px-4 py-6',
+  aoImportar,
 }: {
   mostrarExemplo?: boolean;
+  /** Depois de importar (para a tela atualizar as contagens). */
+  aoImportar?: () => void;
   /** Espaçamento em volta; em Configurações o card já dá o seu. */
   className?: string;
 }) {
@@ -32,6 +35,7 @@ export function ImportarDados({
       const bytes = await arquivo.arrayBuffer();
       setResumo(await pedir('importarLegado', { bytes, nome: arquivo.name }, [bytes]));
       await recarregar();
+      aoImportar?.();
     } catch (falha) {
       setErro((falha as Error).message);
     } finally {

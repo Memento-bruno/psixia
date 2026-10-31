@@ -25,6 +25,7 @@ import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { Atalhos } from './telas/Atalhos';
+import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
@@ -327,6 +328,11 @@ const rotas = [
       const { id } = useParams({ from: '/configuracoes/formularios/$id' });
       return <TelaEditarFormulario key={id} id={id} />;
     },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/banco',
+    component: TelaBancoDeDados,
   }),
   createRoute({
     getParentRoute: () => raiz,
