@@ -9,6 +9,11 @@ import {
   montarNuvem,
   pesoDaFonte,
 } from '../app/nuvem';
+import { larguraTexto, rotuloCurto } from '../app/rotulos';
+import { useAnimarAoVer } from './animarAoVer';
+
+/** Quanto dura o traço de uma linha (estilo.css, --duracao-linha); a previsão começa depois. */
+const DURACAO_LINHA = 1;
 
 /** As três linhas da previsão: além da cor, o traço diferencia (quem não distingue cores lê igual). */
 export const CENARIOS = [
@@ -36,10 +41,10 @@ function useLargura(padrao: number) {
   }, [el]);
   return [ref, largura] as const;
 }
-const A = 240;
+const A = 250;
 const ESQ = 48;
 const DIR = 8;
-const TOPO = 12;
+const TOPO = 22;
 const BASE = A - 28;
 
 /** Números redondos para o eixo (0, 4 mil, 8 mil…). */
@@ -144,7 +149,8 @@ export function GraficoMensal({
 }) {
   const rotulo = formatarRotulo ?? formatarEixo;
   const [foco, setFoco] = useState<number>();
-  const [caixa, L] = useLargura(720);
+  const [medir, L] = useLargura(720);
+  const caixa = useAnimarAoVer<HTMLDivElement>(medir);
   const algumMarcado = pontos.some((q) => q.marcado);
   /** Fora do período escolhido, mais apagado (o ano todo continua à vista para comparar). */
   const apagado = (i: number) => algumMarcado && !pontos[i]?.marcado;
@@ -296,10 +302,11 @@ export function GraficoMensal({
               stroke="var(--texto-fraco)"
               strokeDasharray="3 3"
             />
+            {/* Bem no alto, acima da folga dos rótulos: não encavala com o número da barra. */}
             <text
-              x={x(ultimoReal.i) + largura / 2 + 6}
-              y={TOPO + 10}
-              fontSize={12}
+              x={x(ultimoReal.i) + largura / 2 + 4}
+              y={TOPO - 9}
+              fontSize={estreito ? 10 : 11}
               fill="var(--texto-suave)"
             >
               previsão
@@ -345,6 +352,7 @@ export function GraficoMensal({
                   y={topo}
                   largura={largura}
                   texto={rotuloBarra ? rotuloBarra(q) : rotulo(q.valor)}
+                  ordem={i}
                 />
               </g>
             );
@@ -360,7 +368,8 @@ export function GraficoMensal({
                     d={`${caminho(pts)} L${x(pts.at(-1)?.i ?? 0)},${BASE} L${x(pts[0]?.i ?? 0)},${BASE} Z`}
                     fill="var(--primaria)"
                     opacity={0.08}
-                    className="anim-surgir"
+                    // A área vem junto com o traço, da esquerda para a direita.
+                    className="anim-varrer"
                   />
                 )}
                 <path
@@ -372,7 +381,7 @@ export function GraficoMensal({
                   strokeLinejoin="round"
                   className="anim-linha"
                 />
-                {pts.map((q, n) => (
+                {pts.map((q) => (
                   <circle
                     key={q.i}
                     cx={x(q.i)}
@@ -380,8 +389,8 @@ export function GraficoMensal({
                     r={foco === q.i ? 5 : 3.5}
                     fill="var(--primaria)"
                     opacity={apagado(q.i) ? 0.4 : 1}
-                    className="anim-surgir"
-                    style={{ '--i': n } as CSSProperties}
+                    className="anim-ponto"
+                    style={{ '--t': posicaoNaLinha(q.i, pts) } as CSSProperties}
                   />
                 ))}
                 {pts.map((q) => (
@@ -392,6 +401,7 @@ export function GraficoMensal({
                     largura={largura}
                     texto={rotulo(q.v)}
                     abaixo={y(q.v) < TOPO + 14}
+                    t={posicaoNaLinha(q.i, pts)}
                   />
                 ))}
               </>
@@ -425,7 +435,8 @@ export function GraficoMensal({
           </g>
         )}
         {comPrevisao && (
-          <g className="anim-varrer">
+          // A previsão continua de onde o realizado parou: só começa quando ele termina.
+          <g className="anim-varrer" style={{ '--atraso': `${DURACAO_LINHA}s` } as CSSProperties}>
             <path d={faixa()} fill="var(--primaria)" opacity={0.08} />
             {CENARIOS.map((c) => {
               const pts = linhaCenario(c.chave);
@@ -510,17 +521,27 @@ export function GraficoMensal({
   );
 }
 
+/** Onde o ponto `i` está na linha, de 0 (primeiro) a 1 (último): o ponto surge quando o traço passa. */
+function posicaoNaLinha(i: number, pts: readonly { i: number }[]): number {
+  const a = pts[0]?.i ?? 0;
+  const b = pts.at(-1)?.i ?? 0;
+  return b > a ? (i - a) / (b - a) : 0;
+}
+
 /**
  * O valor escrito em cima da barra ou do ponto (pedido do Bruno: ler sem passar o mouse). Com
- * espaço, deitado; em coluna estreita (celular), em pé, para os 12 meses caberem sem encavalar.
+ * espaço, deitado; em coluna estreita (celular), a versão curta deitada ("1,7k"); só sem
+ * espaço nem para ela, em pé.
  */
 function RotuloDeDados({
   x,
   y,
   largura,
-  texto,
   cor = 'var(--texto-suave)',
   abaixo = false,
+  ordem,
+  t,
+  texto: inteiro,
 }: {
   x: number;
   y: number;
@@ -529,8 +550,20 @@ function RotuloDeDados({
   cor?: string;
   /** Sem espaço em cima (ponto colado no topo, como presença de 100%): escreve embaixo. */
   abaixo?: boolean;
+  /** Barras: o índice da coluna (o número aparece logo depois de a barra crescer). */
+  ordem?: number;
+  /** Linhas: a posição do ponto (0 a 1): o número aparece quando o traço chega nele. */
+  t?: number;
 }) {
-  const deitado = texto.length * 6 + 4 <= largura;
+  // Primeiro tenta o texto inteiro deitado; não cabendo, a versão curta deitada (celular);
+  // só em último caso em pé.
+  const curto = rotuloCurto(inteiro);
+  const texto =
+    larguraTexto(inteiro, 11) + 4 <= largura || larguraTexto(curto, 10) + 3 > largura
+      ? inteiro
+      : curto;
+  const deitado = larguraTexto(texto, texto === inteiro ? 11 : 10) + 3 <= largura;
+  const fonte = deitado && texto === inteiro ? 11 : 10;
   // `y` chega 4 px acima do ponto; embaixo, desce o bastante para não cobrir o ponto.
   const yy = abaixo ? y + (deitado ? 26 : 14) : y - 4;
   return (
@@ -540,7 +573,7 @@ function RotuloDeDados({
       textAnchor={deitado ? 'middle' : abaixo ? 'end' : 'start'}
       dominantBaseline={deitado ? 'auto' : 'central'}
       transform={deitado ? undefined : `rotate(-90 ${x} ${yy})`}
-      fontSize={deitado ? 11 : 10}
+      fontSize={fonte}
       fontWeight={600}
       fill={cor}
       // Contorno da cor do fundo: o número continua legível quando passa uma linha por trás.
@@ -549,7 +582,13 @@ function RotuloDeDados({
       strokeLinejoin="round"
       paintOrder="stroke"
       aria-hidden
-      className="anim-surgir pointer-events-none tabular-nums"
+      className={`${t === undefined ? 'anim-surgir' : 'anim-ponto'} pointer-events-none tabular-nums`}
+      style={
+        {
+          '--i': ordem ?? 0,
+          '--t': t,
+        } as CSSProperties
+      }
     >
       {texto}
     </text>
@@ -567,8 +606,9 @@ export function BarrasDeitadas({
   rotulo: string;
 }) {
   const max = Math.max(1, ...itens.map((i) => i.valor));
+  const animar = useAnimarAoVer<HTMLUListElement>();
   return (
-    <ul aria-label={rotulo} className="m-0 flex list-none flex-col gap-2 p-0">
+    <ul ref={animar} aria-label={rotulo} className="m-0 flex list-none flex-col gap-2 p-0">
       {itens.map((i, n) => (
         <li
           key={i.nome}
@@ -611,8 +651,9 @@ export function ColunasPares({
 }) {
   const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
   const algumMarcado = pontos.some((p) => p.marcado);
+  const animar = useAnimarAoVer<HTMLDivElement>();
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={animar} className="flex flex-col gap-2">
       <div
         role="img"
         aria-label={`${rotulo}: ${pontos.map((p) => `${p.longo} ${formatar(p.a)} ${nomes[0].toLowerCase()}, ${formatar(p.b)} ${nomes[1].toLowerCase()}`).join('; ')}`}
@@ -641,7 +682,12 @@ export function ColunasPares({
                 >
                   <span
                     aria-hidden
-                    className="text-[9px] leading-3 font-semibold text-texto-suave tabular-nums"
+                    className={`anim-surgir text-[9px] leading-3 font-semibold text-texto-suave tabular-nums ${
+                      // Duas barras finas lado a lado: número de 3+ algarismos em pé, para os
+                      // dois não se encostarem ("150150"), no celular e no computador.
+                      formatar(b.v).length > 2 ? '[writing-mode:vertical-rl] rotate-180 pb-0.5' : ''
+                    }`}
+                    style={{ '--i': i * 2 + k } as CSSProperties}
                   >
                     {b.v ? formatar(b.v) : ''}
                   </span>
@@ -678,6 +724,7 @@ export function ColunasPares({
 
 /** Dias da semana × hora de início, mais escuro = mais sessões. */
 export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) {
+  const animar = useAnimarAoVer<HTMLDivElement>();
   if (celulas.length === 0)
     return (
       <p className="m-0 text-sm text-texto-suave">Nenhuma sessão com horário neste período.</p>
@@ -696,7 +743,7 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
     .filter((c) => c.sessoes >= 5)
     .sort((a, b) => b.faltas / b.sessoes - a.faltas / a.sessoes)[0];
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={animar} className="flex flex-col gap-2">
       <div className="overflow-x-auto">
         <table className="w-full table-fixed border-separate border-spacing-[3px] text-[10px] text-texto-suave">
           <thead>
@@ -734,8 +781,10 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                           background: c
                             ? `color-mix(in oklab, var(--primaria) ${Math.round(12 + t * 88)}%, transparent)`
                             : 'var(--superficie)',
-                          // Escurece da esquerda para a direita, linha por linha.
+                          // Esquenta da esquerda para a direita, linha por linha; as mais cheias
+                          // (t perto de 1) levam mais tempo para chegar ao tom forte.
                           '--i': linha * 4 + (h - h0),
+                          '--t': t,
                         } as CSSProperties
                       }
                     >
@@ -778,7 +827,8 @@ export function NuvemBonita({
   palavras: readonly { palavra: string; sessoes: number }[];
 }) {
   const [modo, setModo] = useState<'nuvem' | 'ranking'>('nuvem');
-  const [ref, largura] = useLargura(600);
+  const [medir, largura] = useLargura(600);
+  const ref = useAnimarAoVer<HTMLDivElement>(medir);
   const celular = largura < 520;
   const nuvem = useMemo(() => {
     const ctx = document.createElement('canvas').getContext('2d');
