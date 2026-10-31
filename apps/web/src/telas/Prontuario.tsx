@@ -3,7 +3,7 @@
 // seções que abrem e fecham, campos sensíveis escondidos até um toque e as respostas de campos
 // arquivados mantidas à parte.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Eye, FileDown, FileText, PenLine, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
@@ -196,9 +196,9 @@ export function FormularioClinico({
             <PenLine size={16} aria-hidden />
             Personalizar formulário
           </Link>
-          <p className="m-0 hidden text-xs text-texto-suave lg:block">
+          <Info rotulo="Sobre personalizar o formulário">
             Incluir, renomear ou arquivar perguntas. As respostas antigas ficam guardadas.
-          </p>
+          </Info>
         </div>
       </aside>
 
@@ -410,8 +410,10 @@ export function FormularioClinico({
         )}
         {editando === 'tudo' && form.secoes.length > 0 && (
           <div className="sticky bottom-3 z-10 flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada/95 px-4 py-3 shadow-lg backdrop-blur">
-            <span className="flex-1 text-xs text-texto-suave">
-              O rascunho é guardado sozinho enquanto você escreve.
+            <span className="flex-1">
+              <Info rotulo="Sobre o rascunho">
+                O rascunho é guardado sozinho enquanto você escreve.
+              </Info>
             </span>
             <Botao
               type="button"
@@ -475,11 +477,16 @@ export function RelatorioPdf({
       aria-label="Relatório em PDF"
       className="mt-2 flex flex-col gap-2 rounded-ui border border-borda p-3"
     >
-      <h2 className="m-0 text-sm font-semibold">Relatório em PDF</h2>
-      <p className="m-0 text-xs text-texto-suave">
-        Sai com o que está salvo, na ordem do formulário. Para mudar a ordem, use Configurações ›
-        Formulários.{mudouSemSalvar ? ' Salve antes as mudanças desta tela.' : ''}
-      </p>
+      <div className="flex items-center gap-1.5">
+        <h2 className="m-0 text-sm font-semibold">Relatório em PDF</h2>
+        <Info rotulo="Sobre o relatório em PDF">
+          Sai com o que está salvo, na ordem do formulário. Para mudar a ordem, use Configurações ›
+          Formulários.
+        </Info>
+      </div>
+      {mudouSemSalvar && (
+        <p className="m-0 text-xs text-aviso">Salve antes as mudanças desta tela.</p>
+      )}
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"

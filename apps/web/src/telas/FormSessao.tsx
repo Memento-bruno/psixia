@@ -1,7 +1,7 @@
 // Registrar e editar uma sessão. Presença e pagamento começam em branco: no app antigo a sessão
 // nascia como "Faltou" e "Não paga", e esquecer de mudar virava falta e dívida que não existiam.
 import { hojeLocal, lerReais, type Presenca } from '@psieasy/core';
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Info, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
@@ -341,7 +341,12 @@ function FormSessao({
       </div>
       <CamposOnline ficha={ficha} campos={campos} mudar={mudar} erros={erros} sessao={sessao} />
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Presença</span>
+        <span className="flex items-center gap-1.5 text-sm font-medium">
+          Presença
+          <Info rotulo="Sobre a presença">
+            Marque depois da sessão. Sem presença marcada, a sessão não entra nas contas.
+          </Info>
+        </span>
         <Segmentado<Presenca>
           rotulo="Presença"
           valor={presenca}
@@ -351,9 +356,6 @@ function FormSessao({
             rotulo: p === 'falta_justificada' ? 'Justificada' : NOME_PRESENCA[p],
           }))}
         />
-        {presenca === null && (
-          <p className="m-0 text-xs text-texto-suave">Marque depois da sessão.</p>
-        )}
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-3">
         <CampoTexto
@@ -468,7 +470,16 @@ export function DocumentosSessao({
       aria-label="Documentos"
       className="flex flex-col gap-3 border-t border-borda px-4 pt-4 pb-6"
     >
-      <h2 className="m-0 text-sm font-semibold">Documentos</h2>
+      <div className="flex items-center gap-1.5">
+        <h2 className="m-0 text-sm font-semibold">Documentos</h2>
+        {(!podeRecibo || !podeDeclaracao) && (
+          <Info rotulo="Por que o documento não está disponível">
+            {!podeRecibo && 'Recibo só de sessão paga. '}
+            {!podeDeclaracao && 'Declaração só com o paciente presente. '}
+            Marque e salve acima.
+          </Info>
+        )}
+      </div>
       <div className="flex flex-wrap gap-2">
         <Botao
           disabled={!podeRecibo || gerando !== undefined}
@@ -485,13 +496,6 @@ export function DocumentosSessao({
           {gerando === 'declaracao' ? 'Gerando…' : 'Declaração'}
         </Botao>
       </div>
-      {(!podeRecibo || !podeDeclaracao) && (
-        <p className="m-0 text-xs text-texto-suave">
-          {!podeRecibo && 'Recibo só de sessão paga. '}
-          {!podeDeclaracao && 'Declaração só com o paciente presente. '}
-          Marque e salve acima.
-        </p>
-      )}
       {gerando && (
         <p className="m-0 text-xs text-texto-suave" role="status">
           Na primeira vez o gerador de PDF leva alguns segundos para carregar.

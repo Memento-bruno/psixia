@@ -58,7 +58,17 @@ test('cadastra plataforma, liga o paciente e o custo aparece no Financeiro', asy
     'Faturado líquido',
   );
   await expect(page.getByText(/Convênios e plataformas em/)).toBeVisible();
-  await expect(page.getByRole('cell', { name: /Plataforma Inventada/ })).toBeVisible();
+  // No computador é tabela; no celular, lista.
+  await expect(
+    page
+      .getByRole('cell', { name: /Plataforma Inventada/ })
+      .or(
+        page
+          .getByRole('list', { name: 'Convênios e plataformas' })
+          .getByRole('listitem')
+          .filter({ hasText: 'Plataforma Inventada' }),
+      ),
+  ).toBeVisible();
 
   // Com paciente ligado, a plataforma não se apaga: o certo é dizer até quando valeu.
   await nav(page).getByRole('link', { name: 'Configurações' }).click();

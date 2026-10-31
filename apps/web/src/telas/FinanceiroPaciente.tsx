@@ -12,7 +12,7 @@ import {
   type SituacaoFinanceira,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, estiloBotao, Segmentado } from '@psieasy/ui';
+import { Botao, estiloBotao, Info, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -292,6 +292,10 @@ export function FinanceiroPaciente({
               <option key={a}>{a}</option>
             ))}
           </select>
+          <Info rotulo="Como usar a tabela">
+            Tudo se edita na tabela (valor, presença e pagamento). Marque várias sessões para um
+            recibo ou declaração só, ou para dar baixa de uma vez.
+          </Info>
           <span className="flex-1" />
           {planilha.aviso}
           <Botao onClick={() => planilha.baixar('sessoes', { pacienteId: ficha.id })}>
@@ -299,10 +303,6 @@ export function FinanceiroPaciente({
             Planilha
           </Botao>
         </div>
-        <p className="m-0 px-4 pt-2 text-xs text-texto-suave md:px-5">
-          Tudo se edita na tabela (valor, presença e pagamento). Marque várias sessões para um
-          recibo ou declaração só, ou para dar baixa de uma vez.
-        </p>
 
         {visiveis.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-texto-suave">

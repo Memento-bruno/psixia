@@ -2,7 +2,7 @@
 // gráficos e a exportação de cada um em planilha.
 
 import { formatarReais } from '@psieasy/core';
-import { estiloBotao } from '@psieasy/ui';
+import { estiloBotao, Info } from '@psieasy/ui';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { montarCsv } from '../banco/exportar';
@@ -137,7 +137,8 @@ export function Cartao({
   children,
 }: {
   titulo: string;
-  sub?: string | undefined;
+  /** Explicação do cartão: fica no ⓘ ao lado do título. */
+  sub?: ReactNode;
   destaque?: ReactNode;
   /** Baixa a tabela com o que o cartão mostra. */
   baixar?: (() => void) | undefined;
@@ -148,12 +149,13 @@ export function Cartao({
       aria-label={titulo}
       className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
     >
-      <header className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <header className="flex flex-wrap items-start gap-x-3 gap-y-1">
+        {/* A explicação do cartão fica no ⓘ ao lado do título (pedido do Bruno, 31/10). */}
+        <div className="flex min-w-[9rem] flex-1 items-center gap-1.5">
           <h2 className="m-0 text-[15px] font-semibold">{titulo}</h2>
-          {sub && <p className="m-0 text-xs text-texto-suave">{sub}</p>}
+          {sub && <Info rotulo={`Sobre: ${titulo}`}>{sub}</Info>}
         </div>
-        {destaque && <div className="shrink-0 text-right">{destaque}</div>}
+        {destaque && <div className="order-last shrink-0 text-right sm:order-none">{destaque}</div>}
         {baixar && (
           <button
             type="button"

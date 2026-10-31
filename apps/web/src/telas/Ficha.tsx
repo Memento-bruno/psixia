@@ -15,7 +15,7 @@ import {
   type Presenca,
   resumoFinanceiro,
 } from '@psieasy/core';
-import { Etiqueta, estiloBotao } from '@psieasy/ui';
+import { Etiqueta, estiloBotao, Info } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,
@@ -355,11 +355,7 @@ function Secoes<T extends string>({
     document.getElementById(`aba-${proxima.valor}`)?.focus();
   }
   return (
-    <div
-      role="tablist"
-      aria-label="Seções da ficha"
-      className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0"
-    >
+    <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-2">
       {opcoes.map((o, i) => {
         const ativa = o.valor === valor;
         return (
@@ -400,6 +396,7 @@ function Cartao({
   titulo,
   cor,
   acao,
+  info,
   className = '',
   children,
 }: {
@@ -407,6 +404,8 @@ function Cartao({
   /** Classe de fundo da bolinha ao lado do título. */
   cor: string;
   acao?: ReactNode;
+  /** Explicação do cartão, no ⓘ ao lado do título. */
+  info?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
@@ -417,7 +416,10 @@ function Cartao({
     >
       <header className="flex min-h-7 items-center gap-2">
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${cor}`} />
-        <h2 className="m-0 min-w-0 flex-1 text-[15px] font-bold">{titulo}</h2>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <h2 className="m-0 min-w-0 text-[15px] font-bold">{titulo}</h2>
+          {info && <Info rotulo={`Sobre: ${titulo}`}>{info}</Info>}
+        </div>
         {acao}
       </header>
       {children}
@@ -576,6 +578,7 @@ function RiscoDoPaciente({ ficha, hoje }: { ficha: FichaPaciente; hoje: string }
   return (
     <Cartao
       titulo="Risco de abandono"
+      info="A mesma regra do Início: ritmo de vinda, faltas seguidas e conta antiga em aberto."
       cor={nivel?.tom === 'perigo' ? 'bg-perigo' : nivel ? 'bg-aviso' : 'bg-sucesso'}
       acao={
         ficha.status !== 'ativo' ? (
@@ -602,7 +605,6 @@ function RiscoDoPaciente({ ficha, hoje }: { ficha: FichaPaciente; hoje: string }
           Nenhum sinal: vem no ritmo de sempre, sem faltas seguidas nem conta antiga em aberto.
         </p>
       )}
-      <p className="m-0 text-xs text-texto-fraco">A mesma regra do Início.</p>
     </Cartao>
   );
 }
@@ -732,17 +734,25 @@ function LinhaDoTempo({
           Nenhuma sessão ainda. Registre a primeira em “Nova sessão”, acima.
         </p>
       ) : (
-        <div className="relative -mx-4 overflow-x-auto px-4 pb-1 md:-mx-5 md:px-5">
-          <ol className="relative m-0 flex list-none gap-3 p-0">
-            <span aria-hidden className="absolute top-4 right-0 left-0 h-0.5 bg-borda" />
+        // No celular a linha do tempo desce com a tela (pedido do Bruno, 31/10: nada de deslizar
+        // para o lado); do tablet para cima, corre para o lado.
+        <div className="relative pb-1 md:-mx-5 md:overflow-x-auto md:px-5">
+          <ol className="relative m-0 flex list-none flex-col gap-3 p-0 md:flex-row">
+            <span
+              aria-hidden
+              className="absolute top-4 bottom-4 left-[15px] w-0.5 bg-borda md:right-0 md:bottom-auto md:left-0 md:h-0.5 md:w-auto"
+            />
             {mostradas.map((s, i) => {
               const p = s.presenca ? ICONE_PRESENCA[s.presenca] : null;
               const Icone = p?.icone ?? Clock;
               return (
-                <li key={s.id} className="relative flex w-48 shrink-0 flex-col gap-2">
+                <li
+                  key={s.id}
+                  className="relative flex gap-3 md:w-48 md:shrink-0 md:flex-col md:gap-2"
+                >
                   <span
                     aria-hidden
-                    className={`flex size-8 items-center justify-center rounded-full ring-4 ring-superficie-elevada ${p?.classe ?? 'bg-info-fundo text-primaria'}`}
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full ring-4 ring-superficie-elevada ${p?.classe ?? 'bg-info-fundo text-primaria'}`}
                   >
                     <Icone size={15} strokeWidth={2.4} />
                   </span>

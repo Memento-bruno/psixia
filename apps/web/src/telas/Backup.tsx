@@ -2,7 +2,7 @@
 // um aparelho novo). O arquivo vai cifrado e, desde 28/10 (ADR 0018), abre entrando na mesma conta
 // Google ou Microsoft; os de antes abrem com a senha de quando foram feitos.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { acessoDaConta, depoisDeEntrar } from '../app/conta';
@@ -60,14 +60,21 @@ export function FazerBackup() {
             ? 'Nenhum backup feito ainda. Se este aparelho quebrar ou o navegador apagar os dados, tudo se perde.'
             : `Último backup: ${quando(ultimo)}.${atrasado ? ' Faça um novo.' : ''}`}
       </p>
-      <Botao variante="primaria" disabled={fazendo} onClick={() => void fazer()} className="w-fit">
-        <Download size={16} aria-hidden />
-        {fazendo ? 'Fazendo o backup…' : 'Fazer backup agora'}
-      </Botao>
-      <p className="m-0 text-xs text-texto-suave">
-        Guarde o arquivo fora deste aparelho (pendrive ou e-mail para você mesmo). Ele vai cifrado e
-        só abre entrando na sua conta.
-      </p>
+      <div className="flex items-center gap-2">
+        <Botao
+          variante="primaria"
+          disabled={fazendo}
+          onClick={() => void fazer()}
+          className="w-fit"
+        >
+          <Download size={16} aria-hidden />
+          {fazendo ? 'Fazendo o backup…' : 'Fazer backup agora'}
+        </Botao>
+        <Info rotulo="Onde guardar o backup">
+          Guarde o arquivo fora deste aparelho (pendrive ou e-mail para você mesmo). Ele vai cifrado
+          e só abre entrando na sua conta.
+        </Info>
+      </div>
       {erro && (
         <p className="m-0 text-sm text-perigo" role="alert">
           {erro}
