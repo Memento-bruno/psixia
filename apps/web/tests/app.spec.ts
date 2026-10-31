@@ -127,6 +127,9 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
   await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+  // O campo só aceita números e monta a máscara sozinho.
+  await page.getByLabel('CPF').pressSequentially('5a2-9982247259');
+  await expect(page.getByLabel('CPF')).toHaveValue('529.982.247-25');
   await page.getByLabel('CPF').fill('111.111.111-11');
   await page.getByLabel('Valor da sessão').fill('180');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();

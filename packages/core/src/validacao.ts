@@ -21,6 +21,18 @@ export function formatarCpf(cpf: string): string {
   return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : cpf;
 }
 
+/**
+ * Máscara do campo de CPF enquanto a pessoa digita: guarda só números, no máximo 11, e vai
+ * montando `000.000.000-00`. Letras e símbolos somem; colar `529.982.247-25` também funciona.
+ */
+export function mascararCpf(texto: string): string {
+  const d = digitos(texto).slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
 /** Conferência simples de e-mail: algo@algo.dominio, sem espaços. */
 export function emailValido(email: string): boolean {
   return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email.trim());
