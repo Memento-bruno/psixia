@@ -1,4 +1,4 @@
-import { aplicarTema, Botao, Cabecalho, lerTema, Segmentado, type Tema } from '@psieasy/ui';
+import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   BadgeCheck,
@@ -100,7 +100,12 @@ export function TelaMais() {
           Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
         </ItemConfig>
         <CardSecao>
-          <TituloSecao icone={SunMoon}>Aparência</TituloSecao>
+          <TituloSecao icone={SunMoon}>
+            Aparência
+            <Info rotulo="Sobre a aparência">
+              Automático segue o tema do celular ou do computador.
+            </Info>
+          </TituloSecao>
           <Segmentado<Tema>
             rotulo="Tema"
             valor={tema}
@@ -111,9 +116,6 @@ export function TelaMais() {
               { valor: 'automatico', rotulo: 'Automático' },
             ]}
           />
-          <p className="m-0 text-xs text-texto-suave">
-            Automático segue o tema do celular ou do computador.
-          </p>
         </CardSecao>
         <CardSecao>
           <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>

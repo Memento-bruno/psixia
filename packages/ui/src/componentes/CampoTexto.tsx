@@ -5,10 +5,11 @@ import {
   type TextareaHTMLAttributes,
   useId,
 } from 'react';
+import { Info } from './Info';
 
 type Comum = {
   rotulo: string;
-  /** Texto de ajuda abaixo do campo. */
+  /** Texto de ajuda: fica no ⓘ ao lado do rótulo. */
   ajuda?: string | undefined;
   /** Mensagem de erro (deixa o campo vermelho e é lida pelo leitor de tela). */
   erro?: string | undefined;
@@ -41,17 +42,31 @@ function Moldura({
   const idDescricao = `${idCampo}-descricao`;
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={idCampo} className="text-sm font-medium">
-        {rotulo}
-      </label>
+      {/* A ajuda fica no ⓘ ao lado do rótulo (pedido do Bruno, 31/10); o erro continua embaixo. */}
+      <div className="flex items-center gap-1.5">
+        <label htmlFor={idCampo} className="text-sm font-medium">
+          {rotulo}
+        </label>
+        {ajuda && (
+          <Info rotulo="Explicação do campo" idTexto={`${idCampo}-ajuda`}>
+            {ajuda}
+          </Info>
+        )}
+      </div>
       {campo({
         id: idCampo,
         ...(erro ? { 'aria-invalid': true } : {}),
-        ...(erro || ajuda ? { 'aria-describedby': idDescricao } : {}),
+        ...(erro || ajuda
+          ? {
+              'aria-describedby': [erro && idDescricao, ajuda && `${idCampo}-ajuda`]
+                .filter(Boolean)
+                .join(' '),
+            }
+          : {}),
       })}
-      {(erro || ajuda) && (
-        <p id={idDescricao} className={`m-0 text-xs ${erro ? 'text-perigo' : 'text-texto-suave'}`}>
-          {erro ?? ajuda}
+      {erro && (
+        <p id={idDescricao} className="m-0 text-xs text-perigo">
+          {erro}
         </p>
       )}
     </div>

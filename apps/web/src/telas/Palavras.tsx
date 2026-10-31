@@ -38,7 +38,7 @@ export function TelaPalavras() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Palavras ignoradas"
-        subtitulo="Não aparecem nas palavras mais frequentes do painel."
+        info="Não aparecem nas palavras mais frequentes do painel."
       />
       <form onSubmit={adicionar} className="flex items-end gap-2 px-4 pt-4">
         <CampoTexto

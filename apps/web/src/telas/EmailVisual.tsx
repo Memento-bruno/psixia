@@ -1,6 +1,6 @@
 // Editor do e-mail com visual das campanhas (pedido do Bruno, 30/10): blocos que se empilham
 // (título, texto, imagem com link, botão, divisor, espaço), cor, logo da clínica e a prévia ao lado.
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, Info } from '@psieasy/ui';
 import {
   ArrowDown,
   ArrowUp,
@@ -285,11 +285,14 @@ export function EditorVisual({
             );
           })}
         </div>
-        <p className="m-0 text-xs text-texto-suave">
-          {'{nome}'} vira o primeiro nome do paciente. A assinatura (seu nome e CRP) e a frase para
-          pedir para não receber entram sozinhas no fim. Até {MAX_IMAGENS} imagens, reduzidas aqui
-          mesmo e enviadas dentro do e-mail. Dica: um botão com link do WhatsApp (https://wa.me/55…)
-          ou da sua agenda facilita a resposta.
+        <p className="m-0 flex items-center gap-1.5 text-xs text-texto-suave">
+          Como montar o e-mail
+          <Info rotulo="Como montar o e-mail">
+            {'{nome}'} vira o primeiro nome do paciente. A assinatura (seu nome e CRP) e a frase
+            para pedir para não receber entram sozinhas no fim. Até {MAX_IMAGENS} imagens, reduzidas
+            aqui mesmo e enviadas dentro do e-mail. Dica: um botão com link do WhatsApp
+            (https://wa.me/55…) ou da sua agenda facilita a resposta.
+          </Info>
         </p>
         {(erroImagem || problemas.length > 0) && (
           <ul
