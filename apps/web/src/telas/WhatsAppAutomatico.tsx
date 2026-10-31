@@ -2,7 +2,7 @@
 // ao lado da fila grátis. Aqui ficam a conta da Meta, o modelo de cada campanha e o envio com o
 // custo estimado na tela antes de confirmar.
 import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoTexto, Etiqueta } from '@psieasy/ui';
+import { Botao, CampoTexto, Etiqueta, Info } from '@psieasy/ui';
 import { Copy, Send, Zap } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { type Alvo, type Campanha, preencher } from '../app/campanhas';
@@ -166,14 +166,19 @@ export function CampoModeloMeta({
   const [copiado, setCopiado] = useState(false);
   return (
     <fieldset className="m-0 flex flex-col gap-2 rounded-ui border border-borda p-3">
-      <legend className="px-1 text-sm font-semibold">WhatsApp automático</legend>
-      <p className="m-0 text-xs text-texto-suave">
-        A Meta só envia textos aprovados antes por ela. Cadastre este texto como modelo (categoria{' '}
-        {utilidade ? 'Utilidade' : 'Marketing'}, idioma Português (BR)) e, depois de aprovado,
-        escreva o nome do modelo aqui.
-        {variaveis.length > 0 &&
-          ` As lacunas: ${variaveis.map((v, i) => `{{${i + 1}}} = ${v}`).join(', ')}.`}
-      </p>
+      <legend className="flex items-center gap-1.5 px-1 text-sm font-semibold">
+        WhatsApp automático
+        <Info rotulo="Como cadastrar o modelo na Meta">
+          A Meta só envia textos aprovados antes por ela. Cadastre este texto como modelo (categoria{' '}
+          {utilidade ? 'Utilidade' : 'Marketing'}, idioma Português (BR)) e, depois de aprovado,
+          escreva o nome do modelo aqui.
+        </Info>
+      </legend>
+      {variaveis.length > 0 && (
+        <p className="m-0 text-xs text-texto-suave">
+          {`As lacunas: ${variaveis.map((v, i) => `{{${i + 1}}} = ${v}`).join(', ')}.`}
+        </p>
+      )}
       <pre className="m-0 rounded-ui bg-superficie px-3 py-2 text-xs whitespace-pre-wrap">
         {corpo}
       </pre>
@@ -286,13 +291,16 @@ export function EnvioWhatsAppApi({
       <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <Zap size={15} aria-hidden className="text-primaria" />
         WhatsApp automático
+        <Info rotulo="Como funciona o envio automático">
+          Sai pelo número do consultório na Meta, com o modelo "{campanha.modeloMeta.nome}" e o nome
+          de cada paciente. Você confirma uma vez e todas saem sozinhas.
+        </Info>
       </h3>
-      <p className="m-0 text-xs text-texto-suave">
-        Sai pelo número do consultório na Meta, com o modelo "{campanha.modeloMeta.nome}" e o nome
-        de cada paciente. Você confirma uma vez e todas saem sozinhas.
-        {alvos.length > MAX_POR_ENVIO &&
-          ` Vão os primeiros ${MAX_POR_ENVIO}; os outros ficam para o próximo envio.`}
-      </p>
+      {alvos.length > MAX_POR_ENVIO && (
+        <p className="m-0 text-xs text-texto-suave">
+          Vão os primeiros {MAX_POR_ENVIO}; os outros ficam para o próximo envio.
+        </p>
+      )}
       <ul
         aria-label="Quem vai receber pelo WhatsApp"
         className="m-0 flex max-h-72 list-none flex-col overflow-y-auto p-0"
