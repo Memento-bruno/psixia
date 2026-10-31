@@ -7,6 +7,7 @@ import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campa
 import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
+import type { ApagadoDoBanco } from './apagarDados';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
@@ -84,6 +85,15 @@ export type Pedidos = {
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
+  /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
+  carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
+  /** Quantos pacientes e sessões este consultório tem (incluindo a lixeira). */
+  contarDados: { pedido: Record<string, never>; resposta: ApagadoDoBanco };
+  /**
+   * Apaga todos os dados de pacientes e troca a cópia da nuvem pelo consultório vazio (os outros
+   * aparelhos ficam vazios na próxima sincronização). As configurações ficam.
+   */
+  apagarDados: { pedido: Nuvem & { nome: string }; resposta: ApagadoDoBanco };
   listarPacientes: { pedido: Record<string, never>; resposta: PacienteLista[] };
   /** Regra dos 90 dias sem vir: devolve quantos passaram para inativo. */
   inativarAusentes: { pedido: { hoje: string }; resposta: number };

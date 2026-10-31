@@ -78,6 +78,9 @@ importers:
       '@psieasy/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@psieasy/legacy-fixtures':
+        specifier: workspace:*
+        version: link:../../packages/legacy-fixtures
       '@psieasy/legacy-import':
         specifier: workspace:*
         version: link:../../packages/legacy-import
@@ -112,9 +115,6 @@ importers:
       '@playwright/test':
         specifier: 1.56.1
         version: 1.56.1
-      '@psieasy/legacy-fixtures':
-        specifier: workspace:*
-        version: link:../../packages/legacy-fixtures
       '@sqlite.org/sqlite-wasm':
         specifier: 3.50.4-build1
         version: 3.50.4-build1

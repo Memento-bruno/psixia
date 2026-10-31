@@ -20,6 +20,7 @@ import { aleatorio, prontoCaixa } from '@psieasy/crypto/caixa';
 import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
 import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
+import { bancoDeExemplo, escreverBancoLegado } from '@psieasy/legacy-fixtures/exemplo';
 import {
   ANAMNESE_PADRAO,
   conferirCabecalho,
@@ -56,6 +57,7 @@ import {
   semCaptura,
 } from '@psieasy/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
+import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
 import {
   apagarCampanha,
   definirNaoContatar,
@@ -101,7 +103,15 @@ import {
   salvarImagem,
   salvarProfissional,
 } from './profissional';
-import type { Mensagem, Pedidos, Provedor, Retorno, Situacao, TipoPedido } from './protocolo';
+import type {
+  Mensagem,
+  Pedidos,
+  Provedor,
+  ResumoImportacao,
+  Retorno,
+  Situacao,
+  TipoPedido,
+} from './protocolo';
 import { lerRascunho, salvarRascunho } from './rascunhos';
 import { conteudoRelatorio } from './relatorio';
 import {
@@ -474,6 +484,34 @@ function erroDaConta(erro: unknown): never {
   throw erro;
 }
 
+/** Importa um banco do app antigo (arquivo escolhido ou o banco de exemplo). */
+function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
+  const destino = aberto();
+  conferirCabecalho(dados);
+  const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
+  try {
+    // O que vem do app antigo chega aos outros aparelhos pelo retrato, não campo a campo.
+    const r = semCaptura(destino, () =>
+      importarLegado(origem, destino, {
+        arquivoHash: hashArquivo(dados),
+        nomeArquivo: nome,
+      }),
+    );
+    // Com o consultório já na nuvem, o retrato vai de novo com o que foi importado.
+    pedirRetrato(destino);
+    const criados = r.relatorio.registrosCriados;
+    return {
+      ok: r.relatorio.conferencia.ok,
+      pacientes: criados.pacientes ?? 0,
+      sessoes: criados.sessoes ?? 0,
+      jaImportado: r.situacao === 'ja_importado',
+      texto: formatarRelatorio(r.relatorio),
+    };
+  } finally {
+    origem.close();
+  }
+}
+
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
@@ -700,32 +738,48 @@ const tratadores: {
     return 'aberto';
   },
   vazio: async () => bancoVazio(aberto()),
-  importarLegado: async ({ bytes, nome }) => {
-    const destino = aberto();
-    const dados = new Uint8Array(bytes);
-    conferirCabecalho(dados);
-    const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
+  importarLegado: async ({ bytes, nome }) => importarBytes(new Uint8Array(bytes), nome),
+  carregarExemplo: async ({ hoje }) => {
+    // O banco de exemplo é montado aqui, no formato do app antigo, e entra pelo mesmo caminho de
+    // quem importa o minhaclinica.db: o migrador e a conferência valem para ele também.
+    const db = new sqlite3.oo1.DB(':memory:', 'c');
+    let dados: Uint8Array;
     try {
-      // O que vem do app antigo chega aos outros aparelhos pelo retrato, não campo a campo.
-      const r = semCaptura(destino, () =>
-        importarLegado(origem, destino, {
-          arquivoHash: hashArquivo(dados),
-          nomeArquivo: nome,
-        }),
-      );
-      // Com o consultório já na nuvem, o retrato vai de novo com o que foi importado.
-      pedirRetrato(destino);
-      const criados = r.relatorio.registrosCriados;
-      return {
-        ok: r.relatorio.conferencia.ok,
-        pacientes: criados.pacientes ?? 0,
-        sessoes: criados.sessoes ?? 0,
-        jaImportado: r.situacao === 'ja_importado',
-        texto: formatarRelatorio(r.relatorio),
-      };
+      escreverBancoLegado(adaptarBancoWasm(db), bancoDeExemplo({ hoje }), 'v1.0.6.0');
+      dados = sqlite3.capi.sqlite3_js_db_export(db);
     } finally {
-      origem.close();
+      db.close();
     }
+    return importarBytes(dados, `minhaclinica-exemplo-${hoje}.db`);
+  },
+  contarDados: async () => contarDadosDePacientes(aberto()),
+  apagarDados: async ({ provedor, token, nome }) => {
+    const b = aberto();
+    const antes = lerCofre();
+    if (antes && pelaConta(antes) && antes.conta.provedor !== provedor) {
+      throw new ErroApp(
+        'outra_conta',
+        `Entre com a conta ${NOME_CONTA[antes.conta.provedor]}, a deste consultório.`,
+      );
+    }
+    // Uma sincronização no meio poderia trazer de volta o que está sendo apagado.
+    await rodadaEmAndamento?.catch(() => undefined);
+    await prontoCaixa();
+    const pasta = pastaDaNuvem(provedor, token);
+    // Antes de apagar, confere que a nuvem responde: sem ela, nada é apagado.
+    const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
+    const apagado = semCaptura(b, () => apagarDadosDePacientes(b));
+    // Como ao restaurar um backup: o consultório recomeça (vazio) numa chave nova, a cópia da nuvem
+    // é trocada por ele e os outros aparelhos baixam o consultório vazio na próxima sincronização.
+    esquecerSincronizacao(b);
+    await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
+      substituir,
+    });
+    const atual = chaveAtual(b);
+    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+    gravarCofre(await cofrePelaConta(provedor, atual, antes?.passkeys));
+    esquecer(atual.chave);
+    return apagado;
   },
   gravarExemplo: async ({ pacientes }) => {
     semCaptura(aberto(), () => gravarExemplo(aberto(), pacientes));

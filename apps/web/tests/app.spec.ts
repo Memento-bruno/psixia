@@ -338,6 +338,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Banco de dados/ }).click();
   await expect(page.getByText('Nenhum backup feito ainda.')).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Fazer backup agora' }).click();
@@ -359,6 +360,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
 
   // ...some ao restaurar o backup por cima (abre pela conta, sem senha).
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Banco de dados/ }).click();
   await page.getByText('Restaurar um backup').click();
   await page.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await expect(page.getByText(/da conta Google/)).toBeVisible();
@@ -582,6 +584,7 @@ test('painel: números do consultório e gráficos do ano', async ({ page }) => 
 test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Banco de dados/ }).click();
   await page.getByRole('link', { name: /Planilhas/ }).click();
   await page.getByRole('button', { name: 'Sessões' }).click();
   // A planilha de sessões leva texto clínico: o app avisa antes de baixar.
@@ -668,4 +671,54 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   await page.reload();
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByRole('radio', { name: 'Dia', exact: true })).toBeChecked();
+});
+
+test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e na nuvem)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const nuvem = await entrarNoApp(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Banco de dados/ }).click();
+  await expect(page.getByRole('heading', { name: 'Banco de dados', level: 1 })).toBeVisible();
+  // Tudo do banco num lugar: backup, importar do antigo, exemplo, planilhas e apagar.
+  for (const nome of ['Backup', 'Importar do PsiEasy antigo', 'Banco de exemplo']) {
+    await expect(page.getByRole('region', { name: nome })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
+  await expect(page.getByText(/Importado: 100 pacientes .* Conferência OK/)).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect(page.getByText(/^100 pacientes e \d+ sessões neste consultório/)).toBeVisible();
+  const cofresAntes = [...nuvem.drive.values()].filter((f) =>
+    f.nome.startsWith('v1/cofres/'),
+  ).length;
+
+  const apagar = page.getByRole('region', { name: 'Apagar o banco atual' });
+  await apagar.getByRole('button', { name: 'Apagar o banco atual…' }).click();
+  // Oferece o backup antes e explica a nuvem.
+  await expect(apagar.getByRole('button', { name: 'Fazer backup agora' })).toBeVisible();
+  await expect(apagar).toContainText('cópia cifrada na sua conta');
+  const definitivo = apagar.getByRole('button', { name: 'Apagar definitivamente' });
+  await expect(definitivo).toBeDisabled();
+  await apagar.getByText(/Entendi: os pacientes somem/).click();
+  await expect(definitivo).toBeDisabled();
+  await apagar.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
+  await definitivo.click();
+  await expect(
+    apagar.getByText(/Banco apagado: 100 pacientes e \d+ sessões removidos/),
+  ).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText(/^0 pacientes e 0 sessões neste consultório/)).toBeVisible();
+  // A nuvem ganhou o consultório novo (vazio) no lugar do antigo.
+  expect(
+    [...nuvem.drive.values()].filter((f) => f.nome.startsWith('v1/cofres/')).length,
+  ).toBeGreaterThan(cofresAntes);
+
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  // Depois de recarregar, continua aberto e vazio.
+  await page.reload();
+  await expect(page.getByText('Importar da versão antiga')).toBeVisible({ timeout: 20_000 });
 });

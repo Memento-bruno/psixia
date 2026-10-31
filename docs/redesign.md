@@ -94,3 +94,20 @@ Desenho no mesmo canvas da ficha (https://claude.ai/artifact/16Q2DcnPpZLDpPaeLXm
   modelo) e a lista dos emitidos com "Baixar de novo", que refaz o PDF com o texto guardado.
 - **Cadastro:** seis blocos numerados na ordem em que se conhece a pessoa, cada um com Editar
   próprio, e a barra de ações (alta, inativo, planilha, lixeira).
+
+## Banco de dados (31/10)
+
+Configurações › **Banco de dados** junta tudo o que mexe no banco: backup e restauração, importar
+do PsiEasy antigo, planilhas, o **banco de exemplo** e **apagar o banco atual**.
+
+- **Banco de exemplo:** 100 pacientes inventados (`packages/legacy-fixtures/src/exemplo.ts`), no
+  formato do `minhaclinica.db`, com sessões até o dia de hoje, anamneses e históricos. Do banco real
+  vieram só proporções (quantos têm e-mail, sessões por paciente, preenchimento de cada campo da
+  anamnese); nenhum nome, texto ou valor. E-mails em example.com e celulares 9 0000-xxxx. O app
+  monta o banco no worker e o importa pelo mesmo migrador (com conferência). Para ter o arquivo:
+  `npx tsx scripts/gerar-banco-exemplo.ts [AAAA-MM-DD] [saída]` em `apps/web`.
+- **Apagar o banco atual:** apaga de vez pacientes, sessões, prontuário, documentos emitidos, a
+  lixeira, o registro das importações e o histórico de alterações da sincronização; ficam as
+  configurações. Oferece o backup antes, pede a caixa marcada e a palavra APAGAR. Como ao
+  restaurar um backup, o consultório recomeça numa chave nova e a cópia da nuvem é trocada pela
+  vazia; os outros aparelhos ficam vazios na próxima sincronização.
