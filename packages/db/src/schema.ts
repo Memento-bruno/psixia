@@ -386,7 +386,7 @@ export const documentos_emitidos = sqliteTable(
 
 export const arquivos = sqliteTable('arquivos', {
   ...controle,
-  /** `logo`, `assinatura`, `anexo`. */
+  /** `logo`, `assinatura`, `foto` (do profissional), `anexo`. */
   tipo: text().notNull(),
   mime: text().notNull(),
   conteudo: blob({ mode: 'buffer' }).notNull(),
