@@ -15,7 +15,7 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
-import { CalendarDays, House, Megaphone, Settings, Users, Wallet } from 'lucide-react';
+import { CalendarDays, House, Megaphone, Settings, UserRound, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useSessao } from './app/sessao';
@@ -152,6 +152,35 @@ function useLogo(): string | undefined {
   return url;
 }
 
+/**
+ * O círculo da ponta direita do alto (31/10): as iniciais do profissional, que levam aos dados
+ * dele. Relido a cada troca de página, para refletir o nome assim que for salvo.
+ */
+function Perfil({ caminho }: { caminho: string }) {
+  const [nome, setNome] = useState('');
+  // biome-ignore lint/correctness/useExhaustiveDependencies: relê o nome a cada troca de página
+  useEffect(() => {
+    void pedir('obterProfissional', {}).then((p) => setNome(p?.nome.trim() ?? ''));
+  }, [caminho]);
+  const partes = nome.split(/\s+/).filter(Boolean);
+  const iniciais = `${partes[0]?.[0] ?? ''}${partes.length > 1 ? (partes.at(-1)?.[0] ?? '') : ''}`;
+  const ativo = caminho.startsWith('/configuracoes/profissional');
+  return (
+    <Link
+      to="/configuracoes/profissional"
+      aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
+      title={nome || 'Seus dados profissionais'}
+      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+        ativo
+          ? 'bg-primaria text-sobre-primaria ring-primaria'
+          : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'
+      }`}
+    >
+      {iniciais ? iniciais.toUpperCase() : <UserRound size={18} aria-hidden />}
+    </Link>
+  );
+}
+
 function AppAberto() {
   useAgendaExternaAutomatica();
   const caminho = useRouterState({ select: (s) => s.location.pathname });
@@ -177,6 +206,7 @@ function AppAberto() {
       destaque={itens.findIndex((n) => n.para === '/painel')}
       gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
       atalhos={<Atalhos />}
+      perfil={<Perfil caminho={caminho} />}
       itens={itens.map((n) => ({
         rotulo: n.rotulo,
         ...('rotuloCurto' in n ? { rotuloCurto: n.rotuloCurto } : {}),
