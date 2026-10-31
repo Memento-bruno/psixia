@@ -19,7 +19,11 @@ registro, como um aparelho novo começa e onde mora a chave que cifra o que vai 
    abertura a partir das colunas reais, então uma coluna nova já sai sincronizando.
 2. **O que não sincroniza:** rascunhos, a data do último backup e o estado do próprio aparelho
    (`sync_local`: identidade, chaves, até onde leu). A importação do app antigo e os dados de exemplo
-   rodam com a captura pausada: chegam aos outros aparelhos pelo retrato.
+   rodam com a captura pausada (milhares de linhas de uma vez). Desde 31/10 o que entrou assim
+   ganha registro depois (`registrarOQueFalta`, uma vez por aparelho e de novo a cada importação),
+   com um carimbo fixo de hora zero que é o mesmo em todos os aparelhos: chega também a quem já
+   estava no consultório (antes só ia no retrato, e o celular já ligado nunca recebia), perde para
+   qualquer edição de verdade e nunca vira conflito.
 3. **Linhas identificadas pela chave natural quando duas pessoas podem criá-las offline:** uma
    configuração é a mesma pela `chave`, e a resposta de um campo do prontuário pelo par
    (resposta, campo), não pelo `id`.
