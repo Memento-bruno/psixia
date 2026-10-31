@@ -42,20 +42,9 @@ export function TelaMais() {
         }
       />
       <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-3">
-        <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
-          {sync.situacao?.ligada
-            ? sync.situacao.conflitos > 0
-              ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-              : 'Ligada: computador e celular com os mesmos dados'
-            : 'Usar os mesmos dados no computador e no celular'}
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/agenda"
-          icone={CalendarSync}
-          titulo="Google Agenda e Outlook"
-        >
-          As sessões da Agenda também na agenda do celular
-        </ItemConfig>
+        {/* Na ordem da jornada de quem começa (pedido do Bruno, 31/10): cadastro, agenda,
+            identidade da clínica com documentos e formulários, aparência, banco de dados com a
+            sincronização, o restante e a lixeira por último. */}
         <ItemConfig
           to="/configuracoes/profissional"
           icone={BadgeCheck}
@@ -64,11 +53,11 @@ export function TelaMais() {
           Nome, CRP, logo e assinatura dos documentos
         </ItemConfig>
         <ItemConfig
-          to="/configuracoes/convenios"
-          icone={Building2}
-          titulo="Tipos de paciente e convênios"
+          to="/configuracoes/agenda"
+          icone={CalendarSync}
+          titulo="Google Agenda e Outlook"
         >
-          Particular, convênio, plataforma: mensalidade e desconto de cada um
+          As sessões da Agenda também na agenda do celular
         </ItemConfig>
         <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
           A cor e o logo da clínica no app e nos documentos
@@ -78,22 +67,6 @@ export function TelaMais() {
         </ItemConfig>
         <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
           Montar a anamnese, o histórico e formulários novos do seu jeito
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-          Pacientes e sessões apagados, para restaurar
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
-          Backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o banco atual
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
-          As que não contam nas palavras mais frequentes do painel
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-          Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
-          {BLOQUEIO_MINUTOS} minutos sem uso.
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
-          Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
         </ItemConfig>
         <CardSecao>
           <TituloSecao icone={SunMoon}>
@@ -113,6 +86,36 @@ export function TelaMais() {
             ]}
           />
         </CardSecao>
+        <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
+          Backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o banco atual
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+          {sync.situacao?.ligada
+            ? sync.situacao.conflitos > 0
+              ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+              : 'Ligada: computador e celular com os mesmos dados'
+            : 'Usar os mesmos dados no computador e no celular'}
+        </ItemConfig>
+        <ItemConfig
+          to="/configuracoes/convenios"
+          icone={Building2}
+          titulo="Tipos de paciente e convênios"
+        >
+          Particular, convênio, plataforma: mensalidade e desconto de cada um
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
+          As que não contam nas palavras mais frequentes do painel
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+          Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
+          {BLOQUEIO_MINUTOS} minutos sem uso.
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
+          Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
+          Pacientes e sessões apagados, para restaurar
+        </ItemConfig>
       </div>
     </>
   );
