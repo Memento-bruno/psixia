@@ -53,7 +53,7 @@ export function Shell({
        * Todas as seções ficam sempre à vista; se a janela for estreita demais, só a fileira de abas
        * rola para o lado (a página nunca).
        */}
-      <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-stretch gap-3 bg-superficie-elevada px-3 md:flex lg:px-5">
+      <header className="faixa-alto sticky top-0 z-30 hidden h-16 shrink-0 items-stretch gap-3 bg-superficie-elevada px-3 md:flex lg:px-5">
         <div className="flex shrink-0 items-center gap-2.5">
           {gaveta && (
             <button
@@ -100,7 +100,7 @@ export function Shell({
        * computador, logo abaixo da faixa com o logo, os atalhos e o avatar. As abas rolam para o
        * lado dentro da fileira; a página não. Substitui a antiga barra de baixo.
        */}
-      <header className="sticky top-0 z-30 flex shrink-0 flex-col bg-superficie-elevada md:hidden">
+      <header className="faixa-alto sticky top-0 z-30 flex shrink-0 flex-col bg-superficie-elevada md:hidden">
         <div className="flex h-12 items-center gap-2 px-3 pt-1">
           <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
             {marca ?? (
