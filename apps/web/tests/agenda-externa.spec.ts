@@ -68,6 +68,7 @@ class GoogleAgendaFalsa {
           items: [...this.agendas.keys()].map((id) => ({
             id,
             summary: id === 'pessoal@gmail.com' ? 'Pessoal' : 'Psixia',
+            accessRole: 'owner',
           })),
         },
       };
@@ -126,7 +127,7 @@ async function simular(page: Page, falsa: GoogleAgendaFalsa) {
   await page.context().route('https://accounts.google.com/**', (route) => {
     const u = new URL(route.request().url());
     expect(u.searchParams.get('scope')).toBe(
-      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
     );
     const volta = `${u.searchParams.get('redirect_uri')}#access_token=token-agenda&token_type=Bearer&expires_in=3599&state=${u.searchParams.get('state')}`;
     return route.fulfill({ status: 302, headers: { Location: volta } });
@@ -285,4 +286,62 @@ test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsA
   await expect(
     page.getByRole('link', { name: 'Teresa Inventada Silva: entrar na chamada' }),
   ).toHaveAttribute('href', meet);
+});
+
+// Cancelar (pedido do Bruno, 31/10): a sessão agendada sai do Psixia e do Google; o compromisso de
+// outra agenda é cancelado no Google. Sempre pergunta antes.
+test('cancelar: a sessão agendada some do Google e o compromisso de fora é cancelado lá', async ({
+  page,
+}) => {
+  const falsa = new GoogleAgendaFalsa();
+  await simular(page, falsa);
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  const janela = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Ligar Google Agenda' }).click();
+  await (await janela).waitForEvent('close');
+  await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // Agenda uma sessão para hoje às 06:10 e espera a cópia no Google.
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Agendar nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Agendar nova sessão' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
+  await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
+  await dialogo.getByLabel('Data').fill(HOJE);
+  await dialogo.getByLabel('Hora').fill('06:10');
+  await dialogo.getByRole('button', { name: 'Agendar', exact: true }).click();
+  await dialogo.getByRole('button', { name: 'Pronto' }).click();
+  const naHora = () => falsa.eventos().filter((e) => e.start.dateTime.includes('T06:10')).length;
+  await expect.poll(naHora, { timeout: 20_000 }).toBe(1);
+
+  // Desistiu na pergunta: nada muda.
+  await page.getByRole('radio', { name: 'Dia', exact: true }).click();
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: 'Juliana Castro: cancelar sessão' }).first().click();
+  await expect(page.getByRole('link', { name: /Juliana Castro/ }).first()).toBeVisible();
+
+  // Confirmou: a sessão sai da Agenda e o evento sai do Google.
+  let pergunta = '';
+  page.once('dialog', (d) => {
+    pergunta = d.message();
+    void d.accept();
+  });
+  await page.getByRole('button', { name: 'Juliana Castro: cancelar sessão' }).first().click();
+  await expect.poll(() => pergunta).toContain('O horário fica livre');
+  await expect.poll(naHora, { timeout: 20_000 }).toBe(0);
+
+  // O compromisso da agenda pessoal: abre os detalhes e cancela no Google.
+  await page.getByLabel(/ocupado: Dentista \(Google · Pessoal\)/).click();
+  const detalhe = page.getByRole('dialog', { name: 'Compromisso' });
+  await expect(detalhe).toContainText('Dentista');
+  page.once('dialog', (d) => void d.accept());
+  await detalhe.getByRole('button', { name: 'Cancelar compromisso' }).click();
+  await expect(detalhe).toHaveCount(0);
+  await expect(page.getByLabel(/Dentista/)).toHaveCount(0);
+  expect(falsa.agendas.get('pessoal@gmail.com')?.has('dentista')).toBe(false);
+  expect(falsa.agendas.get('pessoal@gmail.com')?.has('lembrete')).toBe(true);
 });

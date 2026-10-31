@@ -6,7 +6,7 @@
 import { dataBr, hojeLocal, type Presenca } from '@psieasy/core';
 import { Cabecalho, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarClock, ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
+import { CalendarClock, CalendarX, ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   agendaLembrada,
@@ -23,13 +23,17 @@ import {
   type Visao,
 } from '../app/agenda';
 import {
+  cancelarCompromisso,
   PROVEDORES_AGENDA,
+  SemPermissaoDeEditar,
   useCompromissosExternos,
   useSituacoesAgenda,
 } from '../app/agendaExterna';
+import { cancelarSessao } from '../app/cancelarSessao';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
+import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { NOME_PRESENCA } from './comum';
@@ -286,6 +290,17 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
     }
   }
 
+  async function cancelar() {
+    setGravando(true);
+    try {
+      if (await cancelarSessao(s, s.paciente.nome)) await recarregar();
+    } finally {
+      setGravando(false);
+    }
+  }
+  // Agendada para hoje ou depois: dá para cancelar daqui (pedido do Bruno, 31/10).
+  const cancelavel = s.presenca === null && !!s.data && s.data >= hojeLocal();
+
   return (
     <li className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 first:border-t-0">
       <Link
@@ -342,6 +357,18 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
           >
             Faltou
           </button>
+          {cancelavel && (
+            <button
+              type="button"
+              disabled={gravando}
+              onClick={() => void cancelar()}
+              aria-label={`${s.paciente.nome}: cancelar sessão`}
+              title="Cancelar sessão"
+              className="flex size-9 items-center justify-center rounded-ui bg-superficie text-perigo disabled:opacity-50"
+            >
+              <CalendarX size={16} aria-hidden />
+            </button>
+          )}
         </div>
       )}
     </li>
@@ -359,23 +386,146 @@ function Conta({ e }: { e: CompromissoExterno }) {
   );
 }
 
-/** Um compromisso do Google Agenda ou do Outlook: só para ver, não abre nada no Psixia. */
+/** Um compromisso do Google Agenda ou do Outlook: tocar mostra os detalhes e deixa cancelar. */
 function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
+  const [aberto, setAberto] = useState(false);
   return (
-    <li
-      aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
-      className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 text-texto-suave first:border-t-0"
-    >
-      <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
-      <span className="w-12 shrink-0 text-sm font-semibold tabular-nums">{hora || 'dia todo'}</span>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-[15px] font-medium">{e.titulo}</span>
-        <span className="truncate text-xs">
-          <Conta e={e} /> · {e.agenda}
-          {e.diaInteiro ? '' : ` · até ${e.fim.slice(11, 16)}`}
+    <li className="border-t border-borda-suave first:border-t-0">
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-texto-suave hover:bg-superficie"
+      >
+        <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
+        <span className="w-12 shrink-0 text-sm font-semibold tabular-nums">
+          {hora || 'dia todo'}
         </span>
-      </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-[15px] font-medium">{e.titulo}</span>
+          <span className="truncate text-xs">
+            <Conta e={e} /> · {e.agenda}
+            {e.diaInteiro ? '' : ` · até ${e.fim.slice(11, 16)}`}
+          </span>
+        </span>
+      </button>
+      {aberto && <DetalheCompromisso e={e} aoFechar={() => setAberto(false)} />}
     </li>
+  );
+}
+
+const quandoCompromisso = (e: CompromissoExterno) => {
+  const dia = DIA_LONGO.format(data(e.inicio.slice(0, 10)));
+  return e.diaInteiro
+    ? `${dia}, dia todo`
+    : `${dia}, ${e.inicio.slice(11, 16)} a ${e.fim.slice(11, 16)}`;
+};
+
+/**
+ * Os detalhes de um compromisso do Google Agenda ou do Outlook, com o cancelar (pedido do Bruno,
+ * 31/10). Sempre pergunta antes. No repetido, cancela só esta vez.
+ */
+function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: () => void }) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState<string>();
+  const [semPermissao, setSemPermissao] = useState(false);
+  useEffect(() => {
+    dialogo.current?.showModal();
+  }, []);
+
+  async function cancelar() {
+    const pergunta = `Cancelar “${e.titulo}” (${quandoCompromisso(e)}) no ${e.conta === 'Google' ? 'Google Agenda' : 'Outlook'}?\n\nSe ele se repete, só esta vez é cancelada. Se você convidou alguém, a pessoa recebe o aviso de cancelamento.`;
+    if (!window.confirm(pergunta)) return;
+    setErro(undefined);
+    setSemPermissao(false);
+    setGravando(true);
+    try {
+      await cancelarCompromisso(e);
+      dialogo.current?.close();
+    } catch (x) {
+      setErro((x as Error).message);
+      setSemPermissao(x instanceof SemPermissaoDeEditar);
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  async function darPermissao() {
+    setErro(undefined);
+    try {
+      // Ainda dentro do toque (o Safari do iPhone bloqueia a janela depois de uma espera).
+      await entrarNaNuvem('google', false, 'agenda');
+      setSemPermissao(false);
+      await cancelar();
+    } catch (x) {
+      setErro(
+        (x as Error).message === 'janela_bloqueada'
+          ? 'O navegador não deixou abrir a janela do Google. Libere as janelas do Psixia e tente de novo.'
+          : (x as Error).message,
+      );
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogo}
+      onClose={aoFechar}
+      aria-label="Compromisso"
+      className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-borda bg-superficie-elevada p-0 text-texto shadow-ui backdrop:bg-black/40"
+    >
+      <div className="flex flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="m-0 text-base font-semibold break-words">{e.titulo}</h2>
+            <p className="m-0 text-sm text-texto-suave first-letter:uppercase">
+              {quandoCompromisso(e)}
+            </p>
+            <p className="m-0 text-sm text-texto-suave">
+              <Conta e={e} /> · {e.agenda}
+              {e.livre ? ' · livre' : ''}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => dialogo.current?.close()}
+            aria-label="Fechar"
+            className="flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        </div>
+        {e.podeCancelar ? (
+          <button
+            type="button"
+            disabled={gravando}
+            onClick={() => void cancelar()}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui border border-perigo px-3.5 text-sm font-semibold text-perigo hover:bg-perigo-fundo disabled:opacity-50"
+          >
+            <CalendarX size={16} aria-hidden />
+            {gravando ? 'Cancelando…' : 'Cancelar compromisso'}
+          </button>
+        ) : (
+          <p className="m-0 text-sm text-texto-suave">
+            A agenda “{e.agenda}” é só de leitura: o Psixia não pode cancelar este compromisso.
+          </p>
+        )}
+        {erro && (
+          <p role="alert" className="m-0 rounded-ui bg-perigo-fundo px-3 py-2 text-sm text-texto">
+            {erro}
+          </p>
+        )}
+        {semPermissao && (
+          <button
+            type="button"
+            onClick={() => void darPermissao()}
+            className="inline-flex h-10 items-center justify-center rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
+          >
+            Dar a permissão no Google
+          </button>
+        )}
+      </div>
+    </dialog>
   );
 }
 
@@ -600,21 +750,26 @@ function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) 
 
 function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boolean }) {
   const hora = e.diaInteiro ? 'Dia todo' : `${e.inicio.slice(11, 16)} a ${e.fim.slice(11, 16)}`;
+  const [aberto, setAberto] = useState(false);
   return (
-    <div
-      role="note"
-      aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
-      title={`${hora} · ${e.titulo} · ${e.conta} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
-      className={`flex flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-[11px] leading-tight text-texto-suave ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
-      // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
-      style={e.livre ? undefined : { backgroundImage: LISTRAS }}
-    >
-      <span className="truncate font-semibold">{e.titulo}</span>
-      <span className="truncate tabular-nums opacity-75">
-        <Conta e={e} />
-        {e.diaInteiro ? '' : ` · ${hora}`}
-      </span>
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
+        title={`${hora} · ${e.titulo} · ${e.conta} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
+        className={`flex w-full flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-left text-[11px] leading-tight text-texto-suave hover:brightness-95 ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
+        // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
+        style={e.livre ? undefined : { backgroundImage: LISTRAS }}
+      >
+        <span className="truncate font-semibold">{e.titulo}</span>
+        <span className="truncate tabular-nums opacity-75">
+          <Conta e={e} />
+          {e.diaInteiro ? '' : ` · ${hora}`}
+        </span>
+      </button>
+      {aberto && <DetalheCompromisso e={e} aoFechar={() => setAberto(false)} />}
+    </>
   );
 }
 
