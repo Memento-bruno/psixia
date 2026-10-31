@@ -166,7 +166,7 @@ function BancoDeExemplo({
       <p className="m-0 text-xs text-texto-suave">
         Um consultório inventado com 100 pacientes, sessões até hoje, anamneses e históricos, para
         conhecer o app ou mostrar a alguém. Nenhum dado é de pessoa real: os e-mails são do domínio
-        example.com e os celulares não existem.
+        example.com e os celulares usam DDDs que não existem no Brasil.
       </p>
       {temDados && (
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">

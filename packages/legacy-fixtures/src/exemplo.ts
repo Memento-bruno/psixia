@@ -5,7 +5,8 @@
 // Do banco real vieram só PROPORÇÕES (quantos têm e-mail, quantas sessões por paciente, quantos
 // têm anamnese, quanto cada campo costuma ser preenchido). Nenhum nome, texto, número ou valor
 // real: nomes de listas comuns, e-mails em example.com (domínio reservado, não entrega), celulares
-// na faixa 9 0000-xxxx, CPFs gerados com dígito válido e textos clínicos genéricos escritos aqui.
+// com DDD que não existe no Brasil (20, 23, 25…), CPFs gerados com dígito válido e textos clínicos
+// genéricos escritos aqui. Os 100 foram conferidos contra os pacientes do banco real: nenhum igual.
 //
 // Determinístico: a mesma `semente` e o mesmo `hoje` dão sempre o mesmo banco. As sessões terminam
 // em `hoje`, para o exemplo parecer um consultório em andamento em qualquer dia.
@@ -188,7 +189,9 @@ const CIDADES = [
   'Campinas',
   'Vitória',
 ];
-const DDDS = [31, 31, 31, 11, 21, 41, 71, 81, 85, 51, 62, 61, 32, 34, 19, 27];
+// DDDs que NÃO existem no Brasil: nenhum celular do exemplo pode ser de uma pessoa de verdade (o
+// link do WhatsApp não chega a ninguém).
+const DDDS_INEXISTENTES = [20, 23, 25, 26, 29, 36, 39, 40, 50, 56, 57, 58, 59, 60];
 
 // Frequência de cada valor no banco real (só a proporção, nunca o conteúdo).
 const ESCOLARIDADE: [string, number][] = [
@@ -473,14 +476,9 @@ const br = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(
 const msDe = (iso: string) => Date.parse(`${iso}T12:00:00Z`);
 const DIA = 86_400_000;
 
-/** O banco de exemplo inteiro (100 pacientes por padrão). */
-export function bancoDeExemplo({
-  hoje,
-  pacientes: total = 100,
-  semente = 31102026,
-}: OpcoesExemplo): BancoLegado {
+/** Sorteios repetíveis (xorshift32: igual em qualquer motor JavaScript). */
+function gerador(semente: number) {
   let s = semente >>> 0 || 1;
-  // xorshift32: rápido e igual em qualquer motor JavaScript.
   const sorte = () => {
     s ^= s << 13;
     s >>>= 0;
@@ -491,6 +489,85 @@ export function bancoDeExemplo({
   };
   const um = <T>(xs: readonly T[]): T => xs[Math.floor(sorte() * xs.length)] as T;
   const entre = (a: number, b: number) => a + Math.floor(sorte() * (b - a + 1));
+  return { sorte, um, entre };
+}
+
+/** Escolhida para que nenhum dos 100 coincida com paciente do banco real (conferido fora do repositório). */
+export const SEMENTE_IDENTIDADES = 145;
+
+export type Identidade = {
+  nome: string;
+  sexo: string | null;
+  nascIso: string;
+  cpf: string;
+  email: string | null;
+  celular: string;
+};
+
+const semAcento = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+/**
+ * Quem são os pacientes do exemplo: nome, nascimento, CPF, e-mail e celular. Saem de um sorteio
+ * próprio, que não depende da data de hoje, para serem sempre os mesmos 100 (e assim puderam ser
+ * conferidos um a um contra os pacientes do banco real, sem nenhum igual). Celular com DDD que não
+ * existe no Brasil e número único (90000-0001, 90000-0002…); e-mail no domínio example.com.
+ */
+export function identidadesDoExemplo(total = 100, semente = SEMENTE_IDENTIDADES): Identidade[] {
+  const { sorte, um, entre } = gerador(semente);
+  const usados = new Set<string>();
+  const lista: Identidade[] = [];
+  for (let i = 0; i < total; i++) {
+    const r = sorte();
+    const sexo = r < 0.59 ? 'Feminino' : r < 0.95 ? 'Masculino' : null;
+    let nome = '';
+    do {
+      const primeiro =
+        sexo === 'Masculino'
+          ? um(MASCULINOS)
+          : sexo === 'Feminino'
+            ? um(FEMININOS)
+            : um([...FEMININOS, ...MASCULINOS]);
+      nome = `${primeiro} ${um(SOBRENOMES)} ${um(SOBRENOMES)}`;
+    } while (usados.has(nome));
+    usados.add(nome);
+    const nascIso = `${entre(1960, 2008)}-${String(entre(1, 12)).padStart(2, '0')}-${String(entre(1, 28)).padStart(2, '0')}`;
+    const d = Array.from({ length: 9 }, () => entre(0, 9));
+    for (const n of [9, 10]) {
+      let soma = 0;
+      for (let k = 0; k < n; k++) soma += (d[k] ?? 0) * (n + 1 - k);
+      const resto = (soma * 10) % 11;
+      d.push(resto === 10 ? 0 : resto);
+    }
+    const x = d.join('');
+    const [primeiroNome = '', , ultimoNome = ''] = nome.split(' ');
+    const ddd = um(DDDS_INEXISTENTES);
+    const numero = String(i + 1).padStart(4, '0');
+    lista.push({
+      nome,
+      sexo,
+      nascIso,
+      cpf: `${x.slice(0, 3)}.${x.slice(3, 6)}.${x.slice(6, 9)}-${x.slice(9)}`,
+      email:
+        sorte() < 0.49
+          ? `${semAcento(primeiroNome)}.${semAcento(ultimoNome)}.exemplo${i + 1}@example.com`
+          : null,
+      celular: sorte() < 0.8 ? `(${ddd}) 90000-${numero}` : `${ddd}90000${numero}`,
+    });
+  }
+  return lista;
+}
+
+/** O banco de exemplo inteiro (100 pacientes por padrão). */
+export function bancoDeExemplo({
+  hoje,
+  pacientes: total = 100,
+  semente = 31102026,
+}: OpcoesExemplo): BancoLegado {
+  const { sorte, um, entre } = gerador(semente);
   const pesado = (xs: readonly [string, number][]) => {
     let r = sorte() * xs.reduce((t, [, p]) => t + p, 0);
     for (const [v, p] of xs) {
@@ -508,17 +585,6 @@ export function bancoDeExemplo({
     const j = h.join('');
     return `${j.slice(0, 8)}-${j.slice(8, 12)}-${j.slice(12, 16)}-${j.slice(16, 20)}-${j.slice(20)}`;
   };
-  const cpf = () => {
-    const d = Array.from({ length: 9 }, () => entre(0, 9));
-    for (const n of [9, 10]) {
-      let soma = 0;
-      for (let i = 0; i < n; i++) soma += (d[i] ?? 0) * (n + 1 - i);
-      const r = (soma * 10) % 11;
-      d.push(r === 10 ? 0 : r);
-    }
-    const x = d.join('');
-    return `${x.slice(0, 3)}.${x.slice(3, 6)}.${x.slice(6, 9)}-${x.slice(9)}`;
-  };
   // Sessões por paciente, na forma do banco real: muitos vêm poucas vezes, alguns ficam meses.
   const quantasSessoes = () => {
     const r = sorte();
@@ -535,26 +601,13 @@ export function bancoDeExemplo({
   const sessoes: Linha[] = [];
   const anamnese: Linha[] = [];
   const historico: Linha[] = [];
-  const usados = new Set<string>();
+  const identidades = identidadesDoExemplo(total);
   let idSessao = 1;
   let altas = 0;
 
   for (let i = 0; i < total; i++) {
     const codigo = `P${String(i + 1).padStart(6, '0')}`;
-    const r = sorte();
-    const sexo = r < 0.59 ? 'Feminino' : r < 0.95 ? 'Masculino' : null;
-    let nome = '';
-    do {
-      const primeiro =
-        sexo === 'Masculino'
-          ? um(MASCULINOS)
-          : sexo === 'Feminino'
-            ? um(FEMININOS)
-            : um([...FEMININOS, ...MASCULINOS]);
-      nome = `${primeiro} ${um(SOBRENOMES)} ${um(SOBRENOMES)}`;
-    } while (usados.has(nome));
-    usados.add(nome);
-    const nascIso = `${entre(1960, 2008)}-${String(entre(1, 12)).padStart(2, '0')}-${String(entre(1, 28)).padStart(2, '0')}`;
+    const { nome, sexo, nascIso, cpf, email, celular } = identidades[i] as Identidade;
 
     const n = quantasSessoes();
     const ritmo = sorte() < 0.7 ? 7 : 14;
@@ -608,10 +661,6 @@ export function bancoDeExemplo({
     const alta = parou && n >= 15 && altas < 3;
     if (alta) altas++;
     const status = !parou ? 'Ativo' : alta ? 'Recebeu Alta' : 'Inativo';
-    const [primeiroNome = '', , ultimoNome = ''] = nome.split(' ');
-    const ddd = um(DDDS);
-    const final4 = String(entre(0, 9999)).padStart(4, '0');
-    const sem = (txt: string) => txt.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
     const idadeAnos = Math.floor((inicioMs - msDe(nascIso)) / (365.25 * DIA));
     const ce = sorte();
     pacientes.push({
@@ -624,12 +673,9 @@ export function bancoDeExemplo({
       profissao: sorte() < 0.38 ? um(PROFISSOES) : null,
       nacionalidade: sorte() < 0.97 ? 'Brasil' : um(['Portugal', 'Argentina', 'Venezuela']),
       naturalidade: sorte() < 0.3 ? um(CIDADES) : null,
-      cpf: cpf(),
-      email:
-        sorte() < 0.49
-          ? `${sem(primeiroNome)}.${sem(ultimoNome)}${entre(1, 99)}@example.com`
-          : null,
-      celular: sorte() < 0.8 ? `(${ddd}) 90000-${final4}` : `${ddd}90000${final4}`,
+      cpf,
+      email,
+      celular,
       contato_emergencia: ce < 0.17 ? '() -' : ce < 0.25 ? '' : null,
       valor: valorPac,
       data_cadastro: br(cadastro),

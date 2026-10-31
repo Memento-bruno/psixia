@@ -34,7 +34,13 @@ describe('banco de exemplo', () => {
     for (const p of exemplo.pacientes) {
       if (p.email) expect(String(p.email)).toMatch(/@example\.com$/);
       expect(String(p.celular)).toMatch(/90000-?\d{4}$/);
+      // DDD que não existe no Brasil: o número não pode ser de ninguém.
+      const ddd = Number(String(p.celular).replace(/\D/g, '').slice(0, 2));
+      expect([20, 23, 25, 26, 29, 36, 39, 40, 50, 56, 57, 58, 59, 60]).toContain(ddd);
     }
+    expect(new Set(exemplo.pacientes.map((p) => String(p.celular).replace(/\D/g, ''))).size).toBe(
+      100,
+    );
     const datas = exemplo.sessoes.map((s) => String(s.data).split('/').reverse().join('-'));
     expect(datas.every((d) => d <= '2026-10-31')).toBe(true);
     expect(datas.some((d) => d >= '2026-10-01')).toBe(true);
@@ -44,6 +50,16 @@ describe('banco de exemplo', () => {
 
   it('é o mesmo para o mesmo dia e acompanha a data de hoje', () => {
     expect(bancoDeExemplo({ hoje: '2026-10-31' })).toEqual(bancoDeExemplo({ hoje: '2026-10-31' }));
+    // Quem são os pacientes não muda com a data (foram conferidos contra o banco real uma vez).
+    const quem = (hoje: string) =>
+      bancoDeExemplo({ hoje }).pacientes.map((p) => [
+        p.nome,
+        p.cpf,
+        p.email,
+        p.celular,
+        p.data_nascimento,
+      ]);
+    expect(quem('2027-03-15')).toEqual(quem('2026-10-31'));
     const depois = bancoDeExemplo({ hoje: '2027-03-15' }).sessoes.map((s) => String(s.data));
     expect(depois.some((d) => d.endsWith('/03/2027'))).toBe(true);
     exemploImportado('2027-03-15');
