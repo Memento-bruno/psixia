@@ -148,6 +148,23 @@ type Pedido = {
 };
 export type Resposta = { estado: string; acesso?: Acesso; erro?: string };
 
+/**
+ * O login mostra a lista de contas, em vez de entrar direto na que o navegador lembra? Sempre na
+ * primeira vez (no celular a Microsoft entrava sozinha com uma conta de trabalho antiga). Ao ligar
+ * a agenda ou o e-mail, e em qualquer login da Microsoft, também ao reconectar: a Microsoft levava
+ * direto para a conta da antiga empresa do Bruno (31/10). Só o Google, ao reabrir o app com a conta
+ * de sempre, entra direto.
+ */
+export function mostrarListaDeContas(
+  provedor: Provedor,
+  finalidade: Finalidade,
+  reconectar: boolean,
+): boolean {
+  if (!reconectar) return true;
+  if (provedor === 'microsoft') return true;
+  return finalidade === 'agenda' || finalidade === 'email';
+}
+
 async function montarLogin(
   provedor: Provedor,
   modo: Pedido['modo'],
@@ -187,9 +204,7 @@ async function montarLogin(
     url.searchParams.set('code_challenge', desafio);
     url.searchParams.set('code_challenge_method', 'S256');
   }
-  // Na primeira vez, sempre mostra a lista de contas (no celular a Microsoft entrava sozinha com
-  // uma conta de trabalho antiga). Para renovar, deixa o provedor entrar direto.
-  if (!reconectar) prompt.push('select_account');
+  if (mostrarListaDeContas(provedor, finalidade, reconectar)) prompt.push('select_account');
   if (prompt.length) url.searchParams.set('prompt', prompt.join(' '));
   url.searchParams.set('client_id', ID[provedor]);
   url.searchParams.set('redirect_uri', enderecoDeVolta());
