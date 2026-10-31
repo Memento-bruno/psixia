@@ -54,6 +54,7 @@ import {
   pendentes,
   ultimoCarimbo,
 } from './registro';
+import { registrarOQueFalta } from './semRegistro';
 
 export type CodigoErroSync =
   | 'nao_configurado'
@@ -201,7 +202,19 @@ export function pedirCofreNovo(
  * como na importação da versão antiga depois de o consultório já existir na nuvem).
  */
 export function pedirRetrato(banco: Banco): void {
-  if (identidadeDoAparelho(banco)) gravarLocal(banco, 'retrato_pendente', true);
+  if (!identidadeDoAparelho(banco)) return;
+  gravarLocal(banco, 'retrato_pendente', true);
+  // E o que entrou vai também campo a campo, para os aparelhos que já estão no consultório.
+  banco.run("DELETE FROM sync_local WHERE chave = 'registro.completo'");
+}
+
+/**
+ * Uma vez por aparelho (e de novo depois de cada importação): o que está no banco sem registro
+ * ganha registro, para ir aos outros aparelhos (ver semRegistro.ts).
+ */
+function completarRegistro(banco: Banco, aparelho: string): void {
+  if (lerLocal<boolean>(banco, 'registro.completo')) return;
+  registrarOQueFalta(banco, aparelho, () => gravarLocal(banco, 'registro.completo', true));
 }
 
 function registrarAparelho(banco: Banco, eu: Identidade, agora: string) {
@@ -380,6 +393,7 @@ export class Sincronizador {
       registrarAparelho(this.banco, eu, agora);
     });
     carimbar(this.banco, eu.id, this.agora);
+    completarRegistro(this.banco, eu.id);
     const kit = typeof protecao === 'string' ? chaveDoKitGuardada(this.banco) : null;
     const cofre = selarCofre(
       {
@@ -416,6 +430,7 @@ export class Sincronizador {
     const eu = this.eu();
     await this.publicarCofre(eu);
     await this.conferirChaveAtual(eu);
+    completarRegistro(this.banco, eu.id);
     const enviadas = await this.enviar();
     const r = await this.receber();
     let retratoEnviado = false;
@@ -867,6 +882,8 @@ export function configurarAparelhoNovo(
     });
     gravarLocal(banco, 'enviados', 0);
     gravarLocal(banco, 'lidos', entrada.cabecalho.cursores);
+    // O que veio no retrato sem registro é registrado por quem o gravou (e chega pelos pacotes).
+    gravarLocal(banco, 'registro.completo', true);
     if (entrada.cofre && entrada.cofreMs && cofreAutentico(entrada.cofre, entrada.chave)) {
       gravarLocal(banco, 'cofre_nuvem', entrada.cofre);
       gravarLocal(banco, 'cofre_ms', entrada.cofreMs);

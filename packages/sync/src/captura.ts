@@ -10,19 +10,19 @@ const PREFIXO = 'sync_';
 const PAUSADA = "(SELECT valor FROM sync_local WHERE chave = 'captura.pausada') IS NULL";
 
 /** Valor da coluna em JSON. Blob (logo, assinatura) vira {"$b": "<hex>"}. */
-const json = (coluna: string) =>
-  `CASE typeof(NEW.${q(coluna)}) WHEN 'blob' THEN json_object('$b', hex(NEW.${q(coluna)})) ELSE json_quote(NEW.${q(coluna)}) END`;
+export const json = (coluna: string, linha = 'NEW') =>
+  `CASE typeof(${linha}.${q(coluna)}) WHEN 'blob' THEN json_object('$b', hex(${linha}.${q(coluna)})) ELSE json_quote(${linha}.${q(coluna)}) END`;
 
 export function colunasDaTabela(banco: Banco, tabela: string): string[] {
   return banco.all<{ name: string }>(`PRAGMA table_info(${q(tabela)})`).map((c) => c.name);
 }
 
-/** Expressão SQL (sobre NEW) que identifica a linha em todos os aparelhos. */
-export function expressaoDaChave(tabela: string): string {
+/** Expressão SQL (sobre NEW, ou outra `linha`) que identifica a linha em todos os aparelhos. */
+export function expressaoDaChave(tabela: string, linha = 'NEW'): string {
   const chave = TABELAS_SYNC[tabela]?.chave;
-  if (!chave) return 'NEW.id';
-  if (chave.length === 1) return `NEW.${q(chave[0] as string)}`;
-  return `json_array(${chave.map((c) => `NEW.${q(c)}`).join(', ')})`;
+  if (!chave) return `${linha}.id`;
+  if (chave.length === 1) return `${linha}.${q(chave[0] as string)}`;
+  return `json_array(${chave.map((c) => `${linha}.${q(c)}`).join(', ')})`;
 }
 
 export function instalarCaptura(banco: Banco): void {
