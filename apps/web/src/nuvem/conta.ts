@@ -46,9 +46,10 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
     microsoft: 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access',
   },
   agenda: {
-    // Criar a agenda "Psixia" e ler as outras, para os compromissos aparecerem na Agenda.
+    // Criar a agenda "Psixia" e ler as outras, para os compromissos aparecerem na Agenda. E (31/10)
+    // editar os eventos, para cancelar um compromisso pelo Psixia: opcional (ver EDITAR_EVENTOS).
     google:
-      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
     microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
   },
   // Campanhas (30/10): enviar e-mail pela conta da psicóloga, um por paciente. Só enviar: o app
@@ -59,11 +60,18 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   },
   conta: {
     google:
-      'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly',
+      'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
     microsoft:
       'https://graph.microsoft.com/Files.ReadWrite.AppFolder https://graph.microsoft.com/Calendars.ReadWrite offline_access',
   },
 };
+/**
+ * Editar os eventos do Google (cancelar um compromisso pela Agenda, 31/10). Opcional: quem ligou a
+ * agenda antes não tem, e quem desmarcar a caixa continua com a agenda funcionando; só o cancelar
+ * de um evento do Google pede para entrar de novo.
+ */
+export const EDITAR_EVENTOS = 'https://www.googleapis.com/auth/calendar.events';
+const OPCIONAIS = ['offline_access', EDITAR_EVENTOS];
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const PONTE = '/api/google';
 let ponte: Promise<boolean> | null = null;
@@ -148,6 +156,23 @@ type Pedido = {
 };
 export type Resposta = { estado: string; acesso?: Acesso; erro?: string };
 
+/**
+ * O login mostra a lista de contas, em vez de entrar direto na que o navegador lembra? Sempre na
+ * primeira vez (no celular a Microsoft entrava sozinha com uma conta de trabalho antiga). Ao ligar
+ * a agenda ou o e-mail, e em qualquer login da Microsoft, também ao reconectar: a Microsoft levava
+ * direto para a conta da antiga empresa do Bruno (31/10). Só o Google, ao reabrir o app com a conta
+ * de sempre, entra direto.
+ */
+export function mostrarListaDeContas(
+  provedor: Provedor,
+  finalidade: Finalidade,
+  reconectar: boolean,
+): boolean {
+  if (!reconectar) return true;
+  if (provedor === 'microsoft') return true;
+  return finalidade === 'agenda' || finalidade === 'email';
+}
+
 async function montarLogin(
   provedor: Provedor,
   modo: Pedido['modo'],
@@ -187,9 +212,7 @@ async function montarLogin(
     url.searchParams.set('code_challenge', desafio);
     url.searchParams.set('code_challenge_method', 'S256');
   }
-  // Na primeira vez, sempre mostra a lista de contas (no celular a Microsoft entrava sozinha com
-  // uma conta de trabalho antiga). Para renovar, deixa o provedor entrar direto.
-  if (!reconectar) prompt.push('select_account');
+  if (mostrarListaDeContas(provedor, finalidade, reconectar)) prompt.push('select_account');
   if (prompt.length) url.searchParams.set('prompt', prompt.join(' '));
   url.searchParams.set('client_id', ID[provedor]);
   url.searchParams.set('redirect_uri', enderecoDeVolta());
@@ -386,7 +409,7 @@ export const deuAgenda = (a: Acesso) =>
   a.escopos === undefined ||
   ESCOPOS.agenda[a.provedor]
     .split(' ')
-    .filter((e) => e !== 'offline_access')
+    .filter((e) => !OPCIONAIS.includes(e))
     .every((e) => a.escopos?.includes(e));
 
 export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') {
@@ -510,7 +533,7 @@ function faltaPermissao(dadas: string | undefined, finalidade: Finalidade | unde
   // Pela conta, só a pasta do app é obrigatória; sem a agenda, o Psixia funciona sem ela.
   const exigidos =
     finalidade === 'conta' ? ESCOPOS.nuvem.google : ESCOPOS[finalidade ?? 'nuvem'].google;
-  const faltam = exigidos.split(' ').filter((e) => !dadas.includes(e));
+  const faltam = exigidos.split(' ').filter((e) => !OPCIONAIS.includes(e) && !dadas.includes(e));
   if (!faltam.length) return undefined;
   if (finalidade === 'email')
     return 'Faltou marcar a permissão de enviar e-mail na tela do Google. Entre de novo e marque a caixa.';

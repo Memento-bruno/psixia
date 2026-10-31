@@ -1,6 +1,6 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura.
 import { formatarCpf } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, Info } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -68,7 +68,7 @@ export function TelaProfissional() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Dados profissionais"
-        subtitulo="Saem no recibo e na declaração."
+        info="Saem no recibo e na declaração. Endereço, telefone e e-mail saem numa linha no pé do documento."
       />
       <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
         <CampoTexto
@@ -125,9 +125,6 @@ export function TelaProfissional() {
           />
           <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
         </div>
-        <p className="m-0 text-xs text-texto-suave">
-          Endereço, telefone e e-mail saem numa linha no pé do recibo e da declaração.
-        </p>
         <Botao type="submit" variante="primaria" disabled={gravando}>
           Salvar dados
         </Botao>
@@ -195,7 +192,15 @@ export function EscolherImagem({
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium">{rotulo}</span>
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {rotulo}
+        {tipo === 'assinatura' && (
+          <Info rotulo="Sobre a assinatura">
+            Uma foto da assinatura em papel branco, em PNG ou JPG. Sem ela, o documento sai com a
+            linha para assinar à mão.
+          </Info>
+        )}
+      </span>
       <div className="flex items-center gap-3">
         <div className="flex h-16 w-40 items-center justify-center overflow-hidden rounded-ui border border-borda bg-white">
           {url ? (
@@ -226,12 +231,6 @@ export function EscolherImagem({
         )}
       </div>
       {erro && <p className="m-0 text-xs text-perigo">{erro}</p>}
-      {tipo === 'assinatura' && !imagem && (
-        <p className="m-0 text-xs text-texto-suave">
-          Uma foto da assinatura em papel branco, em PNG ou JPG. Sem ela, o documento sai com a
-          linha para assinar à mão.
-        </p>
-      )}
     </div>
   );
 }

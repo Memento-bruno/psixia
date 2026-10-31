@@ -41,6 +41,7 @@ export function TelaModelosDocumento() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Modelos de documento"
+        info="Documentos já emitidos não mudam quando o modelo muda: cada um guarda o texto de quando foi feito."
         acao={
           <Link
             to="/configuracoes/documentos/$id"
@@ -80,10 +81,6 @@ export function TelaModelosDocumento() {
           </li>
         ))}
       </ul>
-      <p className="m-0 px-4 py-4 text-xs text-texto-suave">
-        Documentos já emitidos não mudam quando o modelo muda: cada um guarda o texto de quando foi
-        feito.
-      </p>
     </>
   );
 }

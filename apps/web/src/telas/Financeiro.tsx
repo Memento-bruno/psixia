@@ -9,7 +9,7 @@ import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
 import { Cabecalho } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import {
   acumuladoNoAno,
   comparacao,
@@ -30,6 +30,8 @@ import { agendaDoConsultorio, preverReceita } from '../app/capacidade';
 import { custoAquisicao, custoPorMes } from '../app/custoAquisicao';
 import { MESES } from '../app/painel';
 import { useSessao } from '../app/sessao';
+import { useTelaMedia } from '../app/telaLarga';
+import { useAnimarAoVer } from './animarAoVer';
 import {
   baixarMensal,
   baixarTabela,
@@ -63,12 +65,15 @@ export function TelaFinanceiro() {
   const hoje = hojeLocal();
   const anoAtual = hoje.slice(0, 4);
   const mesHoje = hoje.slice(0, 7);
+  // No celular as tabelas largas viram listas que descem com a tela (pedido do Bruno, 31/10).
+  const largo = useTelaMedia();
   const anos = useMemo(() => {
     const a = new Set<string>([anoAtual]);
     for (const p of pacientes) for (const s of p.sessoes) if (s.data) a.add(s.data.slice(0, 4));
     return [...a].sort().reverse();
   }, [pacientes, anoAtual]);
   const [ano, setAno] = useState(anoAtual);
+  const animarIdade = useAnimarAoVer<HTMLUListElement>();
 
   // ─── As contas (750 pacientes e ~2.000 sessões: tudo memorizado) ───
   const doAno = useMemo(
@@ -376,12 +381,12 @@ export function TelaFinanceiro() {
           </p>
         )}
 
-        {/* Os números numa linha só: no celular, desliza para o lado. */}
+        {/* No computador, os números numa linha só; no celular, duas colunas (nada desliza para o lado). */}
         {/* biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário */}
         <div
           role="group"
           aria-label="Números do financeiro"
-          className="grid snap-x auto-cols-[minmax(9.75rem,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1 [&>*]:snap-start"
+          className="grid grid-cols-2 gap-3 md:snap-x md:auto-cols-[minmax(9.75rem,1fr)] md:grid-flow-col md:grid-cols-none md:overflow-x-auto md:pb-1 [&>*]:min-w-0 md:[&>*]:snap-start max-md:[&>*:last-child:nth-child(odd)]:col-span-2"
         >
           {numeros}
         </div>
@@ -569,6 +574,7 @@ export function TelaFinanceiro() {
               <p className="m-0 text-sm text-texto-suave">Nada em aberto.</p>
             ) : (
               <ul
+                ref={animarIdade}
                 aria-label="A receber pela idade"
                 className="m-0 flex list-none flex-col gap-3 p-0"
               >
@@ -582,12 +588,15 @@ export function TelaFinanceiro() {
                     </div>
                     <span className="h-2 rounded-full bg-superficie">
                       <span
-                        className="block h-2 rounded-full"
-                        style={{
-                          width: `${(f.centavos / maiorFaixa) * 100}%`,
-                          // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
-                          background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
-                        }}
+                        className="anim-barra-deitada block h-2 rounded-full"
+                        style={
+                          {
+                            '--i': i,
+                            width: `${(f.centavos / maiorFaixa) * 100}%`,
+                            // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
+                            background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
+                          } as CSSProperties
+                        }
                       />
                     </span>
                   </li>
@@ -617,14 +626,15 @@ export function TelaFinanceiro() {
                         params={{ id: d.id }}
                         className="flex items-center justify-between gap-3 px-4 py-1.5 text-texto no-underline hover:bg-superficie"
                       >
-                        <div className="flex min-w-0 items-baseline gap-2">
+                        {/* No celular o nome fica em cima e o resto embaixo, sem cortar o nome. */}
+                        <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
                           <span className="truncate text-sm font-semibold">{d.nome}</span>
                           <span className="shrink-0 text-xs text-texto-suave">
                             {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'} · desde{' '}
                             {dataBr(d.desde)}
                           </span>
                         </div>
-                        <span className="flex items-center gap-1 text-sm font-bold text-perigo tabular-nums">
+                        <span className="flex shrink-0 items-center gap-1 text-sm font-bold whitespace-nowrap text-perigo tabular-nums">
                           {formatarReais(d.centavos)}
                           <ChevronRight size={14} aria-hidden className="text-texto-fraco" />
                         </span>
@@ -673,7 +683,16 @@ export function TelaFinanceiro() {
             <div className="@4xl:col-span-3">
               <Cartao
                 titulo={`Convênios e plataformas em ${ano}`}
-                sub="O custo de aquisição de cada um: mensalidades + descontos sobre as sessões"
+                sub={
+                  <>
+                    O custo de aquisição de cada um: mensalidades + descontos sobre as sessões. O
+                    total em % é sobre todo o faturado do ano. Para mudar mensalidade ou desconto:{' '}
+                    <Link to="/configuracoes/convenios" className="text-primaria">
+                      Configurações › Tipos de paciente e convênios
+                    </Link>
+                    .
+                  </>
+                }
                 baixar={() =>
                   baixarTabela(
                     `convenios-${ano}`,
@@ -704,93 +723,140 @@ export function TelaFinanceiro() {
                   )
                 }
               >
-                <div className="-mx-4 overflow-x-auto px-4">
-                  <table className="w-full min-w-[40rem] border-collapse text-sm tabular-nums">
-                    <thead>
-                      <tr className="border-b border-borda text-left text-xs text-texto-suave">
-                        <th className="py-2 font-medium">Nome</th>
-                        <th className="py-2 text-right font-medium">Pacientes</th>
-                        <th className="py-2 text-right font-medium">Faturado</th>
-                        <th className="py-2 text-right font-medium">Mensalidades</th>
-                        <th className="py-2 text-right font-medium">Descontos</th>
-                        <th className="py-2 text-right font-medium">Custo</th>
-                        <th className="py-2 text-right font-medium" title="Custo ÷ faturado">
-                          % do faturado
-                        </th>
-                        <th
-                          className="py-2 text-right font-medium"
-                          title="Custo ÷ pacientes que começaram no ano (CAC)"
-                        >
-                          Por paciente novo
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {custoAno.porConvenio.map((c) => (
-                        <tr key={c.id} className="border-b border-borda-suave">
-                          <td className="py-2">
+                {largo ? (
+                  <div className="-mx-4 overflow-x-auto px-4">
+                    <table className="w-full min-w-[40rem] border-collapse text-sm tabular-nums">
+                      <thead>
+                        <tr className="border-b border-borda text-left text-xs text-texto-suave">
+                          <th className="py-2 font-medium">Nome</th>
+                          <th className="py-2 text-right font-medium">Pacientes</th>
+                          <th className="py-2 text-right font-medium">Faturado</th>
+                          <th className="py-2 text-right font-medium">Mensalidades</th>
+                          <th className="py-2 text-right font-medium">Descontos</th>
+                          <th className="py-2 text-right font-medium">Custo</th>
+                          <th className="py-2 text-right font-medium" title="Custo ÷ faturado">
+                            % do faturado
+                          </th>
+                          <th
+                            className="py-2 text-right font-medium"
+                            title="Custo ÷ pacientes que começaram no ano (CAC)"
+                          >
+                            Por paciente novo
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {custoAno.porConvenio.map((c) => (
+                          <tr key={c.id} className="border-b border-borda-suave">
+                            <td className="py-2">
+                              <span className="font-semibold">{c.nome}</span>
+                              <span className="ml-1.5 text-xs text-texto-suave">
+                                {nomeTipo(c.tipo)}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.pacientes}
+                              {c.novos ? (
+                                <span className="text-xs text-texto-suave">
+                                  {' '}
+                                  ({c.novos} {c.novos === 1 ? 'novo' : 'novos'})
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.faturadoCentavos ? reais(c.faturadoCentavos) : '–'}
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.mensalidadesCentavos ? reais(c.mensalidadesCentavos) : '–'}
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.descontosCentavos ? reais(c.descontosCentavos) : '–'}
+                            </td>
+                            <td className="py-2 text-right font-semibold">
+                              {reais(c.custoCentavos)}
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.faturadoCentavos
+                                ? porcento(c.custoCentavos / c.faturadoCentavos)
+                                : '–'}
+                            </td>
+                            <td className="py-2 text-right">
+                              {c.novos ? reais(Math.round(c.custoCentavos / c.novos)) : '–'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="font-semibold">
+                          <td className="py-2">Total</td>
+                          <td className="py-2" />
+                          <td className="py-2" />
+                          <td className="py-2 text-right">
+                            {reais(custoAno.mensalidadesCentavos)}
+                          </td>
+                          <td className="py-2 text-right">{reais(custoAno.descontosCentavos)}</td>
+                          <td className="py-2 text-right">{reais(custoAno.custoCentavos)}</td>
+                          <td className="py-2 text-right">
+                            {doAno.faturadoCentavos
+                              ? porcento(custoAno.custoCentavos / doAno.faturadoCentavos)
+                              : '–'}
+                          </td>
+                          <td className="py-2" />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                ) : (
+                  <ul
+                    aria-label="Convênios e plataformas"
+                    className="m-0 flex list-none flex-col p-0"
+                  >
+                    {custoAno.porConvenio.map((c) => (
+                      <li
+                        key={c.id}
+                        className="flex flex-col gap-0.5 border-b border-borda-suave py-2.5 text-sm"
+                      >
+                        <span className="flex items-baseline gap-2">
+                          <span className="min-w-0 flex-1 truncate">
                             <span className="font-semibold">{c.nome}</span>
                             <span className="ml-1.5 text-xs text-texto-suave">
                               {nomeTipo(c.tipo)}
                             </span>
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.pacientes}
-                            {c.novos ? (
-                              <span className="text-xs text-texto-suave">
-                                {' '}
-                                ({c.novos} {c.novos === 1 ? 'novo' : 'novos'})
-                              </span>
-                            ) : null}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.faturadoCentavos ? reais(c.faturadoCentavos) : '–'}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.mensalidadesCentavos ? reais(c.mensalidadesCentavos) : '–'}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.descontosCentavos ? reais(c.descontosCentavos) : '–'}
-                          </td>
-                          <td className="py-2 text-right font-semibold">
+                          </span>
+                          <span className="font-semibold tabular-nums">
                             {reais(c.custoCentavos)}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.faturadoCentavos
-                              ? porcento(c.custoCentavos / c.faturadoCentavos)
-                              : '–'}
-                          </td>
-                          <td className="py-2 text-right">
-                            {c.novos ? reais(Math.round(c.custoCentavos / c.novos)) : '–'}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                    <tfoot>
-                      <tr className="font-semibold">
-                        <td className="py-2">Total</td>
-                        <td className="py-2" />
-                        <td className="py-2" />
-                        <td className="py-2 text-right">{reais(custoAno.mensalidadesCentavos)}</td>
-                        <td className="py-2 text-right">{reais(custoAno.descontosCentavos)}</td>
-                        <td className="py-2 text-right">{reais(custoAno.custoCentavos)}</td>
-                        <td className="py-2 text-right">
-                          {doAno.faturadoCentavos
-                            ? porcento(custoAno.custoCentavos / doAno.faturadoCentavos)
-                            : '–'}
-                        </td>
-                        <td className="py-2" />
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-                <p className="m-0 text-xs text-texto-suave">
-                  O total em % é sobre todo o faturado do ano. Para mudar mensalidade ou desconto:{' '}
-                  <Link to="/configuracoes/convenios" className="text-primaria">
-                    Configurações › Tipos de paciente e convênios
-                  </Link>
-                  .
-                </p>
+                          </span>
+                        </span>
+                        <span className="text-xs text-texto-suave tabular-nums">
+                          {c.pacientes} {c.pacientes === 1 ? 'paciente' : 'pacientes'}
+                          {c.novos ? ` (${c.novos} ${c.novos === 1 ? 'novo' : 'novos'})` : ''}
+                          {` · faturado ${c.faturadoCentavos ? reais(c.faturadoCentavos) : '–'}`}
+                          {c.mensalidadesCentavos
+                            ? ` · mensalidades ${reais(c.mensalidadesCentavos)}`
+                            : ''}
+                          {c.descontosCentavos ? ` · descontos ${reais(c.descontosCentavos)}` : ''}
+                          {c.faturadoCentavos
+                            ? ` · ${porcento(c.custoCentavos / c.faturadoCentavos)} do faturado`
+                            : ''}
+                          {c.novos
+                            ? ` · ${reais(Math.round(c.custoCentavos / c.novos))} por paciente novo`
+                            : ''}
+                        </span>
+                      </li>
+                    ))}
+                    <li className="flex items-baseline justify-between gap-2 pt-2.5 text-sm font-semibold">
+                      <span>Total</span>
+                      <span className="tabular-nums">
+                        {reais(custoAno.custoCentavos)}
+                        {doAno.faturadoCentavos ? (
+                          <span className="ml-1.5 text-xs font-normal text-texto-suave">
+                            {porcento(custoAno.custoCentavos / doAno.faturadoCentavos)} do faturado
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  </ul>
+                )}
               </Cartao>
             </div>
           )}
@@ -798,7 +864,7 @@ export function TelaFinanceiro() {
           <div className="@4xl:col-span-3">
             <Cartao
               titulo="Mês a mês"
-              sub={`Sessões, presença e dinheiro de cada mês de ${ano}. "Contabilidade" baixa as sessões do mês para o contador: data, paciente, CPF, situação e valor, sem nada clínico.`}
+              sub={`Sessões, presença e dinheiro de cada mês de ${ano}. "Contabilidade" (no celular, o ícone de planilha) baixa as sessões do mês para o contador: data, paciente, CPF, situação e valor, sem nada clínico.`}
               baixar={() =>
                 baixarTabela(
                   `mes-a-mes-${ano}`,
@@ -829,123 +895,187 @@ export function TelaFinanceiro() {
                 )
               }
             >
-              <div className="-mx-4 overflow-x-auto px-4">
-                <table className="w-full min-w-[40rem] border-collapse text-sm tabular-nums">
-                  <thead>
-                    <tr className="border-b border-borda text-left text-xs text-texto-suave">
-                      <th className="py-2 font-medium">Mês</th>
-                      <th className="py-2 text-right font-medium">Sessões</th>
-                      <th className="py-2 text-right font-medium">Presença</th>
-                      <th className="py-2 text-right font-medium">Faturado</th>
-                      <th className="py-2 text-right font-medium">Recebido</th>
-                      <th className="py-2 text-right font-medium">A receber</th>
-                      {temConvenios && (
-                        <>
-                          <th
-                            className="py-2 text-right font-medium"
-                            title="Mensalidades e descontos dos convênios e plataformas"
-                          >
-                            Custo aquis.
-                          </th>
-                          <th className="py-2 text-right font-medium">Líquido</th>
-                        </>
-                      )}
-                      <th
-                        className="py-2 text-right font-medium"
-                        title="Faturado contra o mês anterior"
-                      >
-                        vs. mês anterior
-                      </th>
-                      <th className="hidden py-2 text-right font-medium @3xl:table-cell">
-                        vs. {Number(ano) - 1}
-                      </th>
-                      <th className="py-2 pl-3 text-right font-medium">Contabilidade</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {meses.map((m) => {
-                      const v = m.futuro ? null : variacao(m.faturado, m.anterior, 'quantidade');
-                      const vm = m.futuro
-                        ? null
-                        : variacao(m.faturado, m.mesAnterior, 'quantidade');
-                      return (
-                        <tr
-                          key={m.nome}
-                          className={`border-b border-borda-suave ${m.chave === mesHoje ? 'bg-info-fundo/60 font-semibold' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
-                        >
-                          <td className="py-2">{m.nome}</td>
-                          <td className="py-2 text-right">{m.sessoes || '–'}</td>
-                          <td className="py-2 text-right">{porcento(m.presenca)}</td>
-                          <td className="py-2 text-right">
-                            {m.faturado ? reais(m.faturado) : '–'}
-                          </td>
-                          <td className="py-2 text-right">
-                            {m.recebido ? reais(m.recebido) : '–'}
-                          </td>
-                          <td className={`py-2 text-right ${m.aReceber ? 'text-perigo' : ''}`}>
-                            {m.aReceber ? reais(m.aReceber) : '–'}
-                          </td>
-                          {temConvenios && (
-                            <>
-                              <td className="py-2 text-right">{m.custo ? reais(m.custo) : '–'}</td>
-                              <td className="py-2 text-right">
-                                {m.faturado || m.custo ? reais(m.liquido) : '–'}
-                              </td>
-                            </>
-                          )}
-                          <td
-                            className={`py-2 text-right text-xs ${vm === null ? 'text-texto-fraco' : vm >= 0 ? 'text-sucesso' : 'text-perigo'}`}
-                            title={m.chave === mesHoje ? 'Mês ainda em andamento' : undefined}
-                          >
-                            {vm === null ? '–' : textoDelta(vm, 'quantidade')}
-                          </td>
-                          <td
-                            className={`hidden py-2 text-right text-xs @3xl:table-cell ${v === null ? 'text-texto-fraco' : v >= 0 ? 'text-sucesso' : 'text-perigo'}`}
-                          >
-                            {v === null ? '–' : textoDelta(v, 'quantidade')}
-                          </td>
-                          <td className="py-1 pl-3 text-right">
-                            <button
-                              type="button"
-                              disabled={baixando !== null || m.futuro || m.sessoes === 0}
-                              onClick={() => void baixarContabilidade(m.chave)}
-                              aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
-                              title="Planilha do mês para a contabilidade"
-                              className="inline-flex h-8 items-center gap-1 rounded-ui border border-borda px-2 text-xs font-semibold text-primaria hover:bg-superficie disabled:border-transparent disabled:text-texto-fraco disabled:opacity-50"
+              {largo ? (
+                <div className="-mx-4 overflow-x-auto px-4">
+                  <table className="w-full min-w-[40rem] border-collapse text-sm tabular-nums">
+                    <thead>
+                      <tr className="border-b border-borda text-left text-xs text-texto-suave">
+                        <th className="py-2 font-medium">Mês</th>
+                        <th className="py-2 text-right font-medium">Sessões</th>
+                        <th className="py-2 text-right font-medium">Presença</th>
+                        <th className="py-2 text-right font-medium">Faturado</th>
+                        <th className="py-2 text-right font-medium">Recebido</th>
+                        <th className="py-2 text-right font-medium">A receber</th>
+                        {temConvenios && (
+                          <>
+                            <th
+                              className="py-2 text-right font-medium"
+                              title="Mensalidades e descontos dos convênios e plataformas"
                             >
-                              <FileSpreadsheet size={14} aria-hidden />
-                              {baixando === m.chave ? 'Baixando…' : 'Baixar'}
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot>
-                    <tr className="font-semibold">
-                      <td className="py-2">Total</td>
-                      <td className="py-2 text-right">{doAno.sessoes}</td>
-                      <td className="py-2 text-right">{porcento(doAno.presenca)}</td>
-                      <td className="py-2 text-right">{reais(doAno.faturadoCentavos)}</td>
-                      <td className="py-2 text-right">{reais(doAno.recebidoCentavos)}</td>
-                      <td className="py-2 text-right text-perigo">
-                        {reais(doAno.aReceberCentavos)}
-                      </td>
-                      {temConvenios && (
-                        <>
-                          <td className="py-2 text-right">{reais(custoAno.custoCentavos)}</td>
-                          <td className="py-2 text-right">
-                            {reais(doAno.faturadoCentavos - custoAno.custoCentavos)}
-                          </td>
-                        </>
-                      )}
-                      <td className="py-2" />
-                      <td className="hidden py-2 @3xl:table-cell" />
-                      <td className="py-2" />
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
+                              Custo aquis.
+                            </th>
+                            <th className="py-2 text-right font-medium">Líquido</th>
+                          </>
+                        )}
+                        <th
+                          className="py-2 text-right font-medium"
+                          title="Faturado contra o mês anterior"
+                        >
+                          vs. mês anterior
+                        </th>
+                        <th className="hidden py-2 text-right font-medium @3xl:table-cell">
+                          vs. {Number(ano) - 1}
+                        </th>
+                        <th className="py-2 pl-3 text-right font-medium">Contabilidade</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {meses.map((m) => {
+                        const v = m.futuro ? null : variacao(m.faturado, m.anterior, 'quantidade');
+                        const vm = m.futuro
+                          ? null
+                          : variacao(m.faturado, m.mesAnterior, 'quantidade');
+                        return (
+                          <tr
+                            key={m.nome}
+                            className={`border-b border-borda-suave ${m.chave === mesHoje ? 'bg-info-fundo/60 font-semibold' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
+                          >
+                            <td className="py-2">{m.nome}</td>
+                            <td className="py-2 text-right">{m.sessoes || '–'}</td>
+                            <td className="py-2 text-right">{porcento(m.presenca)}</td>
+                            <td className="py-2 text-right">
+                              {m.faturado ? reais(m.faturado) : '–'}
+                            </td>
+                            <td className="py-2 text-right">
+                              {m.recebido ? reais(m.recebido) : '–'}
+                            </td>
+                            <td className={`py-2 text-right ${m.aReceber ? 'text-perigo' : ''}`}>
+                              {m.aReceber ? reais(m.aReceber) : '–'}
+                            </td>
+                            {temConvenios && (
+                              <>
+                                <td className="py-2 text-right">
+                                  {m.custo ? reais(m.custo) : '–'}
+                                </td>
+                                <td className="py-2 text-right">
+                                  {m.faturado || m.custo ? reais(m.liquido) : '–'}
+                                </td>
+                              </>
+                            )}
+                            <td
+                              className={`py-2 text-right text-xs ${vm === null ? 'text-texto-fraco' : vm >= 0 ? 'text-sucesso' : 'text-perigo'}`}
+                              title={m.chave === mesHoje ? 'Mês ainda em andamento' : undefined}
+                            >
+                              {vm === null ? '–' : textoDelta(vm, 'quantidade')}
+                            </td>
+                            <td
+                              className={`hidden py-2 text-right text-xs @3xl:table-cell ${v === null ? 'text-texto-fraco' : v >= 0 ? 'text-sucesso' : 'text-perigo'}`}
+                            >
+                              {v === null ? '–' : textoDelta(v, 'quantidade')}
+                            </td>
+                            <td className="py-1 pl-3 text-right">
+                              <button
+                                type="button"
+                                disabled={baixando !== null || m.futuro || m.sessoes === 0}
+                                onClick={() => void baixarContabilidade(m.chave)}
+                                aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
+                                title="Planilha do mês para a contabilidade"
+                                className="inline-flex h-8 items-center gap-1 rounded-ui border border-borda px-2 text-xs font-semibold text-primaria hover:bg-superficie disabled:border-transparent disabled:text-texto-fraco disabled:opacity-50"
+                              >
+                                <FileSpreadsheet size={14} aria-hidden />
+                                {baixando === m.chave ? 'Baixando…' : 'Baixar'}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="font-semibold">
+                        <td className="py-2">Total</td>
+                        <td className="py-2 text-right">{doAno.sessoes}</td>
+                        <td className="py-2 text-right">{porcento(doAno.presenca)}</td>
+                        <td className="py-2 text-right">{reais(doAno.faturadoCentavos)}</td>
+                        <td className="py-2 text-right">{reais(doAno.recebidoCentavos)}</td>
+                        <td className="py-2 text-right text-perigo">
+                          {reais(doAno.aReceberCentavos)}
+                        </td>
+                        {temConvenios && (
+                          <>
+                            <td className="py-2 text-right">{reais(custoAno.custoCentavos)}</td>
+                            <td className="py-2 text-right">
+                              {reais(doAno.faturadoCentavos - custoAno.custoCentavos)}
+                            </td>
+                          </>
+                        )}
+                        <td className="py-2" />
+                        <td className="hidden py-2 @3xl:table-cell" />
+                        <td className="py-2" />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              ) : (
+                <ol aria-label="Meses" className="m-0 flex list-none flex-col p-0">
+                  {meses.map((m) => {
+                    const vm = m.futuro ? null : variacao(m.faturado, m.mesAnterior, 'quantidade');
+                    return (
+                      <li
+                        key={m.nome}
+                        className={`flex items-center gap-3 border-b border-borda-suave py-2.5 text-sm ${m.chave === mesHoje ? '-mx-2 rounded-ui bg-info-fundo/60 px-2' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
+                      >
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className="font-semibold first-letter:uppercase">{m.nome}</span>
+                            <span className="font-semibold tabular-nums">
+                              {m.faturado ? reais(m.faturado) : '–'}
+                            </span>
+                          </span>
+                          {m.sessoes > 0 && (
+                            <span className="text-xs text-texto-suave tabular-nums">
+                              {m.sessoes} {m.sessoes === 1 ? 'sessão' : 'sessões'} ·{' '}
+                              {porcento(m.presenca)} presença · recebido {reais(m.recebido)}
+                              {m.aReceber ? (
+                                <span className="text-perigo">
+                                  {' '}
+                                  · a receber {reais(m.aReceber)}
+                                </span>
+                              ) : null}
+                              {temConvenios && m.custo ? ` · custo ${reais(m.custo)}` : ''}
+                              {vm !== null && (
+                                <span className={vm >= 0 ? 'text-sucesso' : 'text-perigo'}>
+                                  {` · ${textoDelta(vm, 'quantidade')} vs. mês anterior`}
+                                </span>
+                              )}
+                            </span>
+                          )}
+                        </span>
+                        {!m.futuro && m.sessoes > 0 && (
+                          <button
+                            type="button"
+                            disabled={baixando !== null}
+                            onClick={() => void baixarContabilidade(m.chave)}
+                            aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
+                            title="Planilha do mês para a contabilidade"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-ui border border-borda text-primaria hover:bg-superficie disabled:opacity-50"
+                          >
+                            <FileSpreadsheet size={16} aria-hidden />
+                          </button>
+                        )}
+                      </li>
+                    );
+                  })}
+                  <li className="flex items-baseline justify-between gap-2 pt-2.5 text-sm font-semibold">
+                    <span>
+                      Total
+                      <span className="ml-1.5 text-xs font-normal text-texto-suave">
+                        {doAno.sessoes} sessões · {porcento(doAno.presenca)} presença
+                      </span>
+                    </span>
+                    <span className="tabular-nums">{reais(doAno.faturadoCentavos)}</span>
+                  </li>
+                </ol>
+              )}
             </Cartao>
           </div>
         </div>

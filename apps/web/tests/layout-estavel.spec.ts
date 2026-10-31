@@ -9,7 +9,10 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 test('a faixa do alto não se mexe ao trocar de página', async ({ page }) => {
   await usarExemplo(page);
   const menu = nav(page);
-  const rotulos = await menu.getByRole('link').allInnerTexts();
+  // No celular, um item mostra o nome curto e guarda o inteiro para leitores de tela (a última linha).
+  const rotulos = (await menu.getByRole('link').allInnerTexts()).map(
+    (t) => t.trim().split('\n').at(-1) ?? t,
+  );
   expect(rotulos.length).toBeGreaterThan(3);
 
   const posicoes = async () => {

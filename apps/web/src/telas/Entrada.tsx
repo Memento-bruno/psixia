@@ -1,7 +1,7 @@
 // Primeira abertura e abertura do app. Desde 28/10 (ADR 0018), sem senha nem kit: entra-se pela
 // conta Google ou Microsoft, onde ficam os dados cifrados, e no dia a dia pela digital. Aparelhos
 // de antes abrem com a senha uma vez e passam para a conta. Nada do banco aparece antes daqui.
-import { Botao, CampoTexto, SeloPsixia } from '@psieasy/ui';
+import { Botao, CampoTexto, Info, SeloPsixia } from '@psieasy/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { depoisDeEntrar } from '../app/conta';
@@ -52,12 +52,13 @@ function Moldura({ titulo, children }: { titulo: string; children: React.ReactNo
 
 function AvisoDuasEtapas() {
   return (
-    <p className="m-0 flex gap-2 rounded-ui bg-info-fundo p-3 text-xs text-texto">
-      <ShieldCheck size={16} aria-hidden className="mt-0.5 shrink-0 text-primaria" />
-      <span>
-        Quem entrar na sua conta consegue abrir os prontuários. Deixe ligada a{' '}
-        <strong>verificação em duas etapas</strong> da conta Google ou Microsoft.
-      </span>
+    <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
+      <ShieldCheck size={14} aria-hidden className="shrink-0 text-primaria" />
+      Deixe ligada a verificação em duas etapas
+      <Info rotulo="Por que a verificação em duas etapas">
+        Quem entrar na sua conta consegue abrir os prontuários. Deixe ligada a verificação em duas
+        etapas da conta Google ou Microsoft.
+      </Info>
     </p>
   );
 }
@@ -188,16 +189,22 @@ export function TelaEntrar() {
         />
       ) : (
         <>
-          <p className="m-0 text-center text-sm text-texto-suave">
-            Entre com a conta onde o Psixia guarda os seus dados: uma pasta só dele no Google Drive
-            ou no OneDrive, sempre cifrada. Assim o computador e o celular ficam com os mesmos
-            dados, sem senha para lembrar.
+          <p className="m-0 flex items-center justify-center gap-1.5 text-center text-sm text-texto-suave">
+            Entre com a conta onde ficam os seus dados.
+            <Info rotulo="Onde ficam os dados">
+              Entre com a conta onde o Psixia guarda os seus dados: uma pasta só dele no Google
+              Drive ou no OneDrive, sempre cifrada. Assim o computador e o celular ficam com os
+              mesmos dados, sem senha para lembrar.
+            </Info>
           </p>
           <BotoesConta aoAcesso={setAcesso} />
           <AvisoDuasEtapas />
-          <p className="m-0 rounded-ui bg-superficie p-3 text-center text-sm text-texto-suave">
-            Usa a versão antiga? Entre e depois toque em <strong>Importar da versão antiga</strong>.
-            O arquivo antigo não é alterado.
+          <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
+            Usa a versão antiga?
+            <Info rotulo="Como trazer a versão antiga">
+              Entre e depois toque em <strong>Importar da versão antiga</strong>. O arquivo antigo
+              não é alterado.
+            </Info>
           </p>
           <details className="border-t border-borda pt-4">
             <summary className="cursor-pointer text-center text-sm text-primaria">

@@ -3,7 +3,7 @@
 // Só sai "Sessão" e, se ela quiser, as iniciais do paciente; a agenda de fora não é cifrada.
 
 import { hojeLocal } from '@psieasy/core';
-import { Botao, Segmentado } from '@psieasy/ui';
+import { Botao, Info, Segmentado } from '@psieasy/ui';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -267,11 +267,11 @@ function CartaoAgenda({
           </Botao>
         )}
         <Botao onClick={() => void desligar()}>Desligar o {nome}</Botao>
+        <Info rotulo="Sobre desligar">
+          Desligar só para de atualizar: a agenda Psixia continua na sua conta, e você pode apagá-la
+          por lá.
+        </Info>
       </div>
-      <p className="m-0 text-xs text-texto-suave">
-        Desligar só para de atualizar: a agenda Psixia continua na sua conta, e você pode apagá-la
-        por lá.
-      </p>
     </section>
   );
 }

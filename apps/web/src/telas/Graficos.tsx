@@ -1,6 +1,7 @@
 // Gráficos do painel, em SVG puro (nada de biblioteca a baixar, funciona offline). Uma medida por
 // gráfico: o app antigo misturava sessões e reais em dois eixos, o que engana a leitura.
 import { type CSSProperties, useState } from 'react';
+import { useAnimarAoVer } from './animarAoVer';
 
 const L = 360;
 const A = 150;
@@ -49,9 +50,10 @@ export function Colunas({
   const barra = Math.min(24, largura - 6);
   const y = (v: number) => BASE - (v / topo) * (BASE - TOPO);
   const focado = foco === undefined ? undefined : valores[foco];
+  const animar = useAnimarAoVer<HTMLElement>();
 
   return (
-    <figure className="m-0 flex flex-col gap-1">
+    <figure ref={animar} className="m-0 flex flex-col gap-1">
       <figcaption className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-semibold">{titulo}</span>
         <span className="text-xs text-texto-suave tabular-nums" aria-live="polite">
@@ -131,6 +133,7 @@ export function Colunas({
                   fill="var(--texto-suave)"
                   aria-hidden
                   className="anim-surgir pointer-events-none tabular-nums"
+                  style={{ '--i': i } as CSSProperties}
                 >
                   {formatarEixo(v)}
                 </text>
@@ -159,12 +162,14 @@ export function NuvemPalavras({
 }: {
   palavras: readonly { palavra: string; sessoes: number }[];
 }) {
+  const animar = useAnimarAoVer<HTMLUListElement>();
   if (palavras.length === 0)
     return <p className="m-0 text-sm text-texto-suave">Sem evoluções escritas neste período.</p>;
   const max = palavras[0]?.sessoes ?? 1;
   const min = palavras.at(-1)?.sessoes ?? 1;
   return (
     <ul
+      ref={animar}
       className="m-0 flex list-none flex-wrap items-baseline gap-x-3 gap-y-1 p-0"
       aria-label="Palavras mais frequentes"
     >

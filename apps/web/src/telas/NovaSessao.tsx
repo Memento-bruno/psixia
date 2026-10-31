@@ -2,7 +2,7 @@
 // paciente. Mesmos campos, rascunho e regras da tela da sessão (useCamposSessao). "Destacar" deixa
 // só as anotações à vista durante a chamada de vídeo (Destacar.tsx).
 import type { Presenca } from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -174,7 +174,9 @@ export function NovaSessaoNaFicha({
                 Sessão registrada.
               </span>
             ) : (
-              'O rascunho é guardado sozinho enquanto você escreve.'
+              <Info rotulo="Sobre o rascunho">
+                O rascunho é guardado sozinho enquanto você escreve.
+              </Info>
             )}
           </span>
           <Botao type="submit" variante="primaria" disabled={gravando}>

@@ -7,7 +7,7 @@ import {
   type PaletaClinica,
   paletaClinica,
 } from '@psieasy/core';
-import { aplicarCorClinica, Botao } from '@psieasy/ui';
+import { aplicarCorClinica, Botao, Info } from '@psieasy/ui';
 import { Check, FileText, Pipette, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
@@ -169,19 +169,19 @@ export function TelaIdentidade() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Identidade da clínica"
+        info="Logo e cor saem nos documentos e no app. O recibo de exemplo usa um paciente inventado e não fica registrado. Documentos já emitidos continuam com a cor de quando foram feitos."
       />
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
         <EscolherImagem tipo="logo" rotulo="Logo" aoMudar={setLogo} />
-        <p className="m-0 text-xs text-texto-suave">
-          Sai no canto dos documentos e no alto da barra lateral, no computador.
-        </p>
       </section>
 
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Cor da clínica</h2>
-        <p className="m-0 text-xs text-texto-suave">
-          Vale nos botões, nos gráficos e nos documentos, no computador e no celular.
-        </p>
+        <div className="flex items-center gap-1.5">
+          <h2 className="m-0 text-sm font-semibold">Cor da clínica</h2>
+          <Info rotulo="Sobre a cor da clínica">
+            Vale nos botões, nos gráficos e nos documentos, no computador e no celular.
+          </Info>
+        </div>
         {doLogo && (
           <Botao className="w-fit" onClick={() => void escolher(doLogo)}>
             <Pipette size={16} aria-hidden />
@@ -255,10 +255,6 @@ export function TelaIdentidade() {
             {aviso}
           </p>
         )}
-        <p className="m-0 text-xs text-texto-fraco">
-          O recibo de exemplo usa um paciente inventado e não fica registrado. Documentos já
-          emitidos continuam com a cor de quando foram feitos.
-        </p>
       </section>
     </>
   );

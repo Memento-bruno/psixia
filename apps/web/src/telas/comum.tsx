@@ -1,6 +1,6 @@
 // Peças pequenas repetidas entre as telas de paciente e sessão.
 import type { Presenca, SituacaoFinanceira } from '@psieasy/core';
-import { Botao, Etiqueta } from '@psieasy/ui';
+import { Botao, Etiqueta, Info } from '@psieasy/ui';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import {
   Accessibility,
@@ -61,12 +61,15 @@ export function CabecalhoInterno({
   voltar,
   titulo,
   subtitulo,
+  info,
   acao,
   children,
 }: {
   voltar: { rotulo: string; link: LinkProps };
   titulo: string;
   subtitulo?: ReactNode;
+  /** Explicação da tela, no ⓘ ao lado do título (pedido do Bruno, 31/10). */
+  info?: ReactNode;
   acao?: ReactNode;
   children?: ReactNode;
 }) {
@@ -81,7 +84,10 @@ export function CabecalhoInterno({
       </Link>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
+          <div className="flex items-center gap-1.5">
+            <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
+            {info && <Info rotulo={`Sobre: ${titulo}`}>{info}</Info>}
+          </div>
           {subtitulo && <p className="m-0 text-xs text-texto-suave tabular-nums">{subtitulo}</p>}
         </div>
         {acao && <div className="flex shrink-0 gap-2">{acao}</div>}

@@ -104,8 +104,10 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('psixia-quem-deve.csv');
   // Mês a mês do ano: 12 meses e o total.
   const tabela = page.getByRole('region', { name: /Mês a mês/ });
-  const meses = tabela.getByRole('row');
-  await expect(meses).toHaveCount(14);
+  // No computador é tabela (cabeçalho + 12 meses + total); no celular, lista (12 meses + total).
+  const celular = test.info().project.name === 'celular-chromium';
+  const meses = celular ? tabela.getByRole('listitem') : tabela.getByRole('row');
+  await expect(meses).toHaveCount(celular ? 13 : 14);
   await expect(meses.last()).toContainText('Total');
   // Para a contabilidade (na própria tabela): a planilha de um mês com sessões, sem nada clínico.
   const planilha = page.waitForEvent('download');
@@ -619,11 +621,12 @@ test('palavras ignoradas: adiciona e remove', async ({ page }) => {
 
 test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão nova', async ({
   page,
-}) => {
+}, info) => {
+  const celular = info.project.name === 'celular-chromium';
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeVisible();
-  // A Agenda abre na semana, no computador e no celular.
+  // No primeiro uso a Agenda abre na semana, no computador e no celular.
   await expect(page.getByRole('radio', { name: 'Semana' })).toBeChecked();
   // Ana tem sessão hoje nos pacientes de exemplo.
   await expect(page.getByRole('link', { name: /Ana Beatriz Lopes/ }).first()).toBeVisible();
@@ -631,15 +634,20 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   // O "hoje" do navegador (fuso de São Paulo), não o da máquina que roda o teste.
   const iso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
   const br = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-  await page
-    .getByRole('button', { name: `Marcar sessão em ${br} às 07:00` })
-    .or(page.getByRole('button', { name: `Marcar sessão em ${br} às 08:00` }))
-    .first()
-    .click();
+  // No computador, a grade de horários; no celular, a semana é uma lista de dias com um + em cada.
+  if (celular)
+    await page.getByRole('button', { name: `Marcar sessão em ${br}`, exact: true }).click();
+  else
+    await page
+      .getByRole('button', { name: `Marcar sessão em ${br} às 07:00` })
+      .or(page.getByRole('button', { name: `Marcar sessão em ${br} às 08:00` }))
+      .first()
+      .click();
   const dialogo = page.getByRole('dialog', { name: 'Escolher o paciente' });
   await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
   await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
   await expect(page.getByLabel('Data')).toHaveValue(iso);
+  if (celular) await page.getByLabel('Hora').fill('07:00');
   await expect(page.getByLabel('Hora')).toHaveValue(/0[78]:00/);
   await page.getByRole('button', { name: 'Registrar sessão' }).click();
   await expect(page.getByRole('heading', { name: 'Juliana Castro', level: 1 })).toBeVisible();
@@ -650,8 +658,14 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   await page.getByRole('button', { name: new RegExp(`^${br}: \\d+ sess`) }).click();
   await expect(page.getByRole('list', { name: 'Sessões de hoje' })).toContainText('Juliana Castro');
 
-  // Ao reabrir o app, volta para a semana (a escolha de dia/mês não fica guardada).
+  // Abrir um dia pelo mês não muda a visão guardada: ao reabrir, volta ao mês.
   await page.reload();
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
-  await expect(page.getByRole('radio', { name: 'Semana' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Mês' })).toBeChecked();
+
+  // A escolha no seletor fica guardada para a próxima vez.
+  await page.getByRole('radio', { name: 'Dia', exact: true }).click();
+  await page.reload();
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByRole('radio', { name: 'Dia', exact: true })).toBeChecked();
 });
