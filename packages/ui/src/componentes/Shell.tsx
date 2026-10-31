@@ -5,8 +5,6 @@ import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
   rotulo: string;
-  /** Nome mais curto para a barra do celular, onde cada item tem pouco espaço. */
-  rotuloCurto?: string;
   icone: LucideIcon;
   ativo: boolean;
   /** Renderiza o link (o roteador do app decide como navegar). */
@@ -23,13 +21,12 @@ export type Gaveta = {
 /**
  * Estrutura das telas (redesign, 2026-10-23). No computador: as seções numa barra no alto e, à
  * esquerda, a gaveta de pacientes que abre e fecha (fixa ao lado do conteúdo a partir de 1024 px,
- * por cima dele em telas menores). No celular: barra embaixo, ao alcance do polegar, com o item
- * `destaque` (o Início) em evidência no meio.
+ * por cima dele em telas menores). No celular (31/10): as mesmas abas, numa fileira
+ * logo abaixo do logo (a barra de baixo saiu).
  */
 export function Shell({
   itens,
   marca,
-  destaque,
   gaveta,
   atalhos,
   perfil,
@@ -41,8 +38,6 @@ export function Shell({
    * 26/10). Sem logo da clínica, o Psixia fica à esquerda.
    */
   marca?: ReactNode;
-  /** Índice do item que fica em evidência no meio da barra do celular. */
-  destaque?: number;
   gaveta?: Gaveta;
   /** Ações rápidas no alto, à direita (novo paciente, nova sessão); no celular, numa barra fina. */
   atalhos?: ReactNode;
@@ -100,9 +95,14 @@ export function Shell({
           {perfil}
         </div>
       </header>
-      {atalhos && (
-        <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-borda bg-fundo/90 px-3 backdrop-blur md:hidden">
-          <span className="flex flex-1 items-center gap-2 text-base font-bold tracking-tight">
+      {/*
+       * Celular (31/10, pedido do Bruno: "coloque no app mobile tb"): o mesmo menu em abas do
+       * computador, logo abaixo da faixa com o logo, os atalhos e o avatar. As abas rolam para o
+       * lado dentro da fileira; a página não. Substitui a antiga barra de baixo.
+       */}
+      <header className="sticky top-0 z-30 flex shrink-0 flex-col bg-superficie-elevada md:hidden">
+        <div className="flex h-12 items-center gap-2 px-3 pt-1">
+          <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
             {marca ?? (
               <>
                 <SeloPsixia />
@@ -117,8 +117,9 @@ export function Shell({
             </span>
           )}
           {perfil}
-        </header>
-      )}
+        </div>
+        <AbasDoAlto itens={itens} />
+      </header>
       <div className="flex min-h-0 flex-1">
         {gaveta?.aberta && (
           <>
@@ -139,41 +140,10 @@ export function Shell({
             </aside>
           </>
         )}
-        <main className="min-w-0 flex-1 pb-24 md:pb-0">{children}</main>
+        <main className="min-w-0 flex-1 pb-[max(env(safe-area-inset-bottom),24px)] md:pb-0">
+          {children}
+        </main>
       </div>
-      <nav
-        aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-borda bg-superficie-elevada px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] md:hidden"
-        style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}
-      >
-        {itens.map((it, i) =>
-          i === destaque
-            ? it.link(
-                <>
-                  <span
-                    className={`-mt-6 flex size-14 items-center justify-center rounded-full border-4 border-superficie-elevada bg-primaria text-sobre-primaria shadow-ui ${
-                      it.ativo ? '' : 'opacity-90'
-                    }`}
-                  >
-                    <it.icone size={24} aria-hidden strokeWidth={2.4} />
-                  </span>
-                  <RotuloCelular item={it} />
-                </>,
-                `flex min-h-11 flex-col items-center justify-end gap-0.5 text-[11px] no-underline ${
-                  it.ativo ? 'font-bold text-primaria' : 'text-texto-suave'
-                }`,
-              )
-            : it.link(
-                <>
-                  <it.icone size={22} aria-hidden strokeWidth={it.ativo ? 2.4 : 2} />
-                  <RotuloCelular item={it} />
-                </>,
-                `flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] no-underline ${
-                  it.ativo ? 'font-bold text-primaria' : 'text-texto-suave'
-                }`,
-              ),
-        )}
-      </nav>
     </div>
   );
 }
@@ -227,24 +197,6 @@ function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
         ),
       )}
     </nav>
-  );
-}
-
-/** Na barra do celular: o nome curto aparece; leitores de tela ouvem o nome inteiro. */
-function RotuloCelular({ item }: { item: ItemNavegacao }) {
-  if (!item.rotuloCurto)
-    return (
-      <span className="max-w-full truncate tracking-tight max-[380px]:text-[10px]">
-        {item.rotulo}
-      </span>
-    );
-  return (
-    <>
-      <span aria-hidden className="max-w-full truncate tracking-tight max-[380px]:text-[10px]">
-        {item.rotuloCurto}
-      </span>
-      <span className="sr-only">{item.rotulo}</span>
-    </>
   );
 }
 

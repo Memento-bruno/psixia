@@ -19,7 +19,6 @@ import { CalendarDays, House, Megaphone, Settings, UserRound, Users, Wallet } fr
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useSessao } from './app/sessao';
-import { useTelaMedia } from './app/telaLarga';
 import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
 import { TelaAgendaExterna } from './telas/AgendaExterna';
@@ -47,27 +46,15 @@ import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
-// Redesign (2026-10-23): o Início (painel) abre o app; no celular ele fica em evidência no meio.
+// Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
 const NAVEGACAO = [
   { para: '/painel', rotulo: 'Início', icone: House },
   { para: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
   { para: '/campanhas', rotulo: 'Campanhas', icone: Megaphone },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
-  { para: '/configuracoes', rotulo: 'Configurações', rotuloCurto: 'Config.', icone: Settings },
+  { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
-/**
- * No celular a ordem muda para o Início ficar perto do meio da barra. Todas as seções do computador
- * estão também na barra do celular (pedido do Bruno, 31/10: faltava Campanhas).
- */
-const ORDEM_CELULAR = [
-  '/agenda',
-  '/pacientes',
-  '/painel',
-  '/campanhas',
-  '/financeiro',
-  '/configuracoes',
-];
 const CHAVE_GAVETA = 'psieasy.gaveta';
 
 /** A gaveta de pacientes: aberta ou fechada, lembrada neste aparelho; Ctrl+K abre e vai à busca. */
@@ -186,10 +173,7 @@ function AppAberto() {
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const logo = useLogo();
   const gaveta = useGaveta();
-  const celular = !useTelaMedia();
-  const itens = celular
-    ? ORDEM_CELULAR.map((p) => NAVEGACAO.find((n) => n.para === p) ?? NAVEGACAO[0])
-    : NAVEGACAO;
+  const itens = NAVEGACAO;
   return (
     <Shell
       {...(logo
@@ -203,13 +187,11 @@ function AppAberto() {
             ),
           }
         : {})}
-      destaque={itens.findIndex((n) => n.para === '/painel')}
       gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
       atalhos={<Atalhos />}
       perfil={<Perfil caminho={caminho} />}
       itens={itens.map((n) => ({
         rotulo: n.rotulo,
-        ...('rotuloCurto' in n ? { rotuloCurto: n.rotuloCurto } : {}),
         icone: n.icone,
         ativo: caminho.startsWith(n.para),
         link: (conteudo, classe) => (

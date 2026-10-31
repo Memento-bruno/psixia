@@ -13,6 +13,8 @@ test('celular: nenhuma tela principal desliza para o lado', async ({ page }, inf
       if (document.documentElement.scrollWidth > document.documentElement.clientWidth)
         largos.push('página');
       for (const el of document.querySelectorAll('*')) {
+        // A fileira de abas do menu é a única que rola para o lado, de propósito (31/10).
+        if (el.classList.contains('abas-alto')) continue;
         const x = getComputedStyle(el).overflowX;
         if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth + 2)
           largos.push(`${el.tagName}.${String(el.className).slice(0, 60)}`);
