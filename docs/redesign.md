@@ -103,7 +103,7 @@ do PsiEasy antigo, planilhas, o **banco de exemplo** e **apagar o banco atual**.
 - **Banco de exemplo:** 100 pacientes inventados (`packages/legacy-fixtures/src/exemplo.ts`), no
   formato do `minhaclinica.db`, com sessões até o dia de hoje, anamneses e históricos. Do banco real
   vieram só proporções (quantos têm e-mail, sessões por paciente, preenchimento de cada campo da
-  anamnese); nenhum nome, texto ou valor. E-mails em example.com e celulares 9 0000-xxxx. O app
+  anamnese); nenhum nome, texto ou valor. E-mails em example.com e celulares com DDD que não existe no Brasil (20, 23, 25…), um número para cada paciente; nomes, CPFs e e-mails conferidos contra os 749 pacientes do banco real (nenhum paciente real com dois nomes iguais aos de um do exemplo). O app
   monta o banco no worker e o importa pelo mesmo migrador (com conferência). Para ter o arquivo:
   `npx tsx scripts/gerar-banco-exemplo.ts [AAAA-MM-DD] [saída]` em `apps/web`.
 - **Apagar o banco atual:** apaga de vez pacientes, sessões, prontuário, documentos emitidos, a
