@@ -3,8 +3,9 @@
 import { hojeLocal, lerReais, type Presenca } from '@psieasy/core';
 import { Botao, CampoArea, CampoEscolha, CampoTexto, Info, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { FileText, Trash2 } from 'lucide-react';
+import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
+import { cancelarSessao } from '../app/cancelarSessao';
 import { useFicha } from '../app/ficha';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
@@ -290,6 +291,12 @@ function FormSessao({
     await voltar();
   }
 
+  async function cancelar() {
+    if (!sessao || !(await cancelarSessao(sessao, ficha.nome))) return;
+    await app.recarregar();
+    await voltar();
+  }
+
   async function mandarParaLixeira() {
     if (!sessao || !window.confirm('Mandar esta sessão para a lixeira?')) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
@@ -398,7 +405,14 @@ function FormSessao({
         <Botao type="submit" variante="primaria" disabled={gravando} className="flex-1">
           {sessao ? 'Salvar sessão' : 'Registrar sessão'}
         </Botao>
-        {sessao && (
+        {/* Agendada (presença a marcar): cancelar libera o horário e tira o evento da agenda. */}
+        {sessao && sessao.presenca === null && (
+          <Botao variante="perigo" onClick={() => void cancelar()}>
+            <CalendarX size={16} aria-hidden />
+            Cancelar sessão
+          </Botao>
+        )}
+        {sessao && sessao.presenca !== null && (
           <Botao variante="perigo" onClick={() => void mandarParaLixeira()}>
             <Trash2 size={16} aria-hidden />
             Lixeira

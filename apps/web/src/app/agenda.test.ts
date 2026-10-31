@@ -110,6 +110,9 @@ describe('grade do dia', () => {
       conta: 'Google' as const,
       agenda: 'Trabalho',
       livre: false,
+      agendaId: 'trabalho',
+      eventoId: id,
+      podeCancelar: true,
       ...extra,
     });
     const lista = [
@@ -166,6 +169,9 @@ describe('horário travado ao agendar', () => {
       agenda: 'Trabalho',
       conta: 'Google' as const,
       livre,
+      agendaId: 'trabalho',
+      eventoId: id,
+      podeCancelar: true,
     });
     const lista = [
       ext('reuniao', '2026-11-05T14:30', '2026-11-05T15:00'),

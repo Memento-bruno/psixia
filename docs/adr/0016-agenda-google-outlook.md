@@ -52,3 +52,13 @@ Não temos servidor: tudo roda no navegador, com o login de cada provedor.
   `calendar.readonly` (quem já tinha entrado precisa entrar de novo uma vez); a Microsoft já lia
   com `Calendars.ReadWrite`. Dá para desligar em Configurações › Google Agenda e Outlook.
 - O Outlook ainda não foi testado contra a API de verdade nem contra uma imitação.
+- Atualização de 31/10 (pedido do Bruno): **cancelar**. A sessão agendada (presença a marcar) tem
+  "Cancelar sessão" na tela da sessão e um botão na visão Dia da Agenda: pergunta antes, manda a
+  sessão para a lixeira (o horário fica livre) e a cópia automática apaga o evento da agenda
+  "Psixia" (no Google, o paciente convidado recebe o cancelamento). Os compromissos das outras
+  agendas abrem um detalhe com "Cancelar compromisso" (só esta vez, no repetido; os convidados
+  recebem o aviso). Outlook: já dava com `Calendars.ReadWrite` (organizador com convidados usa
+  `/cancel`). Google: o escopo ganhou `calendar.events`, **opcional** — quem ligou antes ou
+  desmarcou a caixa continua com a agenda funcionando, e só ao cancelar um evento do Google o app
+  pede para entrar de novo ("Dar a permissão no Google"). Agendas só de leitura (feriados,
+  aniversários, compartilhadas) não mostram o botão.
