@@ -275,3 +275,62 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
     'Convite para o grupo',
   );
 });
+
+test('WhatsApp automático pela API da Meta: custo na tela e envio sem confirmar um por um', async ({
+  page,
+}) => {
+  const enviados: { to: string; template: { name: string } }[] = [];
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, content-type',
+  };
+  await page.context().route('https://graph.facebook.com/**', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    enviados.push(JSON.parse(r.request().postData() ?? '{}'));
+    await r.fulfill({ json: { messages: [{ id: 'wamid.x' }] }, headers: cors });
+  });
+  await usarExemplo(page);
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  // Liga a conta da Meta (opcional).
+  await page.getByRole('button', { name: /Ligar envio automático/ }).click();
+  const conta = page.getByRole('form', { name: 'WhatsApp automático' });
+  await conta.getByLabel('Identificação do número de telefone').fill('1234567890');
+  await conta.getByLabel('Token de acesso permanente').fill('EAAG-token-de-teste-bem-comprido');
+  await conta.getByRole('button', { name: 'Ligar' }).click();
+  await expect(page.getByText('automático ligado (API da Meta)')).toBeVisible();
+
+  // A campanha aponta para o modelo aprovado na Meta.
+  await page.getByRole('button', { name: /Retomar a terapia/ }).click();
+  const campanha = page.getByRole('region', { name: 'Retomar a terapia' });
+  await expect(campanha.getByRole('button', { name: /WhatsApp automático/ })).toBeDisabled();
+  await campanha.getByRole('button', { name: 'Editar mensagem' }).click();
+  const editor = page.getByRole('form', { name: 'Editar campanha' });
+  await expect(editor.getByText(/Olá, \{\{1\}\}!/)).toBeVisible();
+  await editor.getByLabel('Nome do modelo aprovado na Meta').fill('retomar_terapia');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect(editor).toHaveCount(0);
+
+  // As duas opções lado a lado: a fila grátis e o automático.
+  await expect(
+    campanha.getByRole('button', { name: /WhatsApp em sequência, grátis/ }),
+  ).toBeVisible();
+  await campanha.getByRole('button', { name: 'WhatsApp automático (1)' }).click();
+  const envio = page.getByRole('region', { name: 'WhatsApp automático' });
+  await expect(envio.getByTestId('custo-whatsapp')).toContainText('1 mensagem');
+  await expect(envio.getByTestId('custo-whatsapp')).toContainText('0,35');
+  const enviar = envio.getByRole('button', { name: 'Enviar 1 mensagem' });
+  await expect(enviar).toBeDisabled();
+  await envio.getByLabel('Entendo que a Meta vai cobrar por estas mensagens.').check();
+  await enviar.click();
+  await expect(envio).toContainText('Enviado');
+  expect(enviados).toHaveLength(1);
+  expect(enviados[0]?.to).toBe('5511900000033');
+  expect(enviados[0]?.template.name).toBe('retomar_terapia');
+  await envio.getByRole('button', { name: 'Fechar' }).click();
+  await expect(campanha.getByRole('list', { name: 'Já contatados' })).toContainText(
+    'Gustavo Prado',
+  );
+});

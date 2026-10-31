@@ -63,6 +63,7 @@ import {
   registrarContatos,
   restaurarSugeridas,
   salvarCampanha,
+  salvarWhatsAppApi,
 } from './campanhas';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
@@ -962,6 +963,10 @@ const tratadores: {
   },
   definirNaoContatar: async ({ pacienteId, dia }) => {
     definirNaoContatar(aberto(), pacienteId, dia);
+    return true;
+  },
+  salvarWhatsAppApi: async ({ config }) => {
+    salvarWhatsAppApi(aberto(), config);
     return true;
   },
   exportarPlanilha: async ({ tipo, filtro }) => exportarPlanilha(aberto(), tipo, filtro),
