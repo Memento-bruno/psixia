@@ -112,3 +112,22 @@ público".
 - A contagem e a lista de quem entra mudam enquanto ela mexe. Alta nunca entra, nem escolhida à mão.
 - Fica em `Campanha.filtro`, com o grupo da campanha em `Campanha.objetivo`; o filtro é refeito a
   cada abertura, então quem passa a se encaixar entra sozinho.
+
+## Atualização de 31/10: WhatsApp automático pela API da Meta (opcional)
+
+Pedido do Bruno: enviar pelo WhatsApp sem confirmar cada mensagem, com as duas opções lado a lado e
+o custo na tela para a psicóloga decidir se paga.
+
+- A **fila grátis** continua (um toque por paciente). O **automático** é opcional: a psicóloga liga a
+  própria conta do WhatsApp Business (identificação do número e token permanente), e a Meta cobra no
+  cartão dela. O Psixia não cobra nada nem passa pagamento.
+- A Meta só entrega fora da janela de 24 h modelos aprovados. Cada campanha guarda o nome do modelo
+  (`Campanha.modeloMeta`); o editor mostra o texto pronto para cadastrar, com `{nome}` etc. virando
+  `{{1}}`..., e o app preenche as lacunas no envio.
+- Antes de enviar aparece a estimativa: mensagens × preço da categoria (marketing ou utilidade, o
+  lembrete de sessão), editáveis porque a Meta muda a tabela. Ela marca "Entendo que a Meta vai
+  cobrar" e confirma uma vez para o lote.
+- O envio vai do aparelho direto para `graph.facebook.com` (sem servidor nosso). A conta fica em
+  `campanhas.whatsappApi`, cifrada e sincronizada como o resto.
+- Descartado: robôs pelo WhatsApp Web (grátis, mas contra as regras do WhatsApp e com risco de
+  bloqueio do número do consultório).

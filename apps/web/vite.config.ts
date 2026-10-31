@@ -14,6 +14,8 @@ export const CONEXOES_NUVEM = [
   'https://www.googleapis.com',
   // E-mail das campanhas (Gmail API).
   'https://gmail.googleapis.com',
+  // WhatsApp automático das campanhas (API oficial da Meta, opcional).
+  'https://graph.facebook.com',
   'https://graph.microsoft.com',
   'https://login.microsoftonline.com',
   'https://*.1drv.com',
