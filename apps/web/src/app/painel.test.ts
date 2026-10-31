@@ -109,6 +109,21 @@ describe('arrumação do painel', () => {
     expect(normalizarArrumacao('lixo')).toEqual(ARRUMACAO_PADRAO);
   });
 
+  it('o antigo "Atenção" vira Aniversários e Devendo no mesmo lugar', () => {
+    const a = normalizarArrumacao([
+      { id: 'receita', visivel: true },
+      { id: 'atencao', visivel: true },
+      { id: 'nuvem', visivel: true },
+    ]);
+    const ids = a.map((w) => w.id);
+    const r = ids.indexOf('receita');
+    expect(ids.slice(r, r + 3)).toEqual(['receita', 'aniversarios', 'devendo']);
+    expect(a.find((w) => w.id === 'aniversarios')?.visivel).toBe(true);
+    const escondido = normalizarArrumacao([{ id: 'atencao', visivel: false }]);
+    expect(escondido.find((w) => w.id === 'devendo')?.visivel).toBe(false);
+    expect(a.some((w) => (w.id as string) === 'atencao')).toBe(false);
+  });
+
   it('move antes de outro ou para o fim', () => {
     const a = moverWidget(ARRUMACAO_PADRAO, 'nuvem', 'recebido');
     expect(a[0]?.id).toBe('nuvem');

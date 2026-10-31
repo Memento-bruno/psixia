@@ -124,6 +124,21 @@ const COLUNAS: Record<Largura, string> = {
 };
 
 /**
+ * Lista longa dentro de um cartão pequeno: rola por dentro em vez de esticar o cartão. Quando o
+ * cartão está empilhado ao lado de um gráfico grande (classe `pilha`, no painel largo), a lista
+ * ocupa a altura que sobrar e não conta na altura da linha: quem manda é o gráfico.
+ */
+function ListaQueRola({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative max-h-64 min-h-0 overflow-y-auto @6xl:in-[.pilha]:max-h-none @6xl:in-[.pilha]:min-h-28 @6xl:in-[.pilha]:flex-1 @6xl:in-[.pilha]:overflow-visible">
+      <div className="@6xl:in-[.pilha]:absolute @6xl:in-[.pilha]:inset-0 @6xl:in-[.pilha]:overflow-y-auto">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Redimensionar puxando a borda direita do gráfico: a largura pula para 1/3, metade, 2/3 ou a
  * linha toda, a que ficar mais perto de onde o ponteiro soltou.
  */
@@ -771,72 +786,93 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         </Cartao>
       );
     },
-    atencao: () => (
-      <Cartao titulo="Atenção" sub="Aniversários nos próximos 15 dias e quem está devendo">
-        <h3 className="m-0 text-xs font-semibold tracking-wide text-texto-suave uppercase">
-          Aniversários
-        </h3>
+    aniversarios: () => (
+      <Cartao
+        titulo="Aniversários"
+        sub="Pacientes ativos que fazem aniversário nos próximos 15 dias."
+      >
         {aniversarios.length === 0 ? (
           <p className="m-0 text-sm text-texto-suave">Nenhum nos próximos 15 dias.</p>
         ) : (
-          <ul aria-label="Aniversários" className="m-0 flex list-none flex-col p-0">
-            {aniversarios.slice(0, 5).map((a) => (
-              <li key={a.id} className="border-b border-borda-suave last:border-0">
-                <Link
-                  to="/pacientes/$id"
-                  params={{ id: a.id }}
-                  className="flex min-h-10 items-center gap-2 py-1.5 text-sm text-texto no-underline hover:text-primaria"
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {a.nome}
-                    <span className="block text-xs text-texto-suave">faz {a.idade} anos</span>
-                  </span>
-                  <span className="rounded-full bg-info-fundo px-2 py-0.5 text-xs font-semibold text-info">
-                    {a.emDias === 0
-                      ? 'hoje'
-                      : a.emDias === 1
-                        ? 'amanhã'
-                        : `${a.data.slice(8, 10)}/${a.data.slice(5, 7)}`}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <ListaQueRola>
+            <ul aria-label="Aniversários" className="m-0 flex list-none flex-col p-0">
+              {aniversarios.map((a) => (
+                <li key={a.id} className="border-b border-borda-suave last:border-0">
+                  <Link
+                    to="/pacientes/$id"
+                    params={{ id: a.id }}
+                    className="flex min-h-10 items-center gap-2 py-1.5 text-sm text-texto no-underline hover:text-primaria"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {a.nome}
+                      <span className="block text-xs text-texto-suave">faz {a.idade} anos</span>
+                    </span>
+                    <span className="rounded-full bg-info-fundo px-2 py-0.5 text-xs font-semibold text-info">
+                      {a.emDias === 0
+                        ? 'hoje'
+                        : a.emDias === 1
+                          ? 'amanhã'
+                          : `${a.data.slice(8, 10)}/${a.data.slice(5, 7)}`}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </ListaQueRola>
         )}
-        <h3 className="m-0 text-xs font-semibold tracking-wide text-texto-suave uppercase">
-          Devendo
-        </h3>
+      </Cartao>
+    ),
+    devendo: () => (
+      <Cartao
+        titulo="Devendo"
+        sub="Quem tem sessão a receber hoje, de qualquer período. A lista completa também está no Financeiro."
+        baixar={
+          devedoresHoje.length
+            ? () =>
+                baixarTabela(
+                  'devendo',
+                  ['Paciente', 'Sessões em aberto', 'Valor'],
+                  devedoresHoje.map((d) => [d.nome, d.sessoes, celulaReais(d.centavos)]),
+                )
+            : undefined
+        }
+        {...(devedoresHoje.length
+          ? {
+              destaque: (
+                <Destaque
+                  valor={formatarReais(devedoresHoje.reduce((t, d) => t + d.centavos, 0))}
+                  rotulo={`${devedoresHoje.length} ${devedoresHoje.length === 1 ? 'paciente' : 'pacientes'}`}
+                />
+              ),
+            }
+          : {})}
+      >
         {devedoresHoje.length === 0 ? (
           <p className="m-0 text-sm text-texto-suave">Ninguém com sessão a receber.</p>
         ) : (
-          <ul aria-label="Devendo" className="m-0 flex list-none flex-col p-0">
-            {devedoresHoje.slice(0, 5).map((d) => (
-              <li key={d.id} className="border-b border-borda-suave last:border-0">
-                <Link
-                  to="/pacientes/$id"
-                  params={{ id: d.id }}
-                  className="flex min-h-10 items-center gap-2 py-1.5 text-sm text-texto no-underline hover:text-primaria"
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {d.nome}
-                    <span className="block text-xs text-texto-suave">
-                      {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'}
+          <ListaQueRola>
+            <ul aria-label="Devendo" className="m-0 flex list-none flex-col p-0">
+              {devedoresHoje.map((d) => (
+                <li key={d.id} className="border-b border-borda-suave last:border-0">
+                  <Link
+                    to="/pacientes/$id"
+                    params={{ id: d.id }}
+                    className="flex min-h-10 items-center gap-2 py-1.5 text-sm text-texto no-underline hover:text-primaria"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {d.nome}
+                      <span className="block text-xs text-texto-suave">
+                        {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'}
+                      </span>
                     </span>
-                  </span>
-                  <span className="font-semibold text-perigo tabular-nums">
-                    {formatarReais(d.centavos)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-            {devedoresHoje.length > 5 && (
-              <li className="pt-1.5 text-xs text-texto-suave">
-                e mais {devedoresHoje.length - 5}: total{' '}
-                {formatarReais(devedoresHoje.reduce((t, d) => t + d.centavos, 0))} (lista completa
-                no Financeiro)
-              </li>
-            )}
-          </ul>
+                    <span className="font-semibold text-perigo tabular-nums">
+                      {formatarReais(d.centavos)}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </ListaQueRola>
         )}
       </Cartao>
     ),
@@ -1142,6 +1178,17 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     const numero = WIDGETS[w.id].tamanho === 'numero';
     const largura = redimensionando?.id === w.id ? redimensionando.largura : larguraDe(w);
     const passo = LARGURAS.indexOf(largura);
+    // Gráfico de 2/3 seguido de dois cartões de 1/3 (Receita, Aniversários e Devendo no painel
+    // padrão): no painel largo ele ocupa duas linhas e os dois cartões ficam empilhados ao lado,
+    // do mesmo tamanho que ele. Em telas menores cada um tem a sua linha.
+    const larguraNoPainel = (x: (typeof visiveis)[number] | undefined) =>
+      x && (redimensionando?.id === x.id ? redimensionando.largura : larguraDe(x));
+    const empilhaAoLado = (k: number) =>
+      larguraNoPainel(grupo[k]) === 4 &&
+      larguraNoPainel(grupo[k + 1]) === 2 &&
+      larguraNoPainel(grupo[k + 2]) === 2;
+    const alto = !numero && empilhaAoLado(i);
+    const pilha = !numero && (empilhaAoLado(i - 1) || empilhaAoLado(i - 2));
     return (
       // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
       <div
@@ -1150,6 +1197,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         aria-label={WIDGETS[w.id].nome}
         role="group"
         className={`relative flex flex-col ${numero ? '' : COLUNAS[largura]} ${
+          alto ? '@6xl:row-span-2' : ''
+        } ${pilha ? 'pilha' : ''} ${
           arraste?.id === w.id ? 'opacity-50' : ''
         } ${alvo ? 'outline-2 outline-offset-4 outline-primaria' : ''}`}
       >
