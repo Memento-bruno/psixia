@@ -46,6 +46,19 @@
     clip-path: inset(0 0 0 0);
   }
 }
+/* Mapa de calor: a célula parte da cor do fundo e vai esquentando até a cor dela. */
+@keyframes psx-esquentar {
+  from {
+    background-color: var(--superficie);
+  }
+}
+/* Pontos da linha: surgem quando o traço passa por eles. */
+@keyframes psx-ponto {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
 @keyframes psx-revelar {
   from {
     opacity: 0;
@@ -86,27 +99,59 @@
     animation: psx-crescer-x 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
     animation-delay: calc(var(--i, 0) * 40ms);
   }
-  /* A linha precisa de pathLength="1" no <path>. */
+  /* A linha precisa de pathLength="1" no <path>. Traça da esquerda para a direita, no sentido
+     do tempo; `--atraso` deixa a previsão começar onde o realizado termina. */
   .anim-linha {
     stroke-dasharray: 1;
-    animation: psx-tracar 0.9s ease-in-out backwards;
+    animation: psx-tracar var(--duracao-linha, 1s) ease-in-out backwards;
+    animation-delay: var(--atraso, 0s);
+  }
+  /* `--t` (0 a 1) = onde o ponto está na linha: aparece quando o traço chega nele. */
+  .anim-ponto {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: psx-ponto 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+    animation-delay: calc(var(--atraso, 0s) + var(--t, 0) * var(--duracao-linha, 1s));
   }
   .anim-surgir {
     animation: psx-surgir 0.4s ease-out backwards;
-    animation-delay: calc(0.5s + var(--i, 0) * 20ms);
+    animation-delay: calc(var(--atraso, 0s) + 0.5s + var(--i, 0) * 20ms);
   }
+  /* As células esquentam juntas; as mais cheias (`--t` perto de 1) levam mais tempo para chegar
+     ao tom forte, então o mapa vai ganhando contraste até o fim. */
   .anim-calor {
-    animation: psx-surgir 0.5s ease-out backwards;
-    animation-delay: calc(var(--i, 0) * 6ms);
+    animation: psx-esquentar calc(0.35s + var(--t, 0) * 0.9s) ease-in backwards;
+    animation-delay: calc(var(--i, 0) * 8ms);
+  }
+  .anim-calor > span {
+    animation: psx-surgir 0.4s ease-out backwards;
+    animation-delay: calc(0.6s + var(--t, 0) * 0.6s);
   }
   /* Linhas tracejadas (comparação, cenários): uma cortina da esquerda para a direita. */
   .anim-varrer {
-    animation: psx-varrer 0.9s ease-in-out backwards;
+    animation: psx-varrer var(--duracao-linha, 1s) ease-in-out backwards;
+    animation-delay: var(--atraso, 0s);
   }
   .anim-palavra {
     transform-box: fill-box;
     transform-origin: center;
     animation: psx-revelar 0.5s ease-out backwards;
     animation-delay: calc(var(--i, 0) * 35ms);
+  }
+  /* Gráfico ainda fora da tela (telas/animarAoVer.ts): tudo parado no primeiro quadro, e o
+     atraso também espera. Ao aparecer, `data-anim="ver"` solta as animações. */
+  [data-anim="espera"]
+  :is(
+    .anim-barra,
+    .anim-barra-deitada,
+    .anim-linha,
+    .anim-ponto,
+    .anim-surgir,
+    .anim-calor,
+    .anim-calor > span,
+    .anim-varrer,
+    .anim-palavra
+  ) {
+    animation-play-state: paused;
   }
 }

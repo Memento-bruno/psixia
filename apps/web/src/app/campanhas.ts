@@ -63,11 +63,30 @@ export type Campanha = {
   visual?: EmailVisual;
   /** Público `personalizado` (30/10): os filtros e a escolha à mão da psicóloga. */
   filtro?: Filtro;
-  /** Só no `personalizado`: em que grupo a campanha aparece. */
+  /** Só no `personalizado`: em que grupo a campanha aparecia antes das categorias (31/10). */
   objetivo?: Objetivo;
+  /** A categoria escolhida por ela (31/10). Sem ela, a campanha fica na categoria do objetivo. */
+  categoria?: string;
   /** WhatsApp automático (31/10): o modelo aprovado na Meta que leva este texto. */
   modeloMeta?: ModeloMeta;
 };
+
+/**
+ * As categorias das campanhas (pedido do Bruno, 31/10): ela cria, renomeia, reordena e apaga, e
+ * recolhe as que não quer ver (fica lembrado, também no outro aparelho).
+ */
+export type Categoria = { id: string; nome: string; recolhida?: boolean };
+
+/** As categorias de partida: os objetivos (mesmos ids), na mesma ordem. */
+export const CATEGORIAS_PADRAO: readonly Categoria[] = [
+  { id: 'lembrete', nome: 'Lembretes' },
+  { id: 'reter', nome: 'Evitar a saída' },
+  { id: 'recuperar', nome: 'Recuperar' },
+  { id: 'relacionamento', nome: 'Relacionamento' },
+];
+
+/** O grupo das campanhas cuja categoria foi apagada. */
+export const SEM_CATEGORIA: Categoria = { id: '', nome: 'Sem categoria' };
 
 /**
  * O público montado pela psicóloga (pedido do Bruno, 30/10). Os filtros se somam (o paciente
@@ -130,6 +149,7 @@ export type EstadoCampanhas = {
   contatos: Contato[];
   /** Quem pediu para não receber mensagens, com a data do pedido. */
   naoContatar: Record<string, string>;
+  categorias: Categoria[];
   /** A conta da Meta para o WhatsApp automático; sem ela, só a fila grátis. */
   whatsappApi?: ConfigWhatsApp | null;
 };
@@ -229,6 +249,30 @@ export const PUBLICOS: Record<
 /** O grupo da campanha: o do público, ou o que ela escolheu no público personalizado. */
 export const objetivoDe = (c: Campanha): Objetivo =>
   c.publico === 'personalizado' && c.objetivo ? c.objetivo : PUBLICOS[c.publico].objetivo;
+
+/**
+ * Em que categoria a campanha aparece: a escolhida por ela; se não escolheu (ou se a categoria foi
+ * apagada), a do objetivo; se essa também foi apagada, "Sem categoria" (id vazio).
+ */
+export function categoriaDe(c: Campanha, categorias: readonly Categoria[]): string {
+  const ids = new Set(categorias.map((x) => x.id));
+  if (c.categoria && ids.has(c.categoria)) return c.categoria;
+  const objetivo = objetivoDe(c);
+  return ids.has(objetivo) ? objetivo : SEM_CATEGORIA.id;
+}
+
+/** As campanhas separadas por categoria, na ordem dela; só as que têm alguma campanha. */
+export function agruparPorCategoria(
+  campanhas: readonly Campanha[],
+  categorias: readonly Categoria[],
+): { categoria: Categoria; campanhas: Campanha[] }[] {
+  return [...categorias, SEM_CATEGORIA]
+    .map((categoria) => ({
+      categoria,
+      campanhas: campanhas.filter((c) => categoriaDe(c, categorias) === categoria.id),
+    }))
+    .filter((g) => g.campanhas.length > 0);
+}
 
 const ASSINATURA = '\n\n{profissional}';
 

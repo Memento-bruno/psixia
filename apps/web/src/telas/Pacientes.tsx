@@ -17,7 +17,7 @@ import {
   Segmentado,
 } from '@psieasy/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, Megaphone, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
@@ -193,11 +193,6 @@ export function ListaPacientes({
         titulo="Pacientes"
         acao={
           <div className="flex items-center gap-2">
-            {/* No celular a barra de baixo não tem Campanhas: ela abre por aqui. */}
-            <Link to="/campanhas" className={`${estiloBotao()} md:hidden`}>
-              <Megaphone size={16} aria-hidden />
-              Campanhas
-            </Link>
             <Link to="/pacientes/novo" className={BOTAO_NOVO}>
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Novo

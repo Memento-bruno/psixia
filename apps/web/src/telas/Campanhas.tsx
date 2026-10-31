@@ -16,6 +16,10 @@ import {
 } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  FolderTree,
   ListOrdered,
   Mail,
   Megaphone,
@@ -23,6 +27,7 @@ import {
   Plus,
   Send,
   ShieldCheck,
+  Trash2,
   UserX,
   Zap,
 } from 'lucide-react';
@@ -38,17 +43,18 @@ import {
 import { tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
+  agruparPorCategoria,
   alertaEtico,
   CAMPANHAS_PADRAO,
   type Campanha,
   type Canal,
+  type Categoria,
+  categoriaDe,
   type EstadoCampanhas,
   FILTRO_VAZIO,
   type Lista,
   listaDaCampanha,
   mesesTexto,
-  OBJETIVOS,
-  objetivoDe,
   PUBLICOS,
   type Publico,
   padraoDe,
@@ -84,8 +90,11 @@ const NOVA: Campanha = {
   assunto: '',
   texto: 'Olá, {nome}!\n\n{profissional}',
   filtro: FILTRO_VAZIO,
-  objetivo: 'relacionamento',
+  categoria: 'relacionamento',
 };
+
+/** Valor do "Nova categoria…" na escolha da categoria (os ids de verdade nunca são assim). */
+const NOVA_CATEGORIA = '__nova__';
 
 /** Nome, CRP, cor e logo da clínica: a assinatura e o visual do e-mail. */
 type Marca = Omit<DadosEnvio, 'nome'>;
@@ -116,12 +125,12 @@ function useEstado() {
       }),
     );
   }, [recarregar]);
-  return { estado, marca, profissional: marca.profissional, recarregar };
+  return { estado, setEstado, marca, profissional: marca.profissional, recarregar };
 }
 
 export function TelaCampanhas() {
   const { pacientes } = useSessao();
-  const { estado, marca, profissional, recarregar } = useEstado();
+  const { estado, setEstado, marca, profissional, recarregar } = useEstado();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
   // `so`: o e-mail com visual para um paciente só (o botão E-mail da linha dele).
@@ -130,7 +139,19 @@ export function TelaCampanhas() {
     so?: string;
   } | null>(null);
   const [contaMeta, setContaMeta] = useState(false);
+  const [organizando, setOrganizando] = useState(false);
+  // "Sem categoria" não é guardada: recolhida só enquanto o app está aberto.
+  const [semCategoriaRecolhida, setSemCategoriaRecolhida] = useState(false);
   const hoje = hojeLocal();
+
+  /** Recolhe ou abre uma categoria e guarda (vale também no outro aparelho). */
+  async function recolher(id: string, sim: boolean) {
+    if (!estado) return;
+    if (!id) return setSemCategoriaRecolhida(sim);
+    const categorias = estado.categorias.map((c) => (c.id === id ? { ...c, recolhida: sim } : c));
+    setEstado({ ...estado, categorias });
+    await pedir('salvarCategorias', { categorias });
+  }
 
   const campanhas = estado?.campanhas ?? [];
   const atual = campanhas.find((c) => c.id === escolhida) ?? campanhas[0];
@@ -150,10 +171,16 @@ export function TelaCampanhas() {
       <Cabecalho
         titulo="Campanhas"
         acao={
-          <Botao variante="primaria" onClick={() => setEditando({ ...NOVA })}>
-            <Plus size={16} aria-hidden />
-            Nova campanha
-          </Botao>
+          <div className="flex flex-wrap gap-2">
+            <Botao onClick={() => setOrganizando((x) => !x)}>
+              <FolderTree size={16} aria-hidden />
+              Categorias
+            </Botao>
+            <Botao variante="primaria" onClick={() => setEditando({ ...NOVA })}>
+              <Plus size={16} aria-hidden />
+              Nova campanha
+            </Botao>
+          </div>
         }
       >
         <p className="m-0 text-sm text-texto-suave">
@@ -195,6 +222,7 @@ export function TelaCampanhas() {
         {editando && (
           <EditorCampanha
             campanha={editando}
+            categorias={estado.categorias}
             metaLigada={!!estado.whatsappApi}
             exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
             marca={marca}
@@ -207,54 +235,87 @@ export function TelaCampanhas() {
           />
         )}
 
-        {OBJETIVOS.map((o) => {
-          const doObjetivo = campanhas.filter((c) => objetivoDe(c) === o.valor);
-          if (!doObjetivo.length) return null;
-          return (
-            <div key={o.valor} className="flex flex-col gap-2">
-              <h2 className="m-0 text-xs font-semibold tracking-wide text-texto-suave uppercase">
-                {o.nome}
-              </h2>
-              <ul
-                aria-label={`Campanhas: ${o.nome}`}
-                className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
-              >
-                {doObjetivo.map((c) => {
-                  const l = listas.get(c.id);
-                  const r = resultado(c.id, estado.contatos, pacientes);
-                  const ativa = c.id === atual?.id;
-                  return (
-                    <li key={c.id}>
-                      <button
-                        type="button"
-                        aria-pressed={ativa}
-                        onClick={() => {
-                          setEscolhida(c.id);
-                          setEmMassa(null);
-                        }}
-                        className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
-                          ativa
-                            ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
-                            : 'border-borda bg-superficie-elevada hover:bg-superficie'
-                        }`}
-                      >
-                        <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
-                          {PUBLICOS[c.publico].nome}
-                        </span>
-                        <span className="text-sm font-semibold">{c.nome}</span>
-                        <span className="text-xs text-texto-suave tabular-nums">
-                          {l?.contatar.length ?? 0} para contatar
-                          {r.contatados > 0 &&
-                            ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
+        {organizando && (
+          <OrganizarCategorias
+            categorias={estado.categorias}
+            campanhas={campanhas}
+            aoFechar={() => setOrganizando(false)}
+            aoGravar={async () => {
+              setOrganizando(false);
+              await recarregar();
+            }}
+          />
+        )}
+
+        {agruparPorCategoria(campanhas, estado.categorias).map(
+          ({ categoria, campanhas: daCategoria }) => {
+            const recolhida = categoria.id ? !!categoria.recolhida : semCategoriaRecolhida;
+            const idLista = `categoria-${categoria.id || 'sem'}`;
+            return (
+              <div key={categoria.id || 'sem'} className="flex flex-col gap-2">
+                <h2 className="m-0">
+                  <button
+                    type="button"
+                    aria-expanded={!recolhida}
+                    aria-controls={idLista}
+                    onClick={() => void recolher(categoria.id, !recolhida)}
+                    className="flex w-full items-center gap-1.5 rounded-ui py-1 text-left text-xs font-semibold tracking-wide text-texto-suave uppercase hover:text-texto"
+                  >
+                    <ChevronDown
+                      size={16}
+                      aria-hidden
+                      className={`shrink-0 transition-transform ${recolhida ? '-rotate-90' : ''}`}
+                    />
+                    {categoria.nome}
+                    <span className="font-normal tabular-nums normal-case">
+                      ({daCategoria.length})
+                    </span>
+                  </button>
+                </h2>
+                {!recolhida && (
+                  <ul
+                    id={idLista}
+                    aria-label={`Campanhas: ${categoria.nome}`}
+                    className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
+                  >
+                    {daCategoria.map((c) => {
+                      const l = listas.get(c.id);
+                      const r = resultado(c.id, estado.contatos, pacientes);
+                      const ativa = c.id === atual?.id;
+                      return (
+                        <li key={c.id}>
+                          <button
+                            type="button"
+                            aria-pressed={ativa}
+                            onClick={() => {
+                              setEscolhida(c.id);
+                              setEmMassa(null);
+                            }}
+                            className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
+                              ativa
+                                ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
+                                : 'border-borda bg-superficie-elevada hover:bg-superficie'
+                            }`}
+                          >
+                            <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
+                              {PUBLICOS[c.publico].nome}
+                            </span>
+                            <span className="text-sm font-semibold">{c.nome}</span>
+                            <span className="text-xs text-texto-suave tabular-nums">
+                              {l?.contatar.length ?? 0} para contatar
+                              {r.contatados > 0 &&
+                                ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            );
+          },
+        )}
 
         {atual && lista && (
           <section
@@ -631,6 +692,7 @@ function LinhaAlvo({
 
 function EditorCampanha({
   campanha,
+  categorias,
   exemplo,
   marca,
   metaLigada,
@@ -638,6 +700,7 @@ function EditorCampanha({
   aoGravar,
 }: {
   campanha: Campanha;
+  categorias: Categoria[];
   metaLigada: boolean;
   exemplo: string;
   marca: Marca;
@@ -645,6 +708,8 @@ function EditorCampanha({
   aoGravar: (id: string) => Promise<void>;
 }) {
   const [c, setC] = useState(campanha);
+  const [categoria, setCategoria] = useState(() => categoriaDe(campanha, categorias));
+  const [novaCategoria, setNovaCategoria] = useState('');
   const [erros, setErros] = useState<Record<string, string>>({});
   const mensagem = useRef<HTMLTextAreaElement>(null);
   const padrao = padraoDe(campanha.id);
@@ -655,7 +720,22 @@ function EditorCampanha({
   async function salvar(e: FormEvent) {
     e.preventDefault();
     try {
-      await aoGravar(await pedir('salvarCampanha', { campanha: c }));
+      let escolhida = categoria === NOVA_CATEGORIA ? '' : categoria;
+      if (categoria === NOVA_CATEGORIA) {
+        const nome = novaCategoria.trim();
+        if (!nome) return setErros({ categoria: 'Dê um nome à categoria nova.' });
+        const igual = categorias.find(
+          (x) => x.nome.toLocaleLowerCase('pt-BR') === nome.toLocaleLowerCase('pt-BR'),
+        );
+        if (igual) escolhida = igual.id;
+        else {
+          const gravadas = await pedir('salvarCategorias', {
+            categorias: [...categorias, { id: '', nome }],
+          });
+          escolhida = gravadas[gravadas.length - 1]?.id ?? '';
+        }
+      }
+      await aoGravar(await pedir('salvarCampanha', { campanha: { ...c, categoria: escolhida } }));
     } catch (erro) {
       if (erro instanceof ErroBanco && erro.codigo === 'invalido') setErros(erro.campos);
       else throw erro;
@@ -685,12 +765,7 @@ function EditorCampanha({
             const publico = e.target.value as Publico;
             setC((x) =>
               publico === 'personalizado'
-                ? {
-                    ...x,
-                    publico,
-                    filtro: x.filtro ?? FILTRO_VAZIO,
-                    objetivo: x.objetivo ?? PUBLICOS[x.publico].objetivo,
-                  }
+                ? { ...x, publico, filtro: x.filtro ?? FILTRO_VAZIO }
                 : { ...x, publico },
             );
           }}
@@ -698,13 +773,30 @@ function EditorCampanha({
           ajuda={PUBLICOS[c.publico].descricao}
         />
       </div>
-      {c.publico === 'personalizado' && (
-        <PublicoCampanha
-          filtro={c.filtro ?? FILTRO_VAZIO}
-          objetivo={c.objetivo ?? 'relacionamento'}
-          aoMudar={(f) => muda('filtro', f)}
-          aoMudarObjetivo={(o) => muda('objetivo', o)}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <CampoEscolha
+          rotulo="Categoria"
+          value={categoria}
+          onChange={(e) => setCategoria(e.target.value)}
+          opcoes={[
+            ...categorias.map((x) => ({ valor: x.id, rotulo: x.nome })),
+            ...(categorias.some((x) => x.id === categoria) || categoria === NOVA_CATEGORIA
+              ? []
+              : [{ valor: categoria, rotulo: 'Sem categoria' }]),
+            { valor: NOVA_CATEGORIA, rotulo: 'Nova categoria…' },
+          ]}
         />
+        {categoria === NOVA_CATEGORIA && (
+          <CampoTexto
+            rotulo="Nome da categoria nova"
+            value={novaCategoria}
+            onChange={(e) => setNovaCategoria(e.target.value)}
+            {...(erros.categoria ? { erro: erros.categoria } : {})}
+          />
+        )}
+      </div>
+      {c.publico === 'personalizado' && (
+        <PublicoCampanha filtro={c.filtro ?? FILTRO_VAZIO} aoMudar={(f) => muda('filtro', f)} />
       )}
       {erros.filtro && (
         <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
@@ -805,6 +897,122 @@ function EditorCampanha({
         <Botao onClick={aoFechar}>Cancelar</Botao>
         <Botao type="submit" variante="primaria">
           Salvar
+        </Botao>
+      </div>
+    </form>
+  );
+}
+
+/** Criar, renomear, reordenar e apagar as categorias (31/10). */
+function OrganizarCategorias({
+  categorias,
+  campanhas,
+  aoFechar,
+  aoGravar,
+}: {
+  categorias: Categoria[];
+  campanhas: Campanha[];
+  aoFechar: () => void;
+  aoGravar: () => Promise<void>;
+}) {
+  const [lista, setLista] = useState(categorias);
+  const [erro, setErro] = useState<string>();
+  const quantas = (id: string) => campanhas.filter((c) => categoriaDe(c, categorias) === id).length;
+  const troca = (i: number, j: number) =>
+    setLista((l) => {
+      const n = [...l];
+      [n[i], n[j]] = [n[j] as Categoria, n[i] as Categoria];
+      return n;
+    });
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await pedir('salvarCategorias', { categorias: lista });
+      await aoGravar();
+    } catch (falha) {
+      if (falha instanceof ErroBanco && falha.codigo === 'invalido')
+        setErro(Object.values(falha.campos).join(' '));
+      else throw falha;
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(e) => void salvar(e)}
+      aria-label="Categorias das campanhas"
+      className="flex flex-col gap-3 rounded-2xl border border-primaria bg-superficie-elevada p-4"
+    >
+      <h2 className="m-0 text-base font-semibold">Categorias das campanhas</h2>
+      <p className="m-0 text-sm text-texto-suave">
+        Para mudar uma campanha de categoria, abra a campanha e toque em Editar mensagem. Toque no
+        nome de uma categoria na tela de campanhas para recolher ou abrir.
+      </p>
+      <ul aria-label="Categorias" className="m-0 flex list-none flex-col gap-2 p-0">
+        {lista.map((cat, i) => {
+          const n = cat.id ? quantas(cat.id) : 0;
+          return (
+            <li key={cat.id || `nova-${i}`} className="flex flex-wrap items-end gap-2">
+              <div className="min-w-40 flex-1">
+                <CampoTexto
+                  rotulo={`Categoria ${i + 1}`}
+                  value={cat.nome}
+                  onChange={(e) =>
+                    setLista((l) => l.map((x, k) => (k === i ? { ...x, nome: e.target.value } : x)))
+                  }
+                  ajuda={n ? `${n} ${n === 1 ? 'campanha' : 'campanhas'}` : 'Nenhuma campanha'}
+                />
+              </div>
+              <div className="flex gap-1 pb-6">
+                <Botao
+                  variante="fantasma"
+                  aria-label={`Subir ${cat.nome}`}
+                  disabled={i === 0}
+                  onClick={() => troca(i, i - 1)}
+                >
+                  <ArrowUp size={16} aria-hidden />
+                </Botao>
+                <Botao
+                  variante="fantasma"
+                  aria-label={`Descer ${cat.nome}`}
+                  disabled={i === lista.length - 1}
+                  onClick={() => troca(i, i + 1)}
+                >
+                  <ArrowDown size={16} aria-hidden />
+                </Botao>
+                <Botao
+                  variante="fantasma"
+                  aria-label={`Apagar ${cat.nome}`}
+                  onClick={() => setLista((l) => l.filter((_, k) => k !== i))}
+                >
+                  <Trash2 size={16} aria-hidden />
+                </Botao>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="m-0 text-xs text-texto-suave">
+        Apagar uma categoria não apaga as campanhas: elas voltam para a categoria de origem ou ficam
+        em Sem categoria.
+      </p>
+      {erro && (
+        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Botao
+          variante="fantasma"
+          className="mr-auto"
+          onClick={() => setLista((l) => [...l, { id: '', nome: '' }])}
+        >
+          <Plus size={16} aria-hidden />
+          Nova categoria
+        </Botao>
+        <Botao onClick={aoFechar}>Cancelar</Botao>
+        <Botao type="submit" variante="primaria">
+          Salvar categorias
         </Botao>
       </div>
     </form>

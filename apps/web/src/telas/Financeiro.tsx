@@ -9,7 +9,7 @@ import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
 import { Cabecalho, estiloBotao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { type CSSProperties, useMemo, useState } from 'react';
 import {
   acumuladoNoAno,
   comparacao,
@@ -30,6 +30,7 @@ import { agendaDoConsultorio, preverReceita } from '../app/capacidade';
 import { custoAquisicao, custoPorMes } from '../app/custoAquisicao';
 import { MESES } from '../app/painel';
 import { useSessao } from '../app/sessao';
+import { useAnimarAoVer } from './animarAoVer';
 import {
   baixarMensal,
   baixarTabela,
@@ -69,6 +70,7 @@ export function TelaFinanceiro() {
     return [...a].sort().reverse();
   }, [pacientes, anoAtual]);
   const [ano, setAno] = useState(anoAtual);
+  const animarIdade = useAnimarAoVer<HTMLUListElement>();
 
   // ─── As contas (750 pacientes e ~2.000 sessões: tudo memorizado) ───
   const doAno = useMemo(
@@ -569,6 +571,7 @@ export function TelaFinanceiro() {
               <p className="m-0 text-sm text-texto-suave">Nada em aberto.</p>
             ) : (
               <ul
+                ref={animarIdade}
                 aria-label="A receber pela idade"
                 className="m-0 flex list-none flex-col gap-3 p-0"
               >
@@ -582,12 +585,15 @@ export function TelaFinanceiro() {
                     </div>
                     <span className="h-2 rounded-full bg-superficie">
                       <span
-                        className="block h-2 rounded-full"
-                        style={{
-                          width: `${(f.centavos / maiorFaixa) * 100}%`,
-                          // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
-                          background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
-                        }}
+                        className="anim-barra-deitada block h-2 rounded-full"
+                        style={
+                          {
+                            '--i': i,
+                            width: `${(f.centavos / maiorFaixa) * 100}%`,
+                            // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
+                            background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
+                          } as CSSProperties
+                        }
                       />
                     </span>
                   </li>
