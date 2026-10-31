@@ -116,16 +116,20 @@ function Aberto() {
   return <AppAberto />;
 }
 
-/** O logo da clínica, se houver, no alto à direita (o do Psixia fica à esquerda). */
-function useLogo(): string | undefined {
+/**
+ * Uma imagem guardada (o logo da clínica, a foto do profissional) como URL para `<img>`, relida
+ * quando ela é trocada em Configurações.
+ */
+function useImagem(tipo: 'logo' | 'foto'): string | undefined {
   const [url, setUrl] = useState<string>();
   useEffect(() => {
     let atual: string | undefined;
     const carregar = () =>
-      pedir('obterImagens', {}).then(({ logo }) => {
+      pedir('obterImagens', {}).then((imgs) => {
+        const img = imgs[tipo];
         if (atual) URL.revokeObjectURL(atual);
-        atual = logo
-          ? URL.createObjectURL(new Blob([logo.bytes as BlobPart], { type: logo.mime }))
+        atual = img
+          ? URL.createObjectURL(new Blob([img.bytes as BlobPart], { type: img.mime }))
           : undefined;
         setUrl(atual);
       });
@@ -135,16 +139,17 @@ function useLogo(): string | undefined {
       window.removeEventListener(EVENTO_IMAGEM, carregar);
       if (atual) URL.revokeObjectURL(atual);
     };
-  }, []);
+  }, [tipo]);
   return url;
 }
 
 /**
- * O círculo da ponta direita do alto (31/10): as iniciais do profissional, que levam aos dados
- * dele. Relido a cada troca de página, para refletir o nome assim que for salvo.
+ * O círculo da ponta direita do alto (31/10): a foto do profissional, ou as iniciais quando não
+ * há foto, que levam aos dados dele. Relido a cada troca de página, para refletir o nome assim que for salvo.
  */
 function Perfil({ caminho }: { caminho: string }) {
   const [nome, setNome] = useState('');
+  const foto = useImagem('foto');
   // biome-ignore lint/correctness/useExhaustiveDependencies: relê o nome a cada troca de página
   useEffect(() => {
     void pedir('obterProfissional', {}).then((p) => setNome(p?.nome.trim() ?? ''));
@@ -157,13 +162,19 @@ function Perfil({ caminho }: { caminho: string }) {
       to="/configuracoes/profissional"
       aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
       title={nome || 'Seus dados profissionais'}
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
         ativo
           ? 'bg-primaria text-sobre-primaria ring-primaria'
           : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'
       }`}
     >
-      {iniciais ? iniciais.toUpperCase() : <UserRound size={18} aria-hidden />}
+      {foto ? (
+        <img src={foto} alt="" className="size-full object-cover" />
+      ) : iniciais ? (
+        iniciais.toUpperCase()
+      ) : (
+        <UserRound size={18} aria-hidden />
+      )}
     </Link>
   );
 }
@@ -171,7 +182,7 @@ function Perfil({ caminho }: { caminho: string }) {
 function AppAberto() {
   useAgendaExternaAutomatica();
   const caminho = useRouterState({ select: (s) => s.location.pathname });
-  const logo = useLogo();
+  const logo = useImagem('logo');
   const gaveta = useGaveta();
   const itens = NAVEGACAO;
   return (

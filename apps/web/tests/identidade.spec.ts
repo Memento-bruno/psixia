@@ -68,3 +68,27 @@ test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a dir
   const selo = await psixia.boundingBox();
   expect(clinica && selo && clinica.x < selo.x).toBe(true);
 });
+
+test('foto do profissional: aparece no círculo do alto no lugar das iniciais', async ({ page }) => {
+  await usarExemplo(page);
+  const perfil = page.locator('header:visible').getByRole('link', {
+    name: /Seus dados profissionais/,
+  });
+  await expect(perfil.locator('img')).toHaveCount(0);
+  await perfil.click();
+  await expect(page.getByText('Sem foto')).toBeVisible();
+  // Um PNG de 1×1 px: o app corta, reduz e guarda em JPEG.
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.getByLabel('Escolher foto').setInputFiles({
+    name: 'eu.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(page.getByRole('img', { name: 'Foto' })).toBeVisible();
+  await expect(perfil.locator('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Remover foto' }).click();
+  await expect(perfil.locator('img')).toHaveCount(0);
+});
