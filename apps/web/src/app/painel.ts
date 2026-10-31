@@ -309,10 +309,17 @@ export const WIDGETS = {
     tamanho: 'grande',
     descricao: 'Faturado e pago mês a mês, com a previsão até dezembro em 3 cenários.',
   },
-  atencao: {
-    nome: 'Atenção',
+  // "Atenção" virou dois cartões (pedido do Bruno, 31/10): juntos, ficavam bem mais altos que o
+  // gráfico da receita ao lado. Separados, um em cima do outro, ocupam a altura do gráfico.
+  aniversarios: {
+    nome: 'Aniversários',
     tamanho: 'pequeno',
-    descricao: 'Aniversários dos próximos 15 dias e quem está devendo.',
+    descricao: 'Pacientes ativos que fazem aniversário nos próximos 15 dias.',
+  },
+  devendo: {
+    nome: 'Devendo',
+    tamanho: 'pequeno',
+    descricao: 'Quem tem sessão a receber hoje, de qualquer período.',
   },
   ticketMensal: {
     nome: 'Ticket médio mensal',
@@ -408,6 +415,13 @@ export function normalizarArrumacao(guardada: unknown): ArrumacaoPainel {
   if (Array.isArray(guardada)) {
     for (const w of guardada) {
       const id = (w as { id?: unknown })?.id;
+      // O antigo "Atenção" vira os dois cartões no mesmo lugar, visíveis ou não como ele estava.
+      if (id === 'atencao') {
+        const visivel = (w as { visivel?: unknown }).visivel !== false;
+        for (const novo of ['aniversarios', 'devendo'] as const)
+          if (!r.some((x) => x.id === novo)) r.push({ id: novo, visivel });
+        continue;
+      }
       if (typeof id === 'string' && id in WIDGETS && !r.some((x) => x.id === id)) {
         const largura = (w as { largura?: unknown }).largura;
         r.push({
