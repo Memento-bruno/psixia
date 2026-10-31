@@ -4,6 +4,7 @@
 import type { Presenca } from '@psieasy/core';
 import type { Resumo } from '@psieasy/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
+import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
 import type { PacienteExemplo, PacienteLista } from './consultas';
@@ -165,6 +166,7 @@ export type Pedidos = {
   registrarContatos: { pedido: { contatos: Contato[] }; resposta: true };
   restaurarSugeridas: { pedido: Record<string, never>; resposta: true };
   definirNaoContatar: { pedido: { pacienteId: string; dia: string | null }; resposta: true };
+  salvarWhatsAppApi: { pedido: { config: ConfigWhatsApp | null }; resposta: true };
   exportarPlanilha: {
     pedido: { tipo: TipoPlanilha; filtro: FiltroPlanilha };
     resposta: { nome: string; csv: string; linhas: number };

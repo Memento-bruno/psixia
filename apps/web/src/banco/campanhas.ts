@@ -11,6 +11,7 @@ import {
   PUBLICOS,
 } from '../app/campanhas';
 import { MAX_BYTES_IMAGEM, problemasDoVisual } from '../app/emailVisual';
+import { type ConfigWhatsApp, nomeDeModeloValido, problemasDaConfig } from '../app/whatsappApi';
 import { ErroValidacao } from './pacientes';
 
 const CHAVE_LISTA = 'campanhas.lista';
@@ -20,6 +21,8 @@ const CHAVE_NAO_CONTATAR = 'campanhas.naoContatar';
 const CHAVE_REMOVIDAS = 'campanhas.removidas';
 /** As categorias dela (31/10); sem a chave, as de partida. */
 const CHAVE_CATEGORIAS = 'campanhas.categorias';
+/** A conta da Meta para o WhatsApp automático (opcional; vai cifrada como o resto). */
+const CHAVE_WHATSAPP = 'campanhas.whatsappApi';
 /** Os contatos mais antigos saem do registro depois disso (o resultado fica com os recentes). */
 const MAX_CONTATOS = 5000;
 
@@ -65,6 +68,7 @@ export function obterCampanhas(banco: Banco): EstadoCampanhas {
     contatos: ler<Contato[]>(banco, CHAVE_CONTATOS, []),
     naoContatar: ler<Record<string, string>>(banco, CHAVE_NAO_CONTATAR, {}),
     categorias: ler<Categoria[]>(banco, CHAVE_CATEGORIAS, [...CATEGORIAS_PADRAO]),
+    whatsappApi: ler<ConfigWhatsApp | null>(banco, CHAVE_WHATSAPP, null),
   };
 }
 
@@ -91,6 +95,21 @@ export function salvarCategorias(
     throw new ErroValidacao({ categorias: 'Categoria repetida.' });
   gravar(banco, CHAVE_CATEGORIAS, limpas, agora);
   return limpas;
+}
+
+/** Liga (ou desliga, com `null`) o WhatsApp automático pela API da Meta. */
+export function salvarWhatsAppApi(banco: Banco, c: ConfigWhatsApp | null, agora = new Date()) {
+  if (c) {
+    const erros = problemasDaConfig(c);
+    if (Object.keys(erros).length) throw new ErroValidacao(erros);
+    c = {
+      numeroId: c.numeroId.trim(),
+      token: c.token.trim(),
+      precoMarketing: Math.round(c.precoMarketing),
+      precoUtilidade: Math.round(c.precoUtilidade),
+    };
+  }
+  gravar(banco, CHAVE_WHATSAPP, c, agora);
 }
 
 /** Cria (`id` vazio) ou altera uma campanha. Devolve o `id`. */
@@ -122,6 +141,8 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
       erros.filtro = 'Um "de" ficou maior que o "até". Confira os números.';
     else if (f.soEscolhidos && !f.incluir.length) erros.filtro = 'Escolha pelo menos um paciente.';
   }
+  if (c.modeloMeta?.nome.trim() && !nomeDeModeloValido(c.modeloMeta.nome))
+    erros.modeloMeta = 'Use o nome do modelo como está na Meta: letras minúsculas, números e _.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   const todas = lista(banco);
   const id = c.id || uuidv7();
@@ -131,6 +152,8 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
     if (c.objetivo) nova.objetivo = c.objetivo;
   }
   if (c.categoria !== undefined) nova.categoria = c.categoria;
+  if (c.modeloMeta?.nome.trim())
+    nova.modeloMeta = { nome: c.modeloMeta.nome.trim(), idioma: c.modeloMeta.idioma || 'pt_BR' };
   if (c.visual) {
     // Só as imagens que algum bloco usa.
     const usadas = new Set(c.visual.blocos.flatMap((b) => (b.tipo === 'imagem' ? [b.id] : [])));

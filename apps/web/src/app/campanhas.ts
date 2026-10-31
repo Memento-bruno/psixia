@@ -20,6 +20,7 @@ import {
   veio,
 } from './analises';
 import type { EmailVisual } from './emailVisual';
+import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
 
 export type Publico =
   | 'sessao_amanha'
@@ -66,6 +67,8 @@ export type Campanha = {
   objetivo?: Objetivo;
   /** A categoria escolhida por ela (31/10). Sem ela, a campanha fica na categoria do objetivo. */
   categoria?: string;
+  /** WhatsApp automático (31/10): o modelo aprovado na Meta que leva este texto. */
+  modeloMeta?: ModeloMeta;
 };
 
 /**
@@ -147,6 +150,8 @@ export type EstadoCampanhas = {
   /** Quem pediu para não receber mensagens, com a data do pedido. */
   naoContatar: Record<string, string>;
   categorias: Categoria[];
+  /** A conta da Meta para o WhatsApp automático; sem ela, só a fila grátis. */
+  whatsappApi?: ConfigWhatsApp | null;
 };
 
 export const PUBLICOS: Record<

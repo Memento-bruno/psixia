@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Trash2,
   UserX,
+  Zap,
 } from 'lucide-react';
 import {
   type FormEvent,
@@ -69,6 +70,7 @@ import { enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
+import { CampoModeloMeta, EnvioWhatsAppApi, PainelWhatsAppApi } from './WhatsAppAutomatico';
 
 const CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'e-mail' };
 
@@ -124,7 +126,11 @@ export function TelaCampanhas() {
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
   // `so`: o e-mail com visual para um paciente só (o botão E-mail da linha dele).
-  const [emMassa, setEmMassa] = useState<{ tipo: 'email' | 'whatsapp'; so?: string } | null>(null);
+  const [emMassa, setEmMassa] = useState<{
+    tipo: 'email' | 'whatsapp' | 'whatsappApi';
+    so?: string;
+  } | null>(null);
+  const [contaMeta, setContaMeta] = useState(false);
   const [organizando, setOrganizando] = useState(false);
   // "Sem categoria" não é guardada: recolhida só enquanto o app está aberto.
   const [semCategoriaRecolhida, setSemCategoriaRecolhida] = useState(false);
@@ -182,11 +188,34 @@ export function TelaCampanhas() {
             para não receber fica de fora.
           </span>
         </p>
+        {contaMeta ? (
+          <PainelWhatsAppApi
+            config={estado.whatsappApi ?? null}
+            aoMudar={recarregar}
+            aoFechar={() => setContaMeta(false)}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-texto-suave">WhatsApp:</span>
+            {estado.whatsappApi ? (
+              <Etiqueta tom="sucesso">automático ligado (API da Meta)</Etiqueta>
+            ) : (
+              <Etiqueta tom="neutro">fila grátis, um toque por paciente</Etiqueta>
+            )}
+            <Botao variante="fantasma" className="h-8 px-2.5" onClick={() => setContaMeta(true)}>
+              <Zap size={15} aria-hidden />
+              {estado.whatsappApi
+                ? 'Configurar envio automático'
+                : 'Ligar envio automático (pago à Meta)'}
+            </Botao>
+          </div>
+        )}
 
         {editando && (
           <EditorCampanha
             campanha={editando}
             categorias={estado.categorias}
+            metaLigada={!!estado.whatsappApi}
             exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
             marca={marca}
             aoFechar={() => setEditando(null)}
@@ -333,9 +362,40 @@ export function TelaCampanhas() {
                   disabled={!lista.contatar.some((a) => a.celular)}
                 >
                   <ListOrdered size={16} aria-hidden />
-                  WhatsApp em sequência ({lista.contatar.filter((a) => a.celular).length})
+                  WhatsApp em sequência, grátis ({lista.contatar.filter((a) => a.celular).length})
                 </Botao>
+                {estado.whatsappApi && (
+                  <Botao
+                    onClick={() => setEmMassa({ tipo: 'whatsappApi' })}
+                    disabled={!atual.modeloMeta || !lista.contatar.some((a) => a.celular)}
+                    title={
+                      atual.modeloMeta
+                        ? undefined
+                        : 'Escreva o nome do modelo aprovado na Meta em Editar mensagem'
+                    }
+                  >
+                    <Zap size={16} aria-hidden />
+                    WhatsApp automático ({lista.contatar.filter((a) => a.celular).length})
+                  </Botao>
+                )}
               </div>
+            )}
+            {!emMassa && estado.whatsappApi && !atual.modeloMeta && lista.contatar.length > 0 && (
+              <p className="m-0 text-xs text-texto-suave">
+                Para o WhatsApp automático, cadastre o texto como modelo na Meta e escreva o nome
+                dele em Editar mensagem.
+              </p>
+            )}
+            {emMassa?.tipo === 'whatsappApi' && estado.whatsappApi && atual.modeloMeta && (
+              <EnvioWhatsAppApi
+                key={atual.id}
+                alvos={lista.contatar.filter((a) => a.celular)}
+                campanha={{ ...atual, modeloMeta: atual.modeloMeta }}
+                config={estado.whatsappApi}
+                profissional={profissional}
+                aoRegistrar={recarregar}
+                aoFechar={() => setEmMassa(null)}
+              />
             )}
             {emMassa?.tipo === 'email' && (
               <EnvioEmail
@@ -630,11 +690,13 @@ function EditorCampanha({
   categorias,
   exemplo,
   marca,
+  metaLigada,
   aoFechar,
   aoGravar,
 }: {
   campanha: Campanha;
   categorias: Categoria[];
+  metaLigada: boolean;
   exemplo: string;
   marca: Marca;
   aoFechar: () => void;
@@ -767,6 +829,15 @@ function EditorCampanha({
           {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO)}
         </blockquote>
       </div>
+      {metaLigada && (
+        <CampoModeloMeta
+          texto={c.texto}
+          utilidade={c.publico === 'sessao_amanha'}
+          modelo={c.modeloMeta}
+          aoMudar={(m) => muda('modeloMeta', m)}
+          {...(erros.modeloMeta ? { erro: erros.modeloMeta } : {})}
+        />
+      )}
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
