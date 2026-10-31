@@ -6,15 +6,13 @@ import {
   CalendarSync,
   ChevronRight,
   ClipboardList,
+  Database,
   FileText,
-  HardDriveDownload,
-  History,
   LifeBuoy,
   LogOut,
   type LucideIcon,
   Palette,
   RefreshCw,
-  Sheet,
   ShieldCheck,
   SunMoon,
   TextSearch,
@@ -23,11 +21,9 @@ import {
 import { type ReactNode, useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
-import { FazerBackup, RestaurarBackup } from './Backup';
-import { ImportarDados } from './Importar';
 
 export function TelaMais() {
-  const { sair, definirSituacao, recarregar } = useSessao();
+  const { sair } = useSessao();
   const sync = useSincronia();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
@@ -86,8 +82,8 @@ export function TelaMais() {
         <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
           Pacientes e sessões apagados, para restaurar
         </ItemConfig>
-        <ItemConfig to="/configuracoes/planilhas" icone={Sheet} titulo="Planilhas">
-          Exportar para o Excel e cadastrar pacientes de uma planilha
+        <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
+          Backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o banco atual
         </ItemConfig>
         <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
           As que não contam nas palavras mais frequentes do painel
@@ -116,26 +112,6 @@ export function TelaMais() {
               { valor: 'automatico', rotulo: 'Automático' },
             ]}
           />
-        </CardSecao>
-        <CardSecao>
-          <TituloSecao icone={HardDriveDownload}>Backup</TituloSecao>
-          <FazerBackup />
-          <details className="mt-1">
-            <summary className="cursor-pointer text-sm text-primaria">Restaurar um backup</summary>
-            <div className="pt-3">
-              <RestaurarBackup
-                substitui
-                aoRestaurar={(s) => {
-                  definirSituacao(s);
-                  void recarregar();
-                }}
-              />
-            </div>
-          </details>
-        </CardSecao>
-        <CardSecao>
-          <TituloSecao icone={History}>Dados da versão antiga</TituloSecao>
-          <ImportarDados mostrarExemplo={false} className="" />
         </CardSecao>
       </div>
     </>
@@ -187,7 +163,7 @@ function ItemConfig({
   );
 }
 
-/** Card de uma configuração que se resolve ali mesmo (tema, backup, importar). */
+/** Card de uma configuração que se resolve ali mesmo (tema). */
 function CardSecao({ children }: { children: ReactNode }) {
   return (
     <section className="col-span-2 flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 sm:col-span-1">

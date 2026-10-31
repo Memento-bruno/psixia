@@ -13,6 +13,7 @@ import {
   CampoTexto,
   Etiqueta,
   estiloBotao,
+  Info,
 } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
@@ -93,6 +94,10 @@ const NOVA: Campanha = {
   categoria: 'relacionamento',
 };
 
+/** O cartão de categoria aberto, neste aparelho (`FECHADAS`: ela fechou todos). */
+const CHAVE_ABERTA = 'psixia.campanhas.categoriaAberta';
+const FECHADAS = '__fechadas__';
+
 /** Valor do "Nova categoria…" na escolha da categoria (os ids de verdade nunca são assim). */
 const NOVA_CATEGORIA = '__nova__';
 
@@ -140,21 +145,36 @@ export function TelaCampanhas() {
   } | null>(null);
   const [contaMeta, setContaMeta] = useState(false);
   const [organizando, setOrganizando] = useState(false);
-  // "Sem categoria" não é guardada: recolhida só enquanto o app está aberto.
-  const [semCategoriaRecolhida, setSemCategoriaRecolhida] = useState(false);
+  // Os grupos viram cartões (pedido do Bruno, 31/10): tocar num cartão mostra as campanhas dele
+  // embaixo; tocar de novo fecha. O último aberto fica lembrado neste aparelho.
+  const [aberta, setAberta] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(CHAVE_ABERTA);
+    } catch {
+      return null;
+    }
+  });
   const hoje = hojeLocal();
 
-  /** Recolhe ou abre uma categoria e guarda (vale também no outro aparelho). */
-  async function recolher(id: string, sim: boolean) {
-    if (!estado) return;
-    if (!id) return setSemCategoriaRecolhida(sim);
-    const categorias = estado.categorias.map((c) => (c.id === id ? { ...c, recolhida: sim } : c));
-    setEstado({ ...estado, categorias });
-    await pedir('salvarCategorias', { categorias });
+  function abrir(id: string | null) {
+    setAberta(id);
+    setEmMassa(null);
+    try {
+      if (id === null) localStorage.setItem(CHAVE_ABERTA, FECHADAS);
+      else localStorage.setItem(CHAVE_ABERTA, id);
+    } catch {
+      // Sem localStorage (modo privado): fica só enquanto o app está aberto.
+    }
   }
 
   const campanhas = estado?.campanhas ?? [];
-  const atual = campanhas.find((c) => c.id === escolhida) ?? campanhas[0];
+  const grupos = estado ? agruparPorCategoria(campanhas, estado.categorias) : [];
+  // Sem escolha guardada, abre o primeiro cartão; uma categoria apagada também cai no primeiro.
+  const grupoAberto =
+    aberta === FECHADAS ? undefined : (grupos.find((g) => g.categoria.id === aberta) ?? grupos[0]);
+  const atual = grupoAberto
+    ? (grupoAberto.campanhas.find((c) => c.id === escolhida) ?? grupoAberto.campanhas[0])
+    : undefined;
   const listas = useMemo(
     () =>
       estado
@@ -165,6 +185,28 @@ export function TelaCampanhas() {
 
   if (!estado) return null;
   const lista = atual ? listas.get(atual.id) : undefined;
+
+  /** O editor da campanha: em cima para uma campanha nova; no passo 3 para a que está aberta. */
+  const editor = (campanha: Campanha) => (
+    <EditorCampanha
+      key={campanha.id || 'nova'}
+      campanha={campanha}
+      categorias={estado.categorias}
+      metaLigada={!!estado.whatsappApi}
+      exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
+      marca={marca}
+      aoFechar={() => setEditando(null)}
+      aoGravar={async (id) => {
+        setEditando(null);
+        setEscolhida(id);
+        // Abre o cartão da categoria da campanha gravada, para ela aparecer.
+        const novo = await pedir('obterCampanhas', {});
+        setEstado(novo);
+        const gravada = novo.campanhas.find((c) => c.id === id);
+        if (gravada) abrir(categoriaDe(gravada, novo.categorias));
+      }}
+    />
+  );
 
   return (
     <>
@@ -182,19 +224,17 @@ export function TelaCampanhas() {
             </Botao>
           </div>
         }
-      >
-        <p className="m-0 text-sm text-texto-suave">
-          Lembretes de sessão e mensagens para quem está se afastando ou parou de vir.
-        </p>
-      </Cabecalho>
+      />
       <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
-        <p className="m-0 flex items-start gap-2 rounded-2xl bg-info-fundo p-3 text-sm text-texto">
-          <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-primaria" />
-          <span>
-            Nada é enviado sem você confirmar. Cada paciente recebe uma mensagem só dele, com o nome
-            dele: ninguém vê o contato de outro paciente. Pacientes de alta não entram, e quem pedir
-            para não receber fica de fora.
-          </span>
+        {/* As explicações ficam no ⓘ (pedido do Bruno, 31/10); a garantia principal continua à vista. */}
+        <p className="m-0 flex items-center gap-2 text-sm text-texto">
+          <ShieldCheck size={18} aria-hidden className="shrink-0 text-primaria" />
+          <span>Nada é enviado sem você confirmar.</span>
+          <Info rotulo="Sobre as campanhas">
+            Lembretes de sessão e mensagens para quem está se afastando ou parou de vir. Cada
+            paciente recebe uma mensagem só dele, com o nome dele: ninguém vê o contato de outro
+            paciente. Pacientes de alta não entram, e quem pedir para não receber fica de fora.
+          </Info>
         </p>
         {contaMeta ? (
           <PainelWhatsAppApi
@@ -219,21 +259,7 @@ export function TelaCampanhas() {
           </div>
         )}
 
-        {editando && (
-          <EditorCampanha
-            campanha={editando}
-            categorias={estado.categorias}
-            metaLigada={!!estado.whatsappApi}
-            exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
-            marca={marca}
-            aoFechar={() => setEditando(null)}
-            aoGravar={async (id) => {
-              setEditando(null);
-              setEscolhida(id);
-              await recarregar();
-            }}
-          />
-        )}
+        {editando && !editando.id && editor(editando)}
 
         {organizando && (
           <OrganizarCategorias
@@ -247,74 +273,87 @@ export function TelaCampanhas() {
           />
         )}
 
-        {agruparPorCategoria(campanhas, estado.categorias).map(
-          ({ categoria, campanhas: daCategoria }) => {
-            const recolhida = categoria.id ? !!categoria.recolhida : semCategoriaRecolhida;
-            const idLista = `categoria-${categoria.id || 'sem'}`;
+        <Passo numero={1} titulo="Qual campanha você quer fazer?" />
+        <ul
+          aria-label="Categorias"
+          className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 xl:grid-cols-5"
+        >
+          {grupos.map(({ categoria, campanhas: daCategoria }) => {
+            const ativa = categoria.id === grupoAberto?.categoria.id;
+            const contatar = daCategoria.reduce(
+              (t, c) => t + (listas.get(c.id)?.contatar.length ?? 0),
+              0,
+            );
             return (
-              <div key={categoria.id || 'sem'} className="flex flex-col gap-2">
-                <h2 className="m-0">
-                  <button
-                    type="button"
-                    aria-expanded={!recolhida}
-                    aria-controls={idLista}
-                    onClick={() => void recolher(categoria.id, !recolhida)}
-                    className="flex w-full items-center gap-1.5 rounded-ui py-1 text-left text-xs font-semibold tracking-wide text-texto-suave uppercase hover:text-texto"
-                  >
+              <li key={categoria.id || 'sem'}>
+                <button
+                  type="button"
+                  aria-expanded={ativa}
+                  aria-controls="campanhas-da-categoria"
+                  onClick={() => abrir(ativa ? null : categoria.id)}
+                  className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
+                    ativa
+                      ? 'border-primaria bg-info-fundo shadow-[inset_0_0_0_1px_var(--color-primaria)]'
+                      : 'border-borda bg-superficie-elevada hover:bg-superficie'
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold break-words">{categoria.nome}</span>
                     <ChevronDown
                       size={16}
                       aria-hidden
-                      className={`shrink-0 transition-transform ${recolhida ? '-rotate-90' : ''}`}
+                      className={`shrink-0 text-texto-suave transition-transform ${ativa ? 'rotate-180' : ''}`}
                     />
-                    {categoria.nome}
-                    <span className="font-normal tabular-nums normal-case">
-                      ({daCategoria.length})
+                  </span>
+                  <span className="text-xs text-texto-suave tabular-nums">
+                    {daCategoria.length} {daCategoria.length === 1 ? 'campanha' : 'campanhas'}
+                    {contatar > 0 && ` · ${contatar} para contatar`}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {grupoAberto && (
+          <ul
+            id="campanhas-da-categoria"
+            aria-label={`Campanhas: ${grupoAberto.categoria.nome}`}
+            className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {grupoAberto.campanhas.map((c) => {
+              const l = listas.get(c.id);
+              const r = resultado(c.id, estado.contatos, pacientes);
+              const ativa = c.id === atual?.id;
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    aria-pressed={ativa}
+                    onClick={() => {
+                      setEscolhida(c.id);
+                      setEmMassa(null);
+                    }}
+                    className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
+                      ativa
+                        ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
+                        : 'border-borda bg-superficie-elevada hover:bg-superficie'
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
+                      {PUBLICOS[c.publico].nome}
+                    </span>
+                    <span className="text-sm font-semibold">{c.nome}</span>
+                    <span className="text-xs text-texto-suave tabular-nums">
+                      {l?.contatar.length ?? 0} para contatar
+                      {r.contatados > 0 &&
+                        ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
                     </span>
                   </button>
-                </h2>
-                {!recolhida && (
-                  <ul
-                    id={idLista}
-                    aria-label={`Campanhas: ${categoria.nome}`}
-                    className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
-                  >
-                    {daCategoria.map((c) => {
-                      const l = listas.get(c.id);
-                      const r = resultado(c.id, estado.contatos, pacientes);
-                      const ativa = c.id === atual?.id;
-                      return (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            aria-pressed={ativa}
-                            onClick={() => {
-                              setEscolhida(c.id);
-                              setEmMassa(null);
-                            }}
-                            className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
-                              ativa
-                                ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
-                                : 'border-borda bg-superficie-elevada hover:bg-superficie'
-                            }`}
-                          >
-                            <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
-                              {PUBLICOS[c.publico].nome}
-                            </span>
-                            <span className="text-sm font-semibold">{c.nome}</span>
-                            <span className="text-xs text-texto-suave tabular-nums">
-                              {l?.contatar.length ?? 0} para contatar
-                              {r.contatados > 0 &&
-                                ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          },
+                </li>
+              );
+            })}
+          </ul>
         )}
 
         {atual && lista && (
@@ -330,30 +369,20 @@ export function TelaCampanhas() {
                 <Megaphone size={16} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <h2 className="m-0 text-base font-semibold">{atual.nome}</h2>
-                <p className="m-0 text-xs text-texto-suave">{PUBLICOS[atual.publico].descricao}</p>
+                <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
+                  <span className="min-w-0 break-words">{atual.nome}</span>
+                  <Info rotulo="Para quem é esta campanha">
+                    {PUBLICOS[atual.publico].descricao}
+                  </Info>
+                </h2>
               </div>
-              <Botao onClick={() => setEditando(atual)}>Editar mensagem</Botao>
             </header>
-            {atual.visual && (
-              <p className="m-0 flex items-center gap-2 text-xs text-texto-suave">
-                <Etiqueta tom="info">E-mail com visual</Etiqueta>O e-mail sai com imagens, botões e
-                cores; o WhatsApp leva o texto abaixo.
-              </p>
-            )}
             <Resultado campanha={atual} estado={estado} />
             {atual.publico === 'tempo_medio' && <TempoMedio />}
-            <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-              {preencher(
-                atual.texto,
-                lista.contatar[0]?.nome ?? 'Maria',
-                profissional,
-                lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
-              )}
-            </blockquote>
-            {/DD\/MM/.test(atual.texto) && (
-              <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
-                Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
+            <Passo numero={2} titulo="Como você quer mandar?" />
+            {lista.contatar.length === 0 && !emMassa && (
+              <p className="m-0 text-sm text-texto-suave">
+                Ninguém para contatar agora; veja o motivo no passo 4.
               </p>
             )}
             {!emMassa && lista.contatar.length > 0 && !/DD\/MM/.test(atual.texto) && (
@@ -389,9 +418,11 @@ export function TelaCampanhas() {
               </div>
             )}
             {!emMassa && estado.whatsappApi && !atual.modeloMeta && lista.contatar.length > 0 && (
-              <p className="m-0 text-xs text-texto-suave">
-                Para o WhatsApp automático, cadastre o texto como modelo na Meta e escreva o nome
-                dele em Editar mensagem.
+              <p className="m-0 flex items-center gap-1.5 text-xs text-texto-suave">
+                WhatsApp automático: falta o modelo da Meta.
+                <Info rotulo="Sobre o modelo da Meta">
+                  Cadastre o texto como modelo na Meta e escreva o nome dele em Editar mensagem.
+                </Info>
               </p>
             )}
             {emMassa?.tipo === 'whatsappApi' && estado.whatsappApi && atual.modeloMeta && (
@@ -430,6 +461,38 @@ export function TelaCampanhas() {
               />
             )}
 
+            <Passo numero={3} titulo="Qual mensagem você quer enviar?" />
+            {editando?.id === atual.id ? (
+              editor(editando)
+            ) : (
+              <>
+                {atual.visual && (
+                  <p className="m-0 flex items-center gap-1.5">
+                    <Etiqueta tom="info">E-mail com visual</Etiqueta>
+                    <Info rotulo="Sobre o visual do e-mail">
+                      O e-mail sai com imagens, botões e cores; o WhatsApp leva o texto abaixo.
+                    </Info>
+                  </p>
+                )}
+                <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
+                  {preencher(
+                    atual.texto,
+                    lista.contatar[0]?.nome ?? 'Maria',
+                    profissional,
+                    lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
+                  )}
+                </blockquote>
+                {/DD\/MM/.test(atual.texto) && (
+                  <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
+                    Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
+                  </p>
+                )}
+                <Botao className="self-start" onClick={() => setEditando(atual)}>
+                  Editar mensagem
+                </Botao>
+              </>
+            )}
+            <Passo numero={4} titulo="Quem vai receber" />
             <Grupo titulo="Para contatar" itens={lista.contatar} vazio={vazioDe(atual.publico)}>
               {(a) => (
                 <LinhaAlvo
@@ -497,6 +560,21 @@ export function TelaCampanhas() {
   );
 }
 
+/** O passo da história (pedido do Bruno, 31/10): campanha → como mandar → mensagem → quem. */
+function Passo({ numero, titulo }: { numero: number; titulo: string }) {
+  return (
+    <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
+      <span
+        aria-hidden
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primaria text-xs text-white"
+      >
+        {numero}
+      </span>
+      {titulo}
+    </h2>
+  );
+}
+
 function vazioDe(p: Publico): string {
   if (p === 'sessao_amanha')
     return 'Ninguém tem sessão marcada para amanhã (ou todos já foram avisados).';
@@ -523,8 +601,10 @@ function TempoMedio() {
   if (medio === null) return null;
   return (
     <p className="m-0 text-sm">
-      Tempo médio em terapia de quem já saiu: <strong>{mesesTexto(medio)}</strong>. A meta desta
-      campanha é fazer esse número subir.
+      Tempo médio em terapia de quem já saiu: <strong>{mesesTexto(medio)}</strong>{' '}
+      <Info rotulo="Sobre o tempo médio" className="align-middle">
+        A meta desta campanha é fazer esse número subir.
+      </Info>
     </p>
   );
 }
@@ -568,10 +648,10 @@ function Grupo({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <h3 className="m-0 text-sm font-semibold">
+      <h3 className="m-0 flex items-center gap-1.5 text-sm font-semibold">
         {titulo} <span className="font-normal text-texto-suave tabular-nums">({itens.length})</span>
+        {ajuda && <Info rotulo={`Sobre: ${titulo}`}>{ajuda}</Info>}
       </h3>
-      {ajuda && <p className="m-0 text-xs text-texto-suave">{ajuda}</p>}
       {itens.length === 0 ? (
         <p className="m-0 py-2 text-sm text-texto-suave">{vazio}</p>
       ) : (
@@ -843,24 +923,24 @@ function EditorCampanha({
           {...(erros.modeloMeta ? { erro: erros.modeloMeta } : {})}
         />
       )}
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={!!c.visual}
-          onChange={(e) => {
-            const { visual: _, ...sem } = c;
-            setC(e.target.checked ? { ...sem, visual: visualInicial(c.texto) } : sem);
-          }}
-          className="mt-0.5 size-4 accent-[var(--primaria)]"
-        />
-        <span>
+      <div className="flex items-center gap-1.5">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={!!c.visual}
+            onChange={(e) => {
+              const { visual: _, ...sem } = c;
+              setC(e.target.checked ? { ...sem, visual: visualInicial(c.texto) } : sem);
+            }}
+            className="size-4 accent-[var(--primaria)]"
+          />
           <span className="font-medium">E-mail com visual</span>
-          <span className="block text-xs text-texto-suave">
-            Título, imagens com link, botões, cores e o logo da clínica. Sai pela sua conta Google
-            ou Outlook; o WhatsApp continua com o texto acima.
-          </span>
-        </span>
-      </label>
+        </label>
+        <Info rotulo="Sobre o visual do e-mail">
+          Título, imagens com link, botões, cores e o logo da clínica. Sai pela sua conta Google ou
+          Outlook; o WhatsApp continua com o texto acima.
+        </Info>
+      </div>
       {c.visual && (
         <EditorVisual
           visual={c.visual}
@@ -943,11 +1023,14 @@ function OrganizarCategorias({
       aria-label="Categorias das campanhas"
       className="flex flex-col gap-3 rounded-2xl border border-primaria bg-superficie-elevada p-4"
     >
-      <h2 className="m-0 text-base font-semibold">Categorias das campanhas</h2>
-      <p className="m-0 text-sm text-texto-suave">
-        Para mudar uma campanha de categoria, abra a campanha e toque em Editar mensagem. Toque no
-        nome de uma categoria na tela de campanhas para recolher ou abrir.
-      </p>
+      <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
+        Categorias das campanhas
+        <Info rotulo="Como usar as categorias">
+          Para mudar uma campanha de categoria, abra a campanha e toque em Editar mensagem. Toque no
+          nome de uma categoria na tela de campanhas para recolher ou abrir. Apagar uma categoria
+          não apaga as campanhas: elas voltam para a categoria de origem ou ficam em Sem categoria.
+        </Info>
+      </h2>
       <ul aria-label="Categorias" className="m-0 flex list-none flex-col gap-2 p-0">
         {lista.map((cat, i) => {
           const n = cat.id ? quantas(cat.id) : 0;
@@ -992,10 +1075,6 @@ function OrganizarCategorias({
           );
         })}
       </ul>
-      <p className="m-0 text-xs text-texto-suave">
-        Apagar uma categoria não apaga as campanhas: elas voltam para a categoria de origem ou ficam
-        em Sem categoria.
-      </p>
       {erro && (
         <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
           {erro}
@@ -1149,12 +1228,16 @@ function EnvioEmail({
           disabled={enviando}
         />
       </div>
-      <p className="m-0 text-xs text-texto-suave">
-        Sai do seu e-mail, um para cada paciente, com o assunto "{campanha.assunto}" e o nome dele
-        no texto. Fica nos seus enviados.{' '}
+      <p className="m-0 flex flex-wrap items-center gap-1.5 text-xs text-texto-suave">
+        Um e-mail para cada paciente, pela sua conta.
         {alvos.length > MAX_POR_ENVIO &&
-          `Vão os primeiros ${MAX_POR_ENVIO}; os outros ficam para o próximo envio.`}
-        {!acesso && ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
+          ` Vão os primeiros ${MAX_POR_ENVIO}; os outros ficam para o próximo envio.`}
+        <Info rotulo="Sobre o envio de e-mail">
+          Sai do seu e-mail, com o assunto "{campanha.assunto}" e o nome do paciente no texto. Fica
+          nos seus enviados.
+          {!acesso &&
+            ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
+        </Info>
       </p>
       {visual && fixos[0] && (
         <details className="text-sm">
@@ -1262,13 +1345,15 @@ function FilaWhatsApp({
       aria-label="WhatsApp em sequência"
       className="flex flex-col gap-3 rounded-ui border border-primaria p-3"
     >
-      <h3 className="m-0 text-sm font-semibold">WhatsApp em sequência</h3>
+      <h3 className="m-0 flex items-center gap-1.5 text-sm font-semibold">
+        WhatsApp em sequência
+        <Info rotulo="Como funciona a sequência">
+          Toque em abrir, envie no WhatsApp e volte aqui: o próximo já fica pronto. O WhatsApp não
+          permite envio automático sem pagar, e quem tenta por fora tem o número bloqueado.
+        </Info>
+      </h3>
       {atual ? (
         <>
-          <p className="m-0 text-xs text-texto-suave">
-            Toque em abrir, envie no WhatsApp e volte aqui: o próximo já fica pronto. O WhatsApp não
-            permite envio automático sem pagar, e quem tenta por fora tem o número bloqueado.
-          </p>
           <p className="m-0 text-sm tabular-nums">
             Paciente {i + 1} de {fila.length}: <strong>{atual.nome}</strong>
           </p>
