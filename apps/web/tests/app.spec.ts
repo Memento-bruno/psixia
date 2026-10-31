@@ -623,7 +623,7 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByRole('heading', { name: 'Agenda', level: 1 })).toBeVisible();
-  // A Agenda abre na semana, no computador e no celular.
+  // No primeiro uso a Agenda abre na semana, no computador e no celular.
   await expect(page.getByRole('radio', { name: 'Semana' })).toBeChecked();
   // Ana tem sessão hoje nos pacientes de exemplo.
   await expect(page.getByRole('link', { name: /Ana Beatriz Lopes/ }).first()).toBeVisible();
@@ -650,8 +650,14 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   await page.getByRole('button', { name: new RegExp(`^${br}: \\d+ sess`) }).click();
   await expect(page.getByRole('list', { name: 'Sessões de hoje' })).toContainText('Juliana Castro');
 
-  // Ao reabrir o app, volta para a semana (a escolha de dia/mês não fica guardada).
+  // Abrir um dia pelo mês não muda a visão guardada: ao reabrir, volta ao mês.
   await page.reload();
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
-  await expect(page.getByRole('radio', { name: 'Semana' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Mês' })).toBeChecked();
+
+  // A escolha no seletor fica guardada para a próxima vez.
+  await page.getByRole('radio', { name: 'Dia', exact: true }).click();
+  await page.reload();
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await expect(page.getByRole('radio', { name: 'Dia', exact: true })).toBeChecked();
 });

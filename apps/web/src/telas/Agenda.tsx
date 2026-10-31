@@ -58,10 +58,17 @@ const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
 
 const lembrado = agendaLembrada;
 
-// A Agenda sempre abre na semana (computador e celular). Mês e dia ficam a
-// um toque; a escolha vale enquanto o app está aberto, mas não é guardada.
+// A Agenda abre na última visão escolhida no seletor (guardada neste
+// aparelho); no primeiro uso, na semana (computador e celular).
+const CHAVE_VISAO = 'psixia.agenda.visao';
+
 function visaoInicial(): Visao {
-  return lembrado.visao ?? 'semana';
+  if (lembrado.visao) return lembrado.visao;
+  try {
+    const v = localStorage.getItem(CHAVE_VISAO);
+    if (v === 'dia' || v === 'semana' || v === 'mes') return v;
+  } catch {}
+  return 'semana';
 }
 
 export function TelaAgenda() {
@@ -75,9 +82,15 @@ export function TelaAgenda() {
     lembrado.data = d;
     setDiaLocal(d);
   };
-  const setVisao = (v: Visao) => {
-    lembrado.visao = v;
+  // Só a escolha no seletor fica guardada: abrir um dia pelo mês não troca a
+  // visão de quem prefere o mês.
+  const setVisao = (v: Visao, guardar = true) => {
     setVisaoLocal(v);
+    if (!guardar) return;
+    lembrado.visao = v;
+    try {
+      localStorage.setItem(CHAVE_VISAO, v);
+    } catch {}
   };
 
   const titulo =
@@ -154,7 +167,7 @@ export function TelaAgenda() {
             <Segmentado<Visao>
               rotulo="Visão da agenda"
               valor={visao}
-              aoMudar={setVisao}
+              aoMudar={(v) => setVisao(v)}
               opcoes={[
                 { valor: 'dia', rotulo: 'Dia' },
                 { valor: 'semana', rotulo: 'Semana' },
@@ -178,7 +191,7 @@ export function TelaAgenda() {
           hoje={hoje}
           aoAbrirDia={(d) => {
             setDia(d);
-            setVisao('dia');
+            setVisao('dia', false);
           }}
         />
       )}
