@@ -2,6 +2,7 @@
 // sessão (50 minutos quando não há outra). Começa no toque em "Iniciar" e sobrevive ao F5; para ao
 // registrar a sessão ou no "Zerar". Só um corre por vez: iniciar o de outro atendimento para o que
 // estava correndo (pedido do Bruno, 29/10).
+import { estiloBotao } from '@psieasy/ui';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -114,7 +115,7 @@ export function TempoDaSessao({
   const falta = total - c.decorrido;
   const tom = falta <= 0 ? 'text-perigo' : falta <= 5 * 60_000 ? 'text-aviso' : 'text-texto';
   const barra = falta <= 0 ? 'bg-perigo' : falta <= 5 * 60_000 ? 'bg-aviso' : 'bg-primaria';
-  const botao = `grid shrink-0 place-items-center rounded-ui text-texto-suave hover:bg-superficie ${compacto ? 'size-7' : 'size-8'}`;
+  const botao = estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true });
   const icone = compacto ? 14 : 16;
 
   if (!c.iniciado)
@@ -122,7 +123,7 @@ export function TempoDaSessao({
       <button
         type="button"
         onClick={c.iniciar}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-ui border border-borda px-2.5 font-medium text-texto hover:bg-superficie ${compacto ? 'h-7 text-xs' : 'h-9 text-sm'}`}
+        className={estiloBotao({ tamanho: compacto ? 'pequeno' : 'medio' })}
         title={`Conta o tempo da sessão (${total / 60_000} minutos)`}
       >
         <Play size={icone} aria-hidden />

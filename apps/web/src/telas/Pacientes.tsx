@@ -8,7 +8,14 @@ import {
   resumoFinanceiro,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Cabecalho, CampoBusca, Etiqueta, FaixaDeNumeros, Segmentado } from '@psieasy/ui';
+import {
+  Cabecalho,
+  CampoBusca,
+  Etiqueta,
+  estiloBotao,
+  FaixaDeNumeros,
+  Segmentado,
+} from '@psieasy/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
@@ -70,8 +77,7 @@ function useLinhasPacientes(): LinhaPaciente[] {
 // A busca e o filtro sobrevivem à troca de tela (abrir uma ficha e voltar não apaga o que foi digitado).
 const lembrado = { termo: '', filtro: 'ativo' as Filtro };
 
-const BOTAO_NOVO =
-  'inline-flex h-10 items-center justify-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte';
+const BOTAO_NOVO = estiloBotao({ variante: 'primaria' });
 
 // Cartões no computador e no celular (pedido do Bruno, 26/10); a gaveta lateral segue em lista.
 export function TelaPacientes() {
@@ -167,7 +173,10 @@ export function ListaPacientes({
             >
               Pacientes
             </Link>
-            <Link to="/pacientes/novo" className={`${BOTAO_NOVO} h-8 px-2.5`}>
+            <Link
+              to="/pacientes/novo"
+              className={estiloBotao({ variante: 'primaria', tamanho: 'pequeno' })}
+            >
               <Plus size={14} strokeWidth={2.4} aria-hidden />
               Novo
             </Link>

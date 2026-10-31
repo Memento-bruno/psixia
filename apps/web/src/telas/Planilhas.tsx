@@ -1,6 +1,6 @@
 // Configurações > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
 // vários pacientes de uma vez a partir de uma planilha (Configurações do app antigo, §6.11).
-import { Botao, Info } from '@psieasy/ui';
+import { Botao, estiloBotao, Info } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { MESES } from '../app/painel';
@@ -230,7 +230,7 @@ export function TelaPlanilhas() {
             <Download size={16} aria-hidden />
             Baixar o modelo
           </Botao>
-          <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte">
+          <label className={estiloBotao({ variante: 'primaria' })}>
             <Upload size={16} aria-hidden />
             {importando ? 'Cadastrando…' : 'Escolher a planilha'}
             <input

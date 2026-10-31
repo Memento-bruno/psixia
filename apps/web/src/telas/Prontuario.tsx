@@ -3,7 +3,7 @@
 // seções que abrem e fecham, campos sensíveis escondidos até um toque e as respostas de campos
 // arquivados mantidas à parte.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, Info, Segmentado } from '@psieasy/ui';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Eye, FileDown, FileText, PenLine, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
@@ -191,7 +191,7 @@ export function FormularioClinico({
           <Link
             to="/configuracoes/formularios/$id"
             params={{ id: form.modeloId }}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-ui bg-superficie px-4 text-sm font-semibold text-texto no-underline hover:bg-borda-suave"
+            className={estiloBotao()}
           >
             <PenLine size={16} aria-hidden />
             Personalizar formulário
@@ -290,7 +290,7 @@ export function FormularioClinico({
                     type="button"
                     onClick={() => abrir(secao.id)}
                     aria-label={`Editar ${secao.titulo}`}
-                    className="inline-flex h-8 items-center gap-1 rounded-ui px-2 text-sm font-semibold text-primaria hover:bg-superficie"
+                    className={estiloBotao({ variante: 'link', tamanho: 'pequeno' })}
                   >
                     <PenLine size={14} aria-hidden />
                     Editar
@@ -867,7 +867,7 @@ function ListaMedicamentos({
             type="button"
             aria-label={`Tirar medicamento ${i + 1}`}
             onClick={() => aoMudar({ medicamentos: linhas.filter((_, j) => j !== i) })}
-            className="mt-6 inline-flex size-11 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+            className={`${estiloBotao({ variante: 'fantasma', icone: true })} mt-6`}
           >
             <Trash2 size={16} aria-hidden />
           </button>
