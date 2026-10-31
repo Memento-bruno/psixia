@@ -1,7 +1,7 @@
 // Sessão online (pedido do Bruno, 2026-10-29): a psicóloga marca a sessão como online, o Google
 // Agenda cria o link do Meet e, só se ela marcar, manda o convite por e-mail ao paciente. O WhatsApp
 // nunca sai sozinho: o botão abre o WhatsApp dela com a mensagem escrita e ela decide se envia.
-import { Botao, CampoTexto, Info } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail, MessageCircle, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -178,7 +178,7 @@ export function AvisarPaciente({
             href={link}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline"
+            className={estiloBotao({ variante: 'primaria' })}
           >
             <Video size={16} aria-hidden />
             Entrar na chamada
@@ -190,7 +190,7 @@ export function AvisarPaciente({
             target="_blank"
             rel="noreferrer"
             title="Abre o seu WhatsApp com a mensagem escrita; você revisa e envia"
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium text-texto no-underline hover:bg-borda"
+            className={estiloBotao()}
           >
             <MessageCircle size={16} aria-hidden />
             Avisar pelo WhatsApp
@@ -202,10 +202,7 @@ export function AvisarPaciente({
           </Botao>
         )}
         {ficha.email && !sessao.convite_email && (
-          <a
-            href={linkEmail(ficha.email, 'Sua sessão online', texto)}
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium text-texto no-underline hover:bg-borda"
-          >
+          <a href={linkEmail(ficha.email, 'Sua sessão online', texto)} className={estiloBotao()}>
             <Mail size={16} aria-hidden />
             Escrever e-mail
           </a>

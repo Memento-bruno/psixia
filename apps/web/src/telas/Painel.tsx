@@ -5,7 +5,7 @@
 // entradas e saídas, horários, faixa etária, e adicionar/remover widgets. As contas ficam em
 // app/painel.ts e app/analises.ts; a arrumação sincroniza (tabela paineis).
 import { formatarReais, hojeLocal } from '@psieasy/core';
-import { Botao, Cabecalho, Info } from '@psieasy/ui';
+import { Botao, Cabecalho, estiloBotao, Info } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Check,
@@ -1171,7 +1171,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               aria-label={`Mover ${WIDGETS[w.id].nome} para antes`}
               disabled={i === 0}
               onClick={() => guardar(moverWidget(arrumacao, w.id, grupo[i - 1]?.id ?? null))}
-              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+              className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
             >
               <ChevronLeft size={16} aria-hidden />
             </button>
@@ -1180,7 +1180,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               aria-label={`Mover ${WIDGETS[w.id].nome} para depois`}
               disabled={i === grupo.length - 1}
               onClick={() => guardar(moverWidget(arrumacao, w.id, depoisDe(grupo[i + 1])))}
-              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+              className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
             >
               <ChevronRight size={16} aria-hidden />
             </button>
@@ -1194,7 +1194,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   onClick={() =>
                     guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo - 1] ?? largura))
                   }
-                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                  className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
                 >
                   <Shrink size={15} aria-hidden />
                 </button>
@@ -1206,7 +1206,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   onClick={() =>
                     guardar(mudarLargura(arrumacao, w.id, LARGURAS[passo + 1] ?? largura))
                   }
-                  className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+                  className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
                 >
                   <Expand size={15} aria-hidden />
                 </button>
@@ -1216,7 +1216,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               type="button"
               aria-label={`Remover ${WIDGETS[w.id].nome}`}
               onClick={() => remover(w.id)}
-              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-perigo-fundo hover:text-perigo"
+              className={estiloBotao({ variante: 'apagar', tamanho: 'pequeno', icone: true })}
             >
               <X size={16} aria-hidden />
             </button>
@@ -1257,8 +1257,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       comparar: g === 'ano' ? 'anterior' : (filtro.comparar ?? 'anterior'),
     });
   };
-  const botaoIcone =
-    'flex size-10 shrink-0 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto';
 
   return (
     <>
@@ -1383,7 +1381,10 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               title="Adicionar gráfico ou número"
               aria-expanded={adicionando}
               onClick={() => setAdicionando(!adicionando)}
-              className={`${botaoIcone} ${adicionando ? 'border-transparent bg-info-fundo text-primaria' : ''}`}
+              className={estiloBotao({
+                variante: adicionando ? 'suave' : 'secundaria',
+                icone: true,
+              })}
             >
               <Plus size={18} aria-hidden />
             </button>
@@ -1393,7 +1394,10 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               title={arrumando ? 'Terminar de arrumar' : 'Arrumar o painel'}
               aria-pressed={arrumando}
               onClick={() => setArrumando(!arrumando)}
-              className={`${botaoIcone} ${arrumando ? 'border-transparent bg-primaria text-sobre-primaria hover:text-sobre-primaria' : ''}`}
+              className={estiloBotao({
+                variante: arrumando ? 'primaria' : 'secundaria',
+                icone: true,
+              })}
             >
               {arrumando ? (
                 <Check size={18} aria-hidden />
@@ -1418,7 +1422,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               type="button"
               aria-label="Fechar"
               onClick={() => setAdicionando(false)}
-              className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+              className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
             >
               <X size={16} aria-hidden />
             </button>

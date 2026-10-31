@@ -2,7 +2,7 @@
 // um aparelho novo). O arquivo vai cifrado e, desde 28/10 (ADR 0018), abre entrando na mesma conta
 // Google ou Microsoft; os de antes abrem com a senha de quando foram feitos.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoTexto, Info } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { acessoDaConta, depoisDeEntrar } from '../app/conta';
@@ -167,7 +167,7 @@ export function RestaurarBackup({
   const pronto = arquivo && (arquivo.pelaConta || senha) && confirmado && !restaurando;
   return (
     <div className="flex flex-col gap-3">
-      <label className="inline-flex h-10 w-fit cursor-pointer items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium hover:bg-borda">
+      <label className={`${estiloBotao()} w-fit`}>
         <Upload size={16} aria-hidden />
         Escolher o arquivo do backup
         <input

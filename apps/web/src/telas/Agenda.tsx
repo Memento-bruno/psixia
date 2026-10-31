@@ -4,9 +4,18 @@
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
 import { dataBr, hojeLocal, type Presenca } from '@psieasy/core';
-import { Cabecalho, Info, Segmentado } from '@psieasy/ui';
+import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CalendarClock, CalendarX, ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarX,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Video,
+  X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   agendaLembrada,
@@ -44,6 +53,7 @@ const DIA_LONGO = new Intl.DateTimeFormat('pt-BR', {
   day: 'numeric',
   month: 'long',
 });
+const DIA_MES = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long' });
 const MES_ANO = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 const SEMANA_CURTA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const data = (d: string) =>
@@ -60,6 +70,14 @@ const COR: Record<Presenca | 'marcar', string> = {
   marcar: 'border-l-primaria bg-info-fundo text-texto',
 };
 const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
+/** Círculo com as iniciais e etiqueta da situação, na lista do dia. */
+const COR_AVATAR: Record<Presenca | 'marcar', string> = {
+  presente: 'bg-sucesso-fundo text-sucesso',
+  falta: 'bg-perigo-fundo text-perigo',
+  falta_justificada: 'bg-superficie text-texto-suave',
+  marcar: 'bg-info-fundo text-primaria',
+};
+const COR_SITUACAO = COR_AVATAR;
 
 const lembrado = agendaLembrada;
 
@@ -104,7 +122,11 @@ export function TelaAgenda() {
       : visao === 'semana'
         ? (() => {
             const [a, , , , , , b] = diasDaSemana(dia) as [string, ...string[]];
-            return `${data(a).getDate()} a ${data(b ?? a).getDate()} de ${MES_ANO.format(data(b ?? a))}`;
+            const fim = b ?? a;
+            // Semana que vira o mês: "26 de outubro a 1 de novembro de 2026".
+            const inicio =
+              a.slice(0, 7) === fim.slice(0, 7) ? `${data(a).getDate()}` : DIA_MES.format(data(a));
+            return `${inicio} a ${data(fim).getDate()} de ${MES_ANO.format(data(fim))}`;
           })()
         : DIA_LONGO.format(data(dia));
 
@@ -114,41 +136,34 @@ export function TelaAgenda() {
         titulo="Agenda"
         acao={
           <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setAgendar({ data: dia })}
-              aria-label="Agendar nova sessão"
-              className="inline-flex h-10 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-3.5 text-sm font-semibold text-texto hover:border-primaria"
-            >
+            <Botao onClick={() => setAgendar({ data: dia })} aria-label="Agendar nova sessão">
               <CalendarClock size={16} aria-hidden />
               <span className="sm:hidden">Agendar</span>
               <span className="hidden sm:inline">Agendar nova sessão</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setEscolher({ data: dia })}
-              className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
-            >
+            </Botao>
+            <Botao variante="primaria" onClick={() => setEscolher({ data: dia })}>
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Nova sessão
-            </button>
+            </Botao>
           </div>
         }
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Anterior | Hoje | Próximo num bloco só, como nos calendários de mesa. */}
+          <div className="inline-flex h-9 items-stretch overflow-hidden rounded-ui border border-borda bg-superficie-elevada shadow-ui">
             <button
               type="button"
               onClick={() => setDia(andar(dia, visao, -1))}
               aria-label="Anterior"
-              className="flex size-9 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto"
+              className="flex w-9 items-center justify-center text-texto-suave transition-colors hover:bg-superficie hover:text-primaria"
             >
               <ChevronLeft size={18} aria-hidden />
             </button>
             <button
               type="button"
               onClick={() => setDia(hoje)}
-              className="h-9 rounded-ui border border-borda bg-superficie-elevada px-3 text-sm font-medium hover:text-primaria"
+              disabled={dia === hoje}
+              className="border-x border-borda px-3.5 text-sm font-semibold text-texto transition-colors hover:bg-superficie hover:text-primaria disabled:cursor-default disabled:text-texto-suave disabled:hover:bg-transparent"
             >
               Hoje
             </button>
@@ -156,14 +171,14 @@ export function TelaAgenda() {
               type="button"
               onClick={() => setDia(andar(dia, visao, 1))}
               aria-label="Próximo"
-              className="flex size-9 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto-suave hover:text-texto"
+              className="flex w-9 items-center justify-center text-texto-suave transition-colors hover:bg-superficie hover:text-primaria"
             >
               <ChevronRight size={18} aria-hidden />
             </button>
           </div>
           <p
             aria-live="polite"
-            className="m-0 min-w-0 flex-1 truncate text-sm font-semibold first-letter:uppercase"
+            className="m-0 min-w-0 flex-1 text-base leading-tight font-bold tracking-tight first-letter:uppercase sm:truncate sm:text-lg"
           >
             {titulo}
           </p>
@@ -263,10 +278,15 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
     <div className="flex flex-col gap-3 px-4 pb-6 lg:px-6">
       <section className="rounded-2xl border border-borda bg-superficie-elevada">
         {linhas.length === 0 ? (
-          <p className="m-0 px-4 py-8 text-center text-sm text-texto-suave">
-            Nenhuma sessão {dia === hoje ? 'hoje' : 'neste dia'}. Toque em “Nova sessão” para marcar
-            uma.
-          </p>
+          <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-info-fundo text-primaria">
+              <CalendarClock size={22} aria-hidden />
+            </span>
+            <p className="m-0 text-sm text-texto-suave">
+              Nenhuma sessão {dia === hoje ? 'hoje' : 'neste dia'}. Toque em “Nova sessão” para
+              marcar uma.
+            </p>
+          </div>
         ) : (
           <ol
             className="m-0 list-none p-0"
@@ -288,8 +308,11 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
           className="rounded-2xl border border-borda bg-superficie-elevada"
         >
           <div className="flex items-center gap-1.5 px-4 pt-4 pb-2">
-            <h2 className="m-0 text-[15px] font-semibold">
-              Presença a marcar ({pendentes.length})
+            <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+              Presença a marcar
+              <span className="rounded-full bg-aviso-fundo px-2 py-px text-xs font-bold text-aviso tabular-nums">
+                {pendentes.length}
+              </span>
             </h2>
             <Info rotulo="Sobre a presença a marcar">
               Enquanto não marcar, a sessão não conta como recebida nem como a receber.
@@ -329,6 +352,9 @@ function LinhaSessao({
     }
   }
 
+  const fim = s.hora_inicio
+    ? horaDeMinutos(minutos(s.hora_inicio) + (s.duracao_min ?? DURACAO_PADRAO))
+    : null;
   async function cancelar() {
     setGravando(true);
     try {
@@ -341,7 +367,7 @@ function LinhaSessao({
   const cancelavel = s.presenca === null && !!s.data && s.data >= hojeLocal();
 
   return (
-    <li className="flex items-center gap-3 border-t border-borda-suave px-4 py-2.5 first:border-t-0">
+    <li className="group flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda-suave px-4 py-3 first:border-t-0 sm:flex-nowrap">
       <Link
         to="/pacientes/$id/sessoes/$sessao"
         params={{ id: s.paciente.id, sessao: s.id }}
@@ -352,71 +378,99 @@ function LinhaSessao({
           : {})}
         className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
       >
-        <span
-          className={`w-1 self-stretch rounded-full ${s.presenca === 'presente' ? 'bg-sucesso' : s.presenca === 'falta' ? 'bg-perigo' : s.presenca ? 'bg-texto-fraco' : 'bg-primaria'}`}
-          aria-hidden
-        />
-        <span className="w-12 shrink-0 text-base font-bold tabular-nums">
-          {s.hora_inicio ?? '–'}
+        <span className="flex w-14 shrink-0 flex-col tabular-nums">
+          <span className="text-base leading-5 font-bold">{s.hora_inicio ?? '–'}</span>
+          {fim && <span className="text-[11px] whitespace-nowrap text-texto-fraco">até {fim}</span>}
         </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-[15px] font-semibold">{s.paciente.nome}</span>
-          <span className="text-xs text-texto-suave tabular-nums">
-            {mostrarData && s.data ? `${dataBr(s.data)} · ` : ''}
-            {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
-            {s.online ? ' · Online' : ''}
+        <span
+          className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${COR_AVATAR[s.presenca ?? 'marcar']}`}
+          aria-hidden
+        >
+          {iniciais(s.paciente.nome)}
+        </span>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[15px] font-semibold group-hover:text-primaria">
+            {s.paciente.nome}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 text-xs text-texto-suave tabular-nums">
+            {mostrarData && s.data && <span>{dataBr(s.data)}</span>}
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[11px] font-semibold ${COR_SITUACAO[s.presenca ?? 'marcar']}`}
+            >
+              <span className="size-1.5 rounded-full bg-current" aria-hidden />
+              {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
+            </span>
+            {s.online && (
+              <span className="inline-flex items-center gap-1">
+                <Video size={12} aria-hidden />
+                Online
+              </span>
+            )}
           </span>
         </span>
       </Link>
-      {s.online && s.link_reuniao && (
-        <a
-          href={s.link_reuniao}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`${s.paciente.nome}: entrar na chamada`}
-          title="Entrar na chamada"
-          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-ui bg-info-fundo px-2.5 text-sm font-semibold text-primaria no-underline"
-        >
-          <Video size={16} aria-hidden />
-          Entrar
-        </a>
-      )}
-      {s.presenca === null && (
-        <div className="flex shrink-0 gap-1.5">
-          <button
-            type="button"
-            disabled={gravando}
-            onClick={() => void marcar('presente')}
-            aria-label={`${s.paciente.nome}: presente`}
-            className="h-9 rounded-ui bg-sucesso-fundo px-3 text-sm font-semibold text-sucesso disabled:opacity-50"
-          >
-            Veio
-          </button>
-          <button
-            type="button"
-            disabled={gravando}
-            onClick={() => void marcar('falta')}
-            aria-label={`${s.paciente.nome}: faltou`}
-            className="h-9 rounded-ui bg-superficie px-3 text-sm font-medium text-texto-suave disabled:opacity-50"
-          >
-            Faltou
-          </button>
-          {cancelavel && (
-            <button
-              type="button"
-              disabled={gravando}
-              onClick={() => void cancelar()}
-              aria-label={`${s.paciente.nome}: cancelar sessão`}
-              title="Cancelar sessão"
-              className="flex size-9 items-center justify-center rounded-ui bg-superficie text-perigo disabled:opacity-50"
+      {(s.presenca === null || (s.online && s.link_reuniao)) && (
+        <div className="flex shrink-0 gap-1.5 max-sm:w-full max-sm:justify-end">
+          {s.online && s.link_reuniao && (
+            <a
+              href={s.link_reuniao}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${s.paciente.nome}: entrar na chamada`}
+              title="Entrar na chamada"
+              className={estiloBotao({ variante: 'suave', tamanho: 'medio' })}
             >
-              <CalendarX size={16} aria-hidden />
-            </button>
+              <Video size={16} aria-hidden />
+              Entrar
+            </a>
+          )}
+          {s.presenca === null && (
+            <>
+              <Botao
+                variante="sucesso"
+                tamanho="medio"
+                disabled={gravando}
+                onClick={() => void marcar('presente')}
+                aria-label={`${s.paciente.nome}: presente`}
+              >
+                <Check size={15} strokeWidth={2.6} aria-hidden />
+                Veio
+              </Botao>
+              <Botao
+                tamanho="medio"
+                disabled={gravando}
+                onClick={() => void marcar('falta')}
+                aria-label={`${s.paciente.nome}: faltou`}
+              >
+                <X size={15} aria-hidden />
+                Faltou
+              </Botao>
+              {cancelavel && (
+                <Botao
+                  variante="apagar"
+                  tamanho="medio"
+                  icone
+                  disabled={gravando}
+                  onClick={() => void cancelar()}
+                  aria-label={`${s.paciente.nome}: cancelar sessão`}
+                  title="Cancelar sessão"
+                >
+                  <CalendarX size={16} aria-hidden />
+                </Botao>
+              )}
+            </>
           )}
         </div>
       )}
     </li>
   );
+}
+
+/** Duas iniciais do nome, para o círculo da linha. */
+function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  const ultima = partes.length > 1 ? partes.at(-1) : '';
+  return `${partes[0]?.[0] ?? ''}${ultima?.[0] ?? ''}`.toUpperCase();
 }
 
 /** De qual conta veio o compromisso (pedido do Bruno, 30/10): Google ou Outlook. */
@@ -439,11 +493,17 @@ function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
         type="button"
         onClick={() => setAberto(true)}
         aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
-        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-texto-suave hover:bg-superficie"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left text-texto-suave transition-colors hover:bg-superficie"
       >
-        <span className="w-1 self-stretch rounded-full bg-texto-fraco" aria-hidden />
-        <span className="w-12 shrink-0 text-sm font-semibold tabular-nums">
+        <span className="w-14 shrink-0 text-sm font-semibold tabular-nums">
           {hora || 'dia todo'}
+        </span>
+        <span
+          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-borda"
+          style={{ backgroundImage: LISTRAS }}
+          aria-hidden
+        >
+          <CalendarClock size={16} />
         </span>
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-[15px] font-medium">{e.titulo}</span>
@@ -534,7 +594,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
             type="button"
             onClick={() => dialogo.current?.close()}
             aria-label="Fechar"
-            className="flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+            className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
           >
             <X size={16} aria-hidden />
           </button>
@@ -544,7 +604,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
             type="button"
             disabled={gravando}
             onClick={() => void cancelar()}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-ui border border-perigo px-3.5 text-sm font-semibold text-perigo hover:bg-perigo-fundo disabled:opacity-50"
+            className={estiloBotao({ variante: 'perigo' })}
           >
             <CalendarX size={16} aria-hidden />
             {gravando ? 'Cancelando…' : 'Cancelar compromisso'}
@@ -563,7 +623,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
           <button
             type="button"
             onClick={() => void darPermissao()}
-            className="inline-flex h-10 items-center justify-center rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria hover:bg-primaria-forte"
+            className={estiloBotao({ variante: 'primaria' })}
           >
             Dar a permissão no Google
           </button>
@@ -661,16 +721,20 @@ function VisaoSemana({
               return (
                 <div
                   key={d}
-                  className={`flex flex-col items-center py-2 text-xs ${d === hoje ? 'text-primaria' : 'text-texto-suave'}`}
+                  className={`flex flex-col items-center gap-0.5 border-l border-borda-suave py-2.5 text-xs ${d === hoje ? 'bg-info-fundo/40 text-primaria' : 'text-texto-suave'}`}
                 >
-                  <span className="font-medium uppercase">{SEMANA_CURTA[i]}</span>
+                  <span className="text-[11px] font-semibold tracking-wide uppercase">
+                    {SEMANA_CURTA[i]}
+                  </span>
                   <span
-                    className={`flex size-8 items-center justify-center rounded-full text-base font-bold tabular-nums ${d === hoje ? 'bg-primaria text-sobre-primaria' : 'text-texto'}`}
+                    className={`flex size-9 items-center justify-center rounded-full text-lg font-bold tabular-nums ${d === hoje ? 'bg-primaria text-sobre-primaria shadow-ui' : 'text-texto'}`}
                   >
                     {Number(d.slice(8, 10))}
                   </span>
-                  <span className="text-[11px]">
-                    {n ? `${n} ${n === 1 ? 'sessão' : 'sessões'}` : '–'}
+                  <span
+                    className={`rounded-full px-2 text-[11px] tabular-nums ${n ? 'bg-superficie font-semibold text-texto-suave' : 'text-texto-fraco'}`}
+                  >
+                    {n ? `${n} ${n === 1 ? 'sessão' : 'sessões'}` : 'livre'}
                   </span>
                 </div>
               );
@@ -745,9 +809,16 @@ function VisaoSemana({
                       type="button"
                       onClick={() => aoEscolherHorario(d, `${doisDigitos(h)}:00`)}
                       aria-label={`Marcar sessão em ${dataBr(d)} às ${doisDigitos(h)}:00`}
-                      className="block w-full border-t border-borda-suave hover:bg-superficie"
+                      className="group/hora flex w-full items-start justify-end border-t border-borda-suave p-1 text-primaria transition-colors hover:bg-info-fundo/50"
                       style={{ height: HORA_PX }}
-                    />
+                    >
+                      <Plus
+                        size={14}
+                        strokeWidth={2.4}
+                        aria-hidden
+                        className="opacity-0 transition-opacity group-hover/hora:opacity-100"
+                      />
+                    </button>
                   ))}
                   {naGrade.map((g) => (
                     <div
@@ -781,6 +852,21 @@ function VisaoSemana({
             })}
           </div>
         </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 text-xs text-texto-suave">
+        <span>Toque num horário vazio para marcar uma sessão.</span>
+        <ul aria-label="Legenda" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
+          {LEGENDA.map((l) => (
+            <li key={l.rotulo} className="inline-flex items-center gap-1.5">
+              <span
+                className={`size-3 rounded-[3px] border-l-[3px] ${l.classe}`}
+                style={l.listras ? { backgroundImage: LISTRAS } : undefined}
+                aria-hidden
+              />
+              {l.rotulo}
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -837,7 +923,7 @@ function SemanaEmLista({
                 type="button"
                 onClick={() => aoMarcar(d)}
                 aria-label={`Marcar sessão em ${dataBr(d)}`}
-                className="flex size-9 shrink-0 items-center justify-center rounded-ui border border-borda text-primaria hover:bg-superficie"
+                className={estiloBotao({ tamanho: 'medio', icone: true })}
               >
                 <Plus size={18} aria-hidden />
               </button>
@@ -860,6 +946,18 @@ function SemanaEmLista({
   );
 }
 
+const LEGENDA = [
+  { rotulo: 'A marcar', classe: COR.marcar },
+  { rotulo: 'Veio', classe: COR.presente },
+  { rotulo: 'Faltou', classe: COR.falta },
+  { rotulo: 'Falta justificada', classe: COR.falta_justificada },
+  {
+    rotulo: 'Ocupado no Google ou Outlook',
+    classe: 'border-l-texto-fraco bg-superficie',
+    listras: true,
+  },
+];
+
 function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) {
   const situacao = c.presenca ? NOME_PRESENCA[c.presenca] : 'presença a marcar';
   return (
@@ -868,10 +966,15 @@ function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) 
       params={{ id: c.paciente.id, sessao: c.id }}
       aria-label={`${c.hora_inicio ?? 'Sem hora'}, ${c.paciente.nome}, ${situacao.toLowerCase()}`}
       title={`${c.hora_inicio ?? ''} ${c.paciente.nome} · ${situacao}`}
-      className={`flex flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-[11px] leading-tight no-underline shadow-ui hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''}`}
+      className={`flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-[11px] leading-tight no-underline shadow-ui transition-[filter,transform] hover:-translate-y-px hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''}`}
     >
-      <span className="truncate font-semibold">{c.paciente.nome}</span>
-      {c.hora_inicio && <span className="truncate opacity-75 tabular-nums">{c.hora_inicio}</span>}
+      <span className="truncate text-xs font-semibold">{c.paciente.nome}</span>
+      {c.hora_inicio && (
+        <span className="flex items-center gap-1 truncate opacity-75 tabular-nums">
+          {c.hora_inicio}
+          {c.online && <Video size={11} aria-hidden />}
+        </span>
+      )}
     </Link>
   );
 }
@@ -886,7 +989,7 @@ function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boo
         onClick={() => setAberto(true)}
         aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
         title={`${hora} · ${e.titulo} · ${e.conta} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
-        className={`flex w-full flex-col overflow-hidden rounded-md border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-left text-[11px] leading-tight text-texto-suave hover:brightness-95 ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
+        className={`flex w-full flex-col overflow-hidden rounded-lg border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-left text-[11px] leading-tight text-texto-suave hover:brightness-95 ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
         // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
         style={e.livre ? undefined : { backgroundImage: LISTRAS }}
       >
@@ -935,7 +1038,7 @@ function VisaoMes({
           {SEMANA_CURTA.map((s) => (
             <span
               key={s}
-              className="py-2 text-center text-[11px] font-medium text-texto-suave uppercase"
+              className="py-2.5 text-center text-[11px] font-semibold tracking-wide text-texto-suave uppercase"
             >
               {s}
             </span>
@@ -961,16 +1064,16 @@ function VisaoMes({
                       ? `, ${deFora.length} ${deFora.length === 1 ? 'compromisso' : 'compromissos'} na sua agenda`
                       : ''
                   }`}
-                  className={`flex min-h-16 flex-col items-stretch gap-0.5 border-l border-borda-suave p-1 text-left first:border-l-0 hover:bg-superficie md:min-h-24 ${fora ? 'text-texto-fraco' : ''}`}
+                  className={`flex min-h-16 flex-col items-stretch gap-1 border-l border-borda-suave p-1.5 text-left transition-colors first:border-l-0 hover:bg-info-fundo/40 md:min-h-28 ${fora ? 'bg-fundo/60 text-texto-fraco' : ''} ${d === hoje ? 'bg-info-fundo/30' : ''}`}
                 >
                   <span
-                    className={`flex size-6 items-center justify-center self-start rounded-full text-xs font-semibold tabular-nums ${d === hoje ? 'bg-primaria text-sobre-primaria' : ''}`}
+                    className={`flex size-7 items-center justify-center self-start rounded-full text-xs font-semibold tabular-nums ${d === hoje ? 'bg-primaria font-bold text-sobre-primaria shadow-ui' : ''}`}
                   >
                     {Number(d.slice(8, 10))}
                   </span>
                   {/* No celular, só um número; no computador, as três primeiras sessões. */}
                   {cs.length > 0 && (
-                    <span className="rounded bg-info-fundo px-1 text-[11px] font-semibold text-primaria md:hidden">
+                    <span className="rounded-full bg-info-fundo px-1.5 text-center text-[11px] font-semibold text-primaria md:hidden">
                       {cs.length}
                     </span>
                   )}
@@ -985,7 +1088,7 @@ function VisaoMes({
                     {cs.slice(0, 3).map((c) => (
                       <span
                         key={c.id}
-                        className={`truncate rounded border-l-2 px-1 text-[11px] leading-4 ${cor(c)}`}
+                        className={`truncate rounded-md border-l-2 px-1.5 py-px text-[11px] leading-4 ${cor(c)}`}
                       >
                         <span className="tabular-nums opacity-75">{c.hora_inicio ?? ''}</span>{' '}
                         {c.paciente.nome.split(' ')[0]}
@@ -995,7 +1098,7 @@ function VisaoMes({
                       <span
                         key={e.id}
                         title={`${e.titulo} · ${e.conta} · ${e.agenda}`}
-                        className="truncate rounded border-l-2 border-l-texto-fraco bg-superficie px-1 text-[11px] leading-4 text-texto-suave"
+                        className="truncate rounded-md border-l-2 border-l-texto-fraco bg-superficie px-1.5 py-px text-[11px] leading-4 text-texto-suave"
                         style={{ backgroundImage: LISTRAS }}
                       >
                         <Conta e={e} />{' '}
@@ -1006,8 +1109,8 @@ function VisaoMes({
                       </span>
                     ))}
                     {cs.length + deFora.length > 3 && (
-                      <span className="px-1 text-[11px] text-texto-suave">
-                        +{cs.length + deFora.length - 3}
+                      <span className="px-1 text-[11px] font-semibold text-primaria">
+                        +{cs.length + deFora.length - 3} mais
                       </span>
                     )}
                   </span>
@@ -1056,14 +1159,15 @@ export function EscolherPaciente({
               {hora ? ` às ${hora}` : ''}. Para quem?
             </p>
           </div>
-          <button
-            type="button"
+          <Botao
+            variante="fantasma"
+            tamanho="pequeno"
+            icone
             onClick={() => dialogo.current?.close()}
             aria-label="Fechar"
-            className="flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
           >
             <X size={16} aria-hidden />
-          </button>
+          </Botao>
         </div>
         <ListaPacientesAtivos
           pacientes={pacientes}
@@ -1089,11 +1193,7 @@ function LigacaoAgenda() {
   return (
     <>
       {ligadas.map((p) => (
-        <Link
-          key={p}
-          to="/configuracoes/agenda"
-          className="flex h-9 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-2.5 text-xs text-texto no-underline hover:bg-superficie"
-        >
+        <Link key={p} to="/configuracoes/agenda" className={estiloBotao({ tamanho: 'medio' })}>
           <span className="font-semibold">{NOME_AGENDA_EXTERNA[p]}</span>
           <Situacao provedor={p} />
         </Link>
