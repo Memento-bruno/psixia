@@ -5,6 +5,8 @@ import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
   rotulo: string;
+  /** Nome mais curto para a barra do celular, onde cada item tem pouco espaço. */
+  rotuloCurto?: string;
   icone: LucideIcon;
   ativo: boolean;
   /** Renderiza o link (o roteador do app decide como navegar). */
@@ -147,7 +149,7 @@ export function Shell({
       </div>
       <nav
         aria-label="Principal"
-        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-borda bg-superficie-elevada px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-borda bg-superficie-elevada px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),12px)] md:hidden"
         style={{ gridTemplateColumns: `repeat(${itens.length}, minmax(0, 1fr))` }}
       >
         {itens.map((it, i) =>
@@ -161,7 +163,7 @@ export function Shell({
                   >
                     <it.icone size={24} aria-hidden strokeWidth={2.4} />
                   </span>
-                  {it.rotulo}
+                  <RotuloCelular item={it} />
                 </>,
                 `flex min-h-11 flex-col items-center justify-end gap-0.5 text-[11px] no-underline ${
                   it.ativo ? 'font-bold text-primaria' : 'text-texto-suave'
@@ -170,7 +172,7 @@ export function Shell({
             : it.link(
                 <>
                   <it.icone size={22} aria-hidden strokeWidth={it.ativo ? 2.4 : 2} />
-                  {it.rotulo}
+                  <RotuloCelular item={it} />
                 </>,
                 `flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] no-underline ${
                   it.ativo ? 'font-bold text-primaria' : 'text-texto-suave'
@@ -179,6 +181,24 @@ export function Shell({
         )}
       </nav>
     </div>
+  );
+}
+
+/** Na barra do celular: o nome curto aparece; leitores de tela ouvem o nome inteiro. */
+function RotuloCelular({ item }: { item: ItemNavegacao }) {
+  if (!item.rotuloCurto)
+    return (
+      <span className="max-w-full truncate tracking-tight max-[380px]:text-[10px]">
+        {item.rotulo}
+      </span>
+    );
+  return (
+    <>
+      <span aria-hidden className="max-w-full truncate tracking-tight max-[380px]:text-[10px]">
+        {item.rotuloCurto}
+      </span>
+      <span className="sr-only">{item.rotulo}</span>
+    </>
   );
 }
 

@@ -5,9 +5,7 @@ import { nav, usarExemplo } from './apoio';
 
 test('botão de variáveis: lista as possíveis e insere no cursor', async ({ page }) => {
   await usarExemplo(page);
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   await page.getByRole('button', { name: 'Nova campanha' }).click();
   const editor = page.getByRole('form', { name: 'Nova campanha' });
