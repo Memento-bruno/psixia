@@ -76,6 +76,7 @@ test('foto do profissional: aparece no círculo do alto no lugar das iniciais', 
   });
   await expect(perfil.locator('img')).toHaveCount(0);
   await perfil.click();
+  await expect(page.getByText('Sem foto')).toBeVisible();
   // Um PNG de 1×1 px: o app corta, reduz e guarda em JPEG.
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

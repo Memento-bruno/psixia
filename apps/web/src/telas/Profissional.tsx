@@ -4,7 +4,7 @@ import { formatarCpf } from '@psieasy/core';
 import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
 import { CabecalhoInterno, Carregando } from './comum';
@@ -131,13 +131,13 @@ export function TelaProfissional() {
         </Botao>
       </form>
       <section className="flex flex-col gap-4 border-t border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Sua foto</h2>
-        <EscolherImagem tipo="foto" rotulo="Foto" />
-      </section>
-      <section className="flex flex-col gap-4 border-t border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Logo e assinatura</h2>
-        <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
-        <EscolherImagem tipo="logo" rotulo="Logo" />
+        <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
+        {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
+        <div className="flex flex-wrap gap-x-10 gap-y-5">
+          <EscolherImagem tipo="foto" rotulo="Foto" />
+          <EscolherImagem tipo="logo" rotulo="Logo" />
+          <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
+        </div>
       </section>
     </>
   );
@@ -199,11 +199,16 @@ export function EscolherImagem({
   const [erro, setErro] = useState<string>();
   const [url, setUrl] = useState<string>();
 
-  const carregar = () =>
-    pedir('obterImagens', {}).then((imgs) => {
-      setImagem(imgs[tipo] ?? null);
-      return imgs[tipo] ?? null;
+  // Só a leitura mais recente vale: uma resposta atrasada não apaga a imagem recém-escolhida.
+  const leitura = useRef(0);
+  const carregar = () => {
+    const n = ++leitura.current;
+    return pedir('obterImagens', {}).then((imgs) => {
+      const img = imgs[tipo] ?? null;
+      if (n === leitura.current) setImagem(img);
+      return img;
     });
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: carrega uma vez por tipo
   useEffect(() => {
     void carregar();
@@ -224,8 +229,13 @@ export function EscolherImagem({
         tipo === 'foto'
           ? await reduzirFoto(arquivo)
           : { mime: arquivo.type, bytes: new Uint8Array(await arquivo.arrayBuffer()) };
-      await pedir('salvarImagem', { tipo, imagem }, [imagem.bytes.buffer]);
-      aoMudar?.(await carregar());
+      // Sem transferir os bytes: a prévia usa a mesma imagem logo em seguida.
+      await pedir('salvarImagem', { tipo, imagem });
+      // A prévia mostra o que foi gravado sem esperar uma nova leitura (o banco pode estar ocupado
+      // com outra coisa), e uma leitura antiga que chegue depois não a apaga.
+      leitura.current++;
+      setImagem(imagem);
+      aoMudar?.(imagem);
       window.dispatchEvent(new Event(EVENTO_IMAGEM));
     } catch (e) {
       setErro((e as Error).message);
@@ -234,7 +244,9 @@ export function EscolherImagem({
 
   async function remover() {
     await pedir('removerImagem', { tipo });
-    aoMudar?.(await carregar());
+    leitura.current++;
+    setImagem(null);
+    aoMudar?.(null);
     window.dispatchEvent(new Event(EVENTO_IMAGEM));
   }
 
