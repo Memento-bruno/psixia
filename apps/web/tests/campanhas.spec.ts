@@ -387,3 +387,45 @@ test('WhatsApp automático pela API da Meta: custo na tela e envio sem confirmar
     'Gustavo Prado',
   );
 });
+
+test('celular: Campanhas não desliza para o lado e as explicações ficam no ⓘ', async ({
+  page,
+}, info) => {
+  await usarExemplo(page);
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  // A explicação geral saiu da tela e está no ⓘ.
+  const icone = page.getByRole('button', { name: 'Sobre as campanhas' });
+  const caixa = page.getByRole('tooltip');
+  await expect(page.getByText('Nada é enviado sem você confirmar.')).toBeVisible();
+  await expect(caixa).toHaveCount(0);
+  if (info.project.name === 'celular-chromium') await icone.tap();
+  else await icone.hover();
+  await expect(caixa).toContainText('Pacientes de alta não entram');
+
+  if (info.project.name !== 'celular-chromium') return;
+  const deslizam = () =>
+    page.evaluate(() => {
+      const largos: string[] = [];
+      if (document.documentElement.scrollWidth > document.documentElement.clientWidth)
+        largos.push('página');
+      for (const el of document.querySelectorAll('*')) {
+        const x = getComputedStyle(el).overflowX;
+        if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth + 2)
+          largos.push(`${el.tagName}.${String(el.className).slice(0, 60)}`);
+      }
+      return largos;
+    });
+  await page.getByRole('heading', { name: 'Campanhas', level: 1 }).tap();
+  expect(await deslizam(), 'na lista').toEqual([]);
+  await page.getByRole('button', { name: 'Nova campanha' }).click();
+  await page.getByLabel('E-mail com visual').check();
+  expect(await deslizam(), 'na campanha nova').toEqual([]);
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  expect(await deslizam(), 'nas categorias').toEqual([]);
+  await page.getByRole('button', { name: /Ligar envio automático/ }).click();
+  expect(await deslizam(), 'no WhatsApp automático').toEqual([]);
+});
