@@ -84,6 +84,21 @@ marketing mesmo".
 - Descartado: editor arrastar-e-soltar e serviços de e-mail marketing (Mailchimp, Brevo etc.),
   pagos ou com dados de pacientes fora da conta dela.
 
+## Lembrete da sessão de amanhã (30/10)
+
+Pedido do Bruno: avisar os pacientes de que a sessão deles é amanhã.
+
+- Campanha sugerida "Lembrete da sessão de amanhã", num grupo novo, **Lembretes**. Entra quem tem
+  sessão marcada para amanhã, ainda sem presença (as reservadas pelo "Agendar nova sessão" também),
+  em qualquer status menos alta, na ordem do horário.
+- O texto ganha `{data}`, `{horario}` e `{link}`: o link da chamada só na sessão online; na
+  presencial, a linha do `{link}` some.
+- Mesmo envio das outras: WhatsApp um por vez (ou a fila), e-mail pela conta dela. Nada automático.
+- Pausa de 1 dia: avisado hoje sai da lista; volta amanhã se tiver outra sessão no dia seguinte.
+- Resultado = veio à sessão lembrada (presença marcada). O lembrete é aviso de agenda: não aparece
+  como "contatado por outra campanha" nas campanhas de relacionamento.
+- Quem pediu para não receber mensagens continua de fora também aqui.
+
 ## Atualização de 30/10: público escolhido pela psicóloga
 
 Pedido do Bruno: "quero que seja possível criar novas campanhas e o próprio psicólogo escolher o

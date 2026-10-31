@@ -390,3 +390,78 @@ describe('público escolhido pela psicóloga (30/10)', () => {
     ).toThrow(ErroValidacao);
   });
 });
+
+describe('lembrete da sessão de amanhã (30/10)', () => {
+  const lembrete = campanha('sessao_amanha');
+  const marcada = (extra: Partial<SessaoResumo> = {}) => sessao(-1, { presenca: null, ...extra });
+  const pacientes = [
+    paciente('Ana', 'ativo', [sessao(6), marcada({ hora_inicio: '16:30:00' })]),
+    paciente('Bia', 'ativo', [
+      marcada({ hora_inicio: '09:00', online: true, link_reuniao: 'https://meet.google.com/abc' }),
+    ]),
+    paciente('Caio', 'ativo', [sessao(-2, { presenca: null })]),
+    paciente('Duda', 'alta', [marcada()]),
+    paciente('Eva', 'inativo', [marcada({ hora_inicio: '11:00' })]),
+  ];
+
+  it('só quem tem sessão amanhã, na ordem do horário; alta não entra', () => {
+    const r = publicoDe('sessao_amanha', pacientes, HOJE);
+    expect(r.map((a) => a.paciente.id)).toEqual(['Bia', 'Eva', 'Ana']);
+    expect(r[0]?.motivo).toBe('sessão amanhã às 09:00 (online)');
+    expect(r[2]?.sessao).toEqual({ data: '30/10', horario: '16:30', link: '' });
+  });
+
+  it('o texto leva dia, horário e o link só na sessão online', () => {
+    const [bia, , ana] = listaDaCampanha(
+      lembrete,
+      pacientes,
+      { contatos: [], naoContatar: {} },
+      HOJE,
+    ).contatar;
+    const online = preencher(lembrete.texto, 'Bia Silva', 'Dra. Ana', bia?.sessao);
+    expect(online).toContain('amanhã, 30/10, às 09:00.');
+    expect(online).toContain('O link da chamada: https://meet.google.com/abc\nSe precisar');
+    const presencial = preencher(lembrete.texto, 'Ana Silva', 'Dra. Ana', ana?.sessao);
+    expect(presencial).toContain('às 16:30.\nSe precisar remarcar');
+    expect(presencial).not.toContain('{link}');
+  });
+
+  it('avisado hoje sai da lista; amanhã volta se tiver outra sessão no dia seguinte', () => {
+    const contatos = [
+      { paciente: 'Ana', campanha: lembrete.id, canal: 'whatsapp' as const, em: HOJE },
+    ];
+    const hoje = listaDaCampanha(lembrete, pacientes, { contatos, naoContatar: {} }, HOJE);
+    expect(hoje.contatados.map((a) => a.id)).toEqual(['Ana']);
+    const ana = paciente('Ana', 'ativo', [
+      sessao(-1, { presenca: null }),
+      sessao(-2, { presenca: null }),
+    ]);
+    const amanha = listaDaCampanha(
+      lembrete,
+      [ana],
+      { contatos, naoContatar: {} },
+      somarDias(HOJE, 1),
+    );
+    expect(amanha.contatar.map((a) => a.id)).toEqual(['Ana']);
+  });
+
+  it('resultado: veio à sessão lembrada; o lembrete não conta como contato de outra campanha', () => {
+    const contatos = [
+      { paciente: 'Ana', campanha: lembrete.id, canal: 'email' as const, em: HOJE },
+    ];
+    const veio = [paciente('Ana', 'ativo', [sessao(-1, { presenca: 'presente' })])];
+    const faltou = [paciente('Ana', 'ativo', [sessao(-1, { presenca: 'falta' })])];
+    expect(resultado(lembrete.id, contatos, veio, 'sessao_amanha')).toEqual({
+      contatados: 1,
+      voltaram: 1,
+    });
+    expect(resultado(lembrete.id, contatos, faltou, 'sessao_amanha').voltaram).toBe(0);
+    const outra = listaDaCampanha(
+      campanha('boas_festas'),
+      pacientes,
+      { contatos, naoContatar: {}, campanhas: [...CAMPANHAS_PADRAO] },
+      HOJE,
+    );
+    expect(outra.contatar.find((a) => a.id === 'Ana')?.motivo).toBe('ativo');
+  });
+});
