@@ -140,9 +140,13 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
 
 test('lembrete da sessão de amanhã: quem agendou aparece com dia e horário', async ({ page }) => {
   await usarExemplo(page);
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // "Amanhã" no fuso do navegador (São Paulo), não no do computador que roda o teste: entre 21h e
+  // meia-noite em São Paulo, no fuso UTC já é o dia seguinte.
+  const amanha = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const ddmm = `${amanha.slice(8, 10)}/${amanha.slice(5, 7)}`;
 
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
