@@ -360,6 +360,23 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
 
 export const padraoDe = (id: string) => CAMPANHAS_PADRAO.find((c) => c.id === id);
 
+/** Uma variável que a psicóloga pode pôr no texto e que vira um dado do paciente no envio. */
+export type Variavel = {
+  chave: string;
+  rotulo: string;
+  /** Só vale no lembrete da sessão de amanhã (nas outras campanhas fica em branco). */
+  soLembrete?: boolean;
+};
+
+/** As variáveis que {@link preencher} entende, na ordem em que aparecem no botão. */
+export const VARIAVEIS: readonly Variavel[] = [
+  { chave: '{nome}', rotulo: 'Primeiro nome do paciente' },
+  { chave: '{profissional}', rotulo: 'O seu nome' },
+  { chave: '{data}', rotulo: 'Dia da sessão de amanhã', soLembrete: true },
+  { chave: '{horario}', rotulo: 'Horário da sessão de amanhã', soLembrete: true },
+  { chave: '{link}', rotulo: 'Link da chamada (só na sessão online)', soLembrete: true },
+];
+
 /** Os dados da sessão que o lembrete usa: {data}, {horario} e {link}. */
 export type DadosSessao = { data: string; horario: string; link: string };
 
