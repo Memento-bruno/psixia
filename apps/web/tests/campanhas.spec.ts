@@ -10,10 +10,7 @@ test('campanha de inativos: WhatsApp com texto pronto, contatado e quem não que
   // O WhatsApp abre em outra aba; aqui ele só responde, para o teste não sair para a internet.
   await context.route('https://wa.me/**', (r) => r.fulfill({ body: 'WhatsApp' }));
   await usarExemplo(page);
-  // No computador, Campanhas está no menu; no celular, no alto de Pacientes.
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
   await expect(page.getByRole('heading', { name: 'Campanhas', level: 1 })).toBeVisible();
 
   // Sem próxima sessão: quem veio há pouco e não marcou.
@@ -96,9 +93,7 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
       JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
     ),
   );
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   // As campanhas novas, separadas por objetivo.
   await expect(page.getByRole('list', { name: 'Campanhas: Recuperar' })).toContainText(
@@ -162,12 +157,7 @@ test('lembrete da sessão de amanhã: quem agendou aparece com dia e horário', 
   await dialogo.getByRole('button', { name: 'Agendar', exact: true }).click();
   await dialogo.getByRole('button', { name: 'Pronto' }).click();
 
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else {
-    await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-    await page.getByRole('link', { name: 'Campanhas' }).click();
-  }
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
   await page.getByRole('button', { name: /Lembrete da sessão de amanhã/ }).click();
   const lembrete = page.getByRole('region', { name: 'Lembrete da sessão de amanhã' });
   const contatar = lembrete.getByRole('list', { name: 'Para contatar' });
@@ -197,9 +187,7 @@ test('e-mail com visual: imagem com link, botão, prévia e envio com a imagem d
       JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
     ),
   );
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   await page.getByRole('button', { name: /Retomar a terapia/ }).click();
   const campanha = page.getByRole('region', { name: 'Retomar a terapia' });
@@ -255,9 +243,7 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
   page,
 }) => {
   await usarExemplo(page);
-  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
-  if (await menu.count()) await menu.click();
-  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   await page.getByRole('button', { name: 'Nova campanha' }).click();
   const editor = page.getByRole('form', { name: 'Nova campanha' });
@@ -288,6 +274,59 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
   await expect(page.getByRole('list', { name: 'Campanhas: Relacionamento' })).toContainText(
     'Convite para o grupo',
   );
+});
+
+test('categorias: cria, muda a campanha de categoria e recolhe (fica lembrado)', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  // Recolher: os cartões somem, o nome e a contagem ficam.
+  const recuperar = page.getByRole('button', { name: /^Recuperar/ });
+  await expect(recuperar).toHaveAttribute('aria-expanded', 'true');
+  await recuperar.click();
+  await expect(recuperar).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('list', { name: 'Campanhas: Recuperar' })).toHaveCount(0);
+
+  // Nova categoria pela campanha: Boas festas vai para "Datas festivas".
+  await page.getByRole('button', { name: /Boas festas/ }).click();
+  await page
+    .getByRole('region', { name: 'Boas festas' })
+    .getByRole('button', { name: 'Editar mensagem' })
+    .click();
+  const editor = page.getByRole('form', { name: 'Editar campanha' });
+  await editor.getByLabel('Categoria', { exact: true }).selectOption('__nova__');
+  await editor.getByLabel('Nome da categoria nova').fill('Datas festivas');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Campanhas: Datas festivas' })).toContainText(
+    'Boas festas',
+  );
+
+  // Organizar: renomear e subir.
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  const painel = page.getByRole('form', { name: 'Categorias das campanhas' });
+  await painel.getByLabel('Categoria 5').fill('Festas');
+  await painel.getByRole('button', { name: 'Subir Festas' }).click();
+  await painel.getByRole('button', { name: 'Salvar categorias' }).click();
+  await expect(painel).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Campanhas: Festas' })).toContainText('Boas festas');
+
+  // Saindo e voltando, Recuperar continua recolhida (vem do banco).
+  const pacientes = nav(page).getByRole('link', { name: 'Pacientes' });
+  if (await pacientes.count()) await pacientes.click();
+  else await page.goto('/app/pacientes');
+  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await expect(page.getByRole('button', { name: /^Recuperar/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(page.getByRole('list', { name: 'Campanhas: Festas' })).toBeVisible();
 });
 
 test('WhatsApp automático pela API da Meta: custo na tela e envio sem confirmar um por um', async ({

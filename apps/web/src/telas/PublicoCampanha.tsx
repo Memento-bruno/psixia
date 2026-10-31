@@ -4,7 +4,7 @@ import { hojeLocal } from '@psieasy/core';
 import { Botao, CampoEscolha, CampoTexto } from '@psieasy/ui';
 import { Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type Filtro, filtrarPublico, OBJETIVOS, type Objetivo } from '../app/campanhas';
+import { type Filtro, filtrarPublico } from '../app/campanhas';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { Atendimento } from '../banco/convenios';
@@ -14,14 +14,10 @@ const MOSTRAR = 60;
 
 export function PublicoCampanha({
   filtro: f,
-  objetivo,
   aoMudar,
-  aoMudarObjetivo,
 }: {
   filtro: Filtro;
-  objetivo: Objetivo;
   aoMudar: (f: Filtro) => void;
-  aoMudarObjetivo: (o: Objetivo) => void;
 }) {
   const { pacientes } = useSessao();
   const [atendimento, setAtendimento] = useState<Atendimento>();
@@ -88,12 +84,6 @@ export function PublicoCampanha({
                 { valor: 'todos', rotulo: 'Ativos e inativos' },
               ]}
               ajuda="Pacientes de alta nunca entram."
-            />
-            <CampoEscolha
-              rotulo="Grupo da campanha"
-              value={objetivo}
-              onChange={(e) => aoMudarObjetivo(e.target.value as Objetivo)}
-              opcoes={OBJETIVOS.map((o) => ({ valor: o.valor, rotulo: o.nome }))}
             />
           </div>
           {atendimento && (

@@ -3,7 +3,9 @@
 import { type Banco, uuidv7, valor } from '@psieasy/db';
 import {
   CAMPANHAS_PADRAO,
+  CATEGORIAS_PADRAO,
   type Campanha,
+  type Categoria,
   type Contato,
   type EstadoCampanhas,
   PUBLICOS,
@@ -17,6 +19,8 @@ const CHAVE_CONTATOS = 'campanhas.contatos';
 const CHAVE_NAO_CONTATAR = 'campanhas.naoContatar';
 /** As campanhas sugeridas que a psicóloga apagou (as outras aparecem mesmo depois de editar a lista). */
 const CHAVE_REMOVIDAS = 'campanhas.removidas';
+/** As categorias dela (31/10); sem a chave, as de partida. */
+const CHAVE_CATEGORIAS = 'campanhas.categorias';
 /** A conta da Meta para o WhatsApp automático (opcional; vai cifrada como o resto). */
 const CHAVE_WHATSAPP = 'campanhas.whatsappApi';
 /** Os contatos mais antigos saem do registro depois disso (o resultado fica com os recentes). */
@@ -63,8 +67,34 @@ export function obterCampanhas(banco: Banco): EstadoCampanhas {
     campanhas: lista(banco),
     contatos: ler<Contato[]>(banco, CHAVE_CONTATOS, []),
     naoContatar: ler<Record<string, string>>(banco, CHAVE_NAO_CONTATAR, {}),
+    categorias: ler<Categoria[]>(banco, CHAVE_CATEGORIAS, [...CATEGORIAS_PADRAO]),
     whatsappApi: ler<ConfigWhatsApp | null>(banco, CHAVE_WHATSAPP, null),
   };
+}
+
+/**
+ * Grava a lista inteira de categorias (criar, renomear, reordenar, apagar, recolher). As campanhas
+ * de uma categoria apagada voltam para a do objetivo, ou para "Sem categoria".
+ */
+export function salvarCategorias(
+  banco: Banco,
+  categorias: readonly Categoria[],
+  agora = new Date(),
+) {
+  const limpas = categorias.map((c) => ({
+    id: c.id || uuidv7(),
+    nome: c.nome.trim(),
+    ...(c.recolhida ? { recolhida: true } : {}),
+  }));
+  if (limpas.some((c) => !c.nome))
+    throw new ErroValidacao({ categorias: 'Dê um nome a cada categoria.' });
+  const nomes = limpas.map((c) => c.nome.toLocaleLowerCase('pt-BR'));
+  if (new Set(nomes).size !== nomes.length)
+    throw new ErroValidacao({ categorias: 'Já existe uma categoria com esse nome.' });
+  if (new Set(limpas.map((c) => c.id)).size !== limpas.length)
+    throw new ErroValidacao({ categorias: 'Categoria repetida.' });
+  gravar(banco, CHAVE_CATEGORIAS, limpas, agora);
+  return limpas;
 }
 
 /** Liga (ou desliga, com `null`) o WhatsApp automático pela API da Meta. */
@@ -121,6 +151,7 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
     nova.filtro = c.filtro;
     if (c.objetivo) nova.objetivo = c.objetivo;
   }
+  if (c.categoria !== undefined) nova.categoria = c.categoria;
   if (c.modeloMeta?.nome.trim())
     nova.modeloMeta = { nome: c.modeloMeta.nome.trim(), idioma: c.modeloMeta.idioma || 'pt_BR' };
   if (c.visual) {

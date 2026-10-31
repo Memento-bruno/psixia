@@ -3,7 +3,7 @@
 
 import type { Presenca } from '@psieasy/core';
 import type { Resumo } from '@psieasy/sync';
-import type { Campanha, Contato, EstadoCampanhas } from '../app/campanhas';
+import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
@@ -161,6 +161,8 @@ export type Pedidos = {
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };
   salvarCampanha: { pedido: { campanha: Campanha }; resposta: string };
   apagarCampanha: { pedido: { id: string }; resposta: true };
+  /** A lista inteira de categorias das campanhas (31/10); devolve a gravada (com os ids novos). */
+  salvarCategorias: { pedido: { categorias: Categoria[] }; resposta: Categoria[] };
   registrarContatos: { pedido: { contatos: Contato[] }; resposta: true };
   restaurarSugeridas: { pedido: Record<string, never>; resposta: true };
   definirNaoContatar: { pedido: { pacienteId: string; dia: string | null }; resposta: true };

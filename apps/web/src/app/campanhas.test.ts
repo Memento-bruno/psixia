@@ -8,14 +8,17 @@ import {
   registrarContatos,
   restaurarSugeridas,
   salvarCampanha,
+  salvarCategorias,
 } from '../banco/campanhas';
 import type { PacienteLista, SessaoResumo, StatusPaciente } from '../banco/consultas';
 import { ErroValidacao } from '../banco/pacientes';
 import { mensagemMime } from '../nuvem/email';
 import { somarDias } from './analises';
 import {
+  agruparPorCategoria,
   alertaEtico,
   CAMPANHAS_PADRAO,
+  CATEGORIAS_PADRAO,
   type Campanha,
   FILTRO_VAZIO,
   filtrarPublico,
@@ -463,5 +466,56 @@ describe('lembrete da sessão de amanhã (30/10)', () => {
       HOJE,
     );
     expect(outra.contatar.find((a) => a.id === 'Ana')?.motivo).toBe('ativo');
+  });
+});
+
+describe('categorias das campanhas (31/10)', () => {
+  it('começa nos objetivos, cria, move, recolhe e apaga', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    const inicio = obterCampanhas(b);
+    expect(inicio.categorias).toEqual(CATEGORIAS_PADRAO);
+    const grupos = agruparPorCategoria(inicio.campanhas, inicio.categorias);
+    expect(grupos.map((g) => g.categoria.id)).toEqual(CATEGORIAS_PADRAO.map((c) => c.id));
+    expect(grupos[0]?.campanhas.map((c) => c.id)).toEqual(['sessao_amanha']);
+
+    const [festas] = salvarCategorias(b, [
+      { id: '', nome: ' Datas festivas ' },
+      ...inicio.categorias,
+    ]);
+    expect(festas?.nome).toBe('Datas festivas');
+    const aniversario = inicio.campanhas.find((c) => c.publico === 'aniversariantes');
+    if (!aniversario || !festas) throw new Error('sem campanha');
+    salvarCampanha(b, { ...aniversario, categoria: festas.id });
+    let estado = obterCampanhas(b);
+    let g = agruparPorCategoria(estado.campanhas, estado.categorias);
+    expect(g[0]?.categoria.nome).toBe('Datas festivas');
+    expect(g[0]?.campanhas.map((c) => c.id)).toEqual([aniversario.id]);
+
+    // Recolhida fica guardada.
+    salvarCategorias(
+      b,
+      estado.categorias.map((c) => (c.id === festas.id ? { ...c, recolhida: true } : c)),
+    );
+    expect(obterCampanhas(b).categorias[0]).toMatchObject({ recolhida: true });
+
+    // Apagar a categoria devolve a campanha à do objetivo; sem ela, "Sem categoria".
+    salvarCategorias(
+      b,
+      CATEGORIAS_PADRAO.filter((c) => c.id !== 'relacionamento'),
+    );
+    estado = obterCampanhas(b);
+    g = agruparPorCategoria(estado.campanhas, estado.categorias);
+    const sem = g.find((x) => x.categoria.id === '');
+    expect(sem?.categoria.nome).toBe('Sem categoria');
+    expect(sem?.campanhas.map((c) => c.id)).toContain(aniversario.id);
+
+    expect(() => salvarCategorias(b, [{ id: '', nome: '  ' }])).toThrow(ErroValidacao);
+    expect(() =>
+      salvarCategorias(b, [
+        { id: '', nome: 'Grupo' },
+        { id: '', nome: 'grupo' },
+      ]),
+    ).toThrow(ErroValidacao);
   });
 });
