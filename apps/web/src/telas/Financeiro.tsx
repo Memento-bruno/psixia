@@ -6,7 +6,7 @@
 // tipo de paciente), "Quem está devendo" numa caixa menor e a planilha da contabilidade em cada
 // linha da tabela mês a mês.
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
-import { Cabecalho } from '@psieasy/ui';
+import { Cabecalho, estiloBotao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';
@@ -980,7 +980,7 @@ export function TelaFinanceiro() {
                                 onClick={() => void baixarContabilidade(m.chave)}
                                 aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
                                 title="Planilha do mês para a contabilidade"
-                                className="inline-flex h-8 items-center gap-1 rounded-ui border border-borda px-2 text-xs font-semibold text-primaria hover:bg-superficie disabled:border-transparent disabled:text-texto-fraco disabled:opacity-50"
+                                className={estiloBotao({ tamanho: 'pequeno' })}
                               >
                                 <FileSpreadsheet size={14} aria-hidden />
                                 {baixando === m.chave ? 'Baixando…' : 'Baixar'}
@@ -1057,7 +1057,7 @@ export function TelaFinanceiro() {
                             onClick={() => void baixarContabilidade(m.chave)}
                             aria-label={`Baixar para a contabilidade: ${m.nome} de ${ano}`}
                             title="Planilha do mês para a contabilidade"
-                            className="flex size-9 shrink-0 items-center justify-center rounded-ui border border-borda text-primaria hover:bg-superficie disabled:opacity-50"
+                            className={estiloBotao({ tamanho: 'medio', icone: true })}
                           >
                             <FileSpreadsheet size={16} aria-hidden />
                           </button>

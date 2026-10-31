@@ -1,7 +1,8 @@
 // Peças do painel e do financeiro (redesign, 2026-10-23): os números do alto, as caixas dos
 // gráficos e a exportação de cada um em planilha.
+
 import { formatarReais } from '@psieasy/core';
-import { Info } from '@psieasy/ui';
+import { estiloBotao, Info } from '@psieasy/ui';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { montarCsv } from '../banco/exportar';
@@ -93,7 +94,7 @@ export function Numero({
           onClick={baixar}
           aria-label={`Exportar: ${rotulo}`}
           title="Baixar a planilha destas linhas"
-          className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
+          className={`${estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })} absolute top-1.5 right-1.5`}
         >
           <Download size={14} aria-hidden />
         </button>
@@ -161,7 +162,7 @@ export function Cartao({
             onClick={baixar}
             aria-label={`Exportar: ${titulo}`}
             title="Baixar a tabela deste gráfico"
-            className="-mt-1 -mr-1 flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-fraco hover:bg-superficie hover:text-primaria"
+            className={`${estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })} -mt-1 -mr-1`}
           >
             <Download size={14} aria-hidden />
           </button>

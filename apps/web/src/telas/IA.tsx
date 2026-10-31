@@ -1,7 +1,7 @@
 // Botões da IA do aparelho (ADR 0017 e 0021): no registro da sessão (organizar, corrigir) e na ficha
 // (resumir as últimas sessões, revisar o plano). A resposta aparece como sugestão, com aviso de
 // conferir; no registro só entra se a psicóloga tocar em "Usar este texto".
-import { Botao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psieasy/ui';
 import { Check, Copy, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { type MotorIA, pedirIA, type TarefaIA, textoDosRegistros, useSituacaoIA } from '../app/ia';
@@ -314,7 +314,7 @@ export function ResumoIA({
             limpar();
             setQuantas(undefined);
           }}
-          className="flex size-7 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
         >
           <X size={15} aria-hidden />
         </button>

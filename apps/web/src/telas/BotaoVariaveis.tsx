@@ -1,5 +1,6 @@
 // Botão "Inserir variável": mostra as variáveis que a mensagem entende e põe a escolhida onde está
 // o cursor do campo, para a psicóloga não precisar decorar {nome}, {data} etc.
+import { estiloBotao } from '@psieasy/ui';
 import { Braces } from 'lucide-react';
 import { type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { VARIAVEIS } from '../app/campanhas';
@@ -57,7 +58,7 @@ export function BotaoVariaveis({
         aria-expanded={aberto}
         aria-controls={lista}
         onClick={() => setAberto((a) => !a)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-ui border border-borda bg-superficie-elevada px-2.5 text-xs font-medium text-primaria hover:bg-superficie"
+        className={estiloBotao({ tamanho: 'pequeno' })}
       >
         <Braces size={14} aria-hidden />
         Inserir variável

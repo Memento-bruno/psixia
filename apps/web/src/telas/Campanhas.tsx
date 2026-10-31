@@ -5,7 +5,15 @@
 // conferir e confirmar; o WhatsApp vira uma fila que abre um paciente por vez (sem envio automático,
 // que o WhatsApp só permite pago e bane quando feito por fora).
 import { COR_PADRAO, dataBr, hojeLocal } from '@psieasy/core';
-import { Botao, Cabecalho, CampoArea, CampoEscolha, CampoTexto, Etiqueta } from '@psieasy/ui';
+import {
+  Botao,
+  Cabecalho,
+  CampoArea,
+  CampoEscolha,
+  CampoTexto,
+  Etiqueta,
+  estiloBotao,
+} from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowDown,
@@ -590,9 +598,6 @@ function NomeAlvo({ alvo: a }: { alvo: Alvo }) {
   );
 }
 
-const BOTAO_LINK =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-ui px-3 text-sm font-medium no-underline transition-colors';
-
 function LinhaAlvo({
   alvo: a,
   campanha,
@@ -633,7 +638,7 @@ function LinhaAlvo({
             rel="noopener noreferrer"
             onClick={() => registrar('whatsapp')}
             aria-label={`WhatsApp para ${a.nome}`}
-            className={`${BOTAO_LINK} bg-sucesso-fundo text-sucesso hover:brightness-95`}
+            className={estiloBotao({ variante: 'sucesso', tamanho: 'medio' })}
           >
             <MessageCircle size={15} aria-hidden />
             WhatsApp
@@ -644,7 +649,7 @@ function LinhaAlvo({
             type="button"
             onClick={aoEmailVisual}
             aria-label={`E-mail para ${a.nome}`}
-            className={`${BOTAO_LINK} bg-superficie text-texto hover:bg-borda`}
+            className={estiloBotao({ tamanho: 'medio' })}
           >
             <Mail size={15} aria-hidden />
             E-mail
@@ -654,7 +659,7 @@ function LinhaAlvo({
             href={linkEmail(a.email, campanha.assunto, texto)}
             onClick={() => registrar('email')}
             aria-label={`E-mail para ${a.nome}`}
-            className={`${BOTAO_LINK} bg-superficie text-texto hover:bg-borda`}
+            className={estiloBotao({ tamanho: 'medio' })}
           >
             <Mail size={15} aria-hidden />
             E-mail
@@ -676,7 +681,7 @@ function LinhaAlvo({
           onClick={() =>
             void pedir('definirNaoContatar', { pacienteId: a.id, dia: hojeLocal() }).then(aoMudar)
           }
-          className="inline-flex size-9 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          className={estiloBotao({ variante: 'fantasma', tamanho: 'medio', icone: true })}
         >
           <UserX size={16} aria-hidden />
         </button>
@@ -1280,7 +1285,7 @@ function FilaWhatsApp({
                 setI((n) => n + 1);
                 void registrarContato(atual.id, campanha.id, 'whatsapp');
               }}
-              className={`${BOTAO_LINK} h-10 bg-sucesso-fundo text-sucesso hover:brightness-95`}
+              className={estiloBotao({ variante: 'sucesso' })}
             >
               <MessageCircle size={16} aria-hidden />
               Abrir WhatsApp de {atual.nome.split(' ')[0]}
