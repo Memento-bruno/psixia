@@ -4,7 +4,7 @@
 // ao lado da chamada. No celular (onde nenhum site fica por cima de outro app), as anotações
 // ocupam a tela inteira, enxutas, para usar em tela dividida com o app da chamada.
 import type { Presenca } from '@psieasy/core';
-import { Botao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psieasy/ui';
 import { ArrowLeft, PictureInPicture2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -80,7 +80,7 @@ export function BotaoDestacar({ aoTocar }: { aoTocar: () => void }) {
     <Botao
       type="button"
       variante="primaria"
-      className="h-9"
+      tamanho="medio"
       onClick={aoTocar}
       title="Só as anotações, para escrever durante a chamada de vídeo"
     >
@@ -159,7 +159,7 @@ export function AnotacoesDestacadas({
             type="button"
             onClick={aoFechar}
             aria-label="Voltar ao registro"
-            className="grid size-8 shrink-0 place-items-center rounded-ui text-texto-suave hover:bg-superficie"
+            className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
           >
             <ArrowLeft size={18} aria-hidden />
           </button>
@@ -190,7 +190,7 @@ export function AnotacoesDestacadas({
           type="button"
           disabled={gravando}
           onClick={aoRegistrar}
-          className={`shrink-0 rounded-ui bg-primaria px-2.5 font-semibold text-sobre-primaria disabled:opacity-60 ${tela ? 'h-9 text-sm' : 'h-7 text-xs'}`}
+          className={estiloBotao({ variante: 'primaria', tamanho: tela ? 'medio' : 'pequeno' })}
         >
           {rotuloRegistrar}
         </button>

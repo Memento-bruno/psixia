@@ -415,7 +415,7 @@ test('agenda, dia: marca presença num toque e lista o que ficou sem marcar', as
   await expect(ana.getByRole('button')).toHaveCount(0);
 
   const pendentes = page.getByRole('region', { name: 'Presença a marcar' });
-  await expect(pendentes).toContainText('Presença a marcar (1)');
+  await expect(pendentes.getByRole('heading')).toHaveText(/Presença a marcar\s*1/);
   await expect(pendentes).toContainText('05/01/2026');
   await pendentes.getByRole('button', { name: 'Juliana Castro: faltou' }).click();
   await expect(pendentes).toHaveCount(0);

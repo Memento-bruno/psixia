@@ -1,6 +1,6 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura.
 import { formatarCpf } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -204,7 +204,7 @@ export function EscolherImagem({
             <span className="text-xs text-texto-fraco">Sem {rotulo.toLowerCase()}</span>
           )}
         </div>
-        <label className="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-ui bg-superficie px-3.5 text-sm font-medium hover:bg-borda">
+        <label className={estiloBotao()}>
           <ImagePlus size={16} aria-hidden />
           {imagem ? 'Trocar' : 'Escolher'}
           <input

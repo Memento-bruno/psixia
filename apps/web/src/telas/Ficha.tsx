@@ -15,7 +15,7 @@ import {
   type Presenca,
   resumoFinanceiro,
 } from '@psieasy/core';
-import { Etiqueta } from '@psieasy/ui';
+import { Etiqueta, estiloBotao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,
@@ -237,8 +237,6 @@ function CabecalhoFicha({
         : null,
     ],
   ];
-  const botao =
-    'inline-flex h-9 items-center justify-center gap-1.5 rounded-ui px-3 text-sm font-semibold no-underline';
   return (
     <header className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -285,7 +283,7 @@ function CabecalhoFicha({
               href={linkWhatsApp(ficha.celular_e164)}
               target="_blank"
               rel="noreferrer"
-              className={`${botao} border border-borda bg-superficie-elevada text-texto hover:bg-superficie`}
+              className={estiloBotao({ tamanho: 'medio' })}
             >
               <MessageCircle size={16} aria-hidden />
               WhatsApp
@@ -296,7 +294,7 @@ function CabecalhoFicha({
               href={linkWhatsApp(ficha.celular_e164, cobranca)}
               target="_blank"
               rel="noreferrer"
-              className={`${botao} bg-perigo-fundo text-perigo`}
+              className={estiloBotao({ variante: 'perigo', tamanho: 'medio' })}
             >
               <MessageCircle size={16} aria-hidden />
               Cobrar
@@ -307,7 +305,7 @@ function CabecalhoFicha({
             params={{ id: ficha.id }}
             aria-label="Editar cadastro"
             title="Editar cadastro"
-            className="inline-flex size-9 items-center justify-center rounded-ui border border-borda bg-superficie-elevada text-texto hover:bg-superficie"
+            className={estiloBotao({ tamanho: 'medio', icone: true })}
           >
             <Pencil size={16} aria-hidden />
           </Link>

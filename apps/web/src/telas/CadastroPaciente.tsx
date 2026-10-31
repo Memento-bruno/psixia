@@ -2,7 +2,7 @@
 // pessoa, e cada bloco se edita ali mesmo, sem ir para outra tela. Embaixo, as ações sobre o
 // paciente (alta, inativo, planilha, lixeira).
 import { dataBr, formatarCpf, formatarReais, hojeLocal, idade } from '@psieasy/core';
-import { Botao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
   BriefcaseBusiness,
@@ -265,7 +265,7 @@ function BlocoCadastro({
             type="button"
             onClick={editar}
             aria-label={`Editar ${bloco.titulo}`}
-            className="inline-flex h-8 items-center gap-1 rounded-ui px-2 text-sm font-semibold text-primaria hover:bg-superficie"
+            className={estiloBotao({ variante: 'link', tamanho: 'pequeno' })}
           >
             <PenLine size={14} aria-hidden />
             Editar

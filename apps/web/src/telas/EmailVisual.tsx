@@ -1,6 +1,6 @@
 // Editor do e-mail com visual das campanhas (pedido do Bruno, 30/10): blocos que se empilham
 // (título, texto, imagem com link, botão, divisor, espaço), cor, logo da clínica e a prévia ao lado.
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
 import {
   ArrowDown,
   ArrowUp,
@@ -309,7 +309,7 @@ export function EditorVisual({
             return (
               <Botao
                 key={t}
-                className="h-9 px-2.5"
+                tamanho="medio"
                 onClick={() => adicionar(t)}
                 disabled={t === 'imagem' && nImagens >= MAX_IMAGENS}
               >
@@ -368,7 +368,7 @@ function BotaoIcone({
       title={rotulo}
       disabled={desligado}
       onClick={aoTocar}
-      className="inline-flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie disabled:opacity-30"
+      className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
     >
       {children}
     </button>

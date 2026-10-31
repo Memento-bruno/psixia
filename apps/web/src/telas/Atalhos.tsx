@@ -1,16 +1,15 @@
 // Atalhos no alto de todas as telas (pedido do Bruno, 2026-10-23): cadastrar um paciente e marcar
 // uma sessão sem precisar ir antes a Pacientes ou à Agenda. "Agendar" (30/10) só reserva o horário;
 // na ficha de um paciente, já vem com ele escolhido.
+
 import { hojeLocal } from '@psieasy/core';
+import { estiloBotao } from '@psieasy/ui';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { CalendarClock, CalendarPlus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { EscolherPaciente } from './Agenda';
 import { AgendarSessao } from './AgendarSessao';
-
-const BASE =
-  'flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-ui px-2.5 text-sm font-semibold no-underline xl:px-3';
 
 export function Atalhos() {
   const { pacientes } = useSessao();
@@ -24,7 +23,7 @@ export function Atalhos() {
         to="/pacientes/novo"
         aria-label="Novo paciente"
         title="Cadastrar um paciente"
-        className={`${BASE} border border-borda bg-superficie-elevada text-texto hover:border-primaria`}
+        className={`${estiloBotao({ tamanho: 'medio' })} max-2xl:w-9 max-2xl:px-0`}
       >
         <UserPlus size={17} aria-hidden />
         <span className="hidden 2xl:inline">Novo paciente</span>
@@ -34,7 +33,7 @@ export function Atalhos() {
         aria-label="Agendar nova sessão"
         title="Reservar um horário na agenda"
         onClick={() => setAgendar(true)}
-        className={`${BASE} border border-borda bg-superficie-elevada text-texto hover:border-primaria`}
+        className={`${estiloBotao({ tamanho: 'medio' })} max-2xl:w-9 max-2xl:px-0`}
       >
         <CalendarClock size={17} aria-hidden />
         <span className="hidden 2xl:inline">Agendar nova sessão</span>
@@ -44,7 +43,7 @@ export function Atalhos() {
         aria-label="Nova sessão"
         title="Marcar uma sessão"
         onClick={() => setEscolher(true)}
-        className={`${BASE} bg-primaria text-sobre-primaria hover:opacity-90`}
+        className={`${estiloBotao({ variante: 'primaria', tamanho: 'medio' })} max-2xl:w-9 max-2xl:px-0`}
       >
         <CalendarPlus size={17} aria-hidden />
         <span className="hidden 2xl:inline">Nova sessão</span>

@@ -3,7 +3,7 @@
 // tipos "com cadastro" ganham, embaixo, a lista dos convênios ou plataformas, cada um com a
 // mensalidade e o desconto sobre a sessão: o custo de aquisição de cliente do Financeiro e do Painel.
 import { dataBr, formatarReais, hojeLocal, lerReais } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
 import { Building2, PenLine, Plus, Tags, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useSessao } from '../app/sessao';
@@ -199,7 +199,7 @@ function LinhaTipo({
         type="button"
         aria-label={`Editar ${tipo.nome}`}
         onClick={() => setEditando(true)}
-        className="inline-flex size-9 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+        className={estiloBotao({ variante: 'fantasma', tamanho: 'medio', icone: true })}
       >
         <PenLine size={16} aria-hidden />
       </button>
@@ -208,7 +208,7 @@ function LinhaTipo({
           type="button"
           aria-label={`Apagar ${tipo.nome}`}
           onClick={aoApagar}
-          className="inline-flex size-9 items-center justify-center rounded-ui text-texto-suave hover:bg-perigo-fundo hover:text-perigo"
+          className={estiloBotao({ variante: 'apagar', tamanho: 'medio', icone: true })}
         >
           <Trash2 size={16} aria-hidden />
         </button>
@@ -367,7 +367,7 @@ function LinhaConvenio({
           type="button"
           aria-label={`Editar ${c.nome}`}
           onClick={() => setEditando(true)}
-          className="inline-flex size-9 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+          className={estiloBotao({ variante: 'fantasma', tamanho: 'medio', icone: true })}
         >
           <PenLine size={16} aria-hidden />
         </button>
@@ -375,7 +375,7 @@ function LinhaConvenio({
           type="button"
           aria-label={`Apagar ${c.nome}`}
           onClick={() => void apagar()}
-          className="inline-flex size-9 items-center justify-center rounded-ui text-texto-suave hover:bg-perigo-fundo hover:text-perigo"
+          className={estiloBotao({ variante: 'apagar', tamanho: 'medio', icone: true })}
         >
           <Trash2 size={16} aria-hidden />
         </button>

@@ -1,7 +1,7 @@
 // Público montado pela psicóloga (pedido do Bruno, 30/10): filtros que se somam e a escolha de
 // pacientes um a um, com a contagem e a lista de quem entra mudando enquanto ela mexe.
 import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoEscolha, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoEscolha, CampoTexto, estiloBotao } from '@psieasy/ui';
 import { Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type Filtro, filtrarPublico, OBJETIVOS, type Objetivo } from '../app/campanhas';
@@ -179,7 +179,7 @@ export function PublicoCampanha({
                     <span className="text-xs text-texto-suave"> (inativo)</span>
                   )}
                 </span>
-                <Botao className="h-8 px-2.5" onClick={() => incluir(p.id)}>
+                <Botao tamanho="pequeno" onClick={() => incluir(p.id)}>
                   <Plus size={14} aria-hidden />
                   Incluir {p.nome.split(' ')[0]}
                 </Botao>
@@ -212,7 +212,7 @@ export function PublicoCampanha({
                   aria-label={`Tirar ${p.nome}`}
                   title="Tirar desta campanha"
                   onClick={() => tirar(p.id)}
-                  className="inline-flex size-8 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+                  className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
                 >
                   <X size={15} aria-hidden />
                 </button>

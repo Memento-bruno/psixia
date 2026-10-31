@@ -3,7 +3,7 @@
 // como realizada) e o horário fica travado: outra sessão no mesmo horário não é agendada. Um
 // compromisso ocupado do Google ou do Outlook só avisa (pode ser algo que ela vai remarcar).
 import { buscarPacientes } from '@psieasy/core';
-import { Botao, CampoBusca, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoBusca, CampoTexto, estiloBotao } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -190,7 +190,7 @@ export function AgendarSessao({
             type="button"
             onClick={fechar}
             aria-label="Fechar"
-            className="flex size-8 shrink-0 items-center justify-center rounded-ui text-texto-suave hover:bg-superficie"
+            className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
           >
             <X size={16} aria-hidden />
           </button>

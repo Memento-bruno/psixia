@@ -1,6 +1,6 @@
 // Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, conta
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
-import { Botao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -177,10 +177,7 @@ export function TelaAjuda() {
             <Copy size={16} aria-hidden />
             {copiado ? 'Copiado' : 'Copiar informações'}
           </Botao>
-          <a
-            href={texto ? linkEmailSuporte(texto) : undefined}
-            className="inline-flex min-h-11 items-center gap-2 rounded-ui border border-borda px-4 text-sm font-semibold text-texto no-underline hover:bg-superficie"
-          >
+          <a href={texto ? linkEmailSuporte(texto) : undefined} className={estiloBotao()}>
             <Mail size={16} aria-hidden />
             Escrever e-mail
           </a>

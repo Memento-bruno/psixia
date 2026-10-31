@@ -2,7 +2,7 @@
 // modelos novos (atestado, encaminhamento…) com campos que se preenchem sozinhos. No app antigo
 // os textos eram fixos no código, no masculino e com 50 minutos fixos (mapa do legado §7.1).
 import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -45,7 +45,7 @@ export function TelaModelosDocumento() {
           <Link
             to="/configuracoes/documentos/$id"
             params={{ id: 'novo' }}
-            className="inline-flex h-10 items-center gap-1.5 rounded-ui bg-primaria px-3.5 text-sm font-semibold text-sobre-primaria no-underline hover:bg-primaria-forte"
+            className={estiloBotao({ variante: 'primaria' })}
           >
             <FilePlus2 size={16} aria-hidden />
             Novo modelo

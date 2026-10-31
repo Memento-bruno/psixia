@@ -12,7 +12,7 @@ import {
   type SituacaoFinanceira,
   situacaoFinanceira,
 } from '@psieasy/core';
-import { Botao, Segmentado } from '@psieasy/ui';
+import { Botao, estiloBotao, Segmentado } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -204,7 +204,7 @@ export function FinanceiroPaciente({
                 href={linkWhatsApp(ficha.celular_e164, mensagem)}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-1 inline-flex h-8 w-fit items-center gap-1.5 rounded-ui bg-superficie px-2.5 text-xs font-semibold text-texto no-underline hover:bg-borda"
+                className={`${estiloBotao({ tamanho: 'pequeno' })} mt-1 w-fit`}
               >
                 <MessageCircle size={14} aria-hidden />
                 Cobrar no WhatsApp
@@ -655,7 +655,7 @@ function LinhaFinanceiro({
             type="button"
             onClick={recibo}
             aria-label={`Recibo de ${data}`}
-            className="inline-flex h-8 items-center gap-1 rounded-ui px-2 text-xs font-semibold text-primaria hover:bg-superficie"
+            className={estiloBotao({ variante: 'link', tamanho: 'pequeno' })}
           >
             <Receipt size={14} aria-hidden />
             Recibo
