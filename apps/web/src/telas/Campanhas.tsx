@@ -78,6 +78,7 @@ import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../n
 import { enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
+import { Passo } from './Passo';
 import { PublicoCampanha } from './PublicoCampanha';
 import { CampoModeloMeta, EnvioWhatsAppApi, PainelWhatsAppApi } from './WhatsAppAutomatico';
 
@@ -557,21 +558,6 @@ export function TelaCampanhas() {
         )}
       </div>
     </>
-  );
-}
-
-/** O passo da história (pedido do Bruno, 31/10): campanha → como mandar → mensagem → quem. */
-function Passo({ numero, titulo }: { numero: number; titulo: string }) {
-  return (
-    <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
-      <span
-        aria-hidden
-        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primaria text-xs text-white"
-      >
-        {numero}
-      </span>
-      {titulo}
-    </h2>
   );
 }
 

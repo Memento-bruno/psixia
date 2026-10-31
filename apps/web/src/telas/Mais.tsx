@@ -21,6 +21,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
+import { Passo } from './Passo';
 
 export function TelaMais() {
   const { sair } = useSessao();
@@ -41,80 +42,114 @@ export function TelaMais() {
           </Botao>
         }
       />
-      <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-3">
-        <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
-          {sync.situacao?.ligada
-            ? sync.situacao.conflitos > 0
-              ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-              : 'Ligada: computador e celular com os mesmos dados'
-            : 'Usar os mesmos dados no computador e no celular'}
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/agenda"
-          icone={CalendarSync}
-          titulo="Google Agenda e Outlook"
-        >
-          As sessões da Agenda também na agenda do celular
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/profissional"
-          icone={BadgeCheck}
-          titulo="Dados profissionais"
-        >
-          Nome, CRP, logo e assinatura dos documentos
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/convenios"
-          icone={Building2}
-          titulo="Tipos de paciente e convênios"
-        >
-          Particular, convênio, plataforma: mensalidade e desconto de cada um
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
-          A cor e o logo da clínica no app e nos documentos
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
-          O texto do recibo e da declaração, e documentos novos como atestado
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
-          Montar a anamnese, o histórico e formulários novos do seu jeito
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-          Pacientes e sessões apagados, para restaurar
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
-          Backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o banco atual
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
-          As que não contam nas palavras mais frequentes do painel
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-          Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
-          {BLOQUEIO_MINUTOS} minutos sem uso.
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
-          Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
-        </ItemConfig>
-        <CardSecao>
-          <TituloSecao icone={SunMoon}>
-            Aparência
-            <Info rotulo="Sobre a aparência">
-              Automático segue o tema do celular ou do computador.
-            </Info>
-          </TituloSecao>
-          <Segmentado<Tema>
-            rotulo="Tema"
-            valor={tema}
-            aoMudar={mudarTema}
-            opcoes={[
-              { valor: 'claro', rotulo: 'Claro' },
-              { valor: 'escuro', rotulo: 'Escuro' },
-              { valor: 'automatico', rotulo: 'Automático' },
-            ]}
-          />
-        </CardSecao>
+      {/* Configurações contam uma história (pedido do Bruno, 31/10): quem chega se cadastra,
+          conecta a agenda, faz a identidade da clínica, escolhe a aparência, traz o banco de
+          dados e só depois vê o restante. */}
+      <div className="flex flex-col gap-6 p-4">
+        <Etapa numero={1} titulo="Faça seu cadastro">
+          <ItemConfig
+            to="/configuracoes/profissional"
+            icone={BadgeCheck}
+            titulo="Dados profissionais"
+          >
+            Nome, CRP, foto, logo e assinatura dos documentos
+          </ItemConfig>
+        </Etapa>
+        <Etapa numero={2} titulo="Conecte sua agenda">
+          <ItemConfig
+            to="/configuracoes/agenda"
+            icone={CalendarSync}
+            titulo="Google Agenda e Outlook"
+          >
+            As sessões da Agenda também na agenda do celular
+          </ItemConfig>
+        </Etapa>
+        <Etapa numero={3} titulo="Monte a identidade da clínica">
+          <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
+            A cor e o logo da clínica no app e nos documentos
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
+            O texto do recibo e da declaração, e documentos novos como atestado
+          </ItemConfig>
+        </Etapa>
+        <Etapa numero={4} titulo="Escolha a aparência do app">
+          <CardSecao>
+            <TituloSecao icone={SunMoon}>
+              Tema
+              <Info rotulo="Sobre a aparência">
+                Automático segue o tema do celular ou do computador.
+              </Info>
+            </TituloSecao>
+            <Segmentado<Tema>
+              rotulo="Tema"
+              valor={tema}
+              aoMudar={mudarTema}
+              opcoes={[
+                { valor: 'claro', rotulo: 'Claro' },
+                { valor: 'escuro', rotulo: 'Escuro' },
+                { valor: 'automatico', rotulo: 'Automático' },
+              ]}
+            />
+          </CardSecao>
+        </Etapa>
+        <Etapa numero={5} titulo="Traga seu banco de dados">
+          <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
+            Restaurar backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o
+            banco atual
+          </ItemConfig>
+        </Etapa>
+        <Etapa numero={6} titulo="O restante">
+          <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+            {sync.situacao?.ligada
+              ? sync.situacao.conflitos > 0
+                ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+                : 'Ligada: computador e celular com os mesmos dados'
+              : 'Usar os mesmos dados no computador e no celular'}
+          </ItemConfig>
+          <ItemConfig
+            to="/configuracoes/convenios"
+            icone={Building2}
+            titulo="Tipos de paciente e convênios"
+          >
+            Particular, convênio, plataforma: mensalidade e desconto de cada um
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
+            Montar a anamnese, o histórico e formulários novos do seu jeito
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
+            As que não contam nas palavras mais frequentes do painel
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+            Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
+            {BLOQUEIO_MINUTOS} minutos sem uso.
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
+            Pacientes e sessões apagados, para restaurar
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
+            Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+          </ItemConfig>
+        </Etapa>
       </div>
     </>
+  );
+}
+
+/** Um passo da história: o número com o título e os cards dele embaixo. */
+function Etapa({
+  numero,
+  titulo,
+  children,
+}: {
+  numero: number;
+  titulo: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <Passo numero={numero} titulo={titulo} />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">{children}</div>
+    </section>
   );
 }
 
@@ -174,9 +209,9 @@ function CardSecao({ children }: { children: ReactNode }) {
 
 function TituloSecao({ icone, children }: { icone: LucideIcon; children: ReactNode }) {
   return (
-    <h2 className="m-0 flex items-center gap-3 text-sm font-semibold">
+    <h3 className="m-0 flex items-center gap-3 text-sm font-semibold">
       <Selo icone={icone} />
       {children}
-    </h2>
+    </h3>
   );
 }
