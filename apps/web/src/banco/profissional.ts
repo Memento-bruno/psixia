@@ -21,7 +21,8 @@ export type DadosProfissional = {
   cep: string | null;
 };
 
-export type TipoImagem = 'logo' | 'assinatura';
+/** `foto`: a foto do profissional, no círculo do alto (31/10). */
+export type TipoImagem = 'logo' | 'assinatura' | 'foto';
 export type Imagem = { mime: string; bytes: Uint8Array };
 
 const limpo = (s: string | null) => (s?.trim() ? s.trim() : null);
@@ -113,10 +114,10 @@ export function salvarProfissional(banco: Banco, d: DadosProfissional, agora = n
   }
 }
 
-/** Logo e assinatura em uso (a mais recente de cada tipo; o app antigo também guardava uma só). */
+/** Logo, assinatura e foto em uso (a mais recente de cada tipo; o app antigo também guardava uma só). */
 export function obterImagens(banco: Banco): Partial<Record<TipoImagem, Imagem>> {
   const r: Partial<Record<TipoImagem, Imagem>> = {};
-  for (const tipo of ['logo', 'assinatura'] as const) {
+  for (const tipo of ['logo', 'assinatura', 'foto'] as const) {
     const a = banco.all<{ mime: string; conteudo: Uint8Array }>(
       `SELECT mime, conteudo FROM arquivos WHERE tipo = ? AND excluido_em IS NULL
         ORDER BY criado_em DESC LIMIT 1`,
@@ -134,7 +135,7 @@ async function sha256(bytes: Uint8Array): Promise<string> {
   return [...h].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Troca a logo ou a assinatura. A anterior vai para a lixeira, não some. */
+/** Troca a logo, a assinatura ou a foto. A anterior vai para a lixeira, não some. */
 export async function salvarImagem(
   banco: Banco,
   tipo: TipoImagem,

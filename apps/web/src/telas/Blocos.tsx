@@ -155,7 +155,13 @@ export function Cartao({
           <h2 className="m-0 text-[15px] font-semibold">{titulo}</h2>
           {sub && <Info rotulo={`Sobre: ${titulo}`}>{sub}</Info>}
         </div>
-        {destaque && <div className="order-last shrink-0 text-right sm:order-none">{destaque}</div>}
+        {/* No celular o destaque desce para a linha de baixo, à esquerda, com o valor e a legenda
+            lado a lado (pedido do Bruno, 31/10: centralizado e quebrado ficava feio). */}
+        {destaque && (
+          <div className="order-last flex basis-full flex-wrap items-baseline gap-x-2 sm:order-none sm:block sm:basis-auto sm:shrink-0 sm:text-right">
+            {destaque}
+          </div>
+        )}
         {baixar && (
           <button
             type="button"

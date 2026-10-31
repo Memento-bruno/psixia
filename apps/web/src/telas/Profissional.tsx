@@ -1,9 +1,10 @@
-// Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura.
+// Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura. E a foto
+// do profissional, que aparece no círculo do alto.
 import { formatarCpf, mascararCpf } from '@psieasy/core';
 import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
 import { CabecalhoInterno, Carregando } from './comum';
@@ -132,16 +133,60 @@ export function TelaProfissional() {
         </Botao>
       </form>
       <section className="flex flex-col gap-4 border-t border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Logo e assinatura</h2>
-        <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
-        <EscolherImagem tipo="logo" rotulo="Logo" />
+        <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
+        {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
+        <div className="flex flex-wrap gap-x-10 gap-y-5">
+          <EscolherImagem tipo="foto" rotulo="Foto" />
+          <EscolherImagem tipo="logo" rotulo="Logo" />
+          <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
+        </div>
       </section>
     </>
   );
 }
 
-/** Avisa o resto do app (o logo na barra lateral, a cor do logo) que a imagem mudou. */
+/** Avisa o resto do app (o logo no alto, a cor do logo, a foto no círculo) que a imagem mudou. */
 export const EVENTO_IMAGEM = 'psixia:imagem';
+
+/** Lado, em pixels, da foto guardada: o círculo do alto tem 40 px, isto cobre telas de 4x. */
+const LADO_FOTO = 256;
+
+/**
+ * A foto do celular tem vários MB e às vezes nem é PNG/JPG (HEIC, WebP). Aqui ela vira um quadrado
+ * de 256 px, cortado no centro, em JPEG: fica com poucos KB, cabe no limite e sincroniza rápido.
+ */
+async function reduzirFoto(arquivo: File): Promise<Imagem> {
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(arquivo);
+  } catch {
+    throw new Error('Não deu para abrir essa imagem. Tente uma foto em JPG ou PNG.');
+  }
+  const lado = Math.min(bitmap.width, bitmap.height);
+  const saida = Math.min(LADO_FOTO, lado);
+  const canvas = document.createElement('canvas');
+  canvas.width = saida;
+  canvas.height = saida;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Não deu para preparar a foto neste navegador.');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, saida, saida);
+  ctx.drawImage(
+    bitmap,
+    (bitmap.width - lado) / 2,
+    (bitmap.height - lado) / 2,
+    lado,
+    lado,
+    0,
+    0,
+    saida,
+    saida,
+  );
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.88));
+  if (!blob) throw new Error('Não deu para preparar a foto neste navegador.');
+  return { mime: 'image/jpeg', bytes: new Uint8Array(await blob.arrayBuffer()) };
+}
 
 export function EscolherImagem({
   tipo,
@@ -156,11 +201,16 @@ export function EscolherImagem({
   const [erro, setErro] = useState<string>();
   const [url, setUrl] = useState<string>();
 
-  const carregar = () =>
-    pedir('obterImagens', {}).then((imgs) => {
-      setImagem(imgs[tipo] ?? null);
-      return imgs[tipo] ?? null;
+  // Só a leitura mais recente vale: uma resposta atrasada não apaga a imagem recém-escolhida.
+  const leitura = useRef(0);
+  const carregar = () => {
+    const n = ++leitura.current;
+    return pedir('obterImagens', {}).then((imgs) => {
+      const img = imgs[tipo] ?? null;
+      if (n === leitura.current) setImagem(img);
+      return img;
     });
+  };
   // biome-ignore lint/correctness/useExhaustiveDependencies: carrega uma vez por tipo
   useEffect(() => {
     void carregar();
@@ -177,9 +227,17 @@ export function EscolherImagem({
     if (!arquivo) return;
     setErro(undefined);
     try {
-      const bytes = new Uint8Array(await arquivo.arrayBuffer());
-      await pedir('salvarImagem', { tipo, imagem: { mime: arquivo.type, bytes } }, [bytes.buffer]);
-      aoMudar?.(await carregar());
+      const imagem =
+        tipo === 'foto'
+          ? await reduzirFoto(arquivo)
+          : { mime: arquivo.type, bytes: new Uint8Array(await arquivo.arrayBuffer()) };
+      // Sem transferir os bytes: a prévia usa a mesma imagem logo em seguida.
+      await pedir('salvarImagem', { tipo, imagem });
+      // A prévia mostra o que foi gravado sem esperar uma nova leitura (o banco pode estar ocupado
+      // com outra coisa), e uma leitura antiga que chegue depois não a apaga.
+      leitura.current++;
+      setImagem(imagem);
+      aoMudar?.(imagem);
       window.dispatchEvent(new Event(EVENTO_IMAGEM));
     } catch (e) {
       setErro((e as Error).message);
@@ -188,7 +246,9 @@ export function EscolherImagem({
 
   async function remover() {
     await pedir('removerImagem', { tipo });
-    aoMudar?.(await carregar());
+    leitura.current++;
+    setImagem(null);
+    aoMudar?.(null);
     window.dispatchEvent(new Event(EVENTO_IMAGEM));
   }
 
@@ -202,11 +262,27 @@ export function EscolherImagem({
             linha para assinar à mão.
           </Info>
         )}
+        {tipo === 'foto' && (
+          <Info rotulo="Sobre a foto">
+            Aparece no círculo do canto de cima, no lugar das suas iniciais. Não sai nos documentos.
+            Pode ser qualquer foto: o Psixia corta no centro e diminui sozinho.
+          </Info>
+        )}
       </span>
       <div className="flex items-center gap-3">
-        <div className="flex h-16 w-40 items-center justify-center overflow-hidden rounded-ui border border-borda bg-white">
+        <div
+          className={`flex h-16 items-center justify-center overflow-hidden border border-borda bg-white ${
+            tipo === 'foto' ? 'w-16 rounded-full' : 'w-40 rounded-ui'
+          }`}
+        >
           {url ? (
-            <img src={url} alt={rotulo} className="max-h-full max-w-full object-contain" />
+            <img
+              src={url}
+              alt={rotulo}
+              className={
+                tipo === 'foto' ? 'size-full object-cover' : 'max-h-full max-w-full object-contain'
+              }
+            />
           ) : (
             <span className="text-xs text-texto-fraco">Sem {rotulo.toLowerCase()}</span>
           )}
@@ -216,7 +292,7 @@ export function EscolherImagem({
           {imagem ? 'Trocar' : 'Escolher'}
           <input
             type="file"
-            accept="image/png,image/jpeg"
+            accept={tipo === 'foto' ? 'image/*' : 'image/png,image/jpeg'}
             className="sr-only"
             aria-label={`Escolher ${rotulo.toLowerCase()}`}
             onChange={(e) => void escolher(e.target.files?.[0])}

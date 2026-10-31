@@ -52,7 +52,8 @@ test('painel: comparação em botões, previsão, trimestre e risco de abandono'
   await expect(painel.getByRole('group', { name: 'Receita mensal e previsão' })).toContainText(
     'Pior cenário',
   );
-  await expect(painel.getByRole('group', { name: 'Atenção' })).toContainText('Aniversários');
+  await expect(painel.getByRole('group', { name: 'Aniversários', exact: true })).toBeVisible();
+  await expect(painel.getByRole('group', { name: 'Devendo', exact: true })).toBeVisible();
   await expect(painel.getByRole('group', { name: 'Risco de abandono' })).toBeVisible();
 
   const cardSessoes = painel.getByRole('group', { name: 'Sessões', exact: true });

@@ -96,6 +96,17 @@ describe('dados profissionais e documentos', () => {
     expect(obterImagens(b)).toEqual({});
   });
 
+  it('guarda a foto do profissional à parte da logo e da assinatura', async () => {
+    const b = novo();
+    await salvarImagem(b, 'logo', { mime: 'image/png', bytes: new Uint8Array([1]) });
+    await salvarImagem(b, 'foto', { mime: 'image/jpeg', bytes: new Uint8Array([9, 9]) });
+    const imgs = obterImagens(b);
+    expect([...(imgs.foto?.bytes ?? [])]).toEqual([9, 9]);
+    expect([...(imgs.logo?.bytes ?? [])]).toEqual([1]);
+    removerImagem(b, 'foto');
+    expect(Object.keys(obterImagens(b))).toEqual(['logo']);
+  });
+
   it('numera os documentos por tipo e por ano e guarda o texto', () => {
     const b = novo();
     b.run(
