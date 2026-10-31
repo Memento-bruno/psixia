@@ -6,16 +6,21 @@ import { nav, usarExemplo } from './apoio';
 // Com a barra de rolagem à vista, como no Chrome do Windows (o Playwright a esconde por padrão).
 test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
-test('a faixa do alto não se mexe ao trocar de página', async ({ page }) => {
+test('a faixa do alto não se mexe ao trocar de página', async ({ page, isMobile }) => {
   await usarExemplo(page);
   const menu = nav(page);
-  // No celular, um item mostra o nome curto e guarda o inteiro para leitores de tela (a última linha).
   const rotulos = (await menu.getByRole('link').allInnerTexts()).map(
     (t) => t.trim().split('\n').at(-1) ?? t,
   );
   expect(rotulos.length).toBeGreaterThan(3);
 
   const posicoes = async () => {
+    // No celular as abas rolam dentro da fileira para mostrar a aberta (31/10): ali vale a
+    // fileira inteira ficar parada, não cada aba.
+    if (isMobile) {
+      const c = await menu.boundingBox();
+      return JSON.stringify(c && [c.x, c.y, c.width, c.height]);
+    }
     const caixas = [];
     for (const r of rotulos) caixas.push(await menu.getByRole('link', { name: r }).boundingBox());
     return JSON.stringify(caixas.map((c) => c && [c.x, c.y, c.width, c.height]));
