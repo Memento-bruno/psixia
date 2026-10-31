@@ -98,3 +98,17 @@ Pedido do Bruno: avisar os pacientes de que a sessão deles é amanhã.
 - Resultado = veio à sessão lembrada (presença marcada). O lembrete é aviso de agenda: não aparece
   como "contatado por outra campanha" nas campanhas de relacionamento.
 - Quem pediu para não receber mensagens continua de fora também aqui.
+
+## Atualização de 30/10: público escolhido pela psicóloga
+
+Pedido do Bruno: "quero que seja possível criar novas campanhas e o próprio psicólogo escolher o
+público".
+
+- Novo público `personalizado` ("Escolhido por você"), padrão de toda campanha nova. Filtros que se
+  somam: situação (ativos, inativos ou os dois), tipo de paciente, convênio ou plataforma, dias
+  desde a última sessão, idade, sessões feitas, faltas nos últimos 90 dias, aniversário nos próximos
+  N dias e "só quem não tem sessão marcada". Ela também inclui pacientes pelo nome, tira um a um, ou
+  usa só os escolhidos à mão.
+- A contagem e a lista de quem entra mudam enquanto ela mexe. Alta nunca entra, nem escolhida à mão.
+- Fica em `Campanha.filtro`, com o grupo da campanha em `Campanha.objetivo`; o filtro é refeito a
+  cada abertura, então quem passa a se encaixar entra sozinho.

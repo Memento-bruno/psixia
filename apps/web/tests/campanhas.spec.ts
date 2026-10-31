@@ -140,9 +140,13 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
 
 test('lembrete da sessão de amanhã: quem agendou aparece com dia e horário', async ({ page }) => {
   await usarExemplo(page);
-  const d = new Date();
-  d.setDate(d.getDate() + 1);
-  const amanha = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  // "Amanhã" no fuso do navegador (São Paulo), não no do computador que roda o teste: entre 21h e
+  // meia-noite em São Paulo, no fuso UTC já é o dia seguinte.
+  const amanha = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const ddmm = `${amanha.slice(8, 10)}/${amanha.slice(5, 7)}`;
 
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
@@ -245,4 +249,43 @@ test('e-mail com visual: imagem com link, botão, prévia e envio com a imagem d
   const mime = Buffer.from(raw.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
   expect(mime).toContain('Content-Type: multipart/related');
   expect(mime).toMatch(/Content-ID: <img\w+@psixia>/);
+});
+
+test('campanha nova com o público escolhido: filtros, contagem e paciente escolhido à mão', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  await page.getByRole('button', { name: 'Nova campanha' }).click();
+  const editor = page.getByRole('form', { name: 'Nova campanha' });
+  await editor.getByLabel('Nome da campanha').fill('Convite para o grupo');
+  await expect(editor.getByLabel('Para quem')).toHaveValue('personalizado');
+  const contagem = editor.getByTestId('contagem-publico');
+  const ativos = Number((await contagem.textContent())?.match(/\d+/)?.[0]);
+  expect(ativos).toBeGreaterThan(0);
+  await expect(editor.getByRole('list', { name: 'Quem entra' })).not.toContainText('Gustavo Prado');
+
+  // Só quem não tem sessão marcada: a contagem muda na hora.
+  await editor.getByLabel('Só quem não tem sessão marcada').check();
+  await expect(contagem).not.toHaveText(`${ativos} pacientes`);
+
+  // Gustavo é inativo: entra escolhido à mão.
+  await editor.getByLabel('Adicionar paciente pelo nome').fill('gustavo');
+  await editor.getByRole('button', { name: 'Incluir Gustavo' }).click();
+  await expect(editor.getByRole('list', { name: 'Quem entra' })).toContainText('Gustavo Prado');
+  await editor.getByLabel('Só os pacientes que eu escolher').check();
+  await expect(contagem).toHaveText('1 paciente');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect(editor).toHaveCount(0);
+
+  const campanha = page.getByRole('region', { name: 'Convite para o grupo' });
+  const contatar = campanha.getByRole('list', { name: 'Para contatar' });
+  await expect(contatar).toContainText('Gustavo Prado');
+  await expect(contatar).toContainText('escolhido por você');
+  await expect(page.getByRole('list', { name: 'Campanhas: Relacionamento' })).toContainText(
+    'Convite para o grupo',
+  );
 });
