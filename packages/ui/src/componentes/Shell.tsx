@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { PanelLeft } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
@@ -32,6 +32,7 @@ export function Shell({
   destaque,
   gaveta,
   atalhos,
+  perfil,
   children,
 }: {
   itens: readonly ItemNavegacao[];
@@ -45,12 +46,20 @@ export function Shell({
   gaveta?: Gaveta;
   /** Ações rápidas no alto, à direita (novo paciente, nova sessão); no celular, numa barra fina. */
   atalhos?: ReactNode;
+  /** Na ponta direita do alto: o círculo com as iniciais de quem usa (leva aos dados dela). */
+  perfil?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex min-h-dvh flex-col bg-fundo">
-      <header className="sticky top-0 z-30 hidden h-14 shrink-0 items-center gap-3 border-b border-borda bg-fundo/90 px-3 backdrop-blur md:flex lg:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      {/*
+       * Menu do alto em abas (pedido do Bruno, 31/10, a partir de uma referência): faixa branca,
+       * abas em pílula cinza e a aba ativa "encaixada" no fundo da tela, como uma pasta de arquivo.
+       * Todas as seções ficam sempre à vista; se a janela for estreita demais, só a fileira de abas
+       * rola para o lado (a página nunca).
+       */}
+      <header className="sticky top-0 z-30 hidden h-16 shrink-0 items-stretch gap-3 bg-superficie-elevada px-3 md:flex lg:px-5">
+        <div className="flex shrink-0 items-center gap-2.5">
           {gaveta && (
             <button
               type="button"
@@ -61,13 +70,13 @@ export function Shell({
                 gaveta.aberta ? 'Fechar a lista de pacientes' : 'Abrir a lista de pacientes'
               }
               title="Lista de pacientes (Ctrl+K)"
-              className={`flex size-9 shrink-0 items-center justify-center rounded-ui border ${
+              className={`flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed transition-colors ${
                 gaveta.aberta
-                  ? 'border-transparent bg-info-fundo text-primaria'
-                  : 'border-borda bg-superficie-elevada text-texto-suave hover:text-texto'
+                  ? 'border-primaria bg-info-fundo text-primaria'
+                  : 'border-texto-fraco text-texto-suave hover:border-primaria hover:text-primaria'
               }`}
             >
-              <PanelLeft size={18} aria-hidden />
+              <PanelLeft size={17} aria-hidden />
             </button>
           )}
           {marca ? (
@@ -75,36 +84,20 @@ export function Shell({
           ) : (
             <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
               <SeloPsixia />
-              {/* Entre 768 e 1023 px o menu (6 itens) ocupa o meio: fica só o selo. */}
-              <span className="hidden lg:inline">Psixia</span>
+              {/* Entre 768 e 1279 px as abas ocupam o meio: fica só o selo. */}
+              <span className="hidden xl:inline">Psixia</span>
             </span>
           )}
         </div>
-        <nav
-          aria-label="Principal"
-          className="flex shrink-0 gap-1 rounded-full bg-superficie p-1 shadow-[inset_0_0_0_1px_var(--color-borda)]"
-        >
-          {itens.map((it) =>
-            it.link(
-              <>
-                <it.icone size={16} aria-hidden className="hidden xl:block" />
-                <RotuloFixo rotulo={it.rotulo} />
-              </>,
-              `flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm no-underline lg:px-3.5 xl:px-4 ${
-                it.ativo
-                  ? 'bg-superficie-elevada font-semibold text-texto shadow-ui'
-                  : 'font-medium text-texto-suave hover:text-texto'
-              }`,
-            ),
-          )}
-        </nav>
-        <div className="flex flex-1 items-center justify-end gap-2">
+        <AbasDoAlto itens={itens} />
+        <div className="flex shrink-0 items-center justify-end gap-2">
           {atalhos}
           {marca && (
             <span className="ml-1 flex shrink-0 items-center" title="Psixia">
               <SeloPsixia />
             </span>
           )}
+          {perfil}
         </div>
       </header>
       {atalhos && (
@@ -123,6 +116,7 @@ export function Shell({
               <SeloPsixia />
             </span>
           )}
+          {perfil}
         </header>
       )}
       <div className="flex min-h-0 flex-1">
@@ -139,7 +133,7 @@ export function Shell({
             <aside
               id="gaveta-pacientes"
               aria-label="Lista de pacientes"
-              className="fixed top-0 bottom-0 left-0 z-40 hidden w-[300px] border-r border-borda bg-superficie-elevada md:block lg:sticky lg:top-14 lg:z-auto lg:h-[calc(100dvh-3.5rem)] xl:w-[320px]"
+              className="fixed top-0 bottom-0 left-0 z-40 hidden w-[300px] border-r border-borda bg-superficie-elevada md:block lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100dvh-4rem)] xl:w-[320px]"
             >
               {gaveta.conteudo}
             </aside>
@@ -181,6 +175,58 @@ export function Shell({
         )}
       </nav>
     </div>
+  );
+}
+
+/**
+ * As abas do alto. Inativas: pílulas cinza. Ativa: mais alta, da cor do fundo da tela e presa à
+ * borda de baixo, com as duas "curvinhas" (.aba-pe, em tokens.css) que a emendam no conteúdo.
+ */
+function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
+  const ref = useRef<HTMLElement>(null);
+  const ativo = itens.findIndex((it) => it.ativo);
+  // Em janela estreita a fileira rola: a aba da página aberta é trazida para a vista.
+  useEffect(() => {
+    if (ativo < 0) return;
+    ref.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [ativo]);
+  return (
+    <nav
+      ref={ref}
+      aria-label="Principal"
+      className="abas-alto flex min-w-0 flex-1 items-start justify-center-safe gap-1 overflow-x-auto px-3 pt-3"
+    >
+      {itens.map((it) =>
+        it.link(
+          <>
+            {it.ativo ? (
+              <>
+                <span aria-hidden className="aba-pe aba-pe-esq" />
+                <span aria-hidden className="aba-pe aba-pe-dir" />
+              </>
+            ) : (
+              // A pílula da aba inativa é desenhada por baixo: a caixa do link tem sempre o mesmo
+              // tamanho, ativa ou não, e o menu não "rebola" ao trocar de página (30/10).
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-10 rounded-full bg-fundo transition-colors group-hover:bg-superficie"
+              />
+            )}
+            <span className="relative flex items-center gap-1.5">
+              <it.icone size={16} aria-hidden className="hidden xl:block" />
+              <RotuloFixo rotulo={it.rotulo} />
+            </span>
+          </>,
+          `group relative flex h-[52px] shrink-0 items-center px-3 pb-3 text-sm no-underline lg:gap-1.5 lg:px-5 ${
+            it.ativo
+              ? 'rounded-t-[22px] bg-fundo font-semibold text-texto'
+              : 'font-medium text-texto-suave hover:text-texto'
+          }`,
+        ),
+      )}
+    </nav>
   );
 }
 

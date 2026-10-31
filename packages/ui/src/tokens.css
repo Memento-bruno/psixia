@@ -160,3 +160,30 @@ body {
     animation: none !important;
   }
 }
+
+/*
+ * Menu do alto em abas (31/10). A fileira rola para o lado só se a janela for estreita demais,
+ * sem barra de rolagem à mostra. As "curvinhas" ao pé da aba ativa são um quarto de círculo
+ * vazado na cor do fundo da tela: emendam a aba no conteúdo, como uma pasta de arquivo.
+ */
+.abas-alto {
+  scrollbar-width: none;
+}
+.abas-alto::-webkit-scrollbar {
+  display: none;
+}
+.aba-pe {
+  position: absolute;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+}
+.aba-pe-esq {
+  left: -12px;
+  background: radial-gradient(circle at 0 0, transparent 11.5px, var(--fundo) 12px);
+}
+.aba-pe-dir {
+  right: -12px;
+  background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--fundo) 12px);
+}

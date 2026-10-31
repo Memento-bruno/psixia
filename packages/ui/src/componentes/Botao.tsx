@@ -13,6 +13,8 @@ import type { ButtonHTMLAttributes } from 'react';
  * - link: texto azul, sem fundo (Ver tudo, Voltar).
  * - sucesso / perigo: confirmar presença, cobrar, excluir.
  * - apagar: ícone discreto de lixeira em linhas de lista; fica vermelho ao passar o mouse.
+ * - pontilhado: contorno tracejado, sem fundo; atalhos do menu do alto (31/10), quase sempre
+ *   com `redondo`.
  *
  * Tamanhos: normal 40 px (padrão, alvo de toque confortável), medio 36 px (barras de
  * ferramentas, linhas de lista) e pequeno 32 px (dentro de cartões cheios).
@@ -25,7 +27,8 @@ export type VarianteBotao =
   | 'link'
   | 'sucesso'
   | 'perigo'
-  | 'apagar';
+  | 'apagar'
+  | 'pontilhado';
 export type TamanhoBotao = 'normal' | 'medio' | 'pequeno';
 
 const VARIANTES: Record<VarianteBotao, string> = {
@@ -42,6 +45,8 @@ const VARIANTES: Record<VarianteBotao, string> = {
   perigo:
     'bg-perigo-fundo text-perigo font-semibold hover:bg-[color-mix(in_oklab,var(--perigo-fundo),var(--perigo)_14%)]',
   apagar: 'bg-transparent text-texto-suave font-medium hover:bg-perigo-fundo hover:text-perigo',
+  pontilhado:
+    'border border-dashed border-texto-fraco bg-transparent text-texto-suave font-medium hover:border-primaria hover:border-solid hover:text-primaria',
 };
 
 const TAMANHOS: Record<TamanhoBotao, { texto: string; icone: string }> = {
@@ -55,6 +60,8 @@ export type EstiloBotao = {
   tamanho?: TamanhoBotao;
   /** Botão só com ícone: quadrado (precisa de aria-label). */
   icone?: boolean;
+  /** Cantos todo arredondados: círculo (com `icone`) ou pílula. Usado no menu do alto. */
+  redondo?: boolean;
 };
 
 /** As classes de um botão do Psixia; serve também para <Link>, <a> e <label>. */
@@ -62,9 +69,12 @@ export function estiloBotao({
   variante = 'secundaria',
   tamanho = 'normal',
   icone = false,
+  redondo = false,
 }: EstiloBotao = {}): string {
   const t = TAMANHOS[tamanho];
-  return `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-ui whitespace-nowrap no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 ${
+  return `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 ${
+    redondo ? 'rounded-full' : 'rounded-ui'
+  } whitespace-nowrap no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 ${
     icone ? t.icone : t.texto
   } ${VARIANTES[variante]}`;
 }
@@ -76,6 +86,7 @@ export function Botao({
   variante = 'secundaria',
   tamanho,
   icone,
+  redondo,
   className = '',
   type,
   ...resto
@@ -83,7 +94,7 @@ export function Botao({
   return (
     <button
       type={type ?? 'button'}
-      className={`${estiloBotao({ variante, ...(tamanho ? { tamanho } : {}), ...(icone ? { icone } : {}) })} ${className}`}
+      className={`${estiloBotao({ variante, ...(tamanho ? { tamanho } : {}), ...(icone ? { icone } : {}), ...(redondo ? { redondo } : {}) })} ${className}`}
       {...resto}
     />
   );
