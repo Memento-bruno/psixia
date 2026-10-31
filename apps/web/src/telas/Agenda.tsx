@@ -4,7 +4,7 @@
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
 import { dataBr, hojeLocal, type Presenca } from '@psieasy/core';
-import { Cabecalho, Segmentado } from '@psieasy/ui';
+import { Cabecalho, Info, Segmentado } from '@psieasy/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarClock, CalendarX, ChevronLeft, ChevronRight, Plus, Video, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +31,7 @@ import {
 } from '../app/agendaExterna';
 import { cancelarSessao } from '../app/cancelarSessao';
 import { useSessao } from '../app/sessao';
+import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
 import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { entrarNaNuvem } from '../nuvem/conta';
@@ -167,6 +168,12 @@ export function TelaAgenda() {
             {titulo}
           </p>
           <LigacaoAgenda />
+          <Info rotulo="Como ler a agenda">
+            {visao === 'semana' &&
+              'Toque num horário vazio (no celular, no + do dia) para marcar uma sessão. '}
+            Cores: azul a marcar, verde veio, vermelho faltou, cinza falta justificada. Listrado:
+            ocupado na sua agenda do Google ou do Outlook.
+          </Info>
           <div className="w-full sm:w-64">
             <Segmentado<Visao>
               rotulo="Visão da agenda"
@@ -214,15 +221,16 @@ export function TelaAgenda() {
 
 // ─── Dia ───────────────────────────────────────────────────────────────────────────────────────
 
-function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
-  const { pacientes } = useSessao();
-  const doDia = useMemo(() => compromissos(pacientes, dia, dia), [pacientes, dia]);
-  const externos = externosDoDia(useCompromissosExternos(dia, dia), dia);
-  // Sessões e compromissos de fora numa lista só, pela hora (os de dia inteiro primeiro).
-  const linhas: (
-    | { tipo: 'sessao'; s: Compromisso }
-    | { tipo: 'externo'; e: CompromissoExterno; hora: string }
-  )[] = [
+type LinhaDoDia =
+  | { tipo: 'sessao'; s: Compromisso }
+  | { tipo: 'externo'; e: CompromissoExterno; hora: string };
+
+/** Sessões e compromissos de fora numa lista só, pela hora (os de dia inteiro primeiro). */
+function linhasDoDia(
+  doDia: readonly Compromisso[],
+  externos: ReturnType<typeof externosDoDia>,
+): LinhaDoDia[] {
+  return [
     ...externos.diaInteiro.map((e) => ({ tipo: 'externo' as const, e, hora: '' })),
     ...[
       ...doDia.map((s) => ({ tipo: 'sessao' as const, s, chave: s.hora_inicio ?? '99' })),
@@ -236,6 +244,13 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
       .sort((a, b) => a.chave.localeCompare(b.chave))
       .map(({ chave: _, ...l }) => l),
   ];
+}
+
+function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
+  const { pacientes } = useSessao();
+  const doDia = useMemo(() => compromissos(pacientes, dia, dia), [pacientes, dia]);
+  const externos = externosDoDia(useCompromissosExternos(dia, dia), dia);
+  const linhas = linhasDoDia(doDia, externos);
   const pendentes = useMemo(() => {
     const r: Compromisso[] = [];
     for (const p of pacientes)
@@ -272,12 +287,14 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
           aria-label="Presença a marcar"
           className="rounded-2xl border border-borda bg-superficie-elevada"
         >
-          <h2 className="m-0 px-4 pt-4 pb-1 text-[15px] font-semibold">
-            Presença a marcar ({pendentes.length})
-          </h2>
-          <p className="m-0 px-4 pb-2 text-xs text-texto-suave">
-            Enquanto não marcar, a sessão não conta como recebida nem como a receber.
-          </p>
+          <div className="flex items-center gap-1.5 px-4 pt-4 pb-2">
+            <h2 className="m-0 text-[15px] font-semibold">
+              Presença a marcar ({pendentes.length})
+            </h2>
+            <Info rotulo="Sobre a presença a marcar">
+              Enquanto não marcar, a sessão não conta como recebida nem como a receber.
+            </Info>
+          </div>
           <ol className="m-0 list-none p-0">
             {pendentes.slice(0, MAX_PENDENTES).map((s) => (
               <LinhaSessao key={s.id} sessao={s} mostrarData />
@@ -289,7 +306,16 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   );
 }
 
-function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarData: boolean }) {
+function LinhaSessao({
+  sessao: s,
+  mostrarData,
+  rotular = false,
+}: {
+  sessao: Compromisso;
+  mostrarData: boolean;
+  /** Nome curto do link, como o bloco da grade da semana ("14:00, Ana, presente"). */
+  rotular?: boolean;
+}) {
   const { recarregar } = useSessao();
   const [gravando, setGravando] = useState(false);
 
@@ -319,6 +345,11 @@ function LinhaSessao({ sessao: s, mostrarData }: { sessao: Compromisso; mostrarD
       <Link
         to="/pacientes/$id/sessoes/$sessao"
         params={{ id: s.paciente.id, sessao: s.id }}
+        {...(rotular
+          ? {
+              'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
+            }
+          : {})}
         className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
       >
         <span
@@ -601,6 +632,20 @@ function VisaoSemana({
   const horas = Array.from({ length: ate - de }, (_, i) => de + i);
   const agora = useAgora();
   const minutoAgora = agora.getHours() * 60 + agora.getMinutes();
+  const largo = useTelaMedia();
+
+  // No celular a semana vira uma lista de dias que desce com a tela (pedido do Bruno, 31/10): a
+  // grade de 7 colunas não cabe e obrigava a deslizar para o lado.
+  if (!largo)
+    return (
+      <SemanaEmLista
+        dias={visiveis}
+        hoje={hoje}
+        daSemana={daSemana}
+        externosPorDia={externosPorDia}
+        aoMarcar={(d) => aoEscolherHorario(d, '')}
+      />
+    );
 
   return (
     <div className="px-4 pb-6 lg:px-6">
@@ -737,10 +782,80 @@ function VisaoSemana({
           </div>
         </div>
       </div>
-      <p className="m-0 pt-2 text-xs text-texto-suave">
-        Toque num horário vazio para marcar uma sessão. Cores: azul a marcar, verde veio, vermelho
-        faltou, cinza falta justificada. Listrado: ocupado na sua agenda do Google ou do Outlook.
-      </p>
+    </div>
+  );
+}
+
+const DIA_DA_SEMANA = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' });
+
+function SemanaEmLista({
+  dias,
+  hoje,
+  daSemana,
+  externosPorDia,
+  aoMarcar,
+}: {
+  dias: readonly string[];
+  hoje: string;
+  daSemana: readonly Compromisso[];
+  externosPorDia: Map<string, ReturnType<typeof externosDoDia>>;
+  aoMarcar: (data: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3 px-4 pb-6">
+      {dias.map((d) => {
+        const sessoes = daSemana.filter((c) => c.data === d);
+        const linhas = linhasDoDia(
+          sessoes,
+          externosPorDia.get(d) ?? { diaInteiro: [], comHora: [] },
+        );
+        const ehHoje = d === hoje;
+        return (
+          <section
+            key={d}
+            aria-label={DIA_LONGO.format(data(d))}
+            className={`rounded-2xl border bg-superficie-elevada ${ehHoje ? 'border-primaria/40' : 'border-borda'}`}
+          >
+            <header className="flex items-center gap-3 px-4 py-2.5">
+              <span
+                className={`flex size-9 shrink-0 items-center justify-center rounded-full text-base font-bold tabular-nums ${ehHoje ? 'bg-primaria text-sobre-primaria' : 'bg-superficie text-texto'}`}
+              >
+                {Number(d.slice(8, 10))}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-sm font-semibold first-letter:uppercase">
+                  {DIA_DA_SEMANA.format(data(d))}
+                  {ehHoje ? ' · hoje' : ''}
+                </span>
+                <span className="text-xs text-texto-suave">
+                  {sessoes.length
+                    ? `${sessoes.length} ${sessoes.length === 1 ? 'sessão' : 'sessões'}`
+                    : 'Nenhuma sessão'}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => aoMarcar(d)}
+                aria-label={`Marcar sessão em ${dataBr(d)}`}
+                className="flex size-9 shrink-0 items-center justify-center rounded-ui border border-borda text-primaria hover:bg-superficie"
+              >
+                <Plus size={18} aria-hidden />
+              </button>
+            </header>
+            {linhas.length > 0 && (
+              <ol className="m-0 list-none border-t border-borda-suave p-0">
+                {linhas.map((l) =>
+                  l.tipo === 'sessao' ? (
+                    <LinhaSessao key={l.s.id} sessao={l.s} mostrarData={false} rotular />
+                  ) : (
+                    <LinhaExterna key={l.e.id} e={l.e} hora={l.hora} />
+                  ),
+                )}
+              </ol>
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

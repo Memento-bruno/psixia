@@ -1,7 +1,7 @@
 // Sincronização com a nuvem do psicólogo (Fase 3): a situação, os aparelhos do consultório e os
 // conflitos de texto clínico. Desde 28/10 (ADR 0018), liga sozinha ao entrar pela conta.
 import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea } from '@psieasy/ui';
+import { Botao, CampoArea, Info } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -211,7 +211,12 @@ export function TelaSincronizacao() {
             </Link>
           )}
           <section className="border-b border-borda">
-            <h2 className="m-0 px-4 pt-4 pb-1 text-sm font-semibold">Aparelhos do consultório</h2>
+            <div className="flex items-center gap-1.5 px-4 pt-4 pb-1">
+              <h2 className="m-0 text-sm font-semibold">Aparelhos do consultório</h2>
+              <Info rotulo="Como pôr outro aparelho">
+                Para pôr outro aparelho, abra o Psixia nele e entre com a mesma conta.
+              </Info>
+            </div>
             <ul className="m-0 list-none p-0">
               {situacao.aparelhos.map((a) => (
                 <li key={a.id} className="flex flex-col border-b border-borda-suave px-4 py-2.5">
@@ -230,9 +235,6 @@ export function TelaSincronizacao() {
                 </li>
               ))}
             </ul>
-            <p className="m-0 px-4 py-3 text-xs text-texto-suave">
-              Para pôr outro aparelho, abra o Psixia nele e entre com a mesma conta.
-            </p>
           </section>
         </>
       )}
@@ -323,31 +325,25 @@ export function TelaConflitos() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Sincronização', link: { to: '/configuracoes/sincronizacao' } }}
         titulo="Textos em conflito"
+        info="Estes textos foram escritos em dois aparelhos sem um ver o outro. Nada foi perdido: as duas versões estão aqui. Escolha uma ou escreva a versão final; ela vale em todos os aparelhos."
       />
       {lista === undefined ? (
         <Carregando />
       ) : lista.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhum conflito.</p>
       ) : (
-        <>
-          <p className="m-0 px-4 py-3 text-xs text-texto-suave">
-            Estes textos foram escritos em dois aparelhos sem um ver o outro. Nada foi perdido: as
-            duas versões estão aqui. Escolha uma ou escreva a versão final; ela vale em todos os
-            aparelhos.
-          </p>
-          <ul className="m-0 list-none border-t border-borda p-0">
-            {lista.map((c) => (
-              <CartaoConflito
-                key={`${c.tabela}:${c.registro}:${c.campo}`}
-                c={c}
-                aoResolver={() => {
-                  void carregar();
-                  void sync.atualizar().then(sync.rodar);
-                }}
-              />
-            ))}
-          </ul>
-        </>
+        <ul className="m-0 list-none border-t border-borda p-0">
+          {lista.map((c) => (
+            <CartaoConflito
+              key={`${c.tabela}:${c.registro}:${c.campo}`}
+              c={c}
+              aoResolver={() => {
+                void carregar();
+                void sync.atualizar().then(sync.rodar);
+              }}
+            />
+          ))}
+        </ul>
       )}
     </>
   );

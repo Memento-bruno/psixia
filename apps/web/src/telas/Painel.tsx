@@ -5,7 +5,7 @@
 // entradas e saídas, horários, faixa etária, e adicionar/remover widgets. As contas ficam em
 // app/painel.ts e app/analises.ts; a arrumação sincroniza (tabela paineis).
 import { formatarReais, hojeLocal } from '@psieasy/core';
-import { Botao, Cabecalho } from '@psieasy/ui';
+import { Botao, Cabecalho, Info } from '@psieasy/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Check,
@@ -631,7 +631,32 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               ? () => baixarMensal('receita-mensal', 'Faturado', pontos, celulaReais)
               : undefined
           }
-          sub={`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}`}
+          sub={
+            <>
+              {`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}.`}
+              {filtro.ano === anoAtual && !previsoes.receita && (
+                <span className="block pt-1.5">
+                  A previsão aparece com 3 meses completos de histórico.
+                </span>
+              )}
+              {filtro.ano === anoAtual && previsoes.receita && (
+                <span className="block pt-1.5">
+                  Previsão por dia de atendimento
+                  {agenda ? ` (${nomeDosDias(agenda.dias)})` : ''}, sem os feriados nacionais
+                  {previsoes.receita.feriadosNoResto
+                    ? ` (${previsoes.receita.feriadosNoResto} até dezembro)`
+                    : ''}
+                  .
+                  {agenda
+                    ? ` Nenhum cenário passa da agenda cheia: até ${agenda.sessoesPorDia} sessões e R$ ${reaisCurtos(agenda.faturadoPorDia)} por dia, o dia mais cheio comum do último ano.`
+                    : ''}
+                  {previsoes.receita.carteira
+                    ? ` Pior cenário: só os ${previsoes.receita.carteira.pacientes} pacientes em atendimento hoje, no ritmo e no valor dos últimos 3 meses (e deste mês), nenhum paciente novo e ${porcento(previsoes.receita.carteira.saidaMensal)} deles saindo a cada mês (a saída de um mês ruim do último ano).`
+                    : ''}
+                </span>
+              )}
+            </>
+          }
           {...(filtro.ano === anoAtual && previsaoDoAno
             ? {
                 destaque: (
@@ -671,27 +696,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                     : []),
                 ]}
               />
-              {filtro.ano === anoAtual && !previsoes.receita && (
-                <p className="m-0 text-xs text-texto-suave">
-                  A previsão aparece com 3 meses completos de histórico.
-                </p>
-              )}
-              {filtro.ano === anoAtual && previsoes.receita && (
-                <p className="m-0 text-xs text-texto-suave">
-                  Previsão por dia de atendimento
-                  {agenda ? ` (${nomeDosDias(agenda.dias)})` : ''}, sem os feriados nacionais
-                  {previsoes.receita.feriadosNoResto
-                    ? ` (${previsoes.receita.feriadosNoResto} até dezembro)`
-                    : ''}
-                  .
-                  {agenda
-                    ? ` Nenhum cenário passa da agenda cheia: até ${agenda.sessoesPorDia} sessões e R$ ${reaisCurtos(agenda.faturadoPorDia)} por dia, o dia mais cheio comum do último ano.`
-                    : ''}
-                  {previsoes.receita.carteira
-                    ? ` Pior cenário: só os ${previsoes.receita.carteira.pacientes} pacientes em atendimento hoje, no ritmo e no valor dos últimos 3 meses (e deste mês), nenhum paciente novo e ${porcento(previsoes.receita.carteira.saidaMensal)} deles saindo a cada mês (a saída de um mês ruim do último ano).`
-                    : ''}
-                </p>
-              )}
             </>
           ) : (
             semAno
@@ -931,7 +935,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     nuvem: () => (
       <Cartao
         titulo="Palavras mais frequentes"
-        sub={`Nas evoluções (${sobre})`}
+        sub={`Nas evoluções (${sobre}). Cada palavra conta uma vez por sessão. Palavras comuns ("que", "para") ficam de fora; outras podem ser ignoradas em Configurações.`}
         baixar={
           palavras
             ? () =>
@@ -948,10 +952,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         ) : (
           <NuvemBonita palavras={palavras} />
         )}
-        <p className="m-0 text-xs text-texto-fraco">
-          Cada palavra conta uma vez por sessão. Palavras comuns ("que", "para") ficam de fora;
-          outras podem ser ignoradas em Configurações.
-        </p>
       </Cartao>
     ),
     entradasSaidas: () => (
@@ -1305,7 +1305,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
           <div
             role="radiogroup"
             aria-label="Comparar"
-            className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-ui bg-superficie p-[3px]"
+            className="flex max-w-full flex-wrap items-center gap-0.5 rounded-ui bg-superficie p-[3px]"
           >
             <span className="hidden shrink-0 px-2 text-xs text-texto-suave sm:inline">
               Comparar
@@ -1340,7 +1340,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             <div
               role="radiogroup"
               aria-label="Comparar com"
-              className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-ui bg-superficie p-[3px]"
+              className="flex max-w-full flex-wrap items-center gap-0.5 rounded-ui bg-superficie p-[3px]"
             >
               {(
                 [
@@ -1365,6 +1365,16 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 </button>
               ))}
             </div>
+          )}
+          {comp && (
+            <Info rotulo="Sobre a comparação">
+              {comp.cortado
+                ? `Comparando até hoje com o mesmo trecho do período comparado (${comp.rotulo}), para a conta ser justa.`
+                : `Comparando com ${comp.rotulo}.`}
+              {granularidade !== 'ano' && filtro.ano
+                ? ' Toque num mês dos gráficos para comparar outro.'
+                : ''}
+            </Info>
           )}
           <div className="ml-auto flex gap-2">
             <button
@@ -1393,16 +1403,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             </button>
           </div>
         </fieldset>
-        {comp && (
-          <p className="m-0 text-xs text-texto-suave">
-            {comp.cortado
-              ? `Comparando até hoje com o mesmo trecho do período comparado (${comp.rotulo}), para a conta ser justa.`
-              : `Comparando com ${comp.rotulo}.`}
-            {granularidade !== 'ano' && filtro.ano
-              ? ' Toque num mês dos gráficos para comparar outro.'
-              : ''}
-          </p>
-        )}
       </Cabecalho>
 
       {planilha.aviso}
@@ -1472,9 +1472,15 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       )}
 
       {arrumando && (
-        <p className="m-0 px-4 pt-3 text-xs text-texto-suave" role="status">
-          Arraste pela alça para mudar a ordem, ou use as setas. O X tira do painel (volta no +). A
-          arrumação vale também nos outros aparelhos.
+        <p
+          className="m-0 flex items-center gap-1.5 px-4 pt-3 text-xs text-texto-suave"
+          role="status"
+        >
+          Arrumando o painel
+          <Info rotulo="Ajuda para organizar">
+            Arraste pela alça para mudar a ordem, ou use as setas. O X tira do painel (volta no +).
+            A arrumação vale também nos outros aparelhos.
+          </Info>
         </p>
       )}
 
@@ -1491,13 +1497,14 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Contando os números do consultório…
           </p>
         )}
-        {/* Os números ficam sempre numa linha só (pedido do Bruno): o que não cabe desliza para o lado. */}
+        {/* No computador os números ficam numa linha só (pedido do Bruno); no celular, em duas colunas
+            que descem com a tela, sem deslizar para o lado (pedido de 31/10). */}
         {carregado && numeros.length > 0 && (
           // biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário
           <div
             role="group"
             aria-label="Números principais"
-            className="-mx-4 grid snap-x auto-cols-[minmax(9.75rem,1fr)] grid-flow-col items-stretch gap-3 overflow-x-auto scroll-px-4 px-4 pb-1 [&>*]:min-w-0 [&>*]:snap-start"
+            className="grid grid-cols-2 items-stretch gap-3 md:snap-x md:auto-cols-[minmax(9.75rem,1fr)] md:grid-flow-col md:grid-cols-none md:overflow-x-auto md:pb-1 [&>*]:min-w-0 md:[&>*]:snap-start max-md:[&>*:last-child:nth-child(odd)]:col-span-2"
           >
             {numeros.map((w) => widget(w, numeros))}
           </div>

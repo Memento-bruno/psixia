@@ -92,7 +92,7 @@ export function TelaFormularios() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Formulários"
-        subtitulo="Anamnese, histórico e os formulários que você criar"
+        info="Anamnese, histórico e os formulários que você criar"
       />
       <ul aria-label="Formulários" className="m-0 list-none p-0">
         {ativos.map((m) => (
@@ -337,15 +337,17 @@ export function TelaEditarFormulario({ id }: { id: string }) {
         voltar={{ rotulo: 'Formulários', link: { to: '/configuracoes/formularios' } }}
         titulo={modelo.nome}
         subtitulo={`Versão ${modelo.versao}${modelo.padrao ? ' · formulário padrão' : ''}`}
+        info={
+          <>
+            Arraste pela alça <GripVertical size={12} aria-hidden className="inline" /> para mudar a
+            ordem. Arquivar tira a pergunta do formulário, mas as respostas já dadas continuam no
+            prontuário.
+          </>
+        }
       >
         <CabecalhoModelo modelo={modelo} fazer={fazer} />
       </CabecalhoInterno>
       <div className="flex flex-col gap-3 px-4 py-4" ref={raiz}>
-        <p className="m-0 text-xs text-texto-suave">
-          Arraste pela alça <GripVertical size={12} aria-hidden className="inline" /> para mudar a
-          ordem. Arquivar tira a pergunta do formulário, mas as respostas já dadas continuam no
-          prontuário.
-        </p>
         <div role="status" aria-live="polite">
           {erro && <p className="m-0 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo">{erro}</p>}
           {aviso && <p className="m-0 text-sm text-sucesso">{aviso}</p>}

@@ -3,7 +3,7 @@
 // tipos "com cadastro" ganham, embaixo, a lista dos convênios ou plataformas, cada um com a
 // mensalidade e o desconto sobre a sessão: o custo de aquisição de cliente do Financeiro e do Painel.
 import { dataBr, formatarReais, hojeLocal, lerReais } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto, Info } from '@psieasy/ui';
 import { Building2, PenLine, Plus, Tags, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useSessao } from '../app/sessao';
@@ -48,13 +48,14 @@ export function TelaConvenios() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Tipos de paciente e convênios"
-        subtitulo="Por onde cada paciente chega e quanto custa recebê-lo."
+        info="Por onde cada paciente chega e quanto custa recebê-lo."
       />
       <div className="flex flex-col gap-4 px-4 py-4">
-        <Secao icone={Tags} titulo="Tipos de paciente">
-          <p className="m-0 text-xs text-texto-suave">
-            Escolhido no cadastro de cada paciente. Quem veio do app antigo começa como Particular.
-          </p>
+        <Secao
+          icone={Tags}
+          titulo="Tipos de paciente"
+          info="Escolhido no cadastro de cada paciente. Quem veio do app antigo começa como Particular."
+        >
           <ul className="m-0 flex list-none flex-col p-0" aria-label="Tipos de paciente">
             {tipos.map((t) => (
               <LinhaTipo
@@ -84,11 +85,6 @@ export function TelaConvenios() {
             aoGravar={recarregar}
           />
         ))}
-        <p className="m-0 text-xs text-texto-suave">
-          A mensalidade conta em cada mês entre "Desde" e "Até"; o desconto, em cada sessão paga ou
-          a receber de paciente ligado ao convênio nesse intervalo. Os dois entram como custo de
-          aquisição de cliente no Financeiro e no Painel e saem do faturado para dar o líquido.
-        </p>
       </div>
     </>
   );
@@ -97,11 +93,13 @@ export function TelaConvenios() {
 function Secao({
   icone: Icone,
   titulo,
+  info,
   acao,
   children,
 }: {
   icone: typeof Tags;
   titulo: string;
+  info?: ReactNode;
   acao?: ReactNode;
   children: ReactNode;
 }) {
@@ -117,7 +115,10 @@ function Secao({
         >
           <Icone size={16} />
         </span>
-        <h2 className="m-0 flex-1 text-base font-semibold">{titulo}</h2>
+        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+          <h2 className="m-0 text-base font-semibold">{titulo}</h2>
+          {info && <Info rotulo={`Sobre: ${titulo}`}>{info}</Info>}
+        </div>
         {acao}
       </header>
       {children}
@@ -267,6 +268,7 @@ function SecaoConvenios({
       titulo={
         tipo.id === 'convenio' ? 'Convênios' : tipo.id === 'plataforma' ? 'Plataformas' : tipo.nome
       }
+      info='A mensalidade conta em cada mês entre "Desde" e "Até"; o desconto, em cada sessão paga ou a receber de paciente ligado ao convênio nesse intervalo. Os dois entram como custo de aquisição de cliente no Financeiro e no Painel e saem do faturado para dar o líquido.'
       acao={
         !novo && (
           <Botao onClick={() => setNovo(true)}>

@@ -1,6 +1,6 @@
 // Configurações > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
 // vários pacientes de uma vez a partir de uma planilha (Configurações do app antigo, §6.11).
-import { Botao } from '@psieasy/ui';
+import { Botao, Info } from '@psieasy/ui';
 import { Download, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { MESES } from '../app/painel';
@@ -153,7 +153,13 @@ export function TelaPlanilhas() {
         titulo="Planilhas"
       />
       <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Exportar para o Excel</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="m-0 text-sm font-semibold">Exportar para o Excel</h2>
+          <Info rotulo="Sobre exportar">
+            Ano e mês valem só para as sessões. A planilha sai com ";" entre as colunas, do jeito
+            que o Excel abre direto. Ela não vai cifrada: guarde com cuidado.
+          </Info>
+        </div>
         {planilha.aviso}
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -202,18 +208,19 @@ export function TelaPlanilhas() {
             </Botao>
           ))}
         </div>
-        <p className="m-0 text-xs text-texto-suave" role="status">
-          {aviso ??
-            'Ano e mês valem só para as sessões. A planilha sai com ";" entre as colunas, do jeito que o Excel abre direto. Ela não vai cifrada: guarde com cuidado.'}
+        <p className="m-0 text-xs text-texto-suave empty:hidden" role="status">
+          {aviso}
         </p>
       </section>
 
       <section className="flex flex-col gap-3 px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Cadastrar pacientes de uma planilha</h2>
-        <p className="m-0 text-xs text-texto-suave">
-          Colunas: nome (obrigatório), data_nascimento, cpf, email, celular e valor. Paciente com
-          CPF já cadastrado fica de fora. Os outros dados se completam depois, na ficha.
-        </p>
+        <div className="flex items-center gap-1.5">
+          <h2 className="m-0 text-sm font-semibold">Cadastrar pacientes de uma planilha</h2>
+          <Info rotulo="Colunas da planilha">
+            Colunas: nome (obrigatório), data_nascimento, cpf, email, celular e valor. Paciente com
+            CPF já cadastrado fica de fora. Os outros dados se completam depois, na ficha.
+          </Info>
+        </div>
         <div className="flex flex-wrap gap-2">
           <Botao
             onClick={() =>
