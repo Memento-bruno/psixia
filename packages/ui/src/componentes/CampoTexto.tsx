@@ -1,6 +1,7 @@
 import {
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
   useId,
@@ -15,8 +16,10 @@ type Comum = {
   erro?: string | undefined;
 };
 
-export type CampoTextoProps = InputHTMLAttributes<HTMLInputElement> & Comum;
-export type CampoAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & Comum;
+export type CampoTextoProps = InputHTMLAttributes<HTMLInputElement> &
+  Comum & { ref?: Ref<HTMLInputElement> };
+export type CampoAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> &
+  Comum & { ref?: Ref<HTMLTextAreaElement> };
 export type CampoEscolhaProps = SelectHTMLAttributes<HTMLSelectElement> &
   Comum & { opcoes: readonly { valor: string; rotulo: string }[] };
 

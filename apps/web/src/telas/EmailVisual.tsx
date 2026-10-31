@@ -12,7 +12,7 @@ import {
   Pilcrow,
   Trash2,
 } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import {
   type Bloco,
   type DadosEnvio,
@@ -24,6 +24,7 @@ import {
   montarHtml,
   problemasDoVisual,
 } from '../app/emailVisual';
+import { BotaoVariaveis } from './BotaoVariaveis';
 
 const NOME_BLOCO: Record<Bloco['tipo'], string> = {
   titulo: 'Título',
@@ -81,16 +82,58 @@ export async function reduzirImagem(arquivo: File): Promise<ImagemEmail> {
   throw new Error('A imagem ficou grande demais mesmo reduzida. Escolha outra.');
 }
 
+/** Título ou texto de um bloco, com o botão que insere as variáveis no cursor. */
+function TextoComVariaveis({
+  longo,
+  valor,
+  aoMudar,
+  lembrete,
+}: {
+  longo: boolean;
+  valor: string;
+  aoMudar: (texto: string) => void;
+  lembrete: boolean;
+}) {
+  const campo = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  return (
+    <div className="flex flex-col gap-1.5">
+      {longo ? (
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="font-medium">Texto</span>
+          <textarea
+            ref={campo}
+            value={valor}
+            rows={4}
+            onChange={(e) => aoMudar(e.target.value)}
+            className="rounded-ui border border-borda bg-superficie-elevada px-3 py-2 text-sm"
+          />
+        </label>
+      ) : (
+        <CampoTexto
+          ref={campo}
+          rotulo="Título"
+          value={valor}
+          onChange={(e) => aoMudar(e.target.value)}
+        />
+      )}
+      <BotaoVariaveis campo={campo} valor={valor} aoMudar={aoMudar} lembrete={lembrete} />
+    </div>
+  );
+}
+
 export function EditorVisual({
   visual: v,
   aoMudar,
   marca,
   exemplo,
+  lembrete = false,
 }: {
   visual: EmailVisual;
   aoMudar: (v: EmailVisual) => void;
   marca: Omit<DadosEnvio, 'nome'>;
   exemplo: string;
+  /** No lembrete da sessão de amanhã o botão de variáveis também oferece {data}, {horario} e {link}. */
+  lembrete?: boolean;
 }) {
   const [erroImagem, setErroImagem] = useState<string>();
   const blocos = v.blocos;
@@ -200,23 +243,13 @@ export function EditorVisual({
                     <Trash2 size={15} aria-hidden />
                   </BotaoIcone>
                 </div>
-                {b.tipo === 'titulo' && (
-                  <CampoTexto
-                    rotulo="Título"
-                    value={b.texto}
-                    onChange={(e) => mudarBloco(i, { ...b, texto: e.target.value })}
+                {(b.tipo === 'titulo' || b.tipo === 'texto') && (
+                  <TextoComVariaveis
+                    longo={b.tipo === 'texto'}
+                    valor={b.texto}
+                    aoMudar={(texto) => mudarBloco(i, { ...b, texto })}
+                    lembrete={lembrete}
                   />
-                )}
-                {b.tipo === 'texto' && (
-                  <label className="flex flex-col gap-1 text-sm">
-                    <span className="font-medium">Texto</span>
-                    <textarea
-                      value={b.texto}
-                      rows={4}
-                      onChange={(e) => mudarBloco(i, { ...b, texto: e.target.value })}
-                      className="rounded-ui border border-borda bg-superficie-elevada px-3 py-2 text-sm"
-                    />
-                  </label>
                 )}
                 {b.tipo === 'imagem' && (
                   <>
