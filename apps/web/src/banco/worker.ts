@@ -63,6 +63,7 @@ import {
   registrarContatos,
   restaurarSugeridas,
   salvarCampanha,
+  salvarCategorias,
 } from './campanhas';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
@@ -952,6 +953,7 @@ const tratadores: {
     apagarCampanha(aberto(), id);
     return true;
   },
+  salvarCategorias: async ({ categorias }) => salvarCategorias(aberto(), categorias),
   registrarContatos: async ({ contatos }) => {
     registrarContatos(aberto(), contatos);
     return true;

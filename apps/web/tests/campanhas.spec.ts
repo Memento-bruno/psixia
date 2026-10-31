@@ -289,3 +289,56 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
     'Convite para o grupo',
   );
 });
+
+test('categorias: cria, muda a campanha de categoria e recolhe (fica lembrado)', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  const menu = nav(page).getByRole('link', { name: 'Campanhas' });
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+
+  // Recolher: os cartões somem, o nome e a contagem ficam.
+  const recuperar = page.getByRole('button', { name: /^Recuperar/ });
+  await expect(recuperar).toHaveAttribute('aria-expanded', 'true');
+  await recuperar.click();
+  await expect(recuperar).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('list', { name: 'Campanhas: Recuperar' })).toHaveCount(0);
+
+  // Nova categoria pela campanha: Boas festas vai para "Datas festivas".
+  await page.getByRole('button', { name: /Boas festas/ }).click();
+  await page
+    .getByRole('region', { name: 'Boas festas' })
+    .getByRole('button', { name: 'Editar mensagem' })
+    .click();
+  const editor = page.getByRole('form', { name: 'Editar campanha' });
+  await editor.getByLabel('Categoria', { exact: true }).selectOption('__nova__');
+  await editor.getByLabel('Nome da categoria nova').fill('Datas festivas');
+  await editor.getByRole('button', { name: 'Salvar' }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Campanhas: Datas festivas' })).toContainText(
+    'Boas festas',
+  );
+
+  // Organizar: renomear e subir.
+  await page.getByRole('button', { name: 'Categorias', exact: true }).click();
+  const painel = page.getByRole('form', { name: 'Categorias das campanhas' });
+  await painel.getByLabel('Categoria 5').fill('Festas');
+  await painel.getByRole('button', { name: 'Subir Festas' }).click();
+  await painel.getByRole('button', { name: 'Salvar categorias' }).click();
+  await expect(painel).toHaveCount(0);
+  await expect(page.getByRole('list', { name: 'Campanhas: Festas' })).toContainText('Boas festas');
+
+  // Saindo e voltando, Recuperar continua recolhida (vem do banco).
+  const pacientes = nav(page).getByRole('link', { name: 'Pacientes' });
+  if (await pacientes.count()) await pacientes.click();
+  else await page.goto('/app/pacientes');
+  await expect(page.getByRole('heading', { name: 'Pacientes', level: 1 })).toBeVisible();
+  if (await menu.count()) await menu.click();
+  else await page.getByRole('link', { name: 'Campanhas' }).click();
+  await expect(page.getByRole('button', { name: /^Recuperar/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await expect(page.getByRole('list', { name: 'Campanhas: Festas' })).toBeVisible();
+});
