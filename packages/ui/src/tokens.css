@@ -173,6 +173,14 @@ body {
  * sem barra de rolagem à mostra. As "curvinhas" ao pé da aba ativa são um quarto de círculo
  * vazado na cor do fundo da tela: emendam a aba no conteúdo, como uma pasta de arquivo.
  */
+/*
+ * Embaixo da faixa do alto, uma tira cinza da cor do fundo que desce junto com ela: ao rolar a
+ * página, o conteúdo passa por baixo e a aba ativa continua emendada no cinza (Bruno, 31/10:
+ * "a bordinha cinza some quando vou descendo").
+ */
+.faixa-alto {
+  box-shadow: 0 12px 0 0 var(--fundo);
+}
 .abas-alto {
   scrollbar-width: none;
 }
