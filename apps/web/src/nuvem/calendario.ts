@@ -61,6 +61,11 @@ export type CompromissoExterno = {
   agenda: string;
   /** Marcado como "livre": não impede marcar sessão. */
   livre: boolean;
+  /** A agenda e o evento lá dentro, para cancelar (pedido do Bruno, 31/10). */
+  agendaId: string;
+  eventoId: string;
+  /** A agenda deixa a psicóloga mudar (não é feriados, aniversários ou agenda só de leitura). */
+  podeCancelar: boolean;
 };
 
 export type Plano = {
@@ -249,6 +254,11 @@ export type Calendario = {
     ate: Local,
     psixiaId: string | null,
   ): Promise<{ agendas: string[]; itens: CompromissoExterno[] }>;
+  /**
+   * Cancela um compromisso das outras agendas (pedido do Bruno, 31/10). No repetido, só esta vez.
+   * Quem foi convidado pela psicóloga recebe o aviso de cancelamento.
+   */
+  cancelarCompromisso(agendaId: string, eventoId: string): Promise<void>;
 };
 
 const GOOGLE = 'https://www.googleapis.com/calendar/v3';
@@ -388,7 +398,13 @@ function google(token: string): Calendario {
       const lista = (await (
         await chamar(token, `${GOOGLE}/users/me/calendarList?minAccessRole=reader`)
       ).json()) as {
-        items?: { id: string; summary?: string; summaryOverride?: string; hidden?: boolean }[];
+        items?: {
+          id: string;
+          summary?: string;
+          summaryOverride?: string;
+          hidden?: boolean;
+          accessRole?: string;
+        }[];
       };
       const agendas = (lista.items ?? []).filter((a) => a.id !== psixiaId && !a.hidden);
       const porAgenda = await Promise.all(
@@ -433,6 +449,9 @@ function google(token: string): Calendario {
                 conta: 'Google',
                 agenda: a.summaryOverride ?? a.summary ?? 'Google Agenda',
                 livre: it.transparency === 'transparent',
+                agendaId: a.id,
+                eventoId: it.id,
+                podeCancelar: a.accessRole === 'owner' || a.accessRole === 'writer',
               });
             }
             pagina = j.nextPageToken;
@@ -441,6 +460,14 @@ function google(token: string): Calendario {
         }),
       );
       return { agendas: agendas.map((a) => NOME_DA_AGENDA(a)), itens: porAgenda.flat() };
+    },
+    async cancelarCompromisso(agendaId, eventoId) {
+      // Precisa da permissão de editar eventos (calendar.events); sem ela, o Google responde 403.
+      await chamar(
+        token,
+        `${GOOGLE}/calendars/${encodeURIComponent(agendaId)}/events/${encodeURIComponent(eventoId)}?sendUpdates=all`,
+        { method: 'DELETE' },
+      );
     },
   };
 }
@@ -538,8 +565,8 @@ function microsoft(token: string): Calendario {
     },
     async compromissos(de, ate, psixiaId) {
       const lista = (await (
-        await chamar(token, `${GRAPH}/me/calendars?$select=id,name&$top=100`)
-      ).json()) as { value?: { id: string; name?: string }[] };
+        await chamar(token, `${GRAPH}/me/calendars?$select=id,name,canEdit&$top=100`)
+      ).json()) as { value?: { id: string; name?: string; canEdit?: boolean }[] };
       const agendas = (lista.value ?? []).filter((a) => a.id !== psixiaId);
       const porAgenda = await Promise.all(
         agendas.map(async (a) => {
@@ -580,6 +607,9 @@ function microsoft(token: string): Calendario {
                 conta: 'Outlook',
                 agenda: a.name ?? 'Outlook',
                 livre: it.showAs === 'free',
+                agendaId: a.id,
+                eventoId: it.id,
+                podeCancelar: a.canEdit !== false,
               });
             }
             proxima = j['@odata.nextLink'];
@@ -588,6 +618,16 @@ function microsoft(token: string): Calendario {
         }),
       );
       return { agendas: agendas.map((a) => NOME_DA_AGENDA(a)), itens: porAgenda.flat() };
+    },
+    async cancelarCompromisso(_agendaId, eventoId) {
+      const url = `${GRAPH}/me/events/${encodeURIComponent(eventoId)}`;
+      const ev = await chamar(token, `${url}?$select=isOrganizer,attendees`);
+      if (!ev.ok) return; // Já não existe.
+      const j = (await ev.json()) as { isOrganizer?: boolean; attendees?: unknown[] };
+      // Reunião que ela marcou com convidados: "cancel" avisa os convidados; o resto só sai da agenda.
+      if (j.isOrganizer && j.attendees?.length)
+        await chamar(token, `${url}/cancel`, { method: 'POST', body: JSON.stringify({}) });
+      else await chamar(token, url, { method: 'DELETE' });
     },
   };
 }
