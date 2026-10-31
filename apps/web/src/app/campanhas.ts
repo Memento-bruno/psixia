@@ -20,6 +20,7 @@ import {
   veio,
 } from './analises';
 import type { EmailVisual } from './emailVisual';
+import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
 
 export type Publico =
   | 'sessao_amanha'
@@ -64,6 +65,8 @@ export type Campanha = {
   filtro?: Filtro;
   /** Só no `personalizado`: em que grupo a campanha aparece. */
   objetivo?: Objetivo;
+  /** WhatsApp automático (31/10): o modelo aprovado na Meta que leva este texto. */
+  modeloMeta?: ModeloMeta;
 };
 
 /**
@@ -127,6 +130,8 @@ export type EstadoCampanhas = {
   contatos: Contato[];
   /** Quem pediu para não receber mensagens, com a data do pedido. */
   naoContatar: Record<string, string>;
+  /** A conta da Meta para o WhatsApp automático; sem ela, só a fila grátis. */
+  whatsappApi?: ConfigWhatsApp | null;
 };
 
 export const PUBLICOS: Record<
@@ -315,6 +320,23 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
 ];
 
 export const padraoDe = (id: string) => CAMPANHAS_PADRAO.find((c) => c.id === id);
+
+/** Uma variável que a psicóloga pode pôr no texto e que vira um dado do paciente no envio. */
+export type Variavel = {
+  chave: string;
+  rotulo: string;
+  /** Só vale no lembrete da sessão de amanhã (nas outras campanhas fica em branco). */
+  soLembrete?: boolean;
+};
+
+/** As variáveis que {@link preencher} entende, na ordem em que aparecem no botão. */
+export const VARIAVEIS: readonly Variavel[] = [
+  { chave: '{nome}', rotulo: 'Primeiro nome do paciente' },
+  { chave: '{profissional}', rotulo: 'O seu nome' },
+  { chave: '{data}', rotulo: 'Dia da sessão de amanhã', soLembrete: true },
+  { chave: '{horario}', rotulo: 'Horário da sessão de amanhã', soLembrete: true },
+  { chave: '{link}', rotulo: 'Link da chamada (só na sessão online)', soLembrete: true },
+];
 
 /** Os dados da sessão que o lembrete usa: {data}, {horario} e {link}. */
 export type DadosSessao = { data: string; horario: string; link: string };

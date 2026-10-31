@@ -16,8 +16,17 @@ import {
   Send,
   ShieldCheck,
   UserX,
+  Zap,
 } from 'lucide-react';
-import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
@@ -52,8 +61,10 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { enviarEmail } from '../nuvem/email';
+import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
+import { CampoModeloMeta, EnvioWhatsAppApi, PainelWhatsAppApi } from './WhatsAppAutomatico';
 
 const CANAL: Record<Canal, string> = { whatsapp: 'WhatsApp', email: 'e-mail' };
 
@@ -106,7 +117,11 @@ export function TelaCampanhas() {
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
   // `so`: o e-mail com visual para um paciente só (o botão E-mail da linha dele).
-  const [emMassa, setEmMassa] = useState<{ tipo: 'email' | 'whatsapp'; so?: string } | null>(null);
+  const [emMassa, setEmMassa] = useState<{
+    tipo: 'email' | 'whatsapp' | 'whatsappApi';
+    so?: string;
+  } | null>(null);
+  const [contaMeta, setContaMeta] = useState(false);
   const hoje = hojeLocal();
 
   const campanhas = estado?.campanhas ?? [];
@@ -146,10 +161,33 @@ export function TelaCampanhas() {
             para não receber fica de fora.
           </span>
         </p>
+        {contaMeta ? (
+          <PainelWhatsAppApi
+            config={estado.whatsappApi ?? null}
+            aoMudar={recarregar}
+            aoFechar={() => setContaMeta(false)}
+          />
+        ) : (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-texto-suave">WhatsApp:</span>
+            {estado.whatsappApi ? (
+              <Etiqueta tom="sucesso">automático ligado (API da Meta)</Etiqueta>
+            ) : (
+              <Etiqueta tom="neutro">fila grátis, um toque por paciente</Etiqueta>
+            )}
+            <Botao variante="fantasma" className="h-8 px-2.5" onClick={() => setContaMeta(true)}>
+              <Zap size={15} aria-hidden />
+              {estado.whatsappApi
+                ? 'Configurar envio automático'
+                : 'Ligar envio automático (pago à Meta)'}
+            </Botao>
+          </div>
+        )}
 
         {editando && (
           <EditorCampanha
             campanha={editando}
+            metaLigada={!!estado.whatsappApi}
             exemplo={lista?.contatar[0]?.nome ?? pacientes[0]?.nome ?? 'Maria'}
             marca={marca}
             aoFechar={() => setEditando(null)}
@@ -263,9 +301,40 @@ export function TelaCampanhas() {
                   disabled={!lista.contatar.some((a) => a.celular)}
                 >
                   <ListOrdered size={16} aria-hidden />
-                  WhatsApp em sequência ({lista.contatar.filter((a) => a.celular).length})
+                  WhatsApp em sequência, grátis ({lista.contatar.filter((a) => a.celular).length})
                 </Botao>
+                {estado.whatsappApi && (
+                  <Botao
+                    onClick={() => setEmMassa({ tipo: 'whatsappApi' })}
+                    disabled={!atual.modeloMeta || !lista.contatar.some((a) => a.celular)}
+                    title={
+                      atual.modeloMeta
+                        ? undefined
+                        : 'Escreva o nome do modelo aprovado na Meta em Editar mensagem'
+                    }
+                  >
+                    <Zap size={16} aria-hidden />
+                    WhatsApp automático ({lista.contatar.filter((a) => a.celular).length})
+                  </Botao>
+                )}
               </div>
+            )}
+            {!emMassa && estado.whatsappApi && !atual.modeloMeta && lista.contatar.length > 0 && (
+              <p className="m-0 text-xs text-texto-suave">
+                Para o WhatsApp automático, cadastre o texto como modelo na Meta e escreva o nome
+                dele em Editar mensagem.
+              </p>
+            )}
+            {emMassa?.tipo === 'whatsappApi' && estado.whatsappApi && atual.modeloMeta && (
+              <EnvioWhatsAppApi
+                key={atual.id}
+                alvos={lista.contatar.filter((a) => a.celular)}
+                campanha={{ ...atual, modeloMeta: atual.modeloMeta }}
+                config={estado.whatsappApi}
+                profissional={profissional}
+                aoRegistrar={recarregar}
+                aoFechar={() => setEmMassa(null)}
+              />
             )}
             {emMassa?.tipo === 'email' && (
               <EnvioEmail
@@ -559,10 +628,12 @@ function EditorCampanha({
   campanha,
   exemplo,
   marca,
+  metaLigada,
   aoFechar,
   aoGravar,
 }: {
   campanha: Campanha;
+  metaLigada: boolean;
   exemplo: string;
   marca: Marca;
   aoFechar: () => void;
@@ -570,6 +641,7 @@ function EditorCampanha({
 }) {
   const [c, setC] = useState(campanha);
   const [erros, setErros] = useState<Record<string, string>>({});
+  const mensagem = useRef<HTMLTextAreaElement>(null);
   const padrao = padraoDe(campanha.id);
   const profissional = marca.profissional;
   const alerta = alertaEtico(`${c.assunto} ${c.texto} ${c.visual ? textoDoVisual(c.visual) : ''}`);
@@ -640,12 +712,19 @@ function EditorCampanha({
         onChange={(e) => muda('assunto', e.target.value)}
       />
       <CampoArea
+        ref={mensagem}
         rotulo="Mensagem"
         value={c.texto}
         onChange={(e) => muda('texto', e.target.value)}
         ajuda={`{nome} vira o primeiro nome do paciente e {profissional}, o seu nome.${c.publico === 'sessao_amanha' ? ' {data} e {horario} vêm da sessão de amanhã; {link}, o link da chamada (some na sessão presencial).' : ''} Não escreva nada clínico: outra pessoa pode ver a mensagem.`}
         rows={6}
         {...(erros.texto ? { erro: erros.texto } : {})}
+      />
+      <BotaoVariaveis
+        campo={mensagem}
+        valor={c.texto}
+        aoMudar={(t) => muda('texto', t)}
+        lembrete={c.publico === 'sessao_amanha'}
       />
       {alerta && (
         <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
@@ -658,6 +737,15 @@ function EditorCampanha({
           {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO)}
         </blockquote>
       </div>
+      {metaLigada && (
+        <CampoModeloMeta
+          texto={c.texto}
+          utilidade={c.publico === 'sessao_amanha'}
+          modelo={c.modeloMeta}
+          aoMudar={(m) => muda('modeloMeta', m)}
+          {...(erros.modeloMeta ? { erro: erros.modeloMeta } : {})}
+        />
+      )}
       <label className="flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -682,6 +770,7 @@ function EditorCampanha({
           aoMudar={(v: EmailVisual) => muda('visual', v)}
           marca={marca}
           exemplo={exemplo}
+          lembrete={c.publico === 'sessao_amanha'}
         />
       )}
       {erros.visual && (
