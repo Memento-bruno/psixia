@@ -25,6 +25,7 @@ export {
   resolverConflito,
   type VersaoConflito,
 } from './registro';
+export { registrarOQueFalta } from './semRegistro';
 export {
   type AmbienteSync,
   aparelhoDesligado,

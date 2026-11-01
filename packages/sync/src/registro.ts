@@ -14,6 +14,7 @@ import {
 } from '@psieasy/db';
 import { colunasDaTabela, semCaptura } from './captura';
 import { type Carimbo, horaDoCarimbo, lerCarimbo, proximoCarimbo } from './hlc';
+import { ehSemRegistro } from './semRegistro';
 import { CAMPOS_CLINICOS, TABELAS_SYNC } from './tabelas';
 
 export type Alteracao = {
@@ -235,9 +236,11 @@ export function aplicarRemotas(
             'SELECT hlc, bases FROM alteracoes WHERE tabela = ? AND registro_id = ? AND campo = ?',
             [a.tabela, a.registro, a.campo],
           );
-          const substituida = doCampo.some((r) =>
-            (JSON.parse(r.bases) as string[]).includes(a.hlc),
-          );
+          // O registro feito depois (importação, ver semRegistro.ts) nunca disputa com uma edição:
+          // chegando por último, já vem substituído; chegando uma edição, ela o substitui.
+          const substituida =
+            doCampo.some((r) => (JSON.parse(r.bases) as string[]).includes(a.hlc)) ||
+            (ehSemRegistro(a.hlc) && doCampo.some((r) => !ehSemRegistro(r.hlc)));
           banco.run(
             `INSERT INTO alteracoes (hlc, tabela, registro_id, campo, valor, bases, dispositivo_id, enviada_em, substituida)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -254,10 +257,14 @@ export function aplicarRemotas(
             ],
           );
           const doCampoHlc = new Set(doCampo.map((r) => r.hlc));
-          marcarSubstituidas(
-            banco,
-            a.bases.filter((b) => doCampoHlc.has(b)),
-          );
+          marcarSubstituidas(banco, [
+            ...a.bases.filter((b) => doCampoHlc.has(b)),
+            ...(ehSemRegistro(a.hlc)
+              ? []
+              : doCampo
+                  .filter((r) => ehSemRegistro(r.hlc) && !a.bases.includes(r.hlc))
+                  .map((r) => r.hlc)),
+          ]);
           tocados.set(JSON.stringify([a.tabela, a.registro]), {
             tabela: a.tabela,
             registro: a.registro,

@@ -66,6 +66,37 @@ async function editarEvolucao(page: Page, data: string, texto: string) {
   ).toContainText(texto.slice(0, 20));
 }
 
+test('o celular que já estava no consultório recebe os pacientes que o PC trouxe depois', async ({
+  browser,
+}, info) => {
+  // Bruno, 31/10: o PC carregou os dados depois de o celular já estar ligado, e o celular não os
+  // recebia (só iam no retrato, que serve a aparelho novo).
+  test.skip(info.project.name !== 'desktop-chromium', 'O teste já usa um PC e um celular.');
+  test.setTimeout(180_000);
+  const nuvem = new NuvemFalsa();
+  const baseURL = info.project.use.baseURL as string;
+  const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
+  await pc.page.goto('/');
+  await tocarEntrarComGoogle(pc.page);
+  await pularDigital(pc.page, 'Pacientes');
+  const cel = await aparelho(browser, nuvem, baseURL, 'Pixel 7');
+  await cel.page.goto('/');
+  await tocarEntrarComGoogle(cel.page);
+  await pularDigital(cel.page);
+  // Só agora o PC traz os pacientes (como ao importar a versão antiga).
+  await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(pc.page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
+  await sincronizarAgora(pc.page);
+  await sincronizarAgora(cel.page);
+  await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(cel.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Juliana Castro',
+    { timeout: 30_000 },
+  );
+  await pc.contexto.close();
+  await cel.contexto.close();
+});
+
 test('PC e celular entram pela mesma conta, trocam edições, resolvem um conflito e o PC desliga o celular', async ({
   browser,
 }, info) => {
