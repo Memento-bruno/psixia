@@ -54,3 +54,163 @@ export function normalizarCelular(texto: string): string | null {
   }
   return null;
 }
+
+// Formatos fixos do cadastro (pedido do Bruno, 01/11). O banco já recebe tudo por parâmetro, então
+// texto nenhum vira comando SQL; estes limites são para o cadastro ficar limpo e previsível: só os
+// caracteres que um nome, uma cidade ou uma profissão usam, sem quebras de linha nem símbolos.
+
+/** Tamanho máximo de cada campo de texto do cadastro. */
+export const LIMITES = {
+  nome: 120,
+  texto: 80,
+  email: 254,
+  telefone: 20,
+} as const;
+
+/** Letras (com acento), espaço e a pontuação de nomes: `D'Ávila`, `Maria-José`, `Jr.`. */
+const NAO_NOME = /[^\p{L}\p{M} .'’-]/gu;
+/** Como o nome, mais números e `/ ( ) , & º ª` (profissão, formação: `Técnico em TI 2`). */
+const NAO_TEXTO = /[^\p{L}\p{M}\d .,'’/()&ºª-]/gu;
+
+const espacos = (s: string) => s.replace(/\s+/g, ' ');
+
+/** Enquanto digita: tira o que não cabe num nome de pessoa ou de cidade e corta no limite. */
+export function filtrarNome(texto: string, limite: number = LIMITES.nome): string {
+  return espacos(texto.replace(/\s/g, ' ').replace(NAO_NOME, '')).trimStart().slice(0, limite);
+}
+
+/** Enquanto digita: profissão, formação e outros textos curtos. */
+export function filtrarTexto(texto: string, limite: number = LIMITES.texto): string {
+  return espacos(texto.replace(/\s/g, ' ').replace(NAO_TEXTO, '')).trimStart().slice(0, limite);
+}
+
+/** Confere um nome já pronto (o banco confere de novo ao gravar). */
+export const nomeValido = (s: string, limite: number = LIMITES.nome) =>
+  s.length <= limite && s.replace(NAO_NOME, '') === s;
+
+export const textoValido = (s: string, limite: number = LIMITES.texto) =>
+  s.length <= limite && s.replace(NAO_TEXTO, '') === s;
+
+/** E-mail enquanto digita: sem espaços nem quebras, no máximo 254 caracteres. */
+export const filtrarEmail = (texto: string) => texto.replace(/\s/g, '').slice(0, LIMITES.email);
+
+/** E-mail do cadastro: só os caracteres comuns de endereço, para ir com segurança no cabeçalho. */
+export function emailSeguro(email: string): boolean {
+  const e = email.trim();
+  return (
+    e.length <= LIMITES.email &&
+    /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(e) &&
+    emailValido(e)
+  );
+}
+
+/**
+ * Máscara de telefone enquanto digita. Do Brasil: `(11) 98888-7777` ou `(11) 3333-4444`. Do
+ * exterior: começa com `+` e fica `+351 912345678` (só números depois do código, até 15).
+ */
+export function mascararTelefone(texto: string): string {
+  const s = texto.trimStart();
+  if (s.startsWith('+')) {
+    const d = digitos(s).slice(0, 15);
+    const pais = s.match(/^\+\s*(\d{1,3})\s/)?.[1];
+    if (pais && d.startsWith(pais) && d.length > pais.length)
+      return `+${pais} ${d.slice(pais.length)}`;
+    return `+${d}`;
+  }
+  const d = digitos(s).slice(0, 11);
+  if (d.length === 0) return '';
+  if (d.length <= 2) return `(${d}`;
+  const ddd = d.slice(0, 2);
+  const resto = d.slice(2);
+  if (resto.length <= 4) return `(${ddd}) ${resto}`;
+  const meio = d.length === 11 ? 5 : 4;
+  return `(${ddd}) ${resto.slice(0, meio)}-${resto.slice(meio)}`;
+}
+
+/** Telefone completo: do Brasil com DDD (10 ou 11 números) ou do exterior com `+` (8 a 15). */
+export function telefoneValido(texto: string): boolean {
+  const s = texto.trim();
+  if (s.length > LIMITES.telefone || /[^\d\s()+-]/.test(s)) return false;
+  return normalizarCelular(s) !== null;
+}
+
+/** As 27 unidades da federação, para a naturalidade. */
+export const UFS = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+] as const;
+
+/** Nacionalidades da lista (a do Brasil primeiro). Uma que veio do app antigo continua aceita. */
+export const NACIONALIDADES = [
+  'Brasileira',
+  'Alemã',
+  'Angolana',
+  'Argentina',
+  'Boliviana',
+  'Britânica',
+  'Cabo-verdiana',
+  'Canadense',
+  'Chilena',
+  'Chinesa',
+  'Colombiana',
+  'Coreana',
+  'Cubana',
+  'Equatoriana',
+  'Espanhola',
+  'Estadunidense',
+  'Francesa',
+  'Haitiana',
+  'Italiana',
+  'Japonesa',
+  'Libanesa',
+  'Mexicana',
+  'Moçambicana',
+  'Paraguaia',
+  'Peruana',
+  'Portuguesa',
+  'Síria',
+  'Ucraniana',
+  'Uruguaia',
+  'Venezuelana',
+  'Outra',
+] as const;
+
+/** `Campinas - SP` ↔ { cidade: 'Campinas', uf: 'SP' }. Sem UF (como no app antigo), só a cidade. */
+export function lerNaturalidade(texto: string | null): { cidade: string; uf: string } {
+  const t = (texto ?? '').trim();
+  const m = t.match(/^(.*\S)\s*[-/]\s*([A-Za-z]{2})$/);
+  if (m && (UFS as readonly string[]).includes((m[2] as string).toUpperCase()))
+    return { cidade: m[1] as string, uf: (m[2] as string).toUpperCase() };
+  return { cidade: t, uf: '' };
+}
+
+export const juntarNaturalidade = (cidade: string, uf: string) => {
+  const c = cidade.trim();
+  if (!c) return '';
+  return uf ? `${c} - ${uf}` : c;
+};
