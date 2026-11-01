@@ -106,6 +106,7 @@ import {
 import type {
   Mensagem,
   Pedidos,
+  ProntoParaSair,
   Provedor,
   ResumoImportacao,
   Retorno,
@@ -380,6 +381,29 @@ function sincronizador(pasta: PastaRemota): Sincronizador {
 let rodadaEmAndamento: Promise<Resumo> | null = null;
 
 /** Depois de cada pedido: o que mudou ganha carimbo (ou some, se este aparelho não sincroniza). */
+function prontoParaSair(b: Banco): ProntoParaSair {
+  const eu = identidadeDoAparelho(b);
+  if (eu) carimbar(b, eu.id);
+  const local = (chave: string) =>
+    Number(valor(b, 'SELECT count(*) FROM sync_local WHERE chave = ?', [chave]) ?? 0) > 0;
+  return {
+    ligada: eu !== null,
+    pendentes:
+      Number(valor(b, 'SELECT count(*) FROM alteracoes_fila') ?? 0) +
+      (eu
+        ? Number(
+            valor(
+              b,
+              'SELECT count(*) FROM alteracoes WHERE dispositivo_id = ? AND enviada_em IS NULL',
+              [eu.id],
+            ) ?? 0,
+          )
+        : 0),
+    retratoPendente: local('retrato_pendente'),
+    cofrePendente: local('cofre_pendente'),
+  };
+}
+
 function carimbarDepois(): void {
   if (!banco) return;
   const eu = identidadeDoAparelho(banco);
@@ -681,6 +705,28 @@ const tratadores: {
   bloquear: async () => {
     fecharBanco();
     return situacao();
+  },
+  prontoParaSair: async () => prontoParaSair(aberto()),
+  sairLimpando: async ({ mesmoComPendencias }) => {
+    const b = aberto();
+    // Uma rodada no meio terminaria escrevendo no banco que está sendo apagado.
+    await rodadaEmAndamento?.catch(() => undefined);
+    if (!mesmoComPendencias) {
+      const p = prontoParaSair(b);
+      if (!p.ligada || p.pendentes > 0 || p.retratoPendente || p.cofrePendente) {
+        throw new ErroApp(
+          'pendente',
+          'Ainda há dados deste aparelho que não foram para a nuvem. Nada foi apagado.',
+        );
+      }
+    }
+    // Só os arquivos deste navegador (banco, cofre, ensaio de restauração). A pasta do Psixia no
+    // Google Drive ou no OneDrive não é lida nem escrita aqui: nenhuma chamada à nuvem.
+    fecharBanco();
+    await pool.wipeFiles();
+    // Solta os arquivos e apaga a pasta do SQLite no OPFS; a tela recarrega logo depois.
+    await pool.removeVfs();
+    return true;
   },
   chaveDaAba: async () => {
     if (!banco || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');

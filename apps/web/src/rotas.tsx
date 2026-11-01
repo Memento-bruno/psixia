@@ -44,6 +44,7 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
@@ -380,6 +381,11 @@ const rotas = [
       const { paciente } = useSearch({ from: '/configuracoes/questionarios/$id' });
       return <TelaEditarQuestionario key={id} id={id} paciente={paciente} />;
     },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/sair',
+    component: TelaSairLimpando,
   }),
   createRoute({
     getParentRoute: () => raiz,
