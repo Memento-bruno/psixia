@@ -1,12 +1,10 @@
 // IA do registro da sessão, sempre no próprio aparelho: grátis e o texto clínico nunca sai dele.
-// Duas portas, nesta ordem:
-// 1. A IA embutida do navegador (Prompt API, `LanguageModel`): Gemini Nano no Chrome do computador
-//    (ADR 0017) e Phi no Edge. Nada a baixar além do que o navegador já traz.
-// 2. Nos outros (Firefox, Safari, iPhone, Chrome do celular), um modelo aberto que o Psixia baixa
-//    uma vez e roda pela placa de vídeo (ia-local.ts, ADR 0021).
+// Só a IA embutida do navegador (Prompt API, `LanguageModel`): Gemini Nano no Chrome do computador
+// (ADR 0017) e Phi no Edge. Nada a baixar além do que o navegador já traz. O modelo que o Psixia
+// baixava para os outros navegadores (ADR 0021) saiu em 01/11 a pedido do Bruno: era um programa de
+// terceiros, baixado do GitHub sem versão fixa, rodando junto do texto clínico.
 // A IA só sugere: o texto dela aparece ao lado e só entra no registro se a psicóloga aceitar.
 import { useEffect, useState } from 'react';
-import { jaBaixado, type ModeloLocal, modeloLocal, pedirLocal } from './ia-local';
 
 export type SituacaoIA = 'pronta' | 'baixar' | 'baixando' | 'indisponivel';
 export type TarefaIA = 'organizar' | 'corrigir' | 'resumir' | 'plano';
@@ -66,17 +64,13 @@ async function opcoesQueServem(m: ModeloDeLinguagem): Promise<OpcoesModelo | nul
   return null;
 }
 
-/** Qual IA este navegador usa: a embutida dele ou a que o Psixia baixa. */
-export type MotorIA =
-  | { tipo: 'navegador'; opcoes: OpcoesModelo }
-  | { tipo: 'local'; modelo: ModeloLocal };
+/** A IA embutida deste navegador, com as opções que ele aceita. */
+export type MotorIA = { tipo: 'navegador'; opcoes: OpcoesModelo };
 
 async function escolherMotor(): Promise<MotorIA | null> {
   const m = modelo();
   const opcoes = m && (await opcoesQueServem(m));
-  if (opcoes) return { tipo: 'navegador', opcoes };
-  const local = await modeloLocal();
-  return local && { tipo: 'local', modelo: local };
+  return opcoes ? { tipo: 'navegador', opcoes } : null;
 }
 
 // Escolhido uma vez por página; a ordem de preferência não muda enquanto ela está aberta.
@@ -93,7 +87,6 @@ export const esquecerMotor = () => {
 async function conferir(): Promise<SituacaoIA> {
   const motor = await motorIA();
   if (!motor) return 'indisponivel';
-  if (motor.tipo === 'local') return jaBaixado(motor.modelo) ? 'pronta' : 'baixar';
   const d = await (modelo() as ModeloDeLinguagem).availability(motor.opcoes);
   return d === 'available' ? 'pronta' : d === 'downloading' ? 'baixando' : 'baixar';
 }
@@ -107,8 +100,8 @@ export function situacaoIA(espera = 3_000): Promise<SituacaoIA> {
 }
 
 /**
- * Faz uma tarefa com a IA do aparelho. Na primeira vez o navegador ou o Psixia baixa o modelo
- * (de 700 MB a 2 GB); `aoBaixar` recebe o andamento de 0 a 1.
+ * Faz uma tarefa com a IA do aparelho. Na primeira vez o navegador baixa o modelo dele;
+ * `aoBaixar` recebe o andamento de 0 a 1.
  */
 export async function pedirIA(
   tarefa: TarefaIA,
@@ -126,8 +119,6 @@ export async function pedirIAComInstrucao(
 ): Promise<string> {
   const motor = await motorIA();
   if (!motor) throw new Error('não há IA disponível neste navegador.');
-  if (motor.tipo === 'local')
-    return (await pedirLocal(motor.modelo, instrucao, texto, aoBaixar)).trim();
   const sessao = await (modelo() as ModeloDeLinguagem).create({
     ...motor.opcoes,
     initialPrompts: [{ role: 'system', content: instrucao }],

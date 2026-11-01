@@ -53,7 +53,7 @@ Números do ano numa linha comparados com o ano anterior até o mesmo dia; recei
 
 ## Ficha do paciente nova (23/10, noite)
 
-No alto, o paciente (iniciais, nome, código, situação, idade, desde quando vem, alertas) com Nova sessão, WhatsApp, Cobrar e Editar; uma faixa de números (sessões e presença, última, próxima, a receber, valor) em que cada um leva à aba certa. Ao lado das abas, sempre à vista: o registro da última sessão e o plano terapêutico; contato e documentos embaixo. Abas com ícone (Sessões, Financeiro, Anamnese, Histórico, Dados). Sessões mês a mês, as marcadas para frente no alto, com presença, pagamento e o começo do registro. No celular, a ordem é: paciente, números, lembretes, abas, contato. IA no registro e na ficha: ver ADR 0017 e 0021.
+No alto, o paciente (iniciais, nome, código, situação, idade, desde quando vem, alertas) com Nova sessão, WhatsApp, Cobrar e Editar; uma faixa de números (sessões e presença, última, próxima, a receber, valor) em que cada um leva à aba certa. Ao lado das abas, sempre à vista: o registro da última sessão e o plano terapêutico; contato e documentos embaixo. Abas com ícone (Sessões, Financeiro, Anamnese, Histórico, Dados). Sessões mês a mês, as marcadas para frente no alto, com presença, pagamento e o começo do registro. No celular, a ordem é: paciente, números, lembretes, abas, contato. IA no registro e na ficha: ver ADR 0017 (a 0021 foi substituída em 01/11).
 
 ## Ficha = mesa de trabalho (24/10)
 

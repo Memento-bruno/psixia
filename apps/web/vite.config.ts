@@ -13,19 +13,16 @@ import conexoes from './conexoes.json' with { type: 'json' };
 // - nuvem: a API do Google Drive, a do OneDrive, o login da Microsoft (troca do código pelo
 //   acesso) e os endereços de download do OneDrive (sincronização, tudo já sai cifrado); a Gmail
 //   API (e-mail das campanhas) e a API oficial da Meta (WhatsApp automático, opcional);
-// - ia: a IA que o Psixia baixa para os navegadores sem IA embutida (app/ia-local.ts, ADR 0021):
-//   os arquivos do modelo vêm do Hugging Face (que redireciona para *.hf.co) e o programa do
-//   modelo, do GitHub. Só downloads de arquivos públicos; o texto clínico não sai.
+// A IA baixada do Hugging Face e do GitHub (ADR 0021) saiu em 01/11: só a IA embutida do navegador.
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
 export const CONEXOES_NUVEM: readonly string[] = conexoes.nuvem;
-export const CONEXOES_IA: readonly string[] = conexoes.ia;
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${[...CONEXOES_NUVEM, ...CONEXOES_IA].join(' ')}`,
+  `connect-src 'self' ${CONEXOES_NUVEM.join(' ')}`,
   "worker-src 'self'",
   "form-action 'none'",
   "base-uri 'none'",
@@ -112,8 +109,8 @@ const icones: Plugin = {
 };
 
 // Service worker (src/sw/sw.js) com a lista de todos os arquivos do build, para o app abrir sem
-// internet. O compilador de PDF (11 MB) e a biblioteca da IA baixada (6 MB) ficam de fora da lista:
-// são guardados no primeiro uso.
+// internet. O compilador de PDF (11 MB) fica de fora da lista: é guardado no
+// primeiro uso.
 const serviceWorker: Plugin = {
   name: 'psieasy-sw',
   apply: 'build',
@@ -122,10 +119,6 @@ const serviceWorker: Plugin = {
       './',
       ...Object.keys(bundle)
         .filter((f) => !f.startsWith('assets/typst_ts_web_compiler') && !f.endsWith('.map'))
-        .filter((f) => {
-          const item = bundle[f];
-          return !(item?.type === 'chunk' && item.moduleIds.some((m) => m.includes('web-llm')));
-        })
         .sort(),
     ];
     const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);
