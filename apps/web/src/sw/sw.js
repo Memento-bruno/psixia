@@ -91,6 +91,9 @@ const esquecerChave = () => {
 self.addEventListener('message', (e) => {
   // Só as páginas do próprio Psixia (o navegador já não entrega mensagem de outra origem).
   if (e.origin !== self.location.origin) return;
+  // E só as páginas do app (/app/...): as provas e o site, no mesmo endereço, não falam com a chave.
+  const de = e.source && 'url' in e.source ? new URL(e.source.url).pathname : '';
+  if (!de.startsWith(new URL(self.registration.scope).pathname)) return;
   const r = e.data ?? {};
   const responder = (chave) => e.ports[0]?.postMessage({ chave }, chave ? [chave] : []);
   switch (r.tipo) {
