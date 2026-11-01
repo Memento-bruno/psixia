@@ -2,7 +2,7 @@
 // para a lixeira, o horário fica livre e a cópia automática tira o evento da agenda "Psixia" do
 // Google Agenda e do Outlook (no Google, o paciente convidado recebe o aviso de cancelamento).
 // Restaurar da lixeira traz a sessão e o evento de volta.
-import { dataBr } from '@psieasy/core';
+import { dataBr } from '@psixia/core';
 import { pedir } from '../banco/cliente';
 
 type SessaoAgendada = { id: string; data: string | null; hora_inicio: string | null };

@@ -3,8 +3,8 @@
 // receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
-import { dataBr, hojeLocal, type Presenca } from '@psieasy/core';
-import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psieasy/ui';
+import { dataBr, hojeLocal, type Presenca } from '@psixia/core';
+import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   CalendarClock,

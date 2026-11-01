@@ -30,7 +30,7 @@ Banco antigo inventado com 750 pacientes e cerca de 2.500 sessões, importado no
 ## Como rodar
 
 ```bash
-pnpm --filter @psieasy/sync test   # inclui 100 cenários aleatórios com três aparelhos
+pnpm --filter @psixia/sync test   # inclui 100 cenários aleatórios com três aparelhos
 ```
 
 ## Login da nuvem

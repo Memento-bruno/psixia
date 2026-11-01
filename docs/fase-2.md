@@ -39,8 +39,8 @@ aplicativo estão funcionando, pode continuar o desenvolvimento". A Fase 3 segue
 ## Como rodar
 
 ```bash
-pnpm --filter @psieasy/web dev       # abre o app em http://localhost:5173
-pnpm --filter @psieasy/web test:e2e  # testes de tela no computador e no celular
+pnpm --filter @psixia/web dev       # abre o app em http://localhost:5173
+pnpm --filter @psixia/web test:e2e  # testes de tela no computador e no celular
 ```
 
 ## Regras de dinheiro (`packages/core/src/financeiro.ts`)

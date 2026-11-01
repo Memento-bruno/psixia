@@ -1,5 +1,5 @@
 // Dados INVENTADOS para ver as telas antes de ligar o banco cifrado. Nenhum dado real.
-import { hojeLocal, type Presenca } from '@psieasy/core';
+import { hojeLocal, type Presenca } from '@psixia/core';
 
 export type StatusPaciente = 'ativo' | 'inativo' | 'alta';
 

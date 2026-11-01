@@ -1,6 +1,6 @@
 // Entrar pela conta Google ou Microsoft (ADR 0018, escolha do Bruno em 28/10): os botões, o login
 // "nesta janela" quando o navegador bloqueia a janela, e a oferta da digital depois de entrar.
-import { Botao } from '@psieasy/ui';
+import { Botao } from '@psixia/ui';
 import { Fingerprint } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { aparelhoTemBiometria, cancelou, criarPasskey } from '../app/passkey';

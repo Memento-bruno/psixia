@@ -7,20 +7,20 @@
 //   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
 //   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
 //   passam para a conta.
-import { hojeLocal } from '@psieasy/core';
-import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psieasy/crypto';
+import { hojeLocal } from '@psixia/core';
+import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psixia/crypto';
 import {
   abrirBackup,
   abrirBackupComChave,
   BackupInvalido,
   lerCabecalhoBackup,
   montarBackup,
-} from '@psieasy/crypto/backup';
-import { aleatorio, prontoCaixa } from '@psieasy/crypto/caixa';
-import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
-import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
-import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psieasy/db/wasm';
-import { bancoDeExemplo, escreverBancoLegado } from '@psieasy/legacy-fixtures/exemplo';
+} from '@psixia/crypto/backup';
+import { aleatorio, prontoCaixa } from '@psixia/crypto/caixa';
+import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psixia/crypto/embrulho';
+import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
+import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psixia/db/wasm';
+import { bancoDeExemplo, escreverBancoLegado } from '@psixia/legacy-fixtures/exemplo';
 import {
   ANAMNESE_PADRAO,
   conferirCabecalho,
@@ -30,8 +30,8 @@ import {
   HISTORICO_PADRAO,
   hashArquivo,
   importarLegado,
-} from '@psieasy/legacy-import';
-import { iniciarSqlite3mc, type Sqlite3Static } from '@psieasy/sqlite3mc';
+} from '@psixia/legacy-import';
+import { iniciarSqlite3mc, type Sqlite3Static } from '@psixia/sqlite3mc';
 import {
   aparelhoDesligado,
   baixarConsultorio,
@@ -55,7 +55,7 @@ import {
   resolverConflito,
   Sincronizador,
   semCaptura,
-} from '@psieasy/sync';
+} from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
 import {

@@ -1,4 +1,4 @@
-// Bancos do PsiEasy 1.x INVENTADOS. Nada aqui vem do banco real: os formatos (datas DD/MM/AAAA,
+// Bancos da versão antiga (1.x) INVENTADOS. Nada aqui vem do banco real: os formatos (datas DD/MM/AAAA,
 // valores "150,00" em texto, horas "14h", máscaras vazias "() -", 01/01/2000…) foram copiados das
 // contagens do mapa do banco, nunca do conteúdo. Servem para provar que o migrador não perde nada.
 //

@@ -1,8 +1,8 @@
 // Configurações › Banco de dados: tudo o que mexe no banco num lugar só (pedido do Bruno, 31/10):
-// backup e restauração, importar do PsiEasy antigo, planilhas, o banco de exemplo e apagar o banco
+// backup e restauração, importar da versão antiga, planilhas, o banco de exemplo e apagar o banco
 // atual.
-import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ChevronRight,
@@ -57,7 +57,7 @@ export function TelaBancoDeDados() {
             </div>
           </details>
         </Cartao>
-        <Cartao icone={History} titulo="Importar do PsiEasy antigo">
+        <Cartao icone={History} titulo="Importar da versão antiga">
           <ImportarDados mostrarExemplo={false} className="" aoImportar={contar} />
         </Cartao>
         <Cartao icone={Sparkles} titulo="Banco de exemplo">
@@ -132,7 +132,7 @@ function Cartao({
   );
 }
 
-/** 100 pacientes inventados, no formato do PsiEasy antigo, entrando pela importação. */
+/** 100 pacientes inventados, no formato da versão antiga, entrando pela importação. */
 function BancoDeExemplo({
   dados,
   aoCarregar,

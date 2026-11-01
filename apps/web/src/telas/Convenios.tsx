@@ -2,8 +2,8 @@
 // paciente: Particular, Convênio, Plataforma e Outro já vêm prontos, e a psicóloga cria outros. Os
 // tipos "com cadastro" ganham, embaixo, a lista dos convênios ou plataformas, cada um com a
 // mensalidade e o desconto sobre a sessão: o custo de aquisição de cliente do Financeiro e do Painel.
-import { dataBr, formatarReais, hojeLocal, lerReais } from '@psieasy/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
+import { dataBr, formatarReais, hojeLocal, lerReais } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Building2, PenLine, Plus, Tags, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { useSessao } from '../app/sessao';

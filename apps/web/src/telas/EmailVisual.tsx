@@ -1,6 +1,6 @@
 // Editor do e-mail com visual das campanhas (pedido do Bruno, 30/10): blocos que se empilham
 // (título, texto, imagem com link, botão, divisor, espaço), cor, logo da clínica e a prévia ao lado.
-import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import {
   ArrowDown,
   ArrowUp,

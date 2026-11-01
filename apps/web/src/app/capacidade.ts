@@ -2,7 +2,7 @@
 // limite de horas por dia e de pacientes, e os feriados tiram dias de atendimento. Por isso a
 // receita é prevista por dia de atendimento (o mês com mais dias úteis rende mais) e nenhum
 // cenário passa da agenda cheia. A agenda é lida do próprio histórico do consultório.
-import { resumoFinanceiro } from '@psieasy/core';
+import { resumoFinanceiro } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   type Cenarios,

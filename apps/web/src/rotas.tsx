@@ -1,7 +1,7 @@
 // Cada tela tem seu endereço (rota). No app antigo, telas abertas podiam continuar valendo para o
 // paciente anterior (mapa do legado §14); aqui a tela sempre sabe de quem é pelo endereço.
 // Endereços com # (hash): funcionam offline e em qualquer subpasta, sem configurar o servidor.
-import { Shell } from '@psieasy/ui';
+import { Shell } from '@psixia/ui';
 import {
   createHashHistory,
   createRootRoute,

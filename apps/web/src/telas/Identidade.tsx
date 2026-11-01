@@ -6,8 +6,8 @@ import {
   hojeLocal,
   type PaletaClinica,
   paletaClinica,
-} from '@psieasy/core';
-import { aplicarCorClinica, Botao, Info } from '@psieasy/ui';
+} from '@psixia/core';
+import { aplicarCorClinica, Botao, Info } from '@psixia/ui';
 import { Check, FileText, Pipette, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';

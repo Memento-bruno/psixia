@@ -1,6 +1,6 @@
 // Abrir o app com digital, rosto ou Windows Hello: ligar em Configurações › Segurança e usar na tela de
 // bloqueio. Sem ela, o app abre entrando na conta.
-import { Botao } from '@psieasy/ui';
+import { Botao } from '@psixia/ui';
 import { Fingerprint } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { aparelhoTemBiometria, cancelou, criarPasskey, lerSegredo } from '../app/passkey';

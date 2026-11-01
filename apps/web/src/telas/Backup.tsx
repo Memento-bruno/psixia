@@ -1,8 +1,8 @@
 // Backup em arquivo: fazer (Configurações) e restaurar (Configurações, ou na primeira abertura de
 // um aparelho novo). O arquivo vai cifrado e, desde 28/10 (ADR 0018), abre entrando na mesma conta
 // Google ou Microsoft; os de antes abrem com a senha de quando foram feitos.
-import { dataBr } from '@psieasy/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Download, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { acessoDaConta, depoisDeEntrar } from '../app/conta';

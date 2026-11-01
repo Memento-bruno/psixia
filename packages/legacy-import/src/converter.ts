@@ -1,8 +1,8 @@
 // Regras de conversão do banco antigo (plano §9.3). Funções puras: recebem o valor como veio do
-// SQLite e devolvem o valor do PsiEasy 2, ou `null` com um motivo quando não dá para interpretar.
+// SQLite e devolvem o valor do Psixia, ou `null` com um motivo quando não dá para interpretar.
 // O valor original nunca se perde: a linha inteira fica em `legado_linhas`.
-import { cpfValido, digitos, normalizarCelular } from '@psieasy/core';
-import type { ValorSql } from '@psieasy/db';
+import { cpfValido, digitos, normalizarCelular } from '@psixia/core';
+import type { ValorSql } from '@psixia/db';
 
 export type Conversao<T> = { valor: T | null; aviso?: string };
 
@@ -196,7 +196,7 @@ export function status(v: ValorSql | undefined): Conversao<'ativo' | 'inativo' |
   return { valor: 'ativo', aviso: 'status_desconhecido' };
 }
 
-// CPF e celular seguem as mesmas regras do cadastro do app (`@psieasy/core`).
+// CPF e celular seguem as mesmas regras do cadastro do app (`@psixia/core`).
 export { cpfValido, digitos };
 
 /** CPF só com dígitos. Fora do padrão é importado assim mesmo, com aviso. */

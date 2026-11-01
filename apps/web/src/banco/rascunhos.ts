@@ -1,7 +1,7 @@
 // Rascunho do que está sendo digitado (a evolução, sobretudo), guardado no banco cifrado enquanto a
 // psicóloga escreve. Se o app fechar, travar ou se bloquear no meio, nada se perde. Nunca vai para o
 // localStorage: lá ficaria sem cifra.
-import { type Banco, uuidv7, valor } from '@psieasy/db';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 
 const chave = (nome: string) => `rascunho:${nome}`;
 

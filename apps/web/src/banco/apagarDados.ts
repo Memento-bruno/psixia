@@ -2,7 +2,7 @@
 // consultório fica como novo, com as configurações dele (dados profissionais, modelos, formulários,
 // convênios, identidade, campanhas). Serve para recomeçar, ou para trocar o banco de exemplo pelo
 // real. Não passa pela lixeira: o que sai daqui só volta por um backup.
-import { type Banco, emTransacao, valor } from '@psieasy/db';
+import { type Banco, emTransacao, valor } from '@psixia/db';
 
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */
 export const TABELAS_DE_PACIENTES = [

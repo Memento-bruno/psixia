@@ -140,7 +140,7 @@ test('relatório do histórico em PDF, sem o campo sensível, sem sair do site',
   expect(deFora).toEqual([]);
 });
 
-test('histórico vindo do PsiEasy antigo (sem data) tem o botão do PDF, no PC e no celular', async ({
+test('histórico vindo da versão antiga (sem data) tem o botão do PDF, no PC e no celular', async ({
   page,
 }) => {
   await entrarNoApp(page);

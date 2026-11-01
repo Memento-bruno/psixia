@@ -2,8 +2,8 @@
 // Escolhe o paciente, a data e a hora; a sessão entra na Agenda com a presença a marcar (não conta
 // como realizada) e o horário fica travado: outra sessão no mesmo horário não é agendada. Um
 // compromisso ocupado do Google ou do Outlook só avisa (pode ser algo que ela vai remarcar).
-import { buscarPacientes } from '@psieasy/core';
-import { Botao, CampoBusca, CampoTexto, estiloBotao } from '@psieasy/ui';
+import { buscarPacientes } from '@psixia/core';
+import { Botao, CampoBusca, CampoTexto, estiloBotao } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, X } from 'lucide-react';
 import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';

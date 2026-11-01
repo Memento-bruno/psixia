@@ -1,4 +1,4 @@
-// As duas pastas de nuvem que o PsiEasy 2 usa, cada uma na "pasta do app":
+// As duas pastas de nuvem que o Psixia usa, cada uma na "pasta do app":
 // - Google Drive: appDataFolder, uma pasta oculta que só este app enxerga (escopo drive.appdata).
 // - OneDrive: Apps/PsiEasy (special/approot), que só este app pode ler e gravar
 //   (permissão Files.ReadWrite.AppFolder).

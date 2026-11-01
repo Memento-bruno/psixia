@@ -1,4 +1,4 @@
-// Molde único do recibo e da declaração, reproduzindo o PDF do PsiEasy 1.0.6.0
+// Molde único do recibo e da declaração, reproduzindo o PDF da versão antiga 1.0.6.0
 // (financeiro_sessao._gerar_pdf_padrao): A4, borda arredondada a 2 cm, logo no canto,
 // título centralizado, texto corrido, assinatura, nome, CRP e data de emissão.
 // Os dados chegam por sys.inputs.dados (JSON), nunca por concatenação de texto.

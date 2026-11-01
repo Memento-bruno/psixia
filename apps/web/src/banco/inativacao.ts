@@ -2,7 +2,7 @@
 // inativo. Roda cada vez que o app abre. Quem tem sessão marcada para frente fica ativo, e quem foi
 // posto de volta em "ativo" à mão ganha outros 90 dias a contar desse dia (guardado em
 // `configuracoes`, então vale também no outro aparelho).
-import { type Banco, emTransacao, uuidv7, valor } from '@psieasy/db';
+import { type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 
 const CHAVE_REATIVADOS = 'reativados';

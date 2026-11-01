@@ -1,8 +1,8 @@
 // Cadastrar vários pacientes de uma planilha (CSV), como o "Importar Pacientes" do app antigo
 // (§6.11): mesmo cabeçalho, mas com as validações do cadastro, CPF comparado só pelos números e o
 // CPF opcional (o antigo exigia e quebrava com CPF só de números).
-import { digitos, lerDataBr, lerReais } from '@psieasy/core';
-import type { Banco } from '@psieasy/db';
+import { digitos, lerDataBr, lerReais } from '@psixia/core';
+import type { Banco } from '@psixia/db';
 import { criarPaciente, type DadosPaciente, ErroValidacao } from './pacientes';
 
 export const COLUNAS_MODELO = ['nome', 'data_nascimento', 'cpf', 'email', 'celular', 'valor'];

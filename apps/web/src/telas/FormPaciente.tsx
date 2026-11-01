@@ -1,6 +1,6 @@
 // Cadastro e edição do paciente. Só o nome é obrigatório; o resto pode vir depois.
-import { formatarCpf, lerReais, mascararCpf } from '@psieasy/core';
-import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psieasy/ui';
+import { formatarCpf, lerReais, mascararCpf } from '@psixia/core';
+import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useFicha } from '../app/ficha';

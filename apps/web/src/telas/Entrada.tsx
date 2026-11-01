@@ -1,7 +1,7 @@
 // Primeira abertura e abertura do app. Desde 28/10 (ADR 0018), sem senha nem kit: entra-se pela
 // conta Google ou Microsoft, onde ficam os dados cifrados, e no dia a dia pela digital. Aparelhos
 // de antes abrem com a senha uma vez e passam para a conta. Nada do banco aparece antes daqui.
-import { Botao, CampoTexto, Info, SeloPsixia } from '@psieasy/ui';
+import { Botao, CampoTexto, Info, SeloPsixia } from '@psixia/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { depoisDeEntrar } from '../app/conta';

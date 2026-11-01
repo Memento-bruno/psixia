@@ -46,7 +46,7 @@ test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar',
   );
 });
 
-test('importa um PsiEasy antigo (inventado) com a conferência OK', async ({ page }) => {
+test('importa uma versão antiga (inventado) com a conferência OK', async ({ page }) => {
   await entrarNoApp(page);
   await page.locator('input[type=file]').first().setInputFiles('bancos-teste/minhaclinica.db');
   await expect(page.getByText(/Conferência OK, nada se perdeu/)).toBeVisible({ timeout: 30_000 });
@@ -685,7 +685,7 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   await page.getByRole('link', { name: /Banco de dados/ }).click();
   await expect(page.getByRole('heading', { name: 'Banco de dados', level: 1 })).toBeVisible();
   // Tudo do banco num lugar: backup, importar do antigo, exemplo, planilhas e apagar.
-  for (const nome of ['Backup', 'Importar do PsiEasy antigo', 'Banco de exemplo']) {
+  for (const nome of ['Backup', 'Importar da versão antiga', 'Banco de exemplo']) {
     await expect(page.getByRole('region', { name: nome })).toBeVisible();
   }
   await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();

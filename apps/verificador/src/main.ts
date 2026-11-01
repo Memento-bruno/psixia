@@ -1,4 +1,4 @@
-import { DESCRICAO_AVISOS, formatarRelatorio, type Relatorio } from '@psieasy/legacy-import';
+import { DESCRICAO_AVISOS, formatarRelatorio, type Relatorio } from '@psixia/legacy-import';
 import type { Resposta } from './worker';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

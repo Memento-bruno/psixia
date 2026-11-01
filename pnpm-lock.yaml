@@ -26,20 +26,20 @@ importers:
 
   apps/verificador:
     dependencies:
-      '@psieasy/db':
+      '@psixia/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@psieasy/legacy-import':
+      '@psixia/legacy-import':
         specifier: workspace:*
         version: link:../../packages/legacy-import
-      '@psieasy/sqlite3mc':
+      '@psixia/sqlite3mc':
         specifier: workspace:*
         version: link:../../packages/sqlite3mc
     devDependencies:
       '@playwright/test':
         specifier: 1.56.1
         version: 1.56.1
-      '@psieasy/legacy-fixtures':
+      '@psixia/legacy-fixtures':
         specifier: workspace:*
         version: link:../../packages/legacy-fixtures
       '@sqlite.org/sqlite-wasm':
@@ -69,28 +69,28 @@ importers:
       '@myriaddreamin/typst.ts':
         specifier: 0.7.0
         version: 0.7.0(@myriaddreamin/typst-ts-web-compiler@0.7.0)
-      '@psieasy/core':
+      '@psixia/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@psieasy/crypto':
+      '@psixia/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
-      '@psieasy/db':
+      '@psixia/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@psieasy/legacy-fixtures':
+      '@psixia/legacy-fixtures':
         specifier: workspace:*
         version: link:../../packages/legacy-fixtures
-      '@psieasy/legacy-import':
+      '@psixia/legacy-import':
         specifier: workspace:*
         version: link:../../packages/legacy-import
-      '@psieasy/sqlite3mc':
+      '@psixia/sqlite3mc':
         specifier: workspace:*
         version: link:../../packages/sqlite3mc
-      '@psieasy/sync':
+      '@psixia/sync':
         specifier: workspace:*
         version: link:../../packages/sync
-      '@psieasy/ui':
+      '@psixia/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/react-router':
@@ -216,7 +216,7 @@ importers:
 
   packages/legacy-fixtures:
     dependencies:
-      '@psieasy/db':
+      '@psixia/db':
         specifier: workspace:*
         version: link:../db
       fast-check:
@@ -232,20 +232,20 @@ importers:
 
   packages/legacy-import:
     dependencies:
-      '@psieasy/core':
+      '@psixia/core':
         specifier: workspace:*
         version: link:../core
-      '@psieasy/db':
+      '@psixia/db':
         specifier: workspace:*
         version: link:../db
       fractional-indexing:
         specifier: 3.2.0
         version: 3.2.0
     devDependencies:
-      '@psieasy/legacy-fixtures':
+      '@psixia/legacy-fixtures':
         specifier: workspace:*
         version: link:../legacy-fixtures
-      '@psieasy/sqlite3mc':
+      '@psixia/sqlite3mc':
         specifier: workspace:*
         version: link:../sqlite3mc
       '@types/node':
@@ -284,10 +284,10 @@ importers:
 
   packages/sync:
     dependencies:
-      '@psieasy/crypto':
+      '@psixia/crypto':
         specifier: workspace:*
         version: link:../crypto
-      '@psieasy/db':
+      '@psixia/db':
         specifier: workspace:*
         version: link:../db
     devDependencies:

@@ -4,7 +4,7 @@
 // - o desconto sobre cada sessão faturada (paga ou a receber) de paciente ligado ao convênio, quando
 //   a sessão cai entre o início e o fim do convênio.
 // O faturado continua o valor cheio das sessões; o custo sai dele e dá o líquido.
-import { situacaoFinanceira } from '@psieasy/core';
+import { situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import type { DadosConvenio } from '../banco/convenios';
 import { somarMeses } from './analises';

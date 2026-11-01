@@ -1,6 +1,6 @@
-// Trazer os dados para o app: do PsiEasy antigo (minhaclinica.db) ou pacientes de exemplo.
+// Trazer os dados para o app: da versão antiga (minhaclinica.db) ou pacientes de exemplo.
 // O arquivo antigo é lido no próprio aparelho e não é alterado.
-import { Botao, estiloBotao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { FileUp, Sparkles } from 'lucide-react';
 import { type ChangeEvent, useId, useState } from 'react';
 import { useSessao } from '../app/sessao';

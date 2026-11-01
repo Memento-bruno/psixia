@@ -27,7 +27,7 @@ const PROVAS = [
   {
     pasta: 'verificador',
     origem: 'apps/verificador/dist',
-    titulo: 'Verificador do banco do PsiEasy atual (Fase 1)',
+    titulo: 'Verificador do banco da versão antiga (Fase 1)',
   },
   {
     pasta: 'sobre',

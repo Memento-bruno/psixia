@@ -2,8 +2,8 @@
 // uma sessão sem precisar ir antes a Pacientes ou à Agenda. "Agendar" (30/10) só reserva o horário;
 // na ficha de um paciente, já vem com ele escolhido.
 
-import { hojeLocal } from '@psieasy/core';
-import { estiloBotao } from '@psieasy/ui';
+import { hojeLocal } from '@psixia/core';
+import { estiloBotao } from '@psixia/ui';
 import { Link, useLocation, useParams } from '@tanstack/react-router';
 import { CalendarClock, CalendarPlus, UserPlus } from 'lucide-react';
 import { useState } from 'react';

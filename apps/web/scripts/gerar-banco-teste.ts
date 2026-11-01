@@ -1,7 +1,7 @@
 // Gera um minhaclinica.db INVENTADO para o teste de importação (pasta bancos-teste/, fora do git).
 import { mkdirSync, rmSync } from 'node:fs';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
 
 const caminho = 'bancos-teste/minhaclinica.db';
 mkdirSync('bancos-teste', { recursive: true });

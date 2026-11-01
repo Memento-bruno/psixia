@@ -9,7 +9,7 @@
 // aplicar numa transação. Um aparelho novo começa pelo retrato mais recente (o banco inteiro) e lê só
 // os pacotes posteriores.
 
-import { abrirCofre, type Cofre, cofreDaChave, type ParametrosArgon2 } from '@psieasy/crypto';
+import { abrirCofre, type Cofre, cofreDaChave, type ParametrosArgon2 } from '@psixia/crypto';
 import {
   abrirSelado,
   aleatorio,
@@ -19,9 +19,9 @@ import {
   paraBase64,
   prontoCaixa,
   selar,
-} from '@psieasy/crypto/caixa';
-import { desembrulhar, embrulhar } from '@psieasy/crypto/embrulho';
-import { type Banco, emTransacao, valor } from '@psieasy/db';
+} from '@psixia/crypto/caixa';
+import { desembrulhar, embrulhar } from '@psixia/crypto/embrulho';
+import { type Banco, emTransacao, valor } from '@psixia/db';
 import { lerCarimbo } from './hlc';
 import type { ArquivoRemoto, PastaRemota } from './nuvem';
 import {
@@ -811,8 +811,8 @@ export type Entrada = {
 
 /**
  * Aparelho novo: abre o cofre da nuvem com a senha (ou com a chave do kit, quando a senha se perdeu)
- * e baixa o retrato mais recente. Senha errada: `SenhaErrada` (de @psieasy/crypto); kit errado:
- * `EmbrulhoErrado` (de @psieasy/crypto/embrulho).
+ * e baixa o retrato mais recente. Senha errada: `SenhaErrada` (de @psixia/crypto); kit errado:
+ * `EmbrulhoErrado` (de @psixia/crypto/embrulho).
  */
 export async function baixarConsultorio(
   pasta: PastaRemota,

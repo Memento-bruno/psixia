@@ -4,7 +4,7 @@
 // Em massa (30/10): o e-mail sai pela conta Google ou Outlook dela, um por paciente, depois de ela
 // conferir e confirmar; o WhatsApp vira uma fila que abre um paciente por vez (sem envio automático,
 // que o WhatsApp só permite pago e bane quando feito por fora).
-import { COR_PADRAO, dataBr, hojeLocal } from '@psieasy/core';
+import { COR_PADRAO, dataBr, hojeLocal } from '@psixia/core';
 import {
   Botao,
   Cabecalho,
@@ -14,7 +14,7 @@ import {
   Etiqueta,
   estiloBotao,
   Info,
-} from '@psieasy/ui';
+} from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowDown,

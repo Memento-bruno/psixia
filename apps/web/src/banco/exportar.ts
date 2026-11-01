@@ -1,8 +1,8 @@
 // Planilhas (CSV) para abrir no Excel: pacientes, sessões, anamnese e histórico. No formato que o
 // Excel brasileiro abre direto (";" entre colunas, UTF-8 com BOM, datas DD/MM/AAAA, reais com
 // vírgula). O filtro de paciente vale para todas; o de ano, para as sessões (como diz a tela).
-import { dataBr, formatarCpf, type Presenca, situacaoFinanceira } from '@psieasy/core';
-import type { Banco } from '@psieasy/db';
+import { dataBr, formatarCpf, type Presenca, situacaoFinanceira } from '@psixia/core';
+import type { Banco } from '@psixia/db';
 import { obterFormulario, type TipoFormulario } from './formularios';
 
 export type TipoPlanilha = 'pacientes' | 'sessoes' | 'anamnese' | 'historico' | 'contabilidade';

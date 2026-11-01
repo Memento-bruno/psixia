@@ -21,7 +21,7 @@ describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4, 5, 6, 7] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4, 5, 6, 7, 8] });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -50,6 +50,33 @@ describe('migrações', () => {
     expect(valor(banco, 'SELECT count(*) FROM schema_migrations')).toBe(VERSAO_ATUAL);
   });
 
+  it('formulários "(padrão PsiEasy)" passam a "(padrão Psixia)"; os renomeados ficam como estão', () => {
+    const banco = abrirBancoNode();
+    for (const m of MIGRACOES.slice(0, 7)) for (const c of m.comandos) banco.exec(c);
+    banco.exec('PRAGMA user_version = 7');
+    const nomes = [
+      'Anamnese (padrão PsiEasy)',
+      'Histórico médico e psicológico (padrão PsiEasy)',
+      'Minha anamnese (padrão PsiEasy) revisada',
+    ];
+    for (const nome of nomes) {
+      banco.run(
+        'INSERT INTO modelos_formulario (id, criado_em, atualizado_em, nome, tipo, versao, padrao_psieasy) VALUES (?, ?, ?, ?, ?, 1, 1)',
+        [uuidv7(), agora, agora, nome, 'anamnese'],
+      );
+    }
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([8]);
+    expect(
+      banco
+        .all<{ nome: string }>('SELECT nome FROM modelos_formulario ORDER BY rowid')
+        .map((l) => l.nome),
+    ).toEqual([
+      'Anamnese (padrão Psixia)',
+      'Histórico médico e psicológico (padrão Psixia)',
+      'Minha anamnese (padrão PsiEasy) revisada',
+    ]);
+  });
+
   it('banco de antes dos convênios sobe de versão sem perder paciente (tipo vazio = Particular)', () => {
     const banco = abrirBancoNode();
     for (const m of MIGRACOES.slice(0, 3)) for (const c of m.comandos) banco.exec(c);
@@ -58,7 +85,7 @@ describe('migrações', () => {
       'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
       [uuidv7(), agora, agora, 'P000001', 'Paciente Sintético'],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([4, 5, 6, 7]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([4, 5, 6, 7, 8]);
     expect(banco.all('SELECT nome, tipo, convenio_id FROM pacientes')).toEqual([
       { nome: 'Paciente Sintético', tipo: null, convenio_id: null },
     ]);
@@ -77,7 +104,7 @@ describe('migrações', () => {
       "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data) VALUES (?, ?, ?, ?, '2026-10-29')",
       [uuidv7(), agora, agora, p],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([6, 7]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual([6, 7, 8]);
     expect(banco.all('SELECT data, online, link_reuniao, convite_email FROM sessoes')).toEqual([
       { data: '2026-10-29', online: null, link_reuniao: null, convite_email: null },
     ]);

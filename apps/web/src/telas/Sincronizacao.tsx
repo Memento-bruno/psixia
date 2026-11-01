@@ -1,7 +1,7 @@
 // Sincronização com a nuvem do psicólogo (Fase 3): a situação, os aparelhos do consultório e os
 // conflitos de texto clínico. Desde 28/10 (ADR 0018), liga sozinha ao entrar pela conta.
-import { dataBr } from '@psieasy/core';
-import { Botao, CampoArea, Info } from '@psieasy/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, CampoArea, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';

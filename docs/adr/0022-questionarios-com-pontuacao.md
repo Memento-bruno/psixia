@@ -23,7 +23,7 @@ calcular sozinho o resultado pelas regras que ela definir. O nome na tela é "Qu
   faixas de resultado (de, até, nome, interpretação, cor). É pequena e muda inteira no editor.
 - **Foto na aplicação**: cada aplicação guarda a estrutura da hora. Mudar o questionário depois não
   muda nenhum resultado antigo; corrigir uma aplicação usa a foto dela.
-- **Cálculo em `@psieasy/core`** (puro, testado), usado pela tela (resultado ao vivo), pelo banco
+- **Cálculo em `@psixia/core`** (puro, testado), usado pela tela (resultado ao vivo), pelo banco
   (pontuação e faixa gravadas) e pelo PDF (mesmo molde do relatório de formulário).
 - **Só as ferramentas** (pedido do Bruno, 01/11): nenhum instrumento real vem no app. Vem um único
   exemplo fictício ("Escala Fictícia de Estresse do Dia a Dia", 8 perguntas de 0 a 3, uma invertida,

@@ -3,8 +3,8 @@
 // (Document Picture-in-Picture). Em outro navegador de computador, uma janela pequena que se põe
 // ao lado da chamada. No celular (onde nenhum site fica por cima de outro app), as anotações
 // ocupam a tela inteira, enxutas, para usar em tela dividida com o app da chamada.
-import type { Presenca } from '@psieasy/core';
-import { Botao, estiloBotao } from '@psieasy/ui';
+import type { Presenca } from '@psixia/core';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { ArrowLeft, PictureInPicture2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';

@@ -1,4 +1,4 @@
-import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } from '@psieasy/ui';
+import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   BadgeCheck,
@@ -91,7 +91,7 @@ export function TelaMais() {
           />
         </CardSecao>
         <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
-          Backup, importar do PsiEasy antigo, planilhas, banco de exemplo e apagar o banco atual
+          Backup, importar da versão antiga, planilhas, banco de exemplo e apagar o banco atual
         </ItemConfig>
         <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
           {sync.situacao?.ligada

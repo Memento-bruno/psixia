@@ -2,7 +2,7 @@
 // 2026-10-23; as duas contas ao mesmo tempo desde 28/10). Roda sozinha quando as sessões mudam e a
 // cada 10 minutos, enquanto houver acesso nesta aba. O acesso dura 1 hora; a renovação fica no
 // banco cifrado e o app renova sozinho, nesta aba, nas outras e nos outros aparelhos.
-import { hojeLocal } from '@psieasy/core';
+import { hojeLocal } from '@psixia/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';

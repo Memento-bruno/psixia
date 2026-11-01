@@ -1,4 +1,4 @@
-// Textos do recibo e da declaração exatamente como o PsiEasy 1.0.6.0 monta
+// Textos do recibo e da declaração exatamente como a versão antiga 1.0.6.0 monta
 // (financeiro_sessao.py:417 e :443), para a prova comparar conteúdo com o app antigo.
 // Os problemas conhecidos (masculino fixo, 50 min fixos) ficam para a Fase 2.
 

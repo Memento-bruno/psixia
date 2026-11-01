@@ -1,7 +1,7 @@
 // Relatório de conferência (plano §9.2, passo 8). Recalcula tudo dos dois lados, direto em SQL,
 // sem reaproveitar o código da importação: se a importação errar, a conferência não erra junto.
 // Só contagens, totais e códigos de paciente; nunca nomes nem texto clínico.
-import { type Banco, identificador, valor } from '@psieasy/db';
+import { type Banco, identificador, valor } from '@psixia/db';
 import { ANAMNESE_PADRAO, HISTORICO_PADRAO } from './formularios';
 import { TABELAS_LEGADAS, type TabelaLegada } from './legado';
 import type { Inspecao } from './ler';

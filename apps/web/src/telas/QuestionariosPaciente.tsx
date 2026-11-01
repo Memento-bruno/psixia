@@ -10,8 +10,8 @@ import {
   pontosDaResposta,
   type RespostasQuestionario,
   type ResultadoQuestionario,
-} from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info } from '@psieasy/ui';
+} from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ClipboardCheck,

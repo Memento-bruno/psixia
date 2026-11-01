@@ -1,7 +1,7 @@
 // Sessão online (pedido do Bruno, 2026-10-29): a psicóloga marca a sessão como online, o Google
 // Agenda cria o link do Meet e, só se ela marcar, manda o convite por e-mail ao paciente. O WhatsApp
 // nunca sai sozinho: o botão abre o WhatsApp dela com a mensagem escrita e ela decide se envia.
-import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail, MessageCircle, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';

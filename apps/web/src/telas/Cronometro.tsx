@@ -2,7 +2,7 @@
 // sessão (50 minutos quando não há outra). Começa no toque em "Iniciar" e sobrevive ao F5; para ao
 // registrar a sessão ou no "Zerar". Só um corre por vez: iniciar o de outro atendimento para o que
 // estava correndo (pedido do Bruno, 29/10).
-import { estiloBotao } from '@psieasy/ui';
+import { estiloBotao } from '@psixia/ui';
 import { Pause, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 

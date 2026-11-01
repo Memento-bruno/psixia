@@ -1,7 +1,7 @@
-import { aplicarMigracoes, type Banco, valor } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoDeExemplo, escreverBancoLegado } from '@psieasy/legacy-fixtures/exemplo';
-import { importarLegado } from '@psieasy/legacy-import';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoDeExemplo, escreverBancoLegado } from '@psixia/legacy-fixtures/exemplo';
+import { importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { apagarDadosDePacientes, TABELAS_DE_PACIENTES } from './apagarDados';
 import { obterCampanhas, registrarContatos } from './campanhas';

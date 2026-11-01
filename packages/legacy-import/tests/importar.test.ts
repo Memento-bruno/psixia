@@ -1,11 +1,11 @@
-import { valor } from '@psieasy/db';
-import { abrirBancoNode, abrirCopiaNode } from '@psieasy/db/node';
+import { valor } from '@psixia/db';
+import { abrirBancoNode, abrirCopiaNode } from '@psixia/db/node';
 import {
   type BancoLegado,
   bancoLegadoPadrao,
   escreverBancoLegado,
   VARIANTES,
-} from '@psieasy/legacy-fixtures';
+} from '@psixia/legacy-fixtures';
 import { describe, expect, it } from 'vitest';
 import {
   conferirCabecalho,
@@ -346,11 +346,11 @@ describe('regras da importação', () => {
   });
 });
 
-describe('arquivos que não são banco do PsiEasy', () => {
+describe('arquivos que não são banco da versão antiga', () => {
   it('recusa o que não é SQLite, explicando', () => {
     expect(() =>
       conferirCabecalho(new TextEncoder().encode('PK\x03\x04 um zip qualquer'.repeat(40))),
-    ).toThrow(/não é um banco do PsiEasy/);
+    ).toThrow(/não é o banco da versão antiga/);
   });
 
   it('recusa SQLite de outro programa', () => {

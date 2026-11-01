@@ -1,5 +1,5 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
-import { hojeLocal, paletaClinica } from '@psieasy/core';
+import { hojeLocal, paletaClinica } from '@psixia/core';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';

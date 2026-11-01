@@ -1,5 +1,5 @@
-import { aplicarMigracoes } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { aplicarMigracoes } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { obterCampanhas, salvarCampanha, salvarWhatsAppApi } from '../banco/campanhas';
 import { ErroValidacao } from '../banco/pacientes';

@@ -29,7 +29,7 @@ Fica **igual de propósito**, porque mudar perde ou esconde dados:
   worker;
 - a extensão `.psieasy` do backup, a coluna `padrao_psieasy` e os nomes dos formulários
   "(padrão PsiEasy)", que já estão gravados nos bancos;
-- os nomes dos pacotes (`@psieasy/*`);
+- os nomes dos pacotes (`@psieasy/*`; trocados para `@psixia/*` no ADR 0023);
 - a pasta da nuvem (OneDrive `Apps/PsiEasy` vem do nome do app no cadastro da Microsoft);
 - tudo que fala do app antigo, que continua se chamando PsiEasy ("PsiEasy antigo",
   `Documentos\PsiEasy\data\minhaclinica.db`).

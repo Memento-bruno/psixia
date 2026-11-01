@@ -1,5 +1,5 @@
-import { SenhaErrada } from '@psieasy/crypto';
-import { prontoCaixa } from '@psieasy/crypto/caixa';
+import { SenhaErrada } from '@psixia/crypto';
+import { prontoCaixa } from '@psixia/crypto/caixa';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   carimbar,
