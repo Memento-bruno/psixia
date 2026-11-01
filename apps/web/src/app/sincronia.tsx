@@ -1,6 +1,9 @@
-// Sincronização rodando por trás enquanto o app está aberto: ao abrir, a cada minuto, ao voltar
-// para o app e quando a internet volta. Sem internet, nada acontece e nada se perde: as alterações
-// ficam guardadas e vão na próxima rodada.
+// Sincronização rodando por trás enquanto o app está aberto: ao abrir, logo depois de gravar algo,
+// ao voltar para o app, ao sair dele com algo por enviar, quando a internet volta e, com o app na
+// tela, a cada 5 minutos (para ver o que veio de outro aparelho). Antes era a cada minuto, até com
+// o app escondido; o Bruno pediu (01/11) para gastar menos e ficar no limite gratuito das contas.
+// Sem internet, nada acontece e nada se perde: as alterações ficam guardadas e vão na próxima
+// rodada.
 import type { Resumo } from '@psixia/sync';
 import {
   createContext,
@@ -11,13 +14,16 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ErroBanco, pedir } from '../banco/cliente';
+import { aoGravar, ErroBanco, pedir } from '../banco/cliente';
 import type { SituacaoSync } from '../banco/sincronia';
 import { esquecerAcesso } from '../nuvem/conta';
 import { acessoDaConta } from './conta';
 import { useSessao } from './sessao';
 
-const INTERVALO_MS = 60_000;
+/** Com o app na tela, olha a nuvem de tempos em tempos (o que outro aparelho mandou). */
+export const INTERVALO_MS = 5 * 60_000;
+/** Espera depois de uma gravação: várias seguidas (um texto sendo escrito) vão numa rodada só. */
+export const ESPERA_GRAVACAO_MS = 15_000;
 
 export type EstadoRodada =
   | { tipo: 'parado' }
@@ -92,16 +98,49 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       return;
     }
     void atualizar().then(rodar);
-    const timer = window.setInterval(() => void rodar(), INTERVALO_MS);
-    const aoVoltar = () => {
-      if (document.visibilityState === 'visible') void rodar();
+    let ultima = Date.now();
+    const rodarAgora = () => {
+      ultima = Date.now();
+      void rodar();
     };
-    const aoConectar = () => void rodar();
-    document.addEventListener('visibilitychange', aoVoltar);
+    // Só com o app na tela, e só se nenhuma rodada aconteceu nos últimos 5 minutos.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - ultima >= INTERVALO_MS - 1000)
+        rodarAgora();
+    }, 60_000);
+    let espera: number | undefined;
+    let primeiraGravacao = 0;
+    const enviarEspera = () => {
+      window.clearTimeout(espera);
+      espera = undefined;
+      primeiraGravacao = 0;
+      rodarAgora();
+    };
+    const depoisDeGravar = () => {
+      window.clearTimeout(espera);
+      primeiraGravacao ||= Date.now();
+      // Gravando sem parar (um texto longo): manda pelo menos uma vez por minuto.
+      const falta = Math.min(ESPERA_GRAVACAO_MS, primeiraGravacao + 60_000 - Date.now());
+      espera = window.setTimeout(enviarEspera, Math.max(0, falta));
+    };
+    const pararDeOuvir = aoGravar(depoisDeGravar);
+    const aoMudarVisibilidade = () => {
+      // Voltou para o app: olha a nuvem (se a última rodada não foi agora há pouco).
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - ultima > 30_000) rodarAgora();
+        return;
+      }
+      // Saindo do app (o celular pode fechá-lo): manda já o que ficou esperando.
+      if (espera !== undefined) enviarEspera();
+    };
+    const aoConectar = () => rodarAgora();
+    document.addEventListener('visibilitychange', aoMudarVisibilidade);
     window.addEventListener('online', aoConectar);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', aoVoltar);
+      window.clearTimeout(espera);
+      pararDeOuvir();
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
       window.removeEventListener('online', aoConectar);
     };
   }, [app.situacao, atualizar, rodar]);

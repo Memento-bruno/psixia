@@ -275,7 +275,13 @@ export type Mensagem = {
 }[TipoPedido];
 
 export type Retorno =
-  | { id: number; ok: true; resultado: unknown }
+  | {
+      id: number;
+      ok: true;
+      resultado: unknown;
+      /** O pedido gravou algo que vai para a nuvem (a sincronização roda logo depois). */
+      gravou?: true;
+    }
   | {
       id: number;
       ok: false;

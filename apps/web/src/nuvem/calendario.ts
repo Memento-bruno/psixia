@@ -396,7 +396,10 @@ function google(token: string): Calendario {
     },
     async compromissos(de, ate, psixiaId) {
       const lista = (await (
-        await chamar(token, `${GOOGLE}/users/me/calendarList?minAccessRole=reader`)
+        await chamar(
+          token,
+          `${GOOGLE}/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,hidden,accessRole)`,
+        )
       ).json()) as {
         items?: {
           id: string;
@@ -417,6 +420,11 @@ function google(token: string): Calendario {
             u.searchParams.set('timeMax', deLocal(ate).toISOString());
             u.searchParams.set('singleEvents', 'true');
             u.searchParams.set('maxResults', '2500');
+            // Só os campos que a Agenda usa: a resposta fica bem menor (menos dados trafegando).
+            u.searchParams.set(
+              'fields',
+              'items(id,status,summary,transparency,start,end,attendees(self,responseStatus),extendedProperties/private),nextPageToken',
+            );
             if (pagina) u.searchParams.set('pageToken', pagina);
             const resp = await chamar(token, u.toString());
             if (!resp.ok) break;

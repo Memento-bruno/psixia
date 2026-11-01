@@ -1,9 +1,11 @@
 // Mantém a agenda "Psixia" do Google Agenda e do Outlook iguais à Agenda do app (redesign,
-// 2026-10-23; as duas contas ao mesmo tempo desde 28/10). Roda sozinha quando as sessões mudam e a
-// cada 10 minutos, enquanto houver acesso nesta aba. O acesso dura 1 hora; a renovação fica no
-// banco cifrado e o app renova sozinho, nesta aba, nas outras e nos outros aparelhos.
+// 2026-10-23; as duas contas ao mesmo tempo desde 28/10). Roda sozinha só quando as sessões que vão
+// para a agenda mudam (uma sessão nova, outro horário, outro dia) e ao abrir a Agenda do app; antes
+// rodava também a cada 10 minutos, sem nada mudar (Bruno, 01/11: ficar no limite gratuito; ADR
+// 0024). O acesso dura 1 hora; a renovação fica no banco cifrado e o app renova sozinho, nesta aba,
+// nas outras e nos outros aparelhos.
 import { hojeLocal } from '@psixia/core';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
@@ -21,6 +23,7 @@ import {
 } from '../nuvem/calendario';
 import {
   type Acesso,
+  acessoGuardado,
   acessoValido,
   deuAgenda,
   EDITAR_EVENTOS,
@@ -29,11 +32,17 @@ import {
   renovarGoogle,
   renovarMicrosoft,
 } from '../nuvem/conta';
+import {
+  assinaturaDaAgenda,
+  gravarUltima,
+  lerUltima,
+  type ModoAgenda,
+  precisaRodar,
+} from './agendaAssinatura';
 import { somarDias } from './analises';
 import { acessoDaConta } from './conta';
 import { useSessao } from './sessao';
 
-const INTERVALO_MS = 10 * 60_000;
 const ESPERA_MS = 4_000;
 export const PROVEDORES_AGENDA: readonly Provedor[] = ['google', 'microsoft'];
 
@@ -76,6 +85,12 @@ async function guardarRenovacao(config: AgendaExterna, renovacao: string | null)
  * entrar).
  */
 async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
+  // Primeiro os que já estão na aba, sem renovar: o da conta por onde o Psixia entra já vale para a
+  // agenda (ADR 0018), e assim o app não renova dois acessos da mesma conta a cada hora.
+  const naAba = acessoGuardado('agenda', config.provedor);
+  if (naAba) return naAba;
+  const contaNaAba = acessoGuardado('nuvem');
+  if (contaNaAba?.provedor === config.provedor && deuAgenda(contaNaAba)) return contaNaAba;
   let acesso = await acessoValido('agenda', config.provedor);
   if (!acesso && config.renovacao) {
     try {
@@ -101,12 +116,32 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
 }
 
 /** Copia as sessões para a agenda "Psixia" de uma conta. */
-async function rodadaDe(config: AgendaExterna, pacientes: readonly PacienteLista[]) {
+async function rodadaDe(
+  config: AgendaExterna,
+  pacientes: readonly PacienteLista[],
+  modo: ModoAgenda,
+) {
   const p = config.provedor;
+  const hoje = hojeLocal();
+  // Nada mudou desde a última vez que deu certo: nem fala com a conta (nem renova o acesso).
+  const assinatura = assinaturaDaAgenda(config, [
+    hoje,
+    config.sessoes ? eventosDesejados(pacientes, config, hoje) : [],
+  ]);
+  const ultima = lerUltima(p);
+  if (!precisaRodar(modo, ultima, assinatura)) {
+    const s = situacoes[p];
+    if (s.tipo === 'desligada' || s.tipo === 'sincronizando')
+      mudar(p, { tipo: 'ok', config, quando: ultima?.quando ?? Date.now(), mudancas: 0 });
+    return;
+  }
+  gravarUltima(p, null);
   const acesso = await acessoDaAgenda(config);
   if (!acesso) return mudar(p, { tipo: 'entrar', config });
-  if (!config.sessoes) return mudar(p, { tipo: 'ok', config, quando: Date.now(), mudancas: 0 });
-  const hoje = hojeLocal();
+  if (!config.sessoes) {
+    gravarUltima(p, { assinatura, quando: Date.now() });
+    return mudar(p, { tipo: 'ok', config, quando: Date.now(), mudancas: 0 });
+  }
   try {
     const cal = calendario(p, acesso.token);
     const id = await cal.garantir(config.calendarioId);
@@ -128,6 +163,14 @@ async function rodadaDe(config: AgendaExterna, pacientes: readonly PacienteLista
     );
     // O link do Meet volta para a sessão (a tela e o aviso pelo WhatsApp usam).
     if (links.length && (await pedir('guardarLinksReuniao', { links }))) aoGuardarLinks?.();
+    // Com a agenda nova criada agora, o id mudou: a assinatura vale para o id novo.
+    gravarUltima(p, {
+      assinatura:
+        id === config.calendarioId
+          ? assinatura
+          : assinaturaDaAgenda(atual, [hoje, eventosDesejados(pacientes, atual, hoje)]),
+      quando: Date.now(),
+    });
     mudar(p, { tipo: 'ok', config: atual, quando: Date.now(), mudancas: total });
   } catch (e) {
     if (e instanceof ErroAgenda && e.status === 401) {
@@ -152,30 +195,44 @@ let aoGuardarLinks: (() => void) | null = null;
 
 let rodando: Promise<void> | null = null;
 /** Sessões que mudaram durante uma rodada: roda de novo logo depois, com elas. */
-let pendente: readonly PacienteLista[] | null = null;
+let pendente: { pacientes: readonly PacienteLista[]; modo: ModoAgenda } | null = null;
+const PESO: Record<ModoAgenda, number> = { seMudou: 0, conferir: 1, agora: 2 };
 
-/** Uma rodada em cada conta ligada. Sem acesso nesta aba, só avisa que é preciso entrar. */
-export function sincronizarAgenda(pacientes: readonly PacienteLista[]): Promise<void> {
+/**
+ * Uma rodada em cada conta ligada. Sem acesso nesta aba, só avisa que é preciso entrar. Sem modo,
+ * fala com a conta agora (o botão "Sincronizar agora" e as mudanças na configuração).
+ */
+export function sincronizarAgenda(
+  pacientes: readonly PacienteLista[],
+  modo: ModoAgenda = 'agora',
+): Promise<void> {
   if (rodando) {
-    pendente = pacientes;
+    const antes = pendente?.modo;
+    pendente = { pacientes, modo: antes && PESO[antes] > PESO[modo] ? antes : modo };
     return rodando;
   }
   rodando = (async () => {
     const configs = await pedir('obterAgendasExternas', {});
     for (const p of PROVEDORES_AGENDA) {
-      if (!configs.some((c) => c.provedor === p)) mudar(p, DESLIGADA);
+      if (!configs.some((c) => c.provedor === p)) {
+        mudar(p, DESLIGADA);
+        gravarUltima(p, null);
+      }
     }
-    await Promise.all(configs.map((c) => rodadaDe(c, pacientes)));
+    await Promise.all(configs.map((c) => rodadaDe(c, pacientes, modo)));
   })().finally(() => {
     rodando = null;
     const proximos = pendente;
     pendente = null;
-    if (proximos) void sincronizarAgenda(proximos);
+    if (proximos) void sincronizarAgenda(proximos.pacientes, proximos.modo);
   });
   return rodando;
 }
 
-/** Fica no app aberto: sincroniza quando as sessões mudam (com uma pequena espera) e de tempos em tempos. */
+/**
+ * Fica no app aberto: sincroniza quando as sessões que vão para a agenda mudam (com uma pequena
+ * espera). Sem mudança, não fala com a conta.
+ */
 export function useAgendaExternaAutomatica() {
   const { pacientes, carregado, recarregar } = useSessao();
   useEffect(() => {
@@ -186,19 +243,28 @@ export function useAgendaExternaAutomatica() {
   }, [recarregar]);
   useEffect(() => {
     if (!carregado) return;
-    const t = window.setTimeout(() => void sincronizarAgenda(pacientes), ESPERA_MS);
-    const i = window.setInterval(() => void sincronizarAgenda(pacientes), INTERVALO_MS);
-    return () => {
-      window.clearTimeout(t);
-      window.clearInterval(i);
-    };
+    const t = window.setTimeout(() => void sincronizarAgenda(pacientes, 'seMudou'), ESPERA_MS);
+    return () => window.clearTimeout(t);
   }, [pacientes, carregado]);
+}
+
+/** Na tela da Agenda: ao abrir, confere a agenda da conta (no máximo uma vez a cada 10 minutos). */
+export function useConferirAgendaAoAbrir() {
+  const { pacientes, carregado } = useSessao();
+  const atuais = useRef(pacientes);
+  atuais.current = pacientes;
+  useEffect(() => {
+    if (carregado) void sincronizarAgenda(atuais.current, 'conferir');
+  }, [carregado]);
 }
 
 // ─── Os compromissos das outras agendas, para ver na Agenda (pedido do Bruno, 2026-10-23) ────
 
-// Um evento novo no Google aparece em até 1 minuto (e na hora, ao voltar para o app).
+// Lidos ao abrir a tela e ao voltar para o app (se a última leitura tem mais de 1 minuto); com a
+// tela parada, de novo a cada 15 minutos. Antes era a cada minuto: cada leitura custa uma chamada
+// por agenda da conta, e isso estourava a cota do Google com muitos psicólogos (01/11).
 const VALIDADE_MS = 60_000;
+export const RELER_MS = 15 * 60_000;
 const guardados = new Map<string, { quando: number; itens: CompromissoExterno[] }>();
 
 /** Os compromissos de uma conta. `null`: não deu para ler agora (a situação já diz o porquê). */
@@ -287,12 +353,16 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
     };
     setItens(juntarGuardados(de, ate));
     void buscar();
-    const i = window.setInterval(() => void buscar(), VALIDADE_MS);
-    // Voltou para o app (talvez depois de marcar algo no Google): busca de novo na hora.
-    const aoVoltar = () => {
+    // A tela parada, com o app à vista: lê de novo de tempos em tempos.
+    const i = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       for (const p of PROVEDORES_AGENDA) guardados.delete(`${p}|${chave}`);
       void buscar();
+    }, RELER_MS);
+    // Voltou para o app (talvez depois de marcar algo no Google): lê de novo, se a última leitura
+    // não foi agora há pouco (no computador, cada clique de volta na janela é uma volta).
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') void buscar();
     };
     document.addEventListener('visibilitychange', aoVoltar);
     window.addEventListener('focus', aoVoltar);
