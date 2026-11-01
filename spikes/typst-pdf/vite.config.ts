@@ -5,7 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 // No build, o .wasm é trocado por um .wasm.gz (~11 MB), que a página descompacta no navegador.
 function wasmCompactado(): Plugin {
   return {
-    name: 'psieasy-wasm-gz',
+    name: 'psixia-wasm-gz',
     apply: 'build',
     generateBundle(_opcoes, bundle) {
       for (const [chave, item] of Object.entries(bundle)) {

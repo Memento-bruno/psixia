@@ -1,17 +1,23 @@
-// Arquivo de backup do Psixia (`.psieasy`). Leva o banco inteiro cifrado com a chave dos dados
-// (XChaCha20-Poly1305) e o cofre que embrulha essa chave com a senha. Sem a senha, o arquivo é
-// inútil; com ela, o backup abre em qualquer aparelho, mesmo que o app de lá nunca tenha existido.
+// Arquivo de backup do Psixia (`.psixia`; os de antes de 01/11 são `.psieasy`). Leva o banco
+// inteiro cifrado com a chave dos dados (XChaCha20-Poly1305) e o cofre que embrulha essa chave com
+// a senha. Sem a senha, o arquivo é inútil; com ela, o backup abre em qualquer aparelho, mesmo
+// que o app de lá nunca tenha existido.
 //
-// Formato:  "PSIEASY-BACKUP\n" | tamanho do cabeçalho (4 bytes, big-endian) | cabeçalho JSON | dados
+// Formato:  "PSIXIA-BACKUP\n" | tamanho do cabeçalho (4 bytes, big-endian) | cabeçalho JSON | dados
 // O cabeçalho não é segredo (versão, data, cofre, nonce), mas entra como dado associado na cifra:
-// mexer em qualquer byte dele faz o backup recusar abrir.
+// mexer em qualquer byte dele faz o backup recusar abrir. Os backups de antes de 01/11 começam com
+// "PSIEASY-BACKUP\n" (nome antigo, ADR 0023) e continuam abrindo.
 //
 // Desde 28/10 (ADR 0018), sem senha: o backup leva a chave dos dados embrulhada pela chave do
 // consultório (`conta`), e abre entrando na mesma conta Google ou Microsoft.
 import sodium from 'libsodium-wrappers-sumo';
 import { abrirCofre, type Cofre } from './index';
 
-const MAGICA = new TextEncoder().encode('PSIEASY-BACKUP\n');
+const MAGICA = new TextEncoder().encode('PSIXIA-BACKUP\n');
+const MAGICA_ANTIGA = new TextEncoder().encode('PSIEASY-BACKUP\n');
+
+const comeca = (arquivo: Uint8Array, magica: Uint8Array) =>
+  arquivo.length >= magica.length + 4 && magica.every((b, i) => arquivo[i] === b);
 
 /** Backup que abre pela conta: qual consultório (chave) e a chave dos dados embrulhada por ela. */
 export type ContaDoBackup = {
@@ -81,11 +87,10 @@ export function lerCabecalhoBackup(arquivo: Uint8Array): {
   json: Uint8Array;
   cifrado: Uint8Array;
 } {
-  const inicio = MAGICA.length + 4;
-  if (arquivo.length < inicio || !MAGICA.every((b, i) => arquivo[i] === b)) {
-    throw new BackupInvalido('Este arquivo não é um backup do Psixia.');
-  }
-  const tamanho = new DataView(arquivo.buffer, arquivo.byteOffset).getUint32(MAGICA.length);
+  const magica = [MAGICA, MAGICA_ANTIGA].find((m) => comeca(arquivo, m));
+  if (!magica) throw new BackupInvalido('Este arquivo não é um backup do Psixia.');
+  const inicio = magica.length + 4;
+  const tamanho = new DataView(arquivo.buffer, arquivo.byteOffset).getUint32(magica.length);
   if (inicio + tamanho > arquivo.length) throw new BackupInvalido('O backup está incompleto.');
   const json = arquivo.subarray(inicio, inicio + tamanho);
   let cabecalho: CabecalhoBackup;

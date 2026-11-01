@@ -21,7 +21,7 @@ export async function chaveDaFrase(frase: string): Promise<CryptoKey> {
     {
       name: 'PBKDF2',
       hash: 'SHA-256',
-      salt: codificar.encode('psieasy-prova-2'),
+      salt: codificar.encode('psixia-prova-2'),
       iterations: 200_000,
     },
     base,

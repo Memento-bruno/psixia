@@ -23,7 +23,7 @@ function pedir<T = Record<string, unknown>>(pedido: Pedido): Promise<T> {
 
 // Só na prova: a chave fica no localStorage para a etapa 2 funcionar depois de fechar a aba.
 // No app de verdade a chave dos dados nunca fica guardada aberta (ver §4.3 do plano).
-const CHAVE_LS = 'psieasy-prova1-chave';
+const CHAVE_LS = 'psixia-prova1-chave';
 
 function novaChaveHex(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) =>

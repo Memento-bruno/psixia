@@ -45,3 +45,24 @@ arquivo.
   histórico não mudam (só o nome do modelo).
 - Os documentos antigos (`docs/fase-*.md`, ADRs anteriores) continuam citando o nome antigo como
   registro histórico.
+
+## Atualização de 2026-11-01 (segundo passo)
+
+O Bruno autorizou tirar o nome de todo lugar possível: a única usuária da versão antiga é a esposa
+dele, que já está migrando. Mudou também, sempre lendo o que já existe:
+
+- Chaves do navegador `psieasy.*` → `psixia.*`. Na abertura (`apps/web/src/chavesAntigas.ts`,
+  primeiro import do `main.tsx` e do `entrar.ts`), cada chave antiga de `localStorage` e
+  `sessionStorage` é copiada para a nova (sem passar por cima de uma que já exista) e apagada.
+- Backup novo começa com `PSIXIA-BACKUP`; os que começam com `PSIEASY-BACKUP` continuam abrindo.
+  A marca fica fora da cifra, então nada muda no conteúdo. Um aparelho ainda na versão anterior não
+  abre o backup novo (o app se atualiza sozinho ao abrir com internet).
+- Cache do service worker `psixia-*` (os `psieasy-*` são apagados), canal e janela do login
+  `psixia-entrar`, nomes dos plugins de build, pastas temporárias dos testes, `PSIXIA_RODADAS`,
+  código de erro `nao_e_banco_antigo` e os nomes internos das provas.
+- O caminho `Documentos\PsiEasy\data` saiu dos textos: agora "pasta `data` do app antigo, dentro de
+  `Documentos`".
+
+Os contextos de criptografia, o arquivo do banco no navegador (`psieasy.db`, pool `psieasy`) e a
+coluna `padrao_psieasy` esperam a escolha do Bruno: trocar exige continuar lendo os nomes antigos
+(o kit de 24 palavras, a digital, os pacotes na nuvem e os backups foram feitos com eles).

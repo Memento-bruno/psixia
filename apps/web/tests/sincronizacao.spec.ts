@@ -213,7 +213,7 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
         pedirAoBanco: (t: string, d: unknown) => Promise<unknown>;
       };
       await w.pedirAoBanco('legadoParaTeste', { senha, provedor: 'google', token, nome: 'PC' });
-      localStorage.setItem('psieasy.nuvem.provedor', JSON.stringify('google'));
+      localStorage.setItem('psixia.nuvem.provedor', JSON.stringify('google'));
     },
     [SENHA_ANTIGA, TOKEN_VALIDO],
   );
