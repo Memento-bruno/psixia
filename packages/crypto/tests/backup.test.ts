@@ -31,6 +31,20 @@ describe('arquivo de backup', () => {
     expect(aberto.chaveDados).toEqual(chaveDados);
   });
 
+  it('backup de antes de 01/11 (começa com PSIEASY-BACKUP) continua abrindo', async () => {
+    const { cofre, chaveDados } = await criarCofre(SENHA, LEVE);
+    const novo = await montarBackup({ cofre }, chaveDados, BANCO);
+    expect(new TextDecoder().decode(novo.subarray(0, 14))).toBe('PSIXIA-BACKUP\n');
+    // Mesmo conteúdo com a marca antiga na frente, como os arquivos que já existem.
+    const antiga = new TextEncoder().encode('PSIEASY-BACKUP\n');
+    const resto = novo.subarray(14);
+    const arquivo = new Uint8Array(antiga.length + resto.length);
+    arquivo.set(antiga);
+    arquivo.set(resto, antiga.length);
+    const aberto = await abrirBackup(arquivo, SENHA);
+    expect(aberto.banco).toEqual(BANCO);
+  });
+
   it('senha errada, arquivo alterado e arquivo que não é backup', async () => {
     const { cofre, chaveDados } = await criarCofre(SENHA, LEVE);
     const arquivo = await montarBackup({ cofre }, chaveDados, BANCO);

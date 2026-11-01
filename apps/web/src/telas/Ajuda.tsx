@@ -96,9 +96,9 @@ export function TelaAjuda() {
           , no fim), toque em <strong>Importar da versão antiga</strong>.
         </p>
         <p>
-          Escolha o arquivo <code>minhaclinica.db</code>, que fica em{' '}
-          <code>Documentos\PsiEasy\data</code>. O Psixia lê uma cópia dentro do navegador: o arquivo
-          antigo não muda e a versão antiga continua funcionando como antes.
+          Escolha o arquivo <code>minhaclinica.db</code>, que fica na pasta <code>data</code> do app
+          antigo, dentro de <code>Documentos</code>. O Psixia lê uma cópia dentro do navegador: o
+          arquivo antigo não muda e a versão antiga continua funcionando como antes.
         </p>
         <p>
           No fim aparece a conferência: quantos pacientes, sessões e valores vieram, comparados com

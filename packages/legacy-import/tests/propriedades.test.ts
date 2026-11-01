@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { importarLegado } from '../src';
 import { hashDe, legado, novo } from './ajuda';
 
-const RODADAS = Number(process.env.PSIEASY_RODADAS ?? 2000);
+const RODADAS = Number(process.env.PSIXIA_RODADAS ?? 2000);
 
 const bancoQualquer = fc
   .constantFrom(...VARIANTES)

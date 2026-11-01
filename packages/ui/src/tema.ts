@@ -2,7 +2,7 @@
 // as configurações forem para o banco, a escolha vai junto e sincroniza.
 
 export type Tema = 'claro' | 'escuro' | 'automatico';
-const CHAVE = 'psieasy.tema';
+const CHAVE = 'psixia.tema';
 
 export function lerTema(): Tema {
   try {
@@ -36,7 +36,7 @@ export type TonsTema = {
 };
 export type CoresClinica = { claro: TonsTema; escuro: TonsTema };
 
-const CHAVE_COR = 'psieasy.cor';
+const CHAVE_COR = 'psixia.cor';
 const ID_ESTILO = 'psixia-cor-clinica';
 
 const variaveis = (t: TonsTema) =>
