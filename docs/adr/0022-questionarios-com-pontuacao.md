@@ -25,10 +25,14 @@ calcular sozinho o resultado pelas regras que ela definir. O nome na tela é "Qu
   muda nenhum resultado antigo; corrigir uma aplicação usa a foto dela.
 - **Cálculo em `@psieasy/core`** (puro, testado), usado pela tela (resultado ao vivo), pelo banco
   (pontuação e faixa gravadas) e pelo PDF (mesmo molde do relatório de formulário).
-- **Direitos autorais**: o app não traz o texto do BAI, BDI ou de outro teste com dono (Pearson,
-  Casa do Psicólogo; regulados pelo CFP/SATEPSI). Traz prontos só GAD-7 e PHQ-9 (domínio público,
-  Pfizer) e a estrutura de um inventário de 21 itens de 0 a 3, para a psicóloga digitar os itens
-  da cópia licenciada dela.
+- **Só as ferramentas** (pedido do Bruno, 01/11): nenhum instrumento real vem no app. Vem um único
+  exemplo fictício ("Escala Fictícia de Estresse do Dia a Dia", 8 perguntas de 0 a 3, uma invertida,
+  uma com alerta, quatro faixas), escrito para o Psixia no formato comum das escalas de frequência e
+  sem validade clínica. Instrumentos como o BAI têm direitos autorais e testes psicológicos são
+  regulados pelo CFP (SATEPSI): a psicóloga monta ou importa o que tem direito de usar.
+- **Importar de um PDF**: o arquivo é lido no aparelho (pdf.js) e nunca sai dele; regras acham as
+  perguntas numeradas, as respostas com pontos e as faixas, e a IA do aparelho pode ajudar se já
+  estiver pronta. O app não reconhece nem completa nenhum teste real: o que faltar, ela preenche.
 - Sincroniza como o resto; `observacoes` da aplicação é texto clínico (conflito mostra as duas).
 
 ## Consequências

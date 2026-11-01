@@ -2,11 +2,9 @@
 // perguntas, as respostas com pontos e as faixas de resultado; o Psixia soma sozinho e diz em que
 // faixa o total caiu.
 //
-// Direitos autorais: instrumentos como o BAI e o BDI (Beck) têm dono (Pearson, Casa do Psicólogo) e,
-// no Brasil, testes psicológicos são regulados pelo CFP (SATEPSI). Por isso o app NÃO traz o texto
-// deles: traz a estrutura (quantas perguntas, de quanto a quanto, faixas) para a psicóloga digitar
-// os itens da cópia licenciada dela. Prontos, só os de domínio público (GAD-7 e PHQ-9, da Pfizer,
-// livres para uso, em português do Brasil).
+// O app dá só as ferramentas (pedido do Bruno, 01/11): nenhum instrumento real vem pronto, apenas um
+// exemplo fictício. Instrumentos como o BAI têm direitos autorais e, no Brasil, testes psicológicos
+// são regulados pelo CFP (SATEPSI): a psicóloga monta ou importa o que ela tem direito de usar.
 
 export type OpcaoResposta = { rotulo: string; pontos: number };
 
@@ -231,17 +229,7 @@ export function buracosNasFaixas(e: EstruturaQuestionario): string | null {
   return `Nenhuma faixa cobre o total ${faltam.join(', ')}${faltam.length === 4 ? '…' : ''} (os totais vão de ${minimo} a ${maximo}).`;
 }
 
-// ─── Modelos prontos ─────────────────────────────────────────────────────────────────────────
-
-const FREQUENCIA_2_SEMANAS: OpcaoResposta[] = [
-  { rotulo: 'Nenhuma vez', pontos: 0 },
-  { rotulo: 'Vários dias', pontos: 1 },
-  { rotulo: 'Mais da metade dos dias', pontos: 2 },
-  { rotulo: 'Quase todos os dias', pontos: 3 },
-];
-
-const itens = (prefixo: string, textos: string[]): ItemQuestionario[] =>
-  textos.map((texto, i) => ({ id: `${prefixo}${i + 1}`, texto }));
+// ─── Exemplo ─────────────────────────────────────────────────────────────────────────────────
 
 export type ModeloPronto = {
   origem: string;
@@ -249,100 +237,78 @@ export type ModeloPronto = {
   sigla: string;
   /** Por que está aqui e o que a psicóloga precisa fazer. */
   sobre: string;
-  /** Domínio público (com texto) ou só a estrutura (itens a preencher). */
-  dominioPublico: boolean;
   estrutura: EstruturaQuestionario;
 };
 
+/**
+ * O único questionário que vem com o app (pedido do Bruno, 01/11): FICTÍCIO, só para mostrar as
+ * ferramentas (respostas com pontos, pergunta invertida, alerta, faixas com interpretação). Segue o
+ * formato comum das escalas de frequência, mas as perguntas foram escritas para o Psixia e não têm
+ * validade clínica.
+ */
 export const MODELOS_PRONTOS: readonly ModeloPronto[] = [
   {
-    origem: 'exemplo:gad7',
-    nome: 'Transtorno de Ansiedade Generalizada (GAD-7)',
-    sigla: 'GAD-7',
-    sobre: 'Rastreio de ansiedade, 7 perguntas. Domínio público: pode usar como está.',
-    dominioPublico: true,
+    origem: 'exemplo:ficticio',
+    nome: 'Escala Fictícia de Estresse do Dia a Dia (exemplo)',
+    sigla: 'EFE',
+    sobre:
+      'Exemplo fictício para conhecer as ferramentas: 8 perguntas de 0 a 3, uma invertida, uma com alerta e quatro faixas. Sem validade clínica.',
     estrutura: {
       instrucao:
-        'Durante as últimas 2 semanas, com que frequência você foi incomodado(a) pelos problemas abaixo?',
-      opcoes: FREQUENCIA_2_SEMANAS,
-      itens: itens('gad', [
-        'Sentir-se nervoso(a), ansioso(a) ou muito tenso(a)',
-        'Não ser capaz de impedir ou de controlar as preocupações',
-        'Preocupar-se muito com diversas coisas',
-        'Dificuldade para relaxar',
-        'Ficar tão agitado(a) que se torna difícil permanecer sentado(a)',
-        'Ficar facilmente aborrecido(a) ou irritado(a)',
-        'Sentir medo como se algo horrível fosse acontecer',
-      ]),
-      calculo: 'soma',
-      faixas: [
-        { de: 0, ate: 4, rotulo: 'Mínima', tom: 'sucesso' },
-        { de: 5, ate: 9, rotulo: 'Leve', tom: 'info' },
-        { de: 10, ate: 14, rotulo: 'Moderada', tom: 'aviso' },
-        { de: 15, ate: 21, rotulo: 'Grave', tom: 'perigo' },
+        'Nas últimas duas semanas, com que frequência você passou pelas situações abaixo? Marque uma resposta em cada linha.',
+      opcoes: [
+        { rotulo: 'Nunca', pontos: 0 },
+        { rotulo: 'Às vezes', pontos: 1 },
+        { rotulo: 'Frequentemente', pontos: 2 },
+        { rotulo: 'Quase sempre', pontos: 3 },
       ],
-      referencia:
-        'Spitzer, Kroenke, Williams e Löwe (2006). Desenvolvido com apoio da Pfizer; uso livre, sem necessidade de autorização. Rastreio: não substitui a avaliação clínica.',
-    },
-  },
-  {
-    origem: 'exemplo:phq9',
-    nome: 'Questionário sobre a Saúde do Paciente (PHQ-9)',
-    sigla: 'PHQ-9',
-    sobre: 'Rastreio de depressão, 9 perguntas. Domínio público: pode usar como está.',
-    dominioPublico: true,
-    estrutura: {
-      instrucao:
-        'Durante as últimas 2 semanas, com que frequência você foi incomodado(a) por qualquer um dos problemas abaixo?',
-      opcoes: FREQUENCIA_2_SEMANAS,
       itens: [
-        ...itens('phq', [
-          'Pouco interesse ou pouco prazer em fazer as coisas',
-          'Se sentir "para baixo", deprimido(a) ou sem perspectiva',
-          'Dificuldade para pegar no sono ou permanecer dormindo, ou dormir mais do que de costume',
-          'Se sentir cansado(a) ou com pouca energia',
-          'Falta de apetite ou comendo demais',
-          'Se sentir mal consigo mesmo(a), ou achar que você é um fracasso ou que decepcionou sua família ou você mesmo(a)',
-          'Dificuldade para se concentrar nas coisas, como ler o jornal ou ver televisão',
-          'Lentidão para se movimentar ou falar, a ponto das outras pessoas perceberem; ou o oposto: estar tão agitado(a) ou inquieto(a) que você fica andando de um lado para o outro muito mais do que de costume',
-        ]),
+        { id: 'efe1', texto: 'Senti dificuldade para relaxar depois do trabalho ou dos estudos' },
+        { id: 'efe2', texto: 'Fiquei irritado(a) com coisas pequenas' },
+        { id: 'efe3', texto: 'Tive pensamentos que não conseguia tirar da cabeça' },
+        { id: 'efe4', texto: 'Dormi mal por estar preocupado(a)' },
+        { id: 'efe5', texto: 'Senti tensão no corpo ou o coração acelerado sem motivo claro' },
+        { id: 'efe6', texto: 'Consegui aproveitar momentos de descanso', invertido: true },
+        { id: 'efe7', texto: 'Evitei compromissos por me sentir sobrecarregado(a)' },
         {
-          id: 'phq9',
-          texto: 'Pensar em se ferir de alguma maneira ou que seria melhor estar morto(a)',
-          alertaAPartirDe: 1,
+          id: 'efe8',
+          texto: 'Senti que não daria conta das minhas responsabilidades',
+          alertaAPartirDe: 3,
         },
       ],
       calculo: 'soma',
       faixas: [
-        { de: 0, ate: 4, rotulo: 'Mínima', tom: 'sucesso' },
-        { de: 5, ate: 9, rotulo: 'Leve', tom: 'info' },
-        { de: 10, ate: 14, rotulo: 'Moderada', tom: 'aviso' },
-        { de: 15, ate: 19, rotulo: 'Moderadamente grave', tom: 'perigo' },
-        { de: 20, ate: 27, rotulo: 'Grave', tom: 'perigo' },
+        {
+          de: 0,
+          ate: 6,
+          rotulo: 'Baixo',
+          texto: 'Poucos sinais de estresse no período.',
+          tom: 'sucesso',
+        },
+        {
+          de: 7,
+          ate: 12,
+          rotulo: 'Leve',
+          texto: 'Alguns sinais de estresse; vale acompanhar.',
+          tom: 'info',
+        },
+        {
+          de: 13,
+          ate: 18,
+          rotulo: 'Moderado',
+          texto: 'Sinais frequentes de estresse; vale aprofundar na sessão.',
+          tom: 'aviso',
+        },
+        {
+          de: 19,
+          ate: 24,
+          rotulo: 'Alto',
+          texto: 'Sinais intensos de estresse; vale avaliar com atenção.',
+          tom: 'perigo',
+        },
       ],
       referencia:
-        'Kroenke, Spitzer e Williams (2001). Desenvolvido com apoio da Pfizer; uso livre, sem necessidade de autorização. Qualquer resposta diferente de "Nenhuma vez" na pergunta 9 pede avaliação de risco.',
-    },
-  },
-  {
-    origem: 'modelo:21x4',
-    nome: 'Inventário de 21 itens (0 a 3)',
-    sigla: '',
-    sobre:
-      'Só a estrutura de um inventário como o de ansiedade de Beck (BAI): 21 itens de 0 a 3, total de 0 a 63. Troque "Item 1", "Item 2"… pelos itens e as respostas da sua cópia licenciada e confira as faixas no manual.',
-    dominioPublico: false,
-    estrutura: {
-      instrucao: '',
-      opcoes: [0, 1, 2, 3].map((pontos) => ({ rotulo: `Resposta ${pontos}`, pontos })),
-      itens: Array.from({ length: 21 }, (_, i) => ({ id: `inv${i + 1}`, texto: `Item ${i + 1}` })),
-      calculo: 'soma',
-      faixas: [
-        { de: 0, ate: 10, rotulo: 'Mínimo', tom: 'sucesso' },
-        { de: 11, ate: 19, rotulo: 'Leve', tom: 'info' },
-        { de: 20, ate: 30, rotulo: 'Moderado', tom: 'aviso' },
-        { de: 31, ate: 63, rotulo: 'Grave', tom: 'perigo' },
-      ],
-      referencia: 'Confira os pontos de corte no manual do instrumento.',
+        'Questionário fictício, criado pelo Psixia só como exemplo das ferramentas. Não use para avaliar pacientes.',
     },
   },
 ];

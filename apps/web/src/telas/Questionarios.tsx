@@ -39,9 +39,9 @@ import { CabecalhoInterno, Carregando } from './comum';
 
 const mensagemDe = (e: unknown) => String((e as Error)?.message ?? e);
 
-/** Por que o BAI não vem pronto: aparece na lista e no editor. */
+/** Por que nenhum teste real vem pronto: aparece na lista e no editor. */
 export const AVISO_DIREITOS =
-  'Instrumentos como o Inventário de Ansiedade de Beck (BAI) têm direitos autorais e, no Brasil, testes psicológicos são regulados pelo CFP (SATEPSI). Por isso o Psixia não traz o texto deles: use o modelo de 21 itens e digite as perguntas da sua cópia licenciada. GAD-7 e PHQ-9 são de domínio público e vêm prontos.';
+  'O Psixia dá as ferramentas e um exemplo fictício; nenhum teste real vem pronto. Instrumentos como o Inventário de Ansiedade de Beck têm direitos autorais e, no Brasil, testes psicológicos são regulados pelo CFP (SATEPSI): monte ou importe só o que você tem direito de usar.';
 
 export const NOME_TOM: Record<TomFaixa, string> = {
   sucesso: 'Verde',
@@ -118,7 +118,7 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
               key={m.origem}
               titulo={m.nome}
               texto={m.sobre}
-              etiqueta={m.dominioPublico ? 'Domínio público' : 'Só a estrutura'}
+              etiqueta="Exemplo fictício"
               aoEscolher={() => void criar(m.origem)}
             />
           ))}
@@ -160,9 +160,7 @@ function CartaoModelo({
     <div className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4">
       <span className="flex items-start justify-between gap-2">
         <span className="text-sm font-semibold">{titulo}</span>
-        {etiqueta && (
-          <Etiqueta tom={etiqueta === 'Domínio público' ? 'sucesso' : 'info'}>{etiqueta}</Etiqueta>
-        )}
+        {etiqueta && <Etiqueta tom={'info'}>{etiqueta}</Etiqueta>}
       </span>
       <span className="flex-1 text-xs text-texto-suave">{texto}</span>
       <Botao tamanho="medio" className="w-fit" onClick={aoEscolher} aria-label={`Usar: ${titulo}`}>
@@ -367,7 +365,7 @@ export function TelaEditarQuestionario({
             />
             <CampoTexto
               rotulo="Sigla"
-              ajuda="Curta, aparece no histórico e no gráfico (ex.: GAD-7)."
+              ajuda="Curta, aparece no histórico e no gráfico (ex.: EFE)."
               value={sigla}
               maxLength={16}
               onChange={(x) => {
@@ -386,8 +384,8 @@ export function TelaEditarQuestionario({
             <span className="flex items-center gap-1.5 text-sm font-medium">
               Resultado
               <Info rotulo="Sobre o cálculo">
-                Soma: os pontos de todas as respostas somados (o comum em escalas como GAD-7, PHQ-9
-                e BAI). Média: a soma dividida pelo número de perguntas respondidas.
+                Soma: os pontos de todas as respostas somados (o comum nas escalas e inventários).
+                Média: a soma dividida pelo número de perguntas respondidas.
               </Info>
             </span>
             <Segmentado<'soma' | 'media'>
@@ -839,7 +837,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
     setErro(undefined);
     try {
       const id = await pedir('criarQuestionario', {
-        origem: lido.q.reconhecido ? `importado:${lido.q.reconhecido}` : 'importado',
+        origem: 'importado',
         dados: { nome: lido.q.nome, sigla: lido.q.sigla, estrutura: lido.q.estrutura },
       });
       await navegar({
@@ -917,7 +915,6 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
         >
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{q.nome}</span>
-            {q.reconhecido && <Etiqueta tom="info">Reconhecido: {q.sigla}</Etiqueta>}
             <span className="text-xs text-texto-suave">de {lido.arquivo}</span>
           </div>
           <ul className="m-0 flex flex-col gap-1 pl-5 text-sm">

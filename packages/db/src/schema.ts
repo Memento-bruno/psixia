@@ -353,20 +353,20 @@ export const valores_resposta = sqliteTable(
 // ─── Questionários: escalas e inventários com pontuação (31/10) ──────────────────────────────
 
 /**
- * Um questionário que a psicóloga monta (ou copia de um exemplo de domínio público, como o GAD-7):
+ * Um questionário que a psicóloga monta (do zero, do exemplo fictício ou importado de um PDF):
  * perguntas, respostas com pontos e faixas de resultado. A estrutura inteira fica em JSON (ver
  * `@psieasy/core` › questionarios): é pequena e muda de uma vez só no editor.
  */
 export const questionarios = sqliteTable('questionarios', {
   ...controle,
   nome: text().notNull(),
-  /** Sigla curta (GAD-7, PHQ-9), usada no histórico e no gráfico. */
+  /** Sigla curta, usada no histórico e no gráfico. */
   sigla: text(),
   /** JSON `EstruturaQuestionario`. */
   estrutura: text().notNull(),
   /** Sobe a cada mudança salva; a aplicação guarda a foto da versão com que foi feita. */
   versao: integer().notNull().default(1),
-  /** De onde veio: `exemplo:gad7`, `exemplo:phq9`, `modelo:21x4`… ou vazio (do zero). */
+  /** De onde veio: `exemplo:ficticio`, `importado`… ou vazio (do zero). */
   origem: text(),
   arquivado_em: text(),
 });

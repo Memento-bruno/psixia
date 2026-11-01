@@ -52,27 +52,27 @@ const PACIENTE: DadosPaciente = {
 };
 
 const todas = (n: number, r: number) =>
-  Object.fromEntries(Array.from({ length: n }, (_, i) => [`gad${i + 1}`, r]));
+  Object.fromEntries(Array.from({ length: n }, (_, i) => [`efe${i + 1}`, r]));
 
 describe('questionários no banco', () => {
-  it('cria do GAD-7, aplica, calcula e guarda a faixa', () => {
+  it('cria do exemplo fictício, aplica, calcula e guarda a faixa', () => {
     const b = novo();
     const p = criarPaciente(b, PACIENTE);
-    const q = criarQuestionario(b, { origem: 'exemplo:gad7' });
+    const q = criarQuestionario(b, { origem: 'exemplo:ficticio' });
     expect(listarQuestionarios(b)).toEqual([
-      expect.objectContaining({ id: q, sigla: 'GAD-7', perguntas: 7, aplicacoes: 0 }),
+      expect.objectContaining({ id: q, sigla: 'EFE', perguntas: 8, aplicacoes: 0 }),
     ]);
     salvarAplicacao(b, {
       id: null,
       questionarioId: q,
       pacienteId: p,
-      dados: { aplicadoEm: '2026-10-01', respostas: todas(7, 2), observacoes: ' primeira ' },
+      dados: { aplicadoEm: '2026-10-01', respostas: todas(8, 2), observacoes: ' primeira ' },
     });
     const [a] = listarAplicacoes(b, p);
     expect(a).toMatchObject({
-      pontuacao: 14,
-      faixa: 'Moderada',
-      sigla: 'GAD-7',
+      pontuacao: 15,
+      faixa: 'Moderado',
+      sigla: 'EFE',
       observacoes: 'primeira',
       aplicadoEm: '2026-10-01',
     });
@@ -82,45 +82,45 @@ describe('questionários no banco', () => {
   it('a aplicação antiga continua com a foto da estrutura daquela hora', () => {
     const b = novo();
     const p = criarPaciente(b, PACIENTE);
-    const q = criarQuestionario(b, { origem: 'exemplo:gad7' });
+    const q = criarQuestionario(b, { origem: 'exemplo:ficticio' });
     salvarAplicacao(b, {
       id: null,
       questionarioId: q,
       pacienteId: p,
-      dados: { aplicadoEm: '2026-10-01', respostas: todas(7, 1), observacoes: null },
+      dados: { aplicadoEm: '2026-10-01', respostas: todas(8, 1), observacoes: null },
     });
     const atual = obterQuestionario(b, q);
     if (!atual) throw new Error('sem questionário');
     salvarQuestionario(b, q, {
-      nome: 'GAD-7 meu',
+      nome: 'Exemplo meu',
       sigla: 'G7',
       estrutura: { ...atual.estrutura, itens: atual.estrutura.itens.slice(0, 3) },
     });
     expect(obterQuestionario(b, q)?.versao).toBe(2);
     const [a] = listarAplicacoes(b, p);
-    expect(a?.estrutura.itens).toHaveLength(7);
-    expect(a?.nome).toBe('Transtorno de Ansiedade Generalizada (GAD-7)');
-    expect(a?.pontuacao).toBe(7);
+    expect(a?.estrutura.itens).toHaveLength(8);
+    expect(a?.nome).toBe('Escala Fictícia de Estresse do Dia a Dia (exemplo)');
+    expect(a?.pontuacao).toBe(9);
     // Corrigir a aplicação antiga usa a foto dela, não a estrutura nova.
     salvarAplicacao(b, {
       id: a?.id ?? '',
       questionarioId: q,
       pacienteId: p,
-      dados: { aplicadoEm: '2026-10-02', respostas: todas(7, 3), observacoes: null },
+      dados: { aplicadoEm: '2026-10-02', respostas: todas(8, 3), observacoes: null },
     });
-    expect(listarAplicacoes(b, p)[0]).toMatchObject({ pontuacao: 21, faixa: 'Grave' });
+    expect(listarAplicacoes(b, p)[0]).toMatchObject({ pontuacao: 21, faixa: 'Alto' });
   });
 
   it('recusa aplicação sem resposta e estrutura inválida', () => {
     const b = novo();
     const p = criarPaciente(b, PACIENTE);
-    const q = criarQuestionario(b, { origem: 'exemplo:phq9' });
+    const q = criarQuestionario(b, { origem: 'exemplo:ficticio' });
     expect(() =>
       salvarAplicacao(b, {
         id: null,
         questionarioId: q,
         pacienteId: p,
-        dados: { aplicadoEm: '2026-10-01', respostas: { phq1: 9 }, observacoes: null },
+        dados: { aplicadoEm: '2026-10-01', respostas: { efe1: 9 }, observacoes: null },
       }),
     ).toThrow(ErroValidacao);
     const e = obterQuestionario(b, q)?.estrutura;
@@ -151,12 +151,12 @@ describe('questionários no banco', () => {
   it('apagar o banco atual leva as aplicações e mantém os questionários', () => {
     const b = novo();
     const p = criarPaciente(b, PACIENTE);
-    const q = criarQuestionario(b, { origem: 'exemplo:gad7' });
+    const q = criarQuestionario(b, { origem: 'exemplo:ficticio' });
     salvarAplicacao(b, {
       id: null,
       questionarioId: q,
       pacienteId: p,
-      dados: { aplicadoEm: '2026-10-01', respostas: todas(7, 0), observacoes: null },
+      dados: { aplicadoEm: '2026-10-01', respostas: todas(8, 0), observacoes: null },
     });
     apagarDadosDePacientes(b);
     expect(b.all('SELECT id FROM aplicacoes_questionario')).toEqual([]);
@@ -169,17 +169,17 @@ describe('questionários no banco', () => {
     await pc.sync.criarConsultorio('senha de teste 123', 'PC');
     const cel = await entrar('Celular', nuvem, 'senha de teste 123');
     const p = criarPaciente(pc.banco, PACIENTE);
-    const q = criarQuestionario(pc.banco, { origem: 'exemplo:phq9' });
+    const q = criarQuestionario(pc.banco, { origem: 'exemplo:ficticio' });
     salvarAplicacao(pc.banco, {
       id: null,
       questionarioId: q,
       pacienteId: p,
-      dados: { aplicadoEm: '2026-10-01', respostas: { phq9: 2 }, observacoes: 'avaliar risco' },
+      dados: { aplicadoEm: '2026-10-01', respostas: { efe8: 3 }, observacoes: 'avaliar risco' },
     });
     await sincronizarTodos([pc, cel]);
     expect(foto(cel)).toEqual(foto(pc));
     expect(listarAplicacoes(cel.banco, p)[0]).toMatchObject({
-      pontuacao: 2,
+      pontuacao: 3,
       observacoes: 'avaliar risco',
     });
     expect(listarAplicacoes(cel.banco, p)[0]?.resultado.alertas).toHaveLength(1);

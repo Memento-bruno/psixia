@@ -155,7 +155,7 @@ function limparDados(d: DadosQuestionario): DadosQuestionario {
 }
 
 /**
- * Cria um questionário: em branco, de um modelo pronto (`origem`, ex.: `exemplo:gad7`) ou com a
+ * Cria um questionário: em branco, de um modelo pronto (`origem`, ex.: `exemplo:ficticio`) ou com a
  * estrutura dada (cópia, importação). Devolve o id.
  */
 export function criarQuestionario(

@@ -19,7 +19,7 @@ async function abrirPaciente(page: Page, nome: RegExp) {
     .click();
 }
 
-test('cria o GAD-7, aplica na ficha, calcula a faixa e guarda no histórico', async ({
+test('cria do exemplo fictício, aplica na ficha, calcula a faixa e guarda no histórico', async ({
   page,
 }, info) => {
   await usarExemplo(page);
@@ -28,11 +28,9 @@ test('cria o GAD-7, aplica na ficha, calcula a faixa e guarda no histórico', as
   await expect(page.getByRole('heading', { name: 'Questionários', level: 1 })).toBeVisible();
   await print(page, '1-lista', info);
 
-  await page.getByRole('button', { name: /Usar: Transtorno de Ansiedade/ }).click();
-  await expect(
-    page.getByRole('heading', { name: /Transtorno de Ansiedade Generalizada/, level: 1 }),
-  ).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Pergunta 7' })).toHaveValue(/Sentir medo/);
+  await page.getByRole('button', { name: /Usar: Escala Fictícia/ }).click();
+  await expect(page.getByRole('heading', { name: /Escala Fictícia/, level: 1 })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Pergunta 8' })).toHaveValue(/não daria conta/);
   await print(page, '2-editor', info);
 
   await abrirPaciente(page, /Juliana Castro/);
@@ -43,26 +41,27 @@ test('cria o GAD-7, aplica na ficha, calcula a faixa e guarda no histórico', as
   for (let i = 1; i <= 5; i++)
     await page
       .getByRole('group', { name: new RegExp(`^${i}\\.`) })
-      .getByText('Mais da metade dos dias')
+      .getByText('Frequentemente', { exact: true })
       .click();
   await expect(resultado).toContainText('10');
-  await expect(resultado).toContainText('Moderada');
-  await expect(resultado).toContainText('5 de 7 perguntas respondidas');
+  await expect(resultado).toContainText('Leve');
+  await expect(resultado).toContainText('5 de 8 perguntas respondidas');
   await print(page, '3-aplicando', info);
 
   await page.getByRole('button', { name: 'Salvar resultado' }).click();
-  const historico = page.getByRole('region', { name: /Histórico: Transtorno/ });
-  await expect(historico).toContainText('Moderada');
-  await expect(historico).toContainText('5 de 7');
+  const historico = page.getByRole('region', { name: /Histórico: Escala Fictícia/ });
+  await expect(historico).toContainText('Leve');
+  await expect(historico).toContainText('5 de 8');
 
   // Segunda aplicação: aparece o gráfico da evolução.
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
   await page.getByLabel('Aplicado em').fill('2026-12-01');
-  for (let i = 1; i <= 7; i++)
+  for (let i = 1; i <= 8; i++)
     await page
       .getByRole('group', { name: new RegExp(`^${i}\\.`) })
-      .getByText('Vários dias')
+      .getByText('Quase sempre')
       .click();
+  await expect(resultado).toContainText('Alto');
   await page.getByRole('button', { name: 'Salvar resultado' }).click();
   await expect(historico).toContainText('2 aplicações');
   await expect(historico.getByRole('img', { name: /Evolução/ })).toBeVisible();
@@ -109,21 +108,21 @@ test('o resultado sai em PDF e fica nos documentos do paciente', async ({ page }
   await page.getByLabel('CRP').fill('06/123456');
   await page.getByRole('button', { name: 'Salvar dados' }).click();
   await page.getByRole('link', { name: /Questionários/ }).click();
-  await page.getByRole('button', { name: /Usar: Questionário sobre a Saúde/ }).click();
-  await expect(page.getByRole('heading', { name: /PHQ-9/, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: /Usar: Escala Fictícia/ }).click();
+  await expect(page.getByRole('heading', { name: /Escala Fictícia/, level: 1 })).toBeVisible();
 
   await abrirPaciente(page, /Juliana Castro/);
   await page.getByRole('tab', { name: 'Questionários' }).click();
   await page.getByRole('button', { name: 'Aplicar', exact: true }).click();
-  await page.getByRole('group', { name: /^9\./ }).getByText('Vários dias').click();
+  await page.getByRole('group', { name: /^8\./ }).getByText('Quase sempre').click();
   await expect(page.getByRole('region', { name: 'Resultado' }).getByRole('alert')).toContainText(
-    'Pergunta 9',
+    'Pergunta 8',
   );
   await page.getByRole('button', { name: 'Salvar resultado' }).click();
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: /^PDF da aplicação/ }).click();
   const pdf = await baixando;
-  expect(pdf.suggestedFilename()).toMatch(/^PHQ-9 P\d+ \d{4}-\d{2}-\d{2} \d{4}-\d{4}\.pdf$/);
+  expect(pdf.suggestedFilename()).toMatch(/^EFE P\d+ \d{4}-\d{2}-\d{2} \d{4}-\d{4}\.pdf$/);
   if (PRINTS) await pdf.saveAs(`${PRINTS}/resultado.pdf`);
 });
 

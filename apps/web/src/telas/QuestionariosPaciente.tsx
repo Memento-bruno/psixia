@@ -145,8 +145,8 @@ export function AbaQuestionarios({
           </div>
         ) : (
           <p className="m-0 text-sm text-texto-suave">
-            Nenhum questionário ainda. Crie um do zero ou comece do GAD-7, do PHQ-9 ou da estrutura
-            de 21 itens (tipo BAI).
+            Nenhum questionário ainda. Crie um do zero, importe de um PDF ou veja o exemplo
+            fictício.
           </p>
         )}
         <div className="flex flex-wrap gap-2">

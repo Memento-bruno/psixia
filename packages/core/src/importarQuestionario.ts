@@ -3,67 +3,24 @@
 // as perguntas, as respostas com pontos e as faixas para ela revisar antes de salvar.
 //
 // É uma leitura por regras, sem internet: perguntas numeradas ("1.", "2)"), respostas com pontos
-// ("0 = Nada", "Nada (0)", ou "0 Não me sinto triste" embaixo de cada pergunta, como no BDI) e
-// faixas ("0 a 4 Mínima", "Leve: 5-9"). Quando reconhece um instrumento conhecido, completa o que
-// faltou com a estrutura dele. O resultado sempre passa pela revisão no editor.
-import {
-  type EstruturaQuestionario,
-  type FaixaResultado,
-  type ItemQuestionario,
-  MODELOS_PRONTOS,
-  type OpcaoResposta,
-  type TomFaixa,
+// ("0 = Nada", "Nada (0)", ou "0 Não me sinto triste" embaixo de cada pergunta, como em alguns inventários) e
+// faixas ("0 a 4 Mínima", "Leve: 5-9"). Nenhum instrumento real vem no app: o que o texto não traz
+// fica para a psicóloga preencher. O resultado sempre passa pela revisão no editor.
+import type {
+  EstruturaQuestionario,
+  FaixaResultado,
+  ItemQuestionario,
+  OpcaoResposta,
+  TomFaixa,
 } from './questionarios';
 
 export type QuestionarioLido = {
   nome: string;
   sigla: string | null;
   estrutura: EstruturaQuestionario;
-  /** Instrumento reconhecido pelo nome (ex.: `exemplo:gad7`, `bai`). */
-  reconhecido: string | null;
   /** O que a psicóloga precisa conferir. */
   avisos: string[];
 };
-
-type Conhecido = {
-  id: string;
-  padrao: RegExp;
-  nome: string;
-  sigla: string;
-  /** Modelo pronto de onde vêm respostas e faixas quando o texto não traz. */
-  modelo: string;
-};
-
-const CONHECIDOS: readonly Conhecido[] = [
-  {
-    id: 'exemplo:gad7',
-    padrao: /\bGAD[\s-]?7\b|ansiedade generalizada/i,
-    nome: 'Transtorno de Ansiedade Generalizada (GAD-7)',
-    sigla: 'GAD-7',
-    modelo: 'exemplo:gad7',
-  },
-  {
-    id: 'exemplo:phq9',
-    padrao: /\bPHQ[\s-]?9\b|sa[uú]de do paciente/i,
-    nome: 'Questionário sobre a Saúde do Paciente (PHQ-9)',
-    sigla: 'PHQ-9',
-    modelo: 'exemplo:phq9',
-  },
-  {
-    id: 'bai',
-    padrao: /\bBAI\b|invent[aá]rio de ansiedade de beck|beck anxiety/i,
-    nome: 'Inventário de Ansiedade de Beck (BAI)',
-    sigla: 'BAI',
-    modelo: 'modelo:21x4',
-  },
-  {
-    id: 'bdi',
-    padrao: /\bBDI(?:[\s-]?II)?\b|invent[aá]rio de depress[aã]o de beck|beck depression/i,
-    nome: 'Inventário de Depressão de Beck (BDI)',
-    sigla: 'BDI',
-    modelo: 'modelo:21x4',
-  },
-];
 
 const TONS: TomFaixa[] = ['sucesso', 'info', 'aviso', 'perigo', 'perigo', 'perigo'];
 
@@ -144,8 +101,6 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
     .map(limpar)
     .filter((l) => l !== '');
   const avisos: string[] = [];
-  const conhecido = CONHECIDOS.find((c) => c.padrao.test(texto.slice(0, 3000))) ?? null;
-  const modelo = conhecido ? MODELOS_PRONTOS.find((m) => m.origem === conhecido.modelo) : undefined;
 
   // Perguntas: a sequência 1, 2, 3… mais longa. Uma linha que não começa com número continua a
   // pergunta anterior; respostas soltas embaixo dela viram as respostas próprias da pergunta.
@@ -205,9 +160,9 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
   });
   const todasProprias = itens.length > 0 && itens.every((i) => i.opcoes);
 
-  let opcoes = gerais ?? modelo?.estrutura.opcoes ?? null;
+  let opcoes = gerais ?? null;
   if (!opcoes && todasProprias) {
-    // Cada pergunta com as suas (BDI): as do questionário viram a régua de 0 ao maior ponto.
+    // Cada pergunta com as suas: as do questionário viram a régua de 0 ao maior ponto.
     const max = Math.max(...itens.flatMap((i) => (i.opcoes ?? []).map((o) => o.pontos)));
     opcoes = Array.from({ length: max + 1 }, (_, p) => ({ rotulo: String(p), pontos: p }));
   }
@@ -216,26 +171,14 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
     avisos.push(
       'Não achei as respostas com os pontos: deixei de 0 a 3. Confira em "Respostas e pontos".',
     );
-  } else if (!gerais && modelo && !todasProprias)
-    avisos.push(
-      `As respostas e os pontos vieram do modelo do ${conhecido?.sigla}. Confira com o seu material.`,
-    );
+  }
 
   if (itens.length === 0)
     avisos.push(
       'Não achei perguntas numeradas (1., 2., 3.…). Se o PDF é uma foto ou digitalização, cole o texto ou digite as perguntas.',
     );
-  else if (modelo && modelo.estrutura.itens.length !== itens.length)
-    avisos.push(
-      `Achei ${itens.length} perguntas; o ${conhecido?.sigla} tem ${modelo.estrutura.itens.length}. Confira se alguma ficou junta ou faltando.`,
-    );
 
-  const faixasFinais = faixas.length ? faixas : (modelo?.estrutura.faixas ?? []);
-  if (!faixas.length && modelo)
-    avisos.push(
-      `As faixas de resultado vieram do modelo do ${conhecido?.sigla}. Confira no manual.`,
-    );
-  else if (!faixas.length)
+  if (!faixas.length)
     avisos.push('Não achei as faixas de resultado. Preencha em "Faixas de resultado".');
 
   // Instrução: a frase de antes das perguntas que pede algo ao paciente.
@@ -247,27 +190,24 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
         /(marque|assinale|leia|indique|responda|com que frequ|durante|nas [uú]ltimas|abaixo)/i.test(
           l,
         ),
-    ) ??
-    modelo?.estrutura.instrucao ??
-    '';
+    ) ?? '';
 
   const titulo = antes.find(
     (l) => l.length >= 4 && l.length <= 90 && /[A-Za-zÀ-ú]{3}/.test(l) && !lerOpcao(l),
   );
-  const nome = conhecido?.nome ?? (titulo ? limpar(titulo) : 'Questionário importado');
+  const nome = titulo ? limpar(titulo) : 'Questionário importado';
 
   return {
     nome,
-    sigla: conhecido?.sigla ?? null,
+    sigla: null,
     estrutura: {
       instrucao,
       opcoes,
       itens: itens.length ? itens : [{ id: 'p1', texto: 'Pergunta 1' }],
       calculo: 'soma',
-      faixas: faixasFinais.map((f) => ({ ...f })),
+      faixas,
       referencia: 'Importado de um PDF. Confira as perguntas, os pontos e as faixas com o manual.',
     },
-    reconhecido: conhecido?.id ?? null,
     avisos,
   };
 }
@@ -328,7 +268,7 @@ export function juntarRespostaDaIA(textoIA: string, regras: QuestionarioLido): Q
   );
   return {
     ...regras,
-    nome: regras.reconhecido ? regras.nome : texto(d.nome) || regras.nome,
+    nome: texto(d.nome) || regras.nome,
     estrutura: {
       ...regras.estrutura,
       instrucao: regras.estrutura.instrucao || texto(d.instrucao),

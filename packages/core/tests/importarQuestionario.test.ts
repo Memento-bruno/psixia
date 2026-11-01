@@ -73,22 +73,14 @@ Grave: 3-4`);
     expect(r.estrutura.faixas.map((f) => f.rotulo)).toEqual(['Leve', 'Grave']);
   });
 
-  it('reconhece o GAD-7 e completa respostas e faixas pelo modelo', () => {
+  it('não completa com nenhum teste real, mesmo que o nome apareça', () => {
     const r = lerQuestionarioDoTexto(
-      'GAD-7\n1. Pergunta A\n2. Pergunta B\n3. Pergunta C\n4. D\n5. E\n6. F\n7. G',
+      'Inventário de Ansiedade de Beck\n1. Item inventado\n2. Outro',
     );
-    expect(r.reconhecido).toBe('exemplo:gad7');
-    expect(r.sigla).toBe('GAD-7');
-    expect(r.estrutura.opcoes).toHaveLength(4);
-    expect(r.estrutura.faixas.at(-1)?.rotulo).toBe('Grave');
-    expect(r.avisos.join(' ')).toMatch(/modelo do GAD-7/);
-  });
-
-  it('reconhece o BAI pelo nome e usa a estrutura de 21 itens', () => {
-    const r = lerQuestionarioDoTexto('Inventário de Ansiedade de Beck\n1. Item inventado');
-    expect(r.reconhecido).toBe('bai');
-    expect(r.estrutura.faixas.map((f) => f.de)).toEqual([0, 11, 20, 31]);
-    expect(r.avisos.join(' ')).toMatch(/Achei 1 perguntas; o BAI tem 21/);
+    expect(r.sigla).toBeNull();
+    expect(r.estrutura.itens).toHaveLength(2);
+    expect(r.estrutura.faixas).toEqual([]);
+    expect(r.avisos.join(' ')).toMatch(/Não achei as faixas/);
   });
 
   it('sem texto (PDF de foto): avisa e não quebra', () => {
