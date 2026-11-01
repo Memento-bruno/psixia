@@ -16,7 +16,7 @@ import {
 } from 'react';
 import { aoGravar, ErroBanco, pedir } from '../banco/cliente';
 import type { SituacaoSync } from '../banco/sincronia';
-import { esquecerAcesso } from '../nuvem/conta';
+import { acessoGuardado, esquecerAcesso } from '../nuvem/conta';
 import { acessoDaConta } from './conta';
 import { useSessao } from './sessao';
 
@@ -144,6 +144,17 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       window.removeEventListener('online', aoConectar);
     };
   }, [app.situacao, atualizar, rodar]);
+
+  // Esperando a pessoa entrar de novo: assim que o login guardar o acesso nesta aba, sincroniza
+  // (sem esperar a próxima rodada de 5 minutos). Só olha a aba, sem internet.
+  const esperandoEntrar = rodada.tipo === 'entrar_de_novo';
+  useEffect(() => {
+    if (!esperandoEntrar) return;
+    const t = window.setInterval(() => {
+      if (acessoGuardado('nuvem')) void rodar();
+    }, 2000);
+    return () => window.clearInterval(t);
+  }, [esperandoEntrar, rodar]);
 
   return (
     <Contexto.Provider value={{ situacao, rodada, rodar, atualizar }}>{children}</Contexto.Provider>
