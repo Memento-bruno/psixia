@@ -1,8 +1,8 @@
 // Senha e kit de recuperação do consultório: trocados num aparelho, chegam aos outros pela nuvem.
-import { cofreDaChave, SenhaErrada } from '@psieasy/crypto';
-import { prontoCaixa } from '@psieasy/crypto/caixa';
-import { desembrulhar, EmbrulhoErrado, embrulhar } from '@psieasy/crypto/embrulho';
-import { novoKit } from '@psieasy/crypto/kit';
+import { cofreDaChave, SenhaErrada } from '@psixia/crypto';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { desembrulhar, EmbrulhoErrado, embrulhar } from '@psixia/crypto/embrulho';
+import { novoKit } from '@psixia/crypto/kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   baixarConsultorio,

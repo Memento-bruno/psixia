@@ -1,5 +1,5 @@
 // Lixeira: o que foi "apagado" continua no banco (prazo de guarda do CFP) e pode voltar.
-import { type Banco, emTransacao } from '@psieasy/db';
+import { type Banco, emTransacao } from '@psixia/db';
 
 export type ItemLixeira =
   | { tipo: 'paciente'; id: string; titulo: string; detalhe: string; excluidoEm: string }

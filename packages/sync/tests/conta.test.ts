@@ -1,6 +1,6 @@
 // Consultório que entra pela conta Google ou Microsoft (ADR 0018): a chave vai aberta no cofre da
 // pasta do app, sem senha nem kit.
-import { prontoCaixa } from '@psieasy/crypto/caixa';
+import { prontoCaixa } from '@psixia/crypto/caixa';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoDesligado,

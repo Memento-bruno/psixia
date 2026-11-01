@@ -1,7 +1,7 @@
 // Palavras mais frequentes nas evoluções e objetivos (a "nuvem de palavras" do app antigo, §9.6).
 // Cada palavra conta uma vez por sessão. Diferente do antigo, já vem com uma lista de palavras comuns
 // do português para "que", "com" e "para" não dominarem; a psicóloga ainda pode ignorar outras.
-import { type Banco, uuidv7, valor } from '@psieasy/db';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 
 const COMUNS = new Set(
   `que com para não nao uma uns umas por mais mas como dos das nos nas pelo pela pelos pelas

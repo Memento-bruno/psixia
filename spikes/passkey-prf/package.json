@@ -1,5 +1,5 @@
 {
-  "name": "@psieasy/spike-passkey-prf",
+  "name": "@psixia/spike-passkey-prf",
   "version": "0.0.0",
   "private": true,
   "description": "Prova 4: destravar o cofre com digital, rosto ou Windows Hello (passkey com a extensão PRF)",

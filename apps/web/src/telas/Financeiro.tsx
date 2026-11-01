@@ -5,8 +5,8 @@
 // 30/10 (pedido do Bruno): gráficos novos (acumulado no ano, faltas em dinheiro, dia da semana e
 // tipo de paciente), "Quem está devendo" numa caixa menor e a planilha da contabilidade em cada
 // linha da tabela mês a mês.
-import { formatarReais, hojeLocal, situacaoFinanceira } from '@psieasy/core';
-import { Cabecalho, estiloBotao } from '@psieasy/ui';
+import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
+import { Cabecalho, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';

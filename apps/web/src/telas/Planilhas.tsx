@@ -1,6 +1,6 @@
 // Configurações > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
 // vários pacientes de uma vez a partir de uma planilha (Configurações do app antigo, §6.11).
-import { Botao, estiloBotao, Info } from '@psieasy/ui';
+import { Botao, estiloBotao, Info } from '@psixia/ui';
 import { Download, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { MESES } from '../app/painel';

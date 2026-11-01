@@ -100,5 +100,13 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE INDEX `aplicacoes_questionario_paciente` ON `aplicacoes_questionario` (`paciente_id`,`aplicado_em`);",
       "CREATE TABLE `questionarios` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`sigla` text,\n\t`estrutura` text NOT NULL,\n\t`versao` integer DEFAULT 1 NOT NULL,\n\t`origem` text,\n\t`arquivado_em` text\n);"
     ]
+  },
+  {
+    "versao": 8,
+    "nome": "0007_modelos_padrao_psixia",
+    "comandos": [
+      "-- O nome PsiEasy é marca registrada de outro programa. Os formulários que vieram do app antigo\n-- (\"Anamnese (padrão PsiEasy)\" e \"Histórico médico e psicológico (padrão PsiEasy)\") passam a se\n-- chamar \"(padrão Psixia)\". Só troca o final do nome: um formulário que a psicóloga renomeou fica\n-- como está. A coluna padrao_psieasy continua com o mesmo nome (mudar quebraria bancos e backups).\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão PsiEasy)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão PsiEasy)';",
+      "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão PsiEasy)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão PsiEasy)';"
+    ]
   }
 ];

@@ -4,10 +4,10 @@
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { abrirBancoNode, abrirCopiaNode } from '@psieasy/db/node';
-import { abrirBancoMemoria, abrirCopiaSomenteLeitura } from '@psieasy/db/wasm';
-import { bancoLegadoPadrao, escreverBancoLegado, VARIANTES } from '@psieasy/legacy-fixtures';
-import { iniciarSqlite3mcNode } from '@psieasy/sqlite3mc/node';
+import { abrirBancoNode, abrirCopiaNode } from '@psixia/db/node';
+import { abrirBancoMemoria, abrirCopiaSomenteLeitura } from '@psixia/db/wasm';
+import { bancoLegadoPadrao, escreverBancoLegado, VARIANTES } from '@psixia/legacy-fixtures';
+import { iniciarSqlite3mcNode } from '@psixia/sqlite3mc/node';
 import { describe, expect, it } from 'vitest';
 import { verificarBytes } from '../src';
 

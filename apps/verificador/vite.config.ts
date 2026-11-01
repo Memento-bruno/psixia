@@ -15,7 +15,7 @@ const CSP = [
 ].join('; ');
 
 const cspNoBuild: Plugin = {
-  name: 'psieasy-csp',
+  name: 'psixia-csp',
   apply: 'build',
   transformIndexHtml: (html) =>
     html.replace(
@@ -27,6 +27,6 @@ const cspNoBuild: Plugin = {
 export default defineConfig({
   base: './',
   plugins: [cspNoBuild],
-  optimizeDeps: { exclude: ['@psieasy/sqlite3mc'] },
+  optimizeDeps: { exclude: ['@psixia/sqlite3mc'] },
   worker: { format: 'es' },
 });

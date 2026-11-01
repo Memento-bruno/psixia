@@ -1,4 +1,4 @@
-// Banco de EXEMPLO do PsiEasy 1.x: um consultório inventado de 100 pacientes, no formato exato do
+// Banco de EXEMPLO da versão antiga (1.x): um consultório inventado de 100 pacientes, no formato exato do
 // minhaclinica.db (datas DD/MM/AAAA, horas "14h", alguns valores em texto "150,00", máscara vazia
 // "() -"), para importar no Psixia ou abrir no app antigo.
 //

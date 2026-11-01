@@ -1,12 +1,12 @@
-import { aplicarMigracoes } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { aplicarMigracoes } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import {
   aplicarRemotas,
   carimbar,
   formatarCarimbo,
   instalarCaptura,
   semCaptura,
-} from '@psieasy/sync';
+} from '@psixia/sync';
 import { describe, expect, it } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';

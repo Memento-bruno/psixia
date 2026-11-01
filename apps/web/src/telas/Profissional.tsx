@@ -1,7 +1,7 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura. E a foto
 // do profissional, que aparece no círculo do alto.
-import { formatarCpf, mascararCpf } from '@psieasy/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@psieasy/ui';
+import { formatarCpf, mascararCpf } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';

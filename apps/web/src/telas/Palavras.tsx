@@ -1,6 +1,6 @@
 // Configurações > Palavras ignoradas: as que não entram nas "palavras mais frequentes" do painel (as
 // "palavras da bolha" do app antigo). As comuns do português já ficam de fora sem precisar listar.
-import { Botao, CampoTexto } from '@psieasy/ui';
+import { Botao, CampoTexto } from '@psixia/ui';
 import { X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';

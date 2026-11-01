@@ -14,8 +14,8 @@ import {
   type OpcaoResposta,
   type QuestionarioLido,
   type TomFaixa,
-} from '@psieasy/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psieasy/ui';
+} from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Archive,

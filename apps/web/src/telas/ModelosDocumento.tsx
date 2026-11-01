@@ -1,8 +1,8 @@
 // Configurações › Modelos de documento (Fase 5): o recibo e a declaração com o texto da psicóloga, e
 // modelos novos (atestado, encaminhamento…) com campos que se preenchem sozinhos. No app antigo
 // os textos eram fixos no código, no masculino e com 50 minutos fixos (mapa do legado §7.1).
-import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoTexto, estiloBotao } from '@psieasy/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';

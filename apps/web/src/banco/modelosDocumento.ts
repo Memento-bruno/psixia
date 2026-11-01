@@ -2,7 +2,7 @@
 // novos (atestado, encaminhamento…). Ficam em `modelos_documento`, que sincroniza. Cada mudança no
 // texto sobe a versão; o documento emitido guarda a versão e a "foto" do texto, então reimprimir um
 // documento antigo sai como foi. Sem modelo personalizado, vale o texto padrão do Psixia.
-import { type Banco, inserir, schema, uuidv7 } from '@psieasy/db';
+import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
 import {
   CAMPOS,
   camposDesconhecidos,

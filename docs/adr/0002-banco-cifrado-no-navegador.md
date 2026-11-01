@@ -46,7 +46,7 @@ mais rápido e o recomendado pelo SQLite para um app que abre o banco numa aba s
   o `sqlite3.mjs` e o `sqlite3.wasm` copiados do zip oficial da release 2.6.1 de
   `utelle/SQLite3MultipleCiphers` (SQLite 3.54.0, publicada em 2026-10-12), sem terceiros no meio.
   O SHA-256 do zip fica em `packages/sqlite3mc/fonte.json` e o de cada arquivo em
-  `vendor/SHA256SUMS`. `pnpm --filter @psieasy/sqlite3mc vendorizar` baixa o zip, confere o
+  `vendor/SHA256SUMS`. `pnpm --filter @psixia/sqlite3mc vendorizar` baixa o zip, confere o
   SHA-256 e extrai; `conferir:zip` compara `vendor/` com o zip oficial; `conferir` (roda em todo
   `pnpm test`) confere `vendor/` sem rede. Ao carregar, o pacote recusa um motor de versão diferente
   da registrada. Para atualizar: mudar versão, URL e SHA-256 em `fonte.json`, rodar `vendorizar` e

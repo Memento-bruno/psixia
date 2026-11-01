@@ -3,7 +3,7 @@
 // grava (tabela, linha, campo, valor) na fila `alteracoes_fila`. Depois o app carimba a fila
 // (`carimbar`). Os gatilhos são refeitos a cada abertura a partir das colunas reais da tabela,
 // então uma migração que acrescenta coluna já sai sincronizando.
-import { type Banco, identificador as q } from '@psieasy/db';
+import { type Banco, identificador as q } from '@psixia/db';
 import { TABELAS_SYNC } from './tabelas';
 
 const PREFIXO = 'sync_';

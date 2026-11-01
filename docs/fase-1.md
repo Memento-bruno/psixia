@@ -17,7 +17,7 @@ Decisões e porquês: [ADR 0006](adr/0006-banco-novo-e-migrador.md).
 | Rodar duas vezes sem duplicar; "refazer importação" | `packages/legacy-import` | ✅ |
 | Bancos antigos inventados com todos os formatos do banco real (6 variações) | `packages/legacy-fixtures` | ✅ |
 | 2.000 bancos aleatórios a cada push; teste das 99 colunas | `packages/legacy-import/tests` | ✅ |
-| Página do verificador (navegador, sem rede) e verificador de linha de comando | `apps/verificador`, `psieasy-migrar` | ✅ no Chromium |
+| Página do verificador (navegador, sem rede) e verificador de linha de comando | `apps/verificador`, `psixia-migrar` | ✅ no Chromium |
 | SQLite3MC baixado do zip oficial com SHA-256 fixado (ADR 0002) | `packages/sqlite3mc` | ✅ 2.6.1 (SQLite 3.54.0) |
 | Bancos das versões antigas | `docs/fase-1.md` §Versões antigas | ✅ 0.0.1 e 0.1.0 iguais à 1.0.6.0; colunas a mais ou a menos de qualquer versão são guardadas e relatadas |
 | **Verificador no banco real** | PC do Bruno | ✅ 2026-10-20: conferência OK, nada se perdeu |
@@ -57,9 +57,9 @@ cada push.
 ```bash
 pnpm install
 pnpm test                                   # inclui os 2.000 bancos aleatórios
-PSIEASY_RODADAS=20000 pnpm --filter @psieasy/legacy-import test   # mais rodadas, se quiser
-pnpm --filter @psieasy/verificador test:e2e # página do verificador no Chromium
-pnpm --filter @psieasy/verificador dev      # abrir a página para testar à mão
-pnpm --filter @psieasy/legacy-import verificar caminho/minhaclinica.db
-pnpm --filter @psieasy/db db:gerar          # depois de mudar packages/db/src/schema.ts
+PSIEASY_RODADAS=20000 pnpm --filter @psixia/legacy-import test   # mais rodadas, se quiser
+pnpm --filter @psixia/verificador test:e2e # página do verificador no Chromium
+pnpm --filter @psixia/verificador dev      # abrir a página para testar à mão
+pnpm --filter @psixia/legacy-import verificar caminho/minhaclinica.db
+pnpm --filter @psixia/db db:gerar          # depois de mudar packages/db/src/schema.ts
 ```

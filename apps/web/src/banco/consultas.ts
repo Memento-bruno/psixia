@@ -1,7 +1,7 @@
 // Consultas do app ao banco local. Recebem o `Banco` (contrato mínimo de packages/db), então rodam
 // iguais no Web Worker do navegador e nos testes em Node.
-import type { Presenca } from '@psieasy/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psieasy/db';
+import type { Presenca } from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
 
 export type StatusPaciente = 'ativo' | 'inativo' | 'alta';
 

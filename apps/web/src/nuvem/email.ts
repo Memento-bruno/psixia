@@ -1,7 +1,7 @@
 // E-mail das campanhas (pedido do Bruno, 30/10): sai pela conta Google (Gmail) ou Outlook da
 // psicóloga, de graça e sem servidor nosso. Um e-mail por paciente, só com o endereço dele: nunca
 // uma lista de pacientes no mesmo e-mail (um veria o endereço do outro).
-import { emailValido } from '@psieasy/core';
+import { emailValido } from '@psixia/core';
 import type { HtmlPronto } from '../app/emailVisual';
 import type { Acesso } from './conta';
 

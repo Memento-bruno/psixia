@@ -1,4 +1,4 @@
-// Molde do recibo e da declaração (Typst). Mantém o desenho do PsiEasy antigo: A4, borda
+// Molde do recibo e da declaração (Typst). Mantém o desenho da versão antiga: A4, borda
 // arredondada, logo no canto, título, texto corrido, assinatura, nome, CRP e local e data.
 // Os dados chegam por sys.inputs.dados (JSON), nunca colados no código do molde.
 

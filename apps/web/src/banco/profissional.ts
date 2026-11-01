@@ -1,7 +1,7 @@
 // Dados do profissional (vão no recibo e na declaração), logo e assinatura, e o registro de cada
 // documento emitido, com a "foto" do texto para reimprimir igual.
-import { cpfValido, digitos } from '@psieasy/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
+import { cpfValido, digitos } from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import { ErroValidacao } from './pacientes';
 

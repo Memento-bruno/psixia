@@ -1,6 +1,6 @@
-// Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir do PsiEasy antigo, conta
+// Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir da versão antiga, conta
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
-import { Botao, estiloBotao } from '@psieasy/ui';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';

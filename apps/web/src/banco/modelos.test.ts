@@ -1,7 +1,7 @@
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@psieasy/legacy-import';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { listarPacientes } from './consultas';
 import {
@@ -148,8 +148,8 @@ describe('editor dos formulários', () => {
       'Segunda parte',
     ]);
     expect(listarModelos(b).map((x) => x.nome)).toEqual([
-      'Anamnese (padrão PsiEasy)',
-      'Histórico médico e psicológico (padrão PsiEasy)',
+      'Anamnese (padrão Psixia)',
+      'Histórico médico e psicológico (padrão Psixia)',
       'Triagem inventada',
     ]);
   });

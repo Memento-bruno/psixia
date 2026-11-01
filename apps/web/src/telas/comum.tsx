@@ -1,6 +1,6 @@
 // Peças pequenas repetidas entre as telas de paciente e sessão.
-import type { Presenca, SituacaoFinanceira } from '@psieasy/core';
-import { Botao, Etiqueta, Info } from '@psieasy/ui';
+import type { Presenca, SituacaoFinanceira } from '@psixia/core';
+import { Botao, Etiqueta, Info } from '@psixia/ui';
 import { Link, type LinkProps } from '@tanstack/react-router';
 import {
   Accessibility,

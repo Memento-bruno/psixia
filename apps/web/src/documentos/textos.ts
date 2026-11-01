@@ -13,7 +13,7 @@ import {
   pontosDaResposta,
   type RespostasQuestionario,
   reaisPorExtenso,
-} from '@psieasy/core';
+} from '@psixia/core';
 
 export type Profissional = {
   nome: string;
@@ -291,7 +291,7 @@ export function relatorio(
     .join(' · ');
   return {
     tipo: 'relatorio',
-    titulo: c.modelo.replace(/\s*\(padrão PsiEasy\)$/, ''),
+    titulo: c.modelo.replace(/\s*\(padrão (?:Psixia|PsiEasy)\)$/, ''),
     paciente: {
       ...c.paciente,
       nascimento: c.paciente.nascimento ? dataBr(c.paciente.nascimento) : null,

@@ -1,8 +1,8 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
-import type { Presenca } from '@psieasy/core';
-import type { Resumo } from '@psieasy/sync';
+import type { Presenca } from '@psixia/core';
+import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';

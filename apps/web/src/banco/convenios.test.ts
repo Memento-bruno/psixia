@@ -1,7 +1,7 @@
 // Tipos de paciente e convênios: regras do cadastro e a ida para o outro aparelho.
-import { prontoCaixa } from '@psieasy/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoVazio,

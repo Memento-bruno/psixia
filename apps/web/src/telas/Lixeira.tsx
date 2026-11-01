@@ -1,7 +1,7 @@
 // Lixeira: pacientes e sessões mandados para lá continuam guardados (prazo de guarda do CFP) e
 // podem voltar com um toque. Não há "apagar de vez" nesta fase.
-import { dataBr } from '@psieasy/core';
-import { Botao } from '@psieasy/ui';
+import { dataBr } from '@psixia/core';
+import { Botao } from '@psixia/ui';
 import { RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/sessao';

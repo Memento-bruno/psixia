@@ -3,8 +3,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aplicarMigracoes, type Banco, emTransacao, identificador as q, uuidv7 } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { aplicarMigracoes, type Banco, emTransacao, identificador as q, uuidv7 } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import {
   baixarConsultorio,
   configurarAparelhoNovo,

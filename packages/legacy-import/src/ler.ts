@@ -1,6 +1,6 @@
 // Leitura do banco antigo: confere se é mesmo um SQLite íntegro, descobre quais tabelas e colunas
 // existem (bancos de versões antigas podem ser diferentes, mapa do banco §10) e lê as linhas.
-import { type Banco, identificador, type Linha, type ValorSql, valor } from '@psieasy/db';
+import { type Banco, identificador, type Linha, type ValorSql, valor } from '@psixia/db';
 import { MAPA_COLUNAS, TABELAS_LEGADAS, type TabelaLegada } from './legado';
 
 export type CodigoErro =
@@ -27,7 +27,7 @@ export function conferirCabecalho(bytes: Uint8Array): void {
   if (bytes.byteLength < 512 || cabecalho !== CABECALHO_SQLITE) {
     throw new ErroImportacao(
       'nao_e_sqlite',
-      'Este arquivo não é um banco do PsiEasy (não é um arquivo SQLite). Nada foi alterado.',
+      'Este arquivo não é o banco da versão antiga (não é um arquivo SQLite). Nada foi alterado.',
     );
   }
 }
@@ -84,7 +84,7 @@ export function inspecionar(banco: Banco): Inspecao {
   if (!nomes.includes('pacientes')) {
     throw new ErroImportacao(
       'nao_e_psieasy',
-      'Este banco não tem a tabela de pacientes do PsiEasy. Confira se escolheu o minhaclinica.db.',
+      'Este banco não tem a tabela de pacientes da versão antiga. Confira se escolheu o minhaclinica.db.',
     );
   }
   for (const t of TABELAS_LEGADAS) {

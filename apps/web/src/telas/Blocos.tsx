@@ -1,8 +1,8 @@
 // Peças do painel e do financeiro (redesign, 2026-10-23): os números do alto, as caixas dos
 // gráficos e a exportação de cada um em planilha.
 
-import { formatarReais } from '@psieasy/core';
-import { estiloBotao, Info } from '@psieasy/ui';
+import { formatarReais } from '@psixia/core';
+import { estiloBotao, Info } from '@psixia/ui';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { montarCsv } from '../banco/exportar';

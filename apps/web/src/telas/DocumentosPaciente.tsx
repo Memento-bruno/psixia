@@ -1,8 +1,8 @@
 // A aba Documentos da ficha (redesenho de 25/10): em cima, o que dá para emitir (recibo,
 // declaração, relatório do prontuário e os modelos da psicóloga); embaixo, tudo o que já saiu para
 // o paciente, com o número e um botão para baixar o mesmo PDF de novo.
-import { dataBr, formatarReais } from '@psieasy/core';
-import { Botao, Segmentado } from '@psieasy/ui';
+import { dataBr, formatarReais } from '@psixia/core';
+import { Botao, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   CalendarCheck,

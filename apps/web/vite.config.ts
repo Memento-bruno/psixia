@@ -32,7 +32,7 @@ const CSP = [
 ].join('; ');
 
 const cspNoBuild: Plugin = {
-  name: 'psieasy-csp',
+  name: 'psixia-csp',
   apply: 'build',
   transformIndexHtml: (html) =>
     html.replace(
@@ -64,7 +64,7 @@ const wasmCompactado: Plugin = {
 // os PNGs entram no build antes do service worker, que os guarda junto para abrir sem internet.
 const ICONES = ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'];
 const icones: Plugin = {
-  name: 'psieasy-icones',
+  name: 'psixia-icones',
   apply: 'build',
   transformIndexHtml: {
     order: 'post',
@@ -158,7 +158,7 @@ export default defineConfig({
     __TESTE__: JSON.stringify(process.env.PSIXIA_TESTE === '1'),
   },
   plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, icones, serviceWorker],
-  optimizeDeps: { exclude: ['@psieasy/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
+  optimizeDeps: { exclude: ['@psixia/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
   worker: { format: 'es' },
   build: {

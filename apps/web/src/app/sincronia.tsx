@@ -1,7 +1,7 @@
 // Sincronização rodando por trás enquanto o app está aberto: ao abrir, a cada minuto, ao voltar
 // para o app e quando a internet volta. Sem internet, nada acontece e nada se perde: as alterações
 // ficam guardadas e vão na próxima rodada.
-import type { Resumo } from '@psieasy/sync';
+import type { Resumo } from '@psixia/sync';
 import {
   createContext,
   type ReactNode,

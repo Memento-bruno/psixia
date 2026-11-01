@@ -3,7 +3,7 @@
 // Fica em `configuracoes`, então sincroniza: ligada no computador, o celular sabe qual é a agenda
 // "Psixia" e não cria outra. O acesso (token de 1 hora) é de cada aba; só a renovação do Google
 // (pela ponte, 26/10) e a do Outlook ficam aqui, no banco cifrado, para não entrar de novo toda hora.
-import { type Banco, uuidv7, valor } from '@psieasy/db';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 import type { Provedor } from './protocolo';
 
 /** Até 28/10 havia uma agenda só, nesta chave; daí em diante, uma chave por conta. */

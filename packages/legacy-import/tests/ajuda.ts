@@ -1,6 +1,6 @@
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { type BancoLegado, escreverBancoLegado, type Variante } from '@psieasy/legacy-fixtures';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { type BancoLegado, escreverBancoLegado, type Variante } from '@psixia/legacy-fixtures';
 import { hashArquivo, importarLegado, type OpcoesImportacao } from '../src';
 
 export function legado(dados: BancoLegado, variante: Variante = 'v1.0.6.0'): Banco {

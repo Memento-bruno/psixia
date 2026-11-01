@@ -1,7 +1,7 @@
 // Estado do app aberto: situação do banco (novo, bloqueado, aberto), pacientes carregados e o
 // bloqueio automático por inatividade.
-import { hojeLocal, paletaClinica } from '@psieasy/core';
-import { aplicarCorClinica } from '@psieasy/ui';
+import { hojeLocal, paletaClinica } from '@psixia/core';
+import { aplicarCorClinica } from '@psixia/ui';
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';

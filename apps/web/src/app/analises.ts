@@ -2,7 +2,7 @@
 // cenários, risco de abandono, aniversários e os gráficos de perfil. Tudo puro (sem banco, sem
 // tela) para testar; as contas de dinheiro e presença continuam as de packages/core, as mesmas
 // dos cards, para card e gráfico nunca discordarem.
-import { resumoFinanceiro, situacaoFinanceira } from '@psieasy/core';
+import { resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 
 // ─── Datas (texto AAAA-MM-DD, sem fuso: o dia é o do consultório) ──────────────────────────

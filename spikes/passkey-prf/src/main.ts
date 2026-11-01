@@ -75,11 +75,11 @@ async function criar(): Promise<ResultadoCriar> {
   const c = (await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: 'PsiEasy (teste)' },
+      rp: { name: 'Psixia (teste)' },
       user: {
         id: crypto.getRandomValues(new Uint8Array(16)),
         name: 'teste@psieasy',
-        displayName: 'Teste PsiEasy',
+        displayName: 'Teste Psixia',
       },
       pubKeyCredParams: [
         { type: 'public-key', alg: -7 },

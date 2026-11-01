@@ -1,6 +1,6 @@
 // Aparelho perdido: desligado por outro, fica sem a chave nova e o que ele ainda mandar é ignorado.
-import { prontoCaixa } from '@psieasy/crypto/caixa';
-import { novoKit } from '@psieasy/crypto/kit';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { novoKit } from '@psixia/crypto/kit';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   baixarConsultorio,

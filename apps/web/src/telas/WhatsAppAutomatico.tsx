@@ -1,8 +1,8 @@
 // WhatsApp automático pela API oficial da Meta (pedido do Bruno, 31/10): opcional e pago à Meta,
 // ao lado da fila grátis. Aqui ficam a conta da Meta, o modelo de cada campanha e o envio com o
 // custo estimado na tela antes de confirmar.
-import { hojeLocal } from '@psieasy/core';
-import { Botao, CampoTexto, Etiqueta, Info } from '@psieasy/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto, Etiqueta, Info } from '@psixia/ui';
 import { Copy, Send, Zap } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { type Alvo, type Campanha, preencher } from '../app/campanhas';

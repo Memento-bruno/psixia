@@ -1,5 +1,5 @@
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';

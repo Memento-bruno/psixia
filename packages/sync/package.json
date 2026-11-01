@@ -1,5 +1,5 @@
 {
-  "name": "@psieasy/sync",
+  "name": "@psixia/sync",
   "version": "0.0.0",
   "private": true,
   "description": "Sincronização do Psixia: registro de alterações campo a campo (HLC), conflitos de texto clínico e pacotes cifrados na nuvem do psicólogo",
@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@psieasy/crypto": "workspace:*",
-    "@psieasy/db": "workspace:*"
+    "@psixia/crypto": "workspace:*",
+    "@psixia/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

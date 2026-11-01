@@ -7,7 +7,7 @@ import {
   hojeLocal,
   resumoFinanceiro,
   situacaoFinanceira,
-} from '@psieasy/core';
+} from '@psixia/core';
 import {
   Cabecalho,
   CampoBusca,
@@ -15,7 +15,7 @@ import {
   estiloBotao,
   FaixaDeNumeros,
   Segmentado,
-} from '@psieasy/ui';
+} from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';

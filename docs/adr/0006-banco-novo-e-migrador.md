@@ -19,7 +19,7 @@ pronto para a sincronização (ADR 0004): UUIDv7, lápide `excluido_em`, registr
 - As tabelas do plano §5.4 escritas com **Drizzle** (`src/schema.ts`). O SQL das migrações é
   gerado pelo `drizzle-kit` (`drizzle/0000_inicial.sql`) e embutido em `src/migracoes.gerado.ts`,
   para o mesmo código aplicar as migrações no navegador, no Windows e nos testes. O CI falha se o
-  schema mudar sem a migração ser gerada (`pnpm --filter @psieasy/db db:conferir`).
+  schema mudar sem a migração ser gerada (`pnpm --filter @psixia/db db:conferir`).
 - Migrações **numeradas desde o primeiro dia**: cada uma roda numa transação, grava uma linha em
   `schema_migrations` e atualiza o `PRAGMA user_version`. Banco de versão mais nova que o app é
   recusado com uma mensagem clara.
@@ -82,7 +82,7 @@ Regras que não estavam no plano:
   Worker, com o mesmo SQLite3MC do app, num banco só em memória, e a tela mostra o relatório.
 - A página publicada tem `Content-Security-Policy` com `connect-src 'self'`: o navegador **impede**
   qualquer envio para fora. Um teste do Playwright confere isso e que nenhuma requisição sai.
-- Também existe pela linha de comando: `pnpm --filter @psieasy/legacy-import verificar arquivo.db`.
+- Também existe pela linha de comando: `pnpm --filter @psixia/legacy-import verificar arquivo.db`.
 
 ## Consequências
 

@@ -14,8 +14,8 @@ import {
   mensagemCobranca,
   type Presenca,
   resumoFinanceiro,
-} from '@psieasy/core';
-import { Etiqueta, estiloBotao, Info } from '@psieasy/ui';
+} from '@psixia/core';
+import { Etiqueta, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,

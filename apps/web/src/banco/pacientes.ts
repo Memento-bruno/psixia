@@ -1,6 +1,6 @@
 // Cadastro de pacientes: ficha completa, criar, editar e mandar para a lixeira.
-import { cpfValido, digitos, emailValido, hojeLocal, normalizarCelular } from '@psieasy/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psieasy/db';
+import { cpfValido, digitos, emailValido, hojeLocal, normalizarCelular } from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import type { StatusPaciente } from './consultas';
 import { conferirTipoDoPaciente } from './convenios';
 import { planoTerapeutico } from './formularios';

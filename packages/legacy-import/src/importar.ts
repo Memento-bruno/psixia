@@ -1,4 +1,4 @@
-// Importação do banco antigo para o PsiEasy 2 (plano §9.2). Tudo numa transação só: qualquer erro
+// Importação do banco antigo para o Psixia (plano §9.2). Tudo numa transação só: qualquer erro
 // desfaz a importação inteira. Cada linha antiga é guardada como estava em `legado_linhas`.
 import {
   type Banco,
@@ -9,7 +9,7 @@ import {
   uuidv7,
   type ValorSql,
   valor,
-} from '@psieasy/db';
+} from '@psixia/db';
 import { generateNKeysBetween } from 'fractional-indexing';
 import { type Conferencia, conferir } from './conferir';
 import * as cv from './converter';
@@ -117,7 +117,7 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
       if (anteriores.length > 0) {
         throw new ErroImportacao(
           'ja_importado_outro',
-          'Já existe uma importação de outro arquivo do PsiEasy antigo. Use "refazer importação" para trocar por este arquivo.',
+          'Já existe uma importação de outro arquivo da versão antiga. Use "refazer importação" para trocar por este arquivo.',
         );
       }
     } else {

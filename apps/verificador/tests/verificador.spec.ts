@@ -49,7 +49,7 @@ test('banco de versão antiga: diz que é diferente e confere assim mesmo', asyn
 test('arquivo que não é banco: recusa explicando', async ({ page }) => {
   await page.goto('/');
   await page.setInputFiles('#arquivo', `${BANCOS}/nao-e-banco.db`);
-  await expect(page.locator('#situacao')).toContainText('não é um banco do PsiEasy');
+  await expect(page.locator('#situacao')).toContainText('não é o banco da versão antiga');
   await expect(page.locator('#resultado')).toBeHidden();
 });
 

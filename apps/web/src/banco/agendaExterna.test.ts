@@ -1,5 +1,5 @@
-import { aplicarMigracoes, uuidv7 } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
+import { aplicarMigracoes, uuidv7 } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import {
   type AgendaExterna,

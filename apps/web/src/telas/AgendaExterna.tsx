@@ -2,8 +2,8 @@
 // agenda "Psixia" na conta Google e/ou Microsoft da psicóloga (as duas ao mesmo tempo desde 28/10).
 // Só sai "Sessão" e, se ela quiser, as iniciais do paciente; a agenda de fora não é cifrada.
 
-import { hojeLocal } from '@psieasy/core';
-import { Botao, Info, Segmentado } from '@psieasy/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, Info, Segmentado } from '@psixia/ui';
 import { CalendarDays, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {

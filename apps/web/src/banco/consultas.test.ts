@@ -1,7 +1,7 @@
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@psieasy/legacy-import';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
@@ -19,7 +19,7 @@ describe('consultas do app', () => {
     expect(listarPacientes(b)).toEqual([]);
   });
 
-  it('lista o que veio de um PsiEasy antigo INVENTADO, com sessões e alertas', () => {
+  it('lista o que veio de uma versão antiga INVENTADA, com sessões e alertas', () => {
     const legado = abrirBancoNode();
     const dados = bancoLegadoPadrao('v1.0.6.0', 40);
     escreverBancoLegado(legado, dados, 'v1.0.6.0');

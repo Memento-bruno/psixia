@@ -1,13 +1,13 @@
 // Fase 5, critério de pronto: os números do painel batem com os do app antigo (mapa do legado
-// §6.2). Monta um PsiEasy antigo INVENTADO, importa e compara cada card com a fórmula exata do
+// §6.2). Monta um banco antigo INVENTADO, importa e compara cada card com a fórmula exata do
 // dashboard antigo (dashboard_principal.py), rodada no banco antigo. Onde o app antigo errava
 // (Ganhos totais somava sessão não paga; Valor médio dividia pelas não pagas), o teste confere a
 // conta certa e deixa escrita a diferença.
-import { lerReais } from '@psieasy/core';
-import { aplicarMigracoes, type Banco } from '@psieasy/db';
-import { abrirBancoNode } from '@psieasy/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@psieasy/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@psieasy/legacy-import';
+import { lerReais } from '@psixia/core';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { listarPacientes } from '../banco/consultas';
 import { numerosPainel } from './painel';
@@ -43,7 +43,7 @@ function montar(): { antigo: Banco; novo: Banco } {
   return { antigo, novo };
 }
 
-describe('painel novo × dashboard do PsiEasy antigo', () => {
+describe('painel novo × dashboard da versão antiga', () => {
   const { antigo, novo } = montar();
   const pacientes = listarPacientes(novo);
   const sessoes = antigo.all<SessaoAntiga>('SELECT data, paga, valor, presenca FROM sessoes');
