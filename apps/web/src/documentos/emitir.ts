@@ -5,7 +5,14 @@ import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { OpcoesRelatorio } from '../banco/relatorio';
 import type { SessaoCompleta } from '../banco/sessoes';
-import { declaracao, documentoDoModelo, recibo, relatorio, type TipoDocumento } from './textos';
+import {
+  declaracao,
+  documentoDoModelo,
+  recibo,
+  relatorio,
+  resultadoQuestionario,
+  type TipoDocumento,
+} from './textos';
 
 export class FaltaProfissional extends Error {
   constructor() {
@@ -115,6 +122,31 @@ export async function emitirRelatorio(
     arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }),
     sensiveisOmitidos: conteudo.sensiveisOmitidos,
   };
+}
+
+/** O resultado de um questionário aplicado, em PDF, registrado nos documentos do paciente. */
+export async function emitirQuestionario(
+  aplicacaoId: string,
+  paciente: { id: string; nome: string; codigo: string; nascimento: string | null },
+): Promise<{ numero: string; arquivo: File }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const a = await pedir('obterAplicacao', { id: aplicacaoId });
+  if (!a) throw new Error('Aplicação não encontrada.');
+  const dados = {
+    ...resultadoQuestionario(
+      profissional,
+      { nome: paciente.nome, codigo: paciente.codigo, nascimento: paciente.nascimento },
+      a,
+      hojeLocal(),
+    ),
+    ...(await corDocumento()),
+  };
+  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const pdf = await gerarPdf(dados, imagens);
+  const numero = await pedir('registrarDocumento', { pacienteId: paciente.id, dados });
+  const nome = nomeArquivo(`${a.sigla || a.nome} ${paciente.codigo} ${a.aplicadoEm} ${numero}.pdf`);
+  return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
 }
 
 /** O mesmo documento de antes, com o texto guardado na hora da emissão (logo e assinatura de hoje). */

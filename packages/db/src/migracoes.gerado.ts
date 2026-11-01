@@ -91,5 +91,14 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `sessoes` ADD `link_reuniao` text;",
       "ALTER TABLE `sessoes` ADD `convite_email` text;"
     ]
+  },
+  {
+    "versao": 7,
+    "nome": "0006_questionarios",
+    "comandos": [
+      "CREATE TABLE `aplicacoes_questionario` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`questionario_id` text NOT NULL,\n\t`paciente_id` text NOT NULL,\n\t`aplicado_em` text NOT NULL,\n\t`versao_questionario` integer NOT NULL,\n\t`estrutura` text NOT NULL,\n\t`respostas` text NOT NULL,\n\t`pontuacao` real,\n\t`faixa` text,\n\t`observacoes` text,\n\tFOREIGN KEY (`questionario_id`) REFERENCES `questionarios`(`id`) ON UPDATE no action ON DELETE no action,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `aplicacoes_questionario_paciente` ON `aplicacoes_questionario` (`paciente_id`,`aplicado_em`);",
+      "CREATE TABLE `questionarios` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`sigla` text,\n\t`estrutura` text NOT NULL,\n\t`versao` integer DEFAULT 1 NOT NULL,\n\t`origem` text,\n\t`arquivado_em` text\n);"
+    ]
   }
 ];

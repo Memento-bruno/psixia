@@ -112,6 +112,7 @@ import type {
   Situacao,
   TipoPedido,
 } from './protocolo';
+import * as questionarios from './questionarios';
 import { lerRascunho, salvarRascunho } from './rascunhos';
 import { conteudoRelatorio } from './relatorio';
 import {
@@ -996,6 +997,28 @@ const tratadores: {
   salvarConvenio: async ({ id, dados }) => salvarConvenio(aberto(), id, dados),
   excluirConvenio: async ({ id }) => {
     excluirConvenio(aberto(), id);
+    return true;
+  },
+  listarQuestionarios: async () => questionarios.listarQuestionarios(aberto()),
+  obterQuestionario: async ({ id }) => questionarios.obterQuestionario(aberto(), id),
+  criarQuestionario: async (pedido) => questionarios.criarQuestionario(aberto(), pedido),
+  salvarQuestionario: async ({ id, dados }) => {
+    questionarios.salvarQuestionario(aberto(), id, dados);
+    return true;
+  },
+  arquivarQuestionario: async ({ id, arquivar }) => {
+    questionarios.arquivarQuestionario(aberto(), id, arquivar);
+    return true;
+  },
+  excluirQuestionario: async ({ id }) => {
+    questionarios.excluirQuestionario(aberto(), id);
+    return true;
+  },
+  listarAplicacoes: async ({ pacienteId }) => questionarios.listarAplicacoes(aberto(), pacienteId),
+  obterAplicacao: async ({ id }) => questionarios.obterAplicacao(aberto(), id),
+  salvarAplicacao: async (pedido) => questionarios.salvarAplicacao(aberto(), pedido),
+  excluirAplicacao: async ({ id }) => {
+    questionarios.excluirAplicacao(aberto(), id);
     return true;
   },
   salvarPalavrasIgnoradas: async ({ palavras }) => {
