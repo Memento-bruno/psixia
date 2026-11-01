@@ -126,3 +126,25 @@ test('o resultado sai em PDF e fica nos documentos do paciente', async ({ page }
   expect(pdf.suggestedFilename()).toMatch(/^PHQ-9 P\d+ \d{4}-\d{2}-\d{2} \d{4}-\d{4}\.pdf$/);
   if (PRINTS) await pdf.saveAs(`${PRINTS}/resultado.pdf`);
 });
+
+test('sobe o PDF de um questionário e o Psixia monta as perguntas para revisar', async ({
+  page,
+}, info) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Questionários/ }).click();
+  await page
+    .getByLabel('PDF do questionário')
+    .setInputFiles(new URL('./arquivos/escala-inventada.pdf', import.meta.url).pathname);
+  const lido = page.getByRole('region', { name: 'O que o Psixia leu' });
+  await expect(lido).toContainText('Escala Inventada de Cansaco (EIC)', { timeout: 20_000 });
+  await expect(lido).toContainText('4 perguntas');
+  await expect(lido).toContainText('Nada (0), Um pouco (1), Bastante (2), Muito (3)');
+  await expect(lido).toContainText('0 a 3 Minimo, 4 a 7 Leve, 8 a 12 Alto');
+  await print(page, '5-importar', info);
+  await lido.getByRole('button', { name: 'Criar e revisar' }).click();
+  await expect(page.getByRole('textbox', { name: 'Pergunta 2' })).toHaveValue(
+    'Tive dificuldade para comecar tarefas',
+  );
+  await print(page, '6-importado', info);
+});

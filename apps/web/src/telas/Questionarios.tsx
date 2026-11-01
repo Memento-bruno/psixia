@@ -5,10 +5,14 @@ import {
   buracosNasFaixas,
   type EstruturaQuestionario,
   type FaixaResultado,
+  INSTRUCAO_IA_QUESTIONARIO,
   type ItemQuestionario,
+  juntarRespostaDaIA,
+  lerQuestionarioDoTexto,
   limitesDoTotal,
   MODELOS_PRONTOS,
   type OpcaoResposta,
+  type QuestionarioLido,
   type TomFaixa,
 } from '@psieasy/core';
 import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psieasy/ui';
@@ -21,11 +25,14 @@ import {
   ChevronRight,
   ClipboardCheck,
   Copy,
+  FileUp,
   Plus,
   Save,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { pedirIAComInstrucao, situacaoIA } from '../app/ia';
 import { pedir } from '../banco/cliente';
 import type { Questionario, ResumoQuestionario } from '../banco/questionarios';
 import { CabecalhoInterno, Carregando } from './comum';
@@ -94,6 +101,7 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
           Nenhum questionário ainda. Comece de um modelo abaixo ou do zero.
         </p>
       )}
+      <ImportarPdf paciente={paciente} />
       <section aria-label="Criar questionário" className="flex flex-col gap-3 px-4 pt-6">
         <div className="flex items-center gap-1.5">
           <h2 className="m-0 text-base font-semibold">Novo questionário</h2>
@@ -764,3 +772,193 @@ function EditorFaixas({
 
 /** Para a tela do paciente: a cor da etiqueta de uma faixa. */
 export const tomDaFaixa = (f: FaixaResultado | null | undefined): TomFaixa => f?.tom ?? 'neutro';
+
+// ─── Importar de um PDF ──────────────────────────────────────────────────────────────────
+
+/** Sobe o PDF do questionário (ou cola o texto) e o Psixia monta as perguntas para revisar. */
+function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
+  const [lido, setLido] = useState<{ q: QuestionarioLido; texto: string; arquivo: string }>();
+  const [colado, setColado] = useState('');
+  const [lendo, setLendo] = useState<string>();
+  const [ia, setIa] = useState(false);
+  const [erro, setErro] = useState<string>();
+  const navegar = useNavigate();
+
+  useEffect(() => {
+    if (lido) situacaoIA().then((s) => setIa(s === 'pronta'));
+  }, [lido]);
+
+  function ler(texto: string, arquivo: string) {
+    setErro(undefined);
+    if (!texto.trim()) {
+      setLido(undefined);
+      setErro(
+        'Este PDF não tem texto (parece uma foto ou digitalização). Copie o texto do teste e cole em "Colar o texto".',
+      );
+      return;
+    }
+    setLido({ q: lerQuestionarioDoTexto(texto), texto, arquivo });
+  }
+
+  async function escolherArquivo(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setLendo('Lendo o arquivo…');
+    setErro(undefined);
+    try {
+      const dados = await arquivo.arrayBuffer();
+      const ehTexto = arquivo.type.startsWith('text/') || /\.txt$/i.test(arquivo.name);
+      const texto = ehTexto
+        ? new TextDecoder().decode(dados)
+        : await (await import('../app/lerPdf')).textoDoPdf(dados);
+      ler(texto, arquivo.name);
+    } catch (x) {
+      setErro(`Não deu para ler o arquivo: ${mensagemDe(x)}`);
+    } finally {
+      setLendo(undefined);
+    }
+  }
+
+  async function organizarComIA() {
+    if (!lido) return;
+    setLendo('A IA do aparelho está organizando… pode levar um minuto.');
+    try {
+      const resposta = await pedirIAComInstrucao(
+        INSTRUCAO_IA_QUESTIONARIO,
+        lido.texto.slice(0, 12_000),
+      );
+      setLido({ ...lido, q: juntarRespostaDaIA(resposta, lido.q) });
+    } catch (x) {
+      setErro(`A IA não conseguiu: ${mensagemDe(x)}`);
+    } finally {
+      setLendo(undefined);
+    }
+  }
+
+  async function criar() {
+    if (!lido) return;
+    setErro(undefined);
+    try {
+      const id = await pedir('criarQuestionario', {
+        origem: lido.q.reconhecido ? `importado:${lido.q.reconhecido}` : 'importado',
+        dados: { nome: lido.q.nome, sigla: lido.q.sigla, estrutura: lido.q.estrutura },
+      });
+      await navegar({
+        to: '/configuracoes/questionarios/$id',
+        params: { id },
+        search: paciente ? { paciente } : {},
+      });
+    } catch (x) {
+      setErro(mensagemDe(x));
+    }
+  }
+
+  const q = lido?.q;
+  return (
+    <section aria-label="Importar de um PDF" className="flex flex-col gap-3 px-4 pt-6">
+      <div className="flex items-center gap-1.5">
+        <h2 className="m-0 text-base font-semibold">Importar de um PDF</h2>
+        <Info rotulo="Sobre importar de um PDF">
+          Suba o PDF do teste que você tem e o Psixia monta as perguntas, as respostas com os pontos
+          e as faixas para você revisar. O arquivo é lido aqui no aparelho e não é enviado para
+          lugar nenhum. Use só material que você tem direito de usar (cópia licenciada).
+        </Info>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={estiloBotao({ variante: 'secundaria' })}>
+          <FileUp size={16} aria-hidden /> Escolher PDF
+          <input
+            type="file"
+            accept="application/pdf,.pdf,text/plain,.txt"
+            className="sr-only"
+            aria-label="PDF do questionário"
+            onChange={(e) => {
+              void escolherArquivo(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {lendo && (
+          <span role="status" className="text-sm text-texto-suave">
+            {lendo}
+          </span>
+        )}
+      </div>
+      <details>
+        <summary className="cursor-pointer text-sm text-texto-suave">Colar o texto</summary>
+        <div className="mt-2 flex flex-col gap-2">
+          <CampoArea
+            rotulo="Texto do questionário"
+            value={colado}
+            rows={8}
+            onChange={(e) => setColado(e.target.value)}
+            placeholder={
+              '1. Primeira pergunta\n2. Segunda pergunta\n…\n0 = Nada\n1 = Pouco\n…\n0 a 4 Mínimo'
+            }
+          />
+          <Botao
+            tamanho="medio"
+            className="w-fit"
+            disabled={!colado.trim()}
+            onClick={() => ler(colado, 'texto colado')}
+          >
+            Ler o texto
+          </Botao>
+        </div>
+      </details>
+      {erro && (
+        <p role="alert" className="m-0 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+      {q && lido && (
+        <section
+          aria-label="O que o Psixia leu"
+          className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{q.nome}</span>
+            {q.reconhecido && <Etiqueta tom="info">Reconhecido: {q.sigla}</Etiqueta>}
+            <span className="text-xs text-texto-suave">de {lido.arquivo}</span>
+          </div>
+          <ul className="m-0 flex flex-col gap-1 pl-5 text-sm">
+            <li>
+              {q.estrutura.itens.length} {q.estrutura.itens.length === 1 ? 'pergunta' : 'perguntas'}
+              {q.estrutura.itens[0] ? `, a primeira: “${q.estrutura.itens[0].texto}”` : ''}
+            </li>
+            <li>
+              Respostas: {q.estrutura.opcoes.map((o) => `${o.rotulo} (${o.pontos})`).join(', ')}
+              {q.estrutura.itens.some((i) => i.opcoes) &&
+                ' · algumas perguntas têm respostas próprias'}
+            </li>
+            <li>
+              Faixas:{' '}
+              {q.estrutura.faixas.length
+                ? q.estrutura.faixas.map((f) => `${f.de} a ${f.ate} ${f.rotulo}`).join(', ')
+                : 'nenhuma'}
+            </li>
+          </ul>
+          {q.avisos.length > 0 && (
+            <ul className="m-0 flex flex-col gap-1 rounded-ui bg-aviso-fundo p-3 pl-7 text-xs text-aviso">
+              {q.avisos.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Botao variante="primaria" onClick={() => void criar()}>
+              Criar e revisar
+            </Botao>
+            {ia && (
+              <Botao disabled={!!lendo} onClick={() => void organizarComIA()}>
+                <Sparkles size={16} aria-hidden /> Organizar com a IA do aparelho
+              </Botao>
+            )}
+            <Botao variante="fantasma" onClick={() => setLido(undefined)}>
+              Cancelar
+            </Botao>
+          </div>
+        </section>
+      )}
+    </section>
+  );
+}
