@@ -101,3 +101,15 @@ footer {
   font-size: 0.9rem;
   border-top: 1px solid var(--superficie);
 }
+.resumo {
+  background: var(--superficie);
+  border-radius: 8px;
+  padding: 4px 16px 8px;
+  margin-top: 20px;
+}
+.resumo h2 {
+  margin-top: 12px;
+}
+.resumo li {
+  color: var(--texto);
+}
