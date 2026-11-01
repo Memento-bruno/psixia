@@ -1,6 +1,6 @@
 // Configurações › Formulários: a psicóloga monta os formulários e a ficha muda junto.
 import { expect, type Page, test } from '@playwright/test';
-import { cifrado, nav, usarExemplo } from './apoio';
+import { cifrado, entrarNoApp, nav, usarExemplo } from './apoio';
 
 async function abrirFormularios(page: Page) {
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
@@ -138,4 +138,35 @@ test('relatório do histórico em PDF, sem o campo sensível, sem sair do site',
   const pdf = Buffer.concat(await (await arquivo.createReadStream()).toArray());
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   expect(deFora).toEqual([]);
+});
+
+test('histórico vindo do PsiEasy antigo (sem data) tem o botão do PDF, no PC e no celular', async ({
+  page,
+}) => {
+  await entrarNoApp(page);
+  await page.locator('input[type=file]').first().setInputFiles('bancos-teste/minhaclinica.db');
+  await expect(page.getByText(/Conferência OK, nada se perdeu/)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('radio', { name: /Todos/ }).click();
+  await page.getByRole('searchbox', { name: 'Buscar paciente' }).fill('P000004');
+  await page
+    .getByRole('list', { name: 'Lista de pacientes' })
+    .getByRole('link', { name: /Joaquim Souza/ })
+    .click();
+  await page.getByRole('tab', { name: 'Histórico' }).click();
+  await expect(page.getByText(/Preenchido, sem data/)).toBeVisible();
+  const botao = page.getByRole('button', { name: 'Relatório em PDF' });
+  await expect(botao).toBeEnabled();
+  await botao.click();
+  await expect(
+    page.getByRole('region', { name: 'Relatório em PDF' }).getByRole('button', {
+      name: 'Gerar relatório',
+    }),
+  ).toBeVisible();
+});
+
+test('histórico sem nada salvo mostra o botão do PDF desligado', async ({ page }) => {
+  await usarExemplo(page);
+  await abrirPaciente(page, /Juliana Castro/);
+  await page.getByRole('tab', { name: 'Histórico' }).click();
+  await expect(page.getByRole('button', { name: 'Relatório em PDF' })).toBeDisabled();
 });

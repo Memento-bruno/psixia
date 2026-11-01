@@ -134,6 +134,7 @@ export function FormularioClinico({
       (c) =>
         c.alerta && (valor(c.id).sim === true || (c.tipo !== 'sim_nao' && preenchido(valor(c.id)))),
     );
+  const temSalvo = !!form.preenchidoEm || Object.values(salvos).some(preenchido);
   const temSensivel = [...form.secoes.flatMap((s) => s.campos), ...form.arquivados].some(
     (c) => c.sensivel && preenchido(valor(c.id)),
   );
@@ -182,12 +183,18 @@ export function FormularioClinico({
           })}
         </nav>
         <div className="flex flex-wrap gap-2 lg:mt-2 lg:flex-col lg:border-t lg:border-borda-suave lg:pt-3">
-          {(form.preenchidoEm || salvoEm) && (
-            <Botao type="button" onClick={() => setVerPdf((v) => !v)} aria-expanded={verPdf}>
-              <FileDown size={16} aria-hidden />
-              Relatório em PDF
-            </Botao>
-          )}
+          {/* Sempre à vista: o histórico importado do app antigo não tem data de preenchimento,
+              e antes o botão sumia por isso. Sem nada salvo, fica desligado. */}
+          <Botao
+            type="button"
+            onClick={() => setVerPdf((v) => !v)}
+            aria-expanded={verPdf}
+            disabled={!temSalvo}
+            title={temSalvo ? undefined : `Salve o ${nome} para gerar o PDF`}
+          >
+            <FileDown size={16} aria-hidden />
+            Relatório em PDF
+          </Botao>
           <Link
             to="/configuracoes/formularios/$id"
             params={{ id: form.modeloId }}
@@ -210,7 +217,9 @@ export function FormularioClinico({
               ? 'Salvo.'
               : form.preenchidoEm
                 ? `Atualizado em ${dataBr(form.preenchidoEm)}`
-                : 'Ainda não preenchido.'}
+                : temSalvo
+                  ? 'Preenchido, sem data (veio do PsiEasy antigo).'
+                  : 'Ainda não preenchido.'}
           </span>
           {editando === 'tudo' ? (
             Object.values(salvos).some(preenchido) && (
@@ -231,7 +240,7 @@ export function FormularioClinico({
             </Botao>
           )}
         </div>
-        {verPdf && (
+        {verPdf && temSalvo && (
           <RelatorioPdf
             pacienteId={pacienteId}
             modelo={modelo}
