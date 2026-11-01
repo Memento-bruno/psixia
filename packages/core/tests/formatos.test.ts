@@ -60,3 +60,16 @@ describe('formatos fixos do cadastro', () => {
     expect(juntarNaturalidade('', 'SP')).toBe('');
   });
 });
+
+describe('link da reunião', () => {
+  it('só https vira link', async () => {
+    const { linkHttps } = await import('../src');
+    expect(linkHttps(' https://meet.google.com/abc-defg-hij ')).toBe(
+      'https://meet.google.com/abc-defg-hij',
+    );
+    expect(linkHttps('http://meet.google.com/x')).toBeNull();
+    expect(linkHttps('javascript:alert(1)')).toBeNull();
+    expect(linkHttps('https://a b')).toBeNull();
+    expect(linkHttps(null)).toBeNull();
+  });
+});

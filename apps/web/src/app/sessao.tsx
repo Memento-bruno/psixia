@@ -12,47 +12,68 @@ import { esquecerAcesso } from '../nuvem/conta';
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
 export const BLOQUEIO_MINUTOS = 10;
 
-// Atualizar a página (F5) não pede a conta de novo: a chave do banco fica nesta aba
-// (sessionStorage, que some ao fechar a aba) junto com a hora do último toque. Ao recarregar, a aba
-// reabre sozinha se não passou o tempo do bloqueio. Bloquear (ou o bloqueio por inatividade) apaga.
-const CHAVE_ABA = 'psixia.aba';
-type Aba = { chave: string; toque: number };
+// Atualizar a página (F5) não pede a conta de novo. Até 01/11 a chave do banco ficava no
+// sessionStorage, que o Chrome grava no disco do perfil: quem copiasse o perfil levava a chave junto
+// com o banco. Agora ela fica só na MEMÓRIA do service worker (sw.js), nunca no disco, com prazo do
+// bloqueio por inatividade, e sai de lá na primeira leitura. Se o navegador tiver encerrado o
+// service worker (ou não houver um, como no modo de desenvolvimento), o F5 pede a digital ou a conta.
+const CHAVE_ABA_ANTIGA = 'psixia.aba';
+const BLOQUEIO_MS = BLOQUEIO_MINUTOS * 60_000;
 
-function lerAba(): Aba | null {
-  try {
-    const a = JSON.parse(sessionStorage.getItem(CHAVE_ABA) ?? 'null') as Aba | null;
-    return a && Date.now() - a.toque < BLOQUEIO_MINUTOS * 60_000 ? a : null;
-  } catch {
-    return null;
-  }
+type Recado =
+  | { tipo: 'psixia-chave'; chave: ArrayBuffer; ate: number }
+  | { tipo: 'psixia-toque'; ate: number }
+  | { tipo: 'psixia-vivo' }
+  | { tipo: 'psixia-ler-chave' }
+  | { tipo: 'psixia-esquecer' };
+
+/** O service worker ativo, se houver um em até `espera` ms. */
+async function trabalhador(espera = 1_500): Promise<ServiceWorker | null> {
+  const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+  if (!sw) return null;
+  const pronto = sw.ready.then((r) => r.active).catch(() => null);
+  const tempo = new Promise<null>((ok) => setTimeout(() => ok(null), espera));
+  return Promise.race([pronto, tempo]);
 }
 
-function gravarAba(a: Aba | null) {
-  try {
-    if (a) sessionStorage.setItem(CHAVE_ABA, JSON.stringify(a));
-    else sessionStorage.removeItem(CHAVE_ABA);
-  } catch {
-    // Sem sessionStorage (janela anônima restrita): o F5 volta a pedir a conta.
-  }
+async function avisar(recado: Recado, transferir: Transferable[] = []) {
+  (await trabalhador())?.postMessage(recado, transferir);
 }
+
+/** Pergunta e espera a resposta (a chave, ou nada). */
+async function perguntar(recado: Recado): Promise<ArrayBuffer | null> {
+  const sw = await trabalhador();
+  if (!sw) return null;
+  return new Promise((ok) => {
+    const canal = new MessageChannel();
+    const tempo = setTimeout(() => ok(null), 1_500);
+    canal.port1.onmessage = (e: MessageEvent<{ chave?: ArrayBuffer | null }>) => {
+      clearTimeout(tempo);
+      ok(e.data?.chave ?? null);
+    };
+    sw.postMessage(recado, [canal.port2]);
+  });
+}
+
+/** Esquece a chave guardada para o F5 (bloquear, sair, fechar de verdade). */
+export const esquecerChaveDaAba = () => perguntar({ tipo: 'psixia-esquecer' });
 
 async function guardarChaveNaAba() {
-  const bytes = new Uint8Array(await pedir('chaveDaAba', {}));
-  let bin = '';
-  for (const b of bytes) bin += String.fromCharCode(b);
-  bytes.fill(0);
-  gravarAba({ chave: btoa(bin), toque: Date.now() });
+  const chave = await pedir('chaveDaAba', {});
+  await avisar({ tipo: 'psixia-chave', chave, ate: Date.now() + BLOQUEIO_MS }, [chave]);
 }
 
-/** Ao abrir a página: reabre pela chave da aba, se ela ainda vale. */
+/** Ao abrir a página: reabre pela chave guardada para o F5, se ela ainda vale. */
 async function reabrirPelaAba(s: Situacao): Promise<Situacao> {
-  if (s !== 'bloqueado') return s;
-  const a = lerAba();
-  gravarAba(null);
-  if (!a) return s;
+  // A chave antiga, de antes de 01/11, sai do sessionStorage (e do disco) para sempre.
   try {
-    const bytes = Uint8Array.from(atob(a.chave), (c) => c.charCodeAt(0));
-    return await pedir('abrirPelaAba', { chave: bytes.buffer });
+    sessionStorage.removeItem(CHAVE_ABA_ANTIGA);
+  } catch {}
+  if (s !== 'bloqueado') return s;
+  const chave = await perguntar({ tipo: 'psixia-ler-chave' });
+  if (!chave) return s;
+  try {
+    return await pedir('abrirPelaAba', { chave });
   } catch {
     return s;
   }
@@ -117,7 +138,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   }, []);
 
   const bloquear = useCallback(async () => {
-    gravarAba(null);
+    await esquecerChaveDaAba();
     setSituacao(await pedir('bloquear', {}));
     setPacientes([]);
     setCarregado(false);
@@ -161,16 +182,21 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
         void bloquear();
         return;
       }
+      // O prazo da chave guardada para o F5 anda junto (no máximo a cada 15 s).
+      if (Date.now() - ultimoToque > 15_000)
+        void avisar({ tipo: 'psixia-toque', ate: Date.now() + BLOQUEIO_MS });
       ultimoToque = Date.now();
-      const a = lerAba();
-      if (a && Date.now() - a.toque > 15_000) gravarAba({ ...a, toque: Date.now() });
       clearTimeout(timer);
       timer = window.setTimeout(() => void bloquear(), BLOQUEIO_MINUTOS * 60_000);
     };
     const eventos = ['pointerdown', 'keydown', 'scroll', 'visibilitychange'] as const;
     for (const e of eventos) window.addEventListener(e, reiniciar, { passive: true });
     reiniciar();
+    // O navegador encerra o service worker parado há 30 s, e a chave do F5 iria junto: um sinal
+    // a cada 20 s (só uma mensagem, sem internet) o mantém vivo enquanto o app está aberto.
+    const vivo = window.setInterval(() => void avisar({ tipo: 'psixia-vivo' }), 20_000);
     return () => {
+      clearInterval(vivo);
       clearTimeout(timer);
       for (const e of eventos) window.removeEventListener(e, reiniciar);
     };

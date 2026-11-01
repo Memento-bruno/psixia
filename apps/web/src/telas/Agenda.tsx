@@ -3,7 +3,7 @@
 // receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
-import { dataBr, hojeLocal, type Presenca } from '@psixia/core';
+import { dataBr, hojeLocal, linkHttps, type Presenca } from '@psixia/core';
 import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -409,11 +409,11 @@ function LinhaSessao({
           </span>
         </span>
       </Link>
-      {(s.presenca === null || (s.online && s.link_reuniao)) && (
+      {(s.presenca === null || (s.online && linkHttps(s.link_reuniao))) && (
         <div className="flex shrink-0 gap-1.5 max-sm:w-full max-sm:justify-end">
-          {s.online && s.link_reuniao && (
+          {s.online && linkHttps(s.link_reuniao) && (
             <a
-              href={s.link_reuniao}
+              href={linkHttps(s.link_reuniao) ?? undefined}
               target="_blank"
               rel="noreferrer"
               aria-label={`${s.paciente.nome}: entrar na chamada`}

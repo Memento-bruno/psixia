@@ -214,3 +214,7 @@ export const juntarNaturalidade = (cidade: string, uf: string) => {
   if (!c) return '';
   return uf ? `${c} - ${uf}` : c;
 };
+
+/** Link de reunião: só `https://`, sem espaços. Outro endereço não vira link na tela. */
+export const linkHttps = (link: string | null | undefined): string | null =>
+  link && /^https:\/\/[^\s]+$/.test(link.trim()) ? link.trim() : null;
