@@ -15,115 +15,255 @@
     </header>
     <main>
       <p class="rascunho">
-        RASCUNHO para revisão jurídica. Os trechos entre colchetes ainda serão preenchidos. Este
-        texto não vale como política publicada.
+        RASCUNHO para revisão de advogado. Os trechos entre colchetes ainda serão preenchidos. Este
+        texto ainda não vale como política publicada.
       </p>
       <h1>Política de privacidade</h1>
       <p>Versão de [DATA DA PUBLICAÇÃO].</p>
 
-      <h2>Em resumo</h2>
-      <ul>
-        <li>O Psixia não coleta, não recebe e não consegue ler os dados dos seus pacientes.</li>
-        <li>Os dados ficam no seu aparelho, cifrados com a sua senha.</li>
-        <li>
-          Se você ligar a sincronização, uma cópia cifrada vai para uma pasta escondida do seu
-          Google Drive ou OneDrive, na sua conta. Só os seus aparelhos com a sua senha a abrem.
-        </li>
-        <li>Não usamos cookies, anúncios nem ferramentas de análise de uso.</li>
-      </ul>
+      <div class="resumo">
+        <h2>Em resumo</h2>
+        <ul>
+          <li>
+            Os dados dos seus pacientes e do seu consultório ficam no seu aparelho e numa pasta do
+            Psixia dentro do <strong>seu</strong> Google Drive ou OneDrive. Nós não recebemos,
+            não guardamos e não acessamos esses dados.
+          </li>
+          <li>
+            Do nosso lado, ficam só o seu e-mail e a sua licença, para saber se você tem acesso ao
+            app.
+          </li>
+          <li>
+            Você entra no Psixia com a sua conta Google ou Microsoft, e é essa conta que abre os
+            seus dados. Quem entrar na sua conta consegue abrir os dados. Proteger a conta, os
+            aparelhos e as senhas é responsabilidade sua.
+          </li>
+          <li>Não usamos anúncios, cookies de rastreamento nem ferramentas de análise de uso.</li>
+        </ul>
+      </div>
 
       <h2>1. Quem é o responsável</h2>
       <p>
-        O Psixia é desenvolvido por [NOME OU EMPRESA RESPONSÁVEL], [CPF OU CNPJ], com contato pelo
-        e-mail <a href="mailto:psieasy@outlook.com">psieasy@outlook.com</a>.
+        O Psixia é desenvolvido e oferecido por [NOME OU EMPRESA RESPONSÁVEL], [CPF OU CNPJ],
+        [ENDEREÇO], com contato pelo e-mail [E-MAIL DE CONTATO]. Nesta política, "nós" é quem
+        oferece o Psixia e "você" é a psicóloga, o psicólogo ou o profissional que usa o app.
       </p>
 
-      <h2>2. Os dados dos seus pacientes</h2>
-      <p>
-        Cadastros, sessões, prontuários, documentos e valores que você registra são guardados no
-        seu aparelho, num banco de dados cifrado (ChaCha20-Poly1305) cuja chave só se abre com a
-        sua senha, com o seu kit de recuperação ou com a digital, o rosto ou o Windows Hello que
-        você ligar no próprio aparelho.
-      </p>
-      <p>
-        Pela Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), você é a controladora desses
-        dados, que incluem dados sensíveis de saúde. O Psixia é uma ferramenta que roda no seu
-        aparelho: não recebe, não guarda e não trata esses dados em nenhum servidor, e por isso
-        não atua como operador deles.
-      </p>
-      <p>
-        Ninguém consegue recuperar a sua senha. Se a senha e o kit de recuperação se perderem, os
-        dados não podem ser abertos, nem por nós.
-      </p>
-
-      <h2>3. Sincronização pelo Google Drive ou OneDrive</h2>
-      <p>
-        A sincronização é opcional. Ao ligá-la, você entra na sua conta Google ou Microsoft
-        diretamente na página do Google ou da Microsoft; a senha da sua conta nunca passa pelo
-        Psixia. O Psixia pede só a permissão da pasta do próprio app:
-      </p>
+      <h2>2. Os únicos dados que nós temos sobre você</h2>
       <ul>
         <li>
-          Google Drive: escopo <code>drive.appdata</code>, uma pasta escondida que só o Psixia
-          enxerga. O Psixia não vê nem altera os seus outros arquivos.
+          <strong>Seu e-mail</strong>, o da conta Google ou Microsoft com que você entra no
+          Psixia.
         </li>
         <li>
-          OneDrive: permissão <code>Files.ReadWrite.AppFolder</code>, a pasta
-          <code>Aplicativos/PsiEasy</code>. O Psixia não vê nem altera os seus outros arquivos.
+          <strong>Sua licença</strong>: quando foi ativada, até quando vale e se foi paga ou é de
+          teste. Quando houver cobrança, o pagamento é feito na plataforma de pagamento
+          ([NOME DA PLATAFORMA, POR EXEMPLO MERCADO PAGO]), que nos informa só se o pagamento foi
+          aprovado, o valor e o e-mail de quem pagou. Nunca recebemos número de cartão nem dados
+          bancários.
+        </li>
+        <li>
+          <strong>Mensagens de suporte</strong>, se você escrever para nós (veja o item 9).
         </li>
       </ul>
       <p>
-        Tudo o que vai para essa pasta é cifrado no seu aparelho antes de sair
-        (XChaCha20-Poly1305). O Google e a Microsoft guardam só bytes ilegíveis. A autorização de
-        acesso fica apenas na aba aberta do Psixia e vence em cerca de uma hora.
+        Usamos esses dados só para liberar e conferir o seu acesso ao Psixia, emitir comprovantes,
+        responder ao suporte e avisar sobre a sua licença e sobre mudanças importantes no app. Não
+        vendemos, não alugamos e não compartilhamos esses dados para publicidade. A base legal é a
+        execução do contrato (LGPD, art. 7º, V) e, para comprovantes e registros de pagamento, o
+        cumprimento de obrigação legal (art. 7º, II).
+      </p>
+
+      <h2>3. Os dados dos seus pacientes e do seu consultório</h2>
+      <p>
+        Cadastros, sessões, prontuários, anamneses, questionários, documentos, valores, campanhas
+        e configurações que você registra ficam em dois lugares, e só neles:
+      </p>
+      <ul>
+        <li>
+          <strong>No seu aparelho</strong>, num banco de dados cifrado guardado pelo navegador ou
+          pelo app instalado.
+        </li>
+        <li>
+          <strong>Na sua nuvem</strong>, numa pasta do Psixia dentro do seu Google Drive ou
+          OneDrive, para os seus aparelhos ficarem iguais (sincronização) e para você não perder
+          nada se trocar de aparelho.
+        </li>
+      </ul>
+      <p>
+        O Psixia não tem servidor que guarde dado de paciente. Nós não temos cópia desses dados, não
+        conseguimos lê-los e não conseguimos recuperá-los para você.
+      </p>
+      <p>
+        <strong>Como os dados são abertos.</strong> Tudo é cifrado no seu aparelho antes de ir para
+        a nuvem. A chave que abre os dados fica guardada na mesma pasta do Psixia da sua conta
+        Google ou Microsoft. Na prática, isso quer dizer: quem pegar só o arquivo não consegue ler
+        nada, mas quem conseguir entrar na sua conta Google ou Microsoft consegue abrir os dados.
+        No aparelho, o app abre com a digital, o rosto ou o Windows Hello que você ligar, ou
+        entrando de novo na conta.
+      </p>
+      <p>
+        Pela Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018), você é a
+        <strong>controladora</strong> dos dados dos seus pacientes, que incluem dados sensíveis de
+        saúde. O Psixia é uma ferramenta que roda no seu aparelho e guarda os dados na sua própria
+        conta de nuvem: nós não recebemos nem tratamos esses dados em servidor nosso. Cabe a você
+        a base legal para registrá-los, o sigilo profissional e o atendimento aos pedidos dos
+        pacientes sobre os próprios dados.
+      </p>
+
+      <h2>4. O que o Psixia pede na sua conta Google ou Microsoft</h2>
+      <p>
+        Você entra na sua conta diretamente na página do Google ou da Microsoft. A senha da sua
+        conta nunca passa pelo Psixia. O app pede só estas permissões:
+      </p>
+      <ul>
+        <li>
+          <strong>Pasta do app</strong> (Google: <code>drive.appdata</code>; Microsoft:
+          <code>Files.ReadWrite.AppFolder</code>): uma pasta só do Psixia, para guardar os dados
+          cifrados. O Psixia não vê nem altera os seus outros arquivos.
+        </li>
+        <li>
+          <strong>Agenda</strong> (Google: <code>calendar.app.created</code>,
+          <code>calendar.readonly</code> e, se você deixar marcado, <code>calendar.events</code>;
+          Microsoft: <code>Calendars.ReadWrite</code>): criar a agenda "Psixia" com os seus
+          compromissos, mostrar os outros compromissos na Agenda do app e cancelar um compromisso
+          quando você pedir. Você escolhe no app o que aparece em cada evento.
+        </li>
+        <li>
+          <strong>Enviar e-mail</strong> (Google: <code>gmail.send</code>; Microsoft:
+          <code>Mail.Send</code>), só se você usar as campanhas por e-mail: o app envia pela sua
+          conta as mensagens que você aprovar. Ele não lê a sua caixa de entrada.
+        </li>
+      </ul>
+      <p>
+        As autorizações dadas pelo Google e pela Microsoft ficam nos seus aparelhos e na pasta do
+        Psixia da sua conta. Para a autorização do Google durar mais que uma hora, o Google exige
+        uma troca feita com uma chave secreta que não pode ficar no navegador: essa troca passa por
+        um pequeno serviço nosso na Cloudflare, que repassa o pedido ao Google e não guarda nada.
+        No iPhone, quando o login volta no Safari em vez do app, o código do login fica guardado
+        nesse serviço por até 10 minutos, para uma leitura só, e não vale nada sem uma chave que
+        nunca sai do seu aparelho. Nenhum dado de paciente passa por esse serviço.
       </p>
       <p>
         O uso e a transferência, para qualquer outro app, de informações recebidas das APIs do
         Google seguem a
         <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de
         Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso
-        Limitado. O Psixia usa a pasta do app apenas para guardar e ler as cópias cifradas dos
-        seus próprios dados.
+        Limitado. O Psixia usa essas informações apenas para as funções descritas acima, dentro do
+        seu próprio aparelho, e nunca para publicidade.
       </p>
       <p>
-        Para desligar, use Mais › Sincronização no app. Para retirar a permissão, use as
-        configurações de segurança da sua conta Google ou Microsoft.
+        Para retirar as permissões, saia do Psixia em todos os aparelhos e remova o acesso do app
+        nas configurações de segurança da sua conta Google ou Microsoft.
       </p>
 
-      <h2>4. Site e hospedagem</h2>
+      <h2>5. Serviços que você liga por conta própria</h2>
+      <ul>
+        <li>
+          <strong>WhatsApp</strong>: os botões de mensagem abrem o seu próprio WhatsApp com o texto
+          pronto. Se você ligar o envio automático, as mensagens saem pela sua conta do WhatsApp
+          Business, pela API da Meta, que cobra direto no seu cartão. O número e o token de acesso
+          da Meta ficam guardados nos seus dados sincronizados.
+        </li>
+        <li>
+          <strong>Sessão online</strong>: os links de reunião (Google Meet ou outro) são do serviço
+          que você escolher.
+        </li>
+        <li>
+          <strong>Inteligência artificial</strong>: os recursos de IA usam a IA embutida no
+          navegador e rodam no próprio aparelho. O texto dos seus pacientes não é enviado para
+          nenhum servidor de IA. As sugestões da IA podem errar e devem sempre ser conferidas por
+          você.
+        </li>
+      </ul>
       <p>
-        Os arquivos do site e do app são entregues pela Cloudflare. Como qualquer site, a
-        Cloudflare registra dados técnicos de cada acesso (endereço IP, navegador, data e hora)
-        para entregar as páginas e proteger contra ataques, conforme a
-        <a href="https://www.cloudflare.com/pt-br/privacypolicy/">política da Cloudflare</a>.
-        Nós não usamos esses registros para identificar ninguém.
+        Esses serviços têm políticas próprias. O que você envia por eles (mensagens, e-mails,
+        eventos de agenda) sai do Psixia e passa a seguir as regras de cada serviço.
       </p>
 
-      <h2>5. Quando você fala com o suporte</h2>
+      <h2>6. A sua parte na segurança</h2>
+      <p>
+        Como os dados ficam no seu aparelho e na sua conta de nuvem, a proteção deles depende de
+        você. São responsabilidade sua, e não nossa:
+      </p>
+      <ul>
+        <li>
+          A segurança da sua conta Google ou Microsoft: senha forte, verificação em duas etapas
+          ligada e não compartilhar a conta. Quem entra na sua conta consegue abrir os dados do
+          consultório.
+        </li>
+        <li>
+          A segurança dos seus aparelhos: bloqueio de tela, sistema atualizado e não deixar o
+          aparelho aberto com outras pessoas. Se perder um aparelho, desligue-o em Configurações ›
+          Sincronização e troque a senha da conta.
+        </li>
+        <li>O token da Meta e qualquer outra senha ou chave que você colocar no app.</li>
+        <li>
+          Os arquivos que você tira do app: backups, PDFs de documentos e prontuários, planilhas
+          para a contabilidade e mensagens enviadas a pacientes. Fora do app eles não têm a
+          proteção do Psixia.
+        </li>
+        <li>Manter backups e cumprir as normas da sua profissão sobre guarda e sigilo.</li>
+      </ul>
+      <p>
+        Na medida permitida pela lei, não respondemos por acesso indevido aos dados que aconteça por
+        meio da sua conta Google ou Microsoft, dos seus aparelhos, das suas senhas e tokens ou dos
+        arquivos que você exportar. Se descobrirmos uma falha no próprio Psixia que possa expor
+        dados, vamos corrigi-la e avisar você.
+      </p>
+
+      <h2>7. Site e hospedagem</h2>
+      <p>
+        O site e o app são entregues pela Cloudflare. Como em qualquer site, a Cloudflare registra
+        dados técnicos de cada acesso (endereço IP, navegador, data e hora) para entregar as páginas
+        e proteger contra ataques, conforme a
+        <a href="https://www.cloudflare.com/pt-br/privacypolicy/">política da Cloudflare</a>. Não
+        usamos esses registros para identificar ninguém.
+      </p>
+      <p>
+        O app guarda no navegador do seu aparelho o que precisa para funcionar (o banco cifrado, as
+        suas preferências, como a visão da Agenda, e o login). Isso não é usado para rastrear você.
+      </p>
+
+      <h2>8. Dados fora do Brasil</h2>
+      <p>
+        Google, Microsoft, Cloudflare e Meta podem guardar dados em servidores fora do Brasil. Os
+        dados de pacientes vão só para a sua conta de nuvem, já cifrados. O seu e-mail e a sua
+        licença podem ficar em servidores da Cloudflare fora do Brasil, com as garantias previstas
+        no artigo 33 da LGPD. [CONFIRMAR COM O ADVOGADO.]
+      </p>
+
+      <h2>9. Quando você fala com o suporte</h2>
       <p>
         Se você escrever para o suporte, recebemos o seu e-mail, o que você escrever e, se você
-        quiser, as informações técnicas que o app junta em Mais › Ajuda (versão, navegador,
-        quantidade de pacientes e sessões, situação da sincronização). Essas informações não têm
-        nome, CPF nem texto de prontuário. Não mande dados de pacientes por e-mail. Guardamos
-        essas mensagens só pelo tempo necessário para resolver o pedido, por até [PRAZO].
+        quiser, as informações técnicas que o app junta em Configurações › Ajuda e suporte (versão,
+        navegador, quantidade de pacientes e sessões, situação da sincronização). Essas informações
+        não têm nome, CPF nem texto de prontuário. Não mande dados de pacientes por e-mail.
       </p>
 
-      <h2>6. Seus direitos</h2>
+      <h2>10. Por quanto tempo guardamos</h2>
       <p>
-        Você pode pedir acesso, correção ou exclusão dos dados que temos sobre você (só as
-        mensagens de suporte), pelo e-mail acima, nos termos do artigo 18 da LGPD. Os dados dos
-        seus pacientes estão com você: os pedidos deles sobre os próprios dados são atendidos por
-        você, no app.
+        O e-mail e a licença ficam guardados enquanto a licença existir e, depois, pelo prazo que a
+        lei exigir para registros de pagamento ([PRAZO, EM GERAL 5 ANOS]). Mensagens de suporte
+        ficam só pelo tempo necessário para resolver o pedido, por até [PRAZO].
       </p>
 
-      <h2>7. Mudanças nesta política</h2>
+      <h2>11. Seus direitos</h2>
+      <p>
+        Você pode pedir confirmação, acesso, correção, exclusão ou portabilidade dos dados que temos
+        sobre você (e-mail, licença e mensagens de suporte), pelo e-mail [E-MAIL DE CONTATO], nos
+        termos do artigo 18 da LGPD. Os dados dos seus pacientes estão com você: os pedidos deles
+        são atendidos por você, no app, que permite corrigir, exportar e apagar esses dados.
+      </p>
+
+      <h2>12. Mudanças nesta política</h2>
       <p>
         Se esta política mudar, a nova versão aparece nesta página com a data atualizada e o app
         avisa na primeira abertura depois da mudança.
       </p>
     </main>
     <footer>
-      Psixia · <a href="mailto:psieasy@outlook.com">psieasy@outlook.com</a> ·
+      Psixia · [E-MAIL DE CONTATO] ·
       <a href="./termos.html">Termos de uso</a>
     </footer>
   </body>
