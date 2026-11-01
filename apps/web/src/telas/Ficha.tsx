@@ -23,6 +23,7 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   FileText,
@@ -53,6 +54,7 @@ import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { NovaSessaoNaFicha } from './NovaSessao';
 import { FormularioClinico } from './Prontuario';
+import { AbaQuestionarios } from './QuestionariosPaciente';
 import { AbaSessoes } from './SessoesPaciente';
 
 type Secao =
@@ -62,6 +64,7 @@ type Secao =
   | 'anamnese'
   | 'historico'
   | 'outros'
+  | 'questionarios'
   | 'documentos'
   | 'cadastro';
 
@@ -133,9 +136,33 @@ function contas(ficha: FichaPaciente, hoje: string) {
 
 type Contas = ReturnType<typeof contas>;
 
-export function TelaFicha({ id }: { id: string }) {
+const SECOES: readonly Secao[] = [
+  'atendimento',
+  'sessoes',
+  'financeiro',
+  'anamnese',
+  'historico',
+  'outros',
+  'questionarios',
+  'documentos',
+  'cadastro',
+];
+
+export function TelaFicha({
+  id,
+  secaoInicial,
+  aplicar,
+}: {
+  id: string;
+  /** Seção pedida no endereço (ex.: voltar de Configurações › Questionários). */
+  secaoInicial?: string | undefined;
+  /** Abre a seção Questionários já aplicando este questionário. */
+  aplicar?: string | undefined;
+}) {
   const { ficha, recarregar } = useFicha(id);
-  const [secao, setSecao] = useState<Secao>('atendimento');
+  const [secao, setSecao] = useState<Secao>(
+    SECOES.find((s) => s === secaoInicial) ?? 'atendimento',
+  );
   const outros = useOutrosFormularios();
   if (ficha === undefined) return <Carregando />;
   if (ficha === null) return <NaoEncontrado />;
@@ -174,6 +201,7 @@ export function TelaFicha({ id }: { id: string }) {
           ...(outros.length > 0
             ? [{ valor: 'outros' as const, rotulo: 'Outros', icone: FileText }]
             : []),
+          { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
@@ -195,6 +223,7 @@ export function TelaFicha({ id }: { id: string }) {
         )}
         {secao === 'historico' && <FormularioClinico pacienteId={id} modelo="historico" />}
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
+        {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
       </div>

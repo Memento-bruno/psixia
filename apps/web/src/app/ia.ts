@@ -115,13 +115,22 @@ export async function pedirIA(
   texto: string,
   aoBaixar?: (fracao: number) => void,
 ): Promise<string> {
+  return pedirIAComInstrucao(INSTRUCOES[tarefa], texto, aoBaixar);
+}
+
+/** O mesmo, com uma instrução própria (ex.: montar um questionário a partir de um PDF). */
+export async function pedirIAComInstrucao(
+  instrucao: string,
+  texto: string,
+  aoBaixar?: (fracao: number) => void,
+): Promise<string> {
   const motor = await motorIA();
   if (!motor) throw new Error('não há IA disponível neste navegador.');
   if (motor.tipo === 'local')
-    return (await pedirLocal(motor.modelo, INSTRUCOES[tarefa], texto, aoBaixar)).trim();
+    return (await pedirLocal(motor.modelo, instrucao, texto, aoBaixar)).trim();
   const sessao = await (modelo() as ModeloDeLinguagem).create({
     ...motor.opcoes,
-    initialPrompts: [{ role: 'system', content: INSTRUCOES[tarefa] }],
+    initialPrompts: [{ role: 'system', content: instrucao }],
     monitor: (alvo) =>
       alvo.addEventListener('downloadprogress', (e) =>
         aoBaixar?.((e as Event & { loaded: number }).loaded),
