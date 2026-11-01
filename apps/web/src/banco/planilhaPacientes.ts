@@ -81,7 +81,8 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
     );
   const ler = (l: string[], col: string) => {
     const i = indices.get(col);
-    const v = i === undefined ? '' : (l[i] ?? '').trim();
+    // Tira o apóstrofo que a planilha do Psixia põe antes de `=`, `+`, `-` e `@` (exportar.ts).
+    const v = (i === undefined ? '' : (l[i] ?? '').trim()).replace(/^'(?=[=+\-@])/, '');
     return v === '' ? null : v;
   };
 

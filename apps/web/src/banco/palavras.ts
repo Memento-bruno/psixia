@@ -75,7 +75,11 @@ export function palavrasFrequentes(
   banco: Banco,
   filtro: { ano?: string; mes?: string; mesAte?: string; pacienteId?: string },
 ): { palavra: string; sessoes: number }[] {
-  const onde = ['excluido_em IS NULL'];
+  // Paciente na lixeira sai da nuvem de palavras, como sai da lista e dos números do painel.
+  const onde = [
+    'excluido_em IS NULL',
+    'paciente_id IN (SELECT id FROM pacientes WHERE excluido_em IS NULL)',
+  ];
   const params: string[] = [];
   if (filtro.mesAte && filtro.mes) {
     onde.push('substr(data, 6, 2) BETWEEN ? AND ?');

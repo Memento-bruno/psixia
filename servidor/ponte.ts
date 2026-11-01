@@ -104,6 +104,7 @@ async function recado(req: Request, env: Env, url: URL): Promise<Response> {
   } catch {
     return json({ error: 'pedido' }, 400);
   }
+  if (typeof p !== 'object' || p === null) return json({ error: 'pedido' }, 400);
   const curto = (v: unknown) => (typeof v === 'string' && v.length <= 4096 ? v : undefined);
   const conteudo: ConteudoRecado = {
     codigo: curto(p.codigo),
@@ -131,6 +132,7 @@ async function token(req: Request, env: Env, url: URL): Promise<Response> {
   } catch {
     return json({ error: 'pedido' }, 400);
   }
+  if (typeof p !== 'object' || p === null) return json({ error: 'pedido' }, 400);
   const form = new URLSearchParams({
     client_id: CLIENTE_GOOGLE,
     client_secret: env.GOOGLE_CLIENT_SECRET,
@@ -144,12 +146,21 @@ async function token(req: Request, env: Env, url: URL): Promise<Response> {
     form.set('grant_type', 'refresh_token');
     form.set('refresh_token', p.renovacao);
   } else return json({ error: 'pedido' }, 400);
-  const r = await fetch('https://oauth2.googleapis.com/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: form,
-  });
-  const j = (await r.json()) as Record<string, unknown>;
+  // Google fora do ar ou devolvendo uma página de erro (não JSON): resposta clara ao app, em vez de
+  // um erro 500 sem corpo.
+  let r: Response;
+  let j: Record<string, unknown>;
+  try {
+    r = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form,
+    });
+    j = (await r.json()) as Record<string, unknown>;
+  } catch {
+    console.log(JSON.stringify({ tipo: p.tipo, status: 'sem_resposta_do_google' }));
+    return json({ error: 'temporarily_unavailable' }, 502);
+  }
   const { access_token, expires_in, refresh_token, scope, error, error_description } = j;
   // Só o resultado, para achar problemas nos logs do Worker (nunca os tokens).
   console.log(

@@ -75,7 +75,7 @@ import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
-import { enviarEmail } from '../nuvem/email';
+import { ENDERECO_INVALIDO, enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
@@ -1197,7 +1197,8 @@ function EnvioEmail({
           const motivo = (e as Error).message;
           setSituacao((s) => ({ ...s, [alvo.id]: { erro: motivo } }));
           // Acesso vencido, API desligada ou limite do dia: os próximos falhariam igual.
-          if (!/recusou \(\d+\)/.test(motivo)) {
+          // Recusa de um e-mail só, ou endereço inválido deste paciente: segue para os outros.
+          if (!/recusou \(\d+\)/.test(motivo) && motivo !== ENDERECO_INVALIDO) {
             setErro(motivo);
             if (/venceu/.test(motivo)) setAcesso(null);
             break;

@@ -217,8 +217,29 @@ async function montarLogin(
   url.searchParams.set('client_id', ID[provedor]);
   url.searchParams.set('redirect_uri', enderecoDeVolta());
   url.searchParams.set('state', estado);
+  limparPedidosVencidos();
   gravar(localStorage, pedidoGuardado(estado), pedido);
   return { url, estado };
+}
+
+/**
+ * Login abandonado (janela fechada antes de terminar) deixava o pedido, com o verificador, no
+ * localStorage para sempre. Ao pedir um login novo, os vencidos saem.
+ */
+function limparPedidosVencidos() {
+  try {
+    const prefixo = pedidoGuardado('');
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const chave = localStorage.key(i);
+      if (!chave?.startsWith(prefixo) || chave === CHAVE_PENDENTES || chave === CHAVE_VOLTOU)
+        continue;
+      const p = lerJson<Pedido>(localStorage, chave);
+      if (!p || Date.now() - (p.criadoEm ?? 0) >= VALIDADE_PEDIDO_MS)
+        localStorage.removeItem(chave);
+    }
+  } catch {
+    // Sem localStorage: nada guardado, nada a limpar.
+  }
 }
 
 /**

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { numerosPainel } from '../app/painel';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';
-import { exportarPlanilha, levaTextoClinico } from './exportar';
+import { exportarPlanilha, levaTextoClinico, montarCsv } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { importarPlanilhaPacientes, lerCsv } from './planilhaPacientes';
 
@@ -25,6 +25,17 @@ describe('planilhas', () => {
       ['nome', 'cpf'],
       ['Ana', '123'],
     ]);
+  });
+
+  it('texto que o Excel leria como fórmula vai com apóstrofo; números e reais ficam como vieram', () => {
+    const csv = montarCsv(
+      ['a', 'b', 'c', 'd', 'e'],
+      [['=HYPERLINK("x")', '+55 11 9', '-150,00', '-12,5%', '@soma']],
+    );
+    expect(csv.split('\r\n')[1]).toBe(`"'=HYPERLINK(""x"")";'+55 11 9;-150,00;-12,5%;'@soma`);
+    // O lerCsv devolve como está; quem tira o apóstrofo é o importador de pacientes.
+    const [, linha] = lerCsv(csv);
+    expect(linha?.[1]).toBe("'+55 11 9");
   });
 
   it('exporta pacientes e sessões no formato do Excel brasileiro, com filtros', () => {

@@ -1,8 +1,12 @@
 // E-mail das campanhas (pedido do Bruno, 30/10): sai pela conta Google (Gmail) ou Outlook da
 // psicóloga, de graça e sem servidor nosso. Um e-mail por paciente, só com o endereço dele: nunca
 // uma lista de pacientes no mesmo e-mail (um veria o endereço do outro).
+import { emailValido } from '@psieasy/core';
 import type { HtmlPronto } from '../app/emailVisual';
 import type { Acesso } from './conta';
+
+/** Só deste paciente: o envio continua para os outros (ver Campanhas.tsx). */
+export const ENDERECO_INVALIDO = 'O e-mail deste paciente é inválido; corrija no cadastro.';
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
 const GRAPH = 'https://graph.microsoft.com/v1.0/me/sendMail';
@@ -36,6 +40,9 @@ export function mensagemMime(
   corpo: string,
   html?: HtmlPronto,
 ): string {
+  // Um endereço com quebra de linha viraria cabeçalho novo (um "Bcc:" escondido, por exemplo).
+  // Os cadastros novos já conferem o e-mail; os que vieram do app antigo, não.
+  if (!emailValido(para)) throw new Error(ENDERECO_INVALIDO);
   const cabecalho = [
     `To: ${para.trim()}`,
     `Subject: =?UTF-8?B?${base64(assunto)}?=`,
@@ -90,6 +97,7 @@ export async function enviarEmail(
   corpo: string,
   html?: HtmlPronto,
 ): Promise<void> {
+  if (!emailValido(para)) throw new Error(ENDERECO_INVALIDO);
   const r =
     acesso.provedor === 'google'
       ? await fetch(GMAIL, {

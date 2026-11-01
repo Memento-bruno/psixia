@@ -21,7 +21,6 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
-import { useTelaLarga } from '../app/telaLarga';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { CartoesPacientes } from './CartoesPacientes';
 import { IconeAlerta } from './comum';

@@ -29,11 +29,22 @@ self.addEventListener('activate', (e) => {
   );
 });
 
+// A página é guardada pelo endereço SEM o que vem depois do "?": a volta do login (entrar/) chega
+// com o código do Google ou da Microsoft no endereço, e ele não deve ficar no cache (nem virar uma
+// cópia nova da página a cada login).
+const semBusca = (url) => {
+  const u = new URL(url);
+  u.search = '';
+  u.hash = '';
+  return u.href;
+};
+
 async function pagina(pedido) {
   const cache = await caches.open(CACHE);
   try {
     const resposta = await fetch(pedido);
-    if (resposta.ok) await cache.put(pedido, resposta.clone());
+    if (resposta.ok && !resposta.redirected)
+      await cache.put(semBusca(pedido.url), resposta.clone());
     return resposta;
   } catch (erro) {
     const guardada =
