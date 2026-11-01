@@ -1,6 +1,7 @@
 // Junta as páginas das provas num site só (pasta site/), pronto para o Worker do Cloudflare.
 // Uso: pnpm build:provas
 import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import conexoes from '../apps/web/conexoes.json' with { type: 'json' };
 
 const PROVAS = [
   {
@@ -79,8 +80,9 @@ ${itens}
 // de texto (new Function). Por isso a CSP vai por pasta, e só a prova 3 recebe a versão relaxada.
 // A prova 2 conversa com o Google e a Microsoft. O OneDrive entrega os arquivos por endereços de
 // download que mudam de domínio, por isso só ela libera conexões HTTPS em geral. O app (/app/) libera
-// só os endereços do Google Drive, do OneDrive e do login da Microsoft (sincronização da Fase 3) e
-// os downloads do modelo de IA que roda no aparelho (Hugging Face e GitHub, ADR 0021).
+// só os endereços de apps/web/conexoes.json, a mesma lista da CSP do index.html do app: o navegador
+// aplica as duas juntas, e um endereço que falte numa delas fica bloqueado (foi o que aconteceu com
+// a API da Meta do WhatsApp automático até 01/11).
 const csp = (extra, conexoes = '') =>
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
 const regra = (caminho, politica) => `${caminho}
@@ -102,6 +104,6 @@ ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
 ${regra('/sobre/*', csp(''))}
-${regra('/app/*', csp('', ' https://www.googleapis.com https://gmail.googleapis.com https://graph.facebook.com https://graph.microsoft.com https://login.microsoftonline.com https://*.1drv.com https://*.sharepoint.com https://*.microsoftpersonalcontent.com https://*.livefilestore.com https://huggingface.co https://*.huggingface.co https://*.hf.co https://raw.githubusercontent.com'))}`,
+${regra('/app/*', csp('', ` ${[...conexoes.nuvem, ...conexoes.ia].join(' ')}`))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);

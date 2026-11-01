@@ -126,6 +126,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     esquecerAcesso('nuvem');
     esquecerAcesso('agenda');
+    // O acesso de enviar e-mail das campanhas também sai: depois de "Sair", ninguém nesta aba
+    // manda e-mail pela conta da psicóloga sem entrar de novo.
+    esquecerAcesso('email');
     await bloquear();
   }, [bloquear]);
 
@@ -148,7 +151,17 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     if (situacao !== 'aberto') return;
     void guardarChaveNaAba().catch(() => {});
     let timer = 0;
+    let ultimoToque = Date.now();
     const reiniciar = () => {
+      // Celular com a tela apagada (ou aba em segundo plano): o navegador congela o relógio do
+      // bloqueio. Ao voltar, a volta em si conta como toque; sem esta conferência, o app ficava
+      // aberto depois de horas parado. Passou do tempo: bloqueia antes de qualquer coisa.
+      if (Date.now() - ultimoToque >= BLOQUEIO_MINUTOS * 60_000) {
+        clearTimeout(timer);
+        void bloquear();
+        return;
+      }
+      ultimoToque = Date.now();
       const a = lerAba();
       if (a && Date.now() - a.toque > 15_000) gravarAba({ ...a, toque: Date.now() });
       clearTimeout(timer);

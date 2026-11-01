@@ -1,7 +1,7 @@
 // Anamnese, histórico médico/psicológico e os formulários que a psicóloga criar: a estrutura vem do
 // banco (modelos, seções e campos são linhas, plano §6.1) e cada resposta é uma linha por campo. Cada
 // paciente tem uma resposta por formulário; salvar de novo atualiza a mesma.
-import { dataBr } from '@psieasy/core';
+import { dataBr, hojeLocal } from '@psieasy/core';
 import { type Banco, emTransacao, type schema, uuidv7, valor } from '@psieasy/db';
 import { ANAMNESE_PADRAO, garantirModelo, HISTORICO_PADRAO } from '@psieasy/legacy-import';
 
@@ -274,7 +274,8 @@ export function salvarFormulario(
   qual: QualModelo,
   valores: Record<string, ValorCampo>,
   agora = new Date(),
-  hoje = agora.toISOString().slice(0, 10),
+  // O dia do relógio do aparelho: em UTC, depois das 21h no Brasil já seria amanhã.
+  hoje = hojeLocal(agora),
 ): void {
   const iso = agora.toISOString();
   const modeloId = idModelo(banco, qual, iso);

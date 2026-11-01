@@ -32,9 +32,17 @@ const NOME_PRESENCA: Record<string, string> = {
   falta_justificada: 'Falta justificada',
 };
 
+/**
+ * Texto que começa com `=`, `+`, `-` ou `@` o Excel lê como fórmula: um nome ou uma evolução
+ * começando assim viraria conta (ou um link perigoso) ao abrir a planilha. O apóstrofo na frente
+ * faz o Excel mostrar o texto como está. Números (valores em reais) ficam como vieram.
+ */
+const pareceFormula = (t: string) => /^[=+@\t\r]/.test(t) || /^-(?!\d[\d.,]*%?$)/.test(t);
+
 function celula(v: unknown): string {
   if (v === null || v === undefined) return '';
-  const t = String(v);
+  const bruto = String(v);
+  const t = typeof v === 'string' && pareceFormula(bruto) ? `'${bruto}` : bruto;
   return /[";\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 }
 

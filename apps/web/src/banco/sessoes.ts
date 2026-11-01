@@ -139,6 +139,8 @@ export function guardarLinksReuniao(
   let mudou = 0;
   emTransacao(banco, () => {
     for (const { sessaoId, link } of links) {
+      // Mesma regra do link colado à mão (conferir): só https, que é o que a tela abre.
+      if (!/^https:\/\/\S+$/.test(link)) continue;
       const [r] = banco.all<{ link_reuniao: string | null }>(
         'SELECT link_reuniao FROM sessoes WHERE id = ? AND online = 1 AND excluido_em IS NULL',
         [sessaoId],

@@ -5,33 +5,20 @@ import { gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vitest/config';
+import conexoes from './conexoes.json' with { type: 'json' };
 
-// Política de segurança do conteúdo: o app só carrega o que vem dele mesmo. Conexões para fora, só
-// as da sincronização (Fase 3): a API do Google Drive, a do OneDrive, o login da Microsoft (troca do
-// código pelo acesso) e os endereços de download do OneDrive. Tudo o que vai por elas já sai cifrado.
+// Política de segurança do conteúdo: o app só carrega o que vem dele mesmo. Conexões para fora
+// (conexoes.json, a MESMA lista que scripts/montar-site-provas.mjs põe no cabeçalho do site; o
+// navegador aplica as duas políticas juntas, então uma lista diferente da outra bloqueia):
+// - nuvem: a API do Google Drive, a do OneDrive, o login da Microsoft (troca do código pelo
+//   acesso) e os endereços de download do OneDrive (sincronização, tudo já sai cifrado); a Gmail
+//   API (e-mail das campanhas) e a API oficial da Meta (WhatsApp automático, opcional);
+// - ia: a IA que o Psixia baixa para os navegadores sem IA embutida (app/ia-local.ts, ADR 0021):
+//   os arquivos do modelo vêm do Hugging Face (que redireciona para *.hf.co) e o programa do
+//   modelo, do GitHub. Só downloads de arquivos públicos; o texto clínico não sai.
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
-export const CONEXOES_NUVEM = [
-  'https://www.googleapis.com',
-  // E-mail das campanhas (Gmail API).
-  'https://gmail.googleapis.com',
-  // WhatsApp automático das campanhas (API oficial da Meta, opcional).
-  'https://graph.facebook.com',
-  'https://graph.microsoft.com',
-  'https://login.microsoftonline.com',
-  'https://*.1drv.com',
-  'https://*.sharepoint.com',
-  'https://*.microsoftpersonalcontent.com',
-  'https://*.livefilestore.com',
-];
-// A IA que o Psixia baixa para os navegadores sem IA embutida (app/ia-local.ts, ADR 0021): os
-// arquivos do modelo vêm do Hugging Face (que redireciona para os servidores dele em *.hf.co) e o
-// programa do modelo, do GitHub. Só downloads de arquivos públicos; o texto clínico não sai.
-export const CONEXOES_IA = [
-  'https://huggingface.co',
-  'https://*.huggingface.co',
-  'https://*.hf.co',
-  'https://raw.githubusercontent.com',
-];
+export const CONEXOES_NUVEM: readonly string[] = conexoes.nuvem;
+export const CONEXOES_IA: readonly string[] = conexoes.ia;
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",

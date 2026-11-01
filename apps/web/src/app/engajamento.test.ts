@@ -26,7 +26,7 @@ describe('engajamento', () => {
     const sessoes = datas.map((d, i) =>
       s(d, {
         presenca: i === 4 ? 'falta' : 'presente',
-        paga: i === 7 ? false : true,
+        paga: i !== 7,
       }),
     );
     const e = engajamento(sessoes, '2026-10-24');
