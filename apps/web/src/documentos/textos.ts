@@ -3,7 +3,17 @@
 // - a duração é a da sessão, não 50 minutos fixos;
 // - o recibo traz o valor por extenso e pode juntar várias sessões;
 // - sem CPF cadastrado, a frase não fica com um buraco.
-import { dataBr, formatarCpf, formatarReais, reaisPorExtenso } from '@psieasy/core';
+import {
+  calcularResultado,
+  dataBr,
+  type EstruturaQuestionario,
+  formatarCpf,
+  formatarReais,
+  opcoesDoItem,
+  pontosDaResposta,
+  type RespostasQuestionario,
+  reaisPorExtenso,
+} from '@psieasy/core';
 
 export type Profissional = {
   nome: string;
@@ -288,6 +298,81 @@ export function relatorio(
     },
     sobre: sobre.charAt(0).toUpperCase() + sobre.slice(1),
     secoes: c.secoes,
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
+
+/** O resultado de um questionário (escala, inventário) no mesmo molde do relatório. */
+export function resultadoQuestionario(
+  profissional: Profissional,
+  paciente: DadosRelatorio['paciente'],
+  a: {
+    nome: string;
+    aplicadoEm: string;
+    estrutura: EstruturaQuestionario;
+    respostas: RespostasQuestionario;
+    observacoes: string | null;
+  },
+  emissao: string,
+): DadosRelatorio {
+  const e = a.estrutura;
+  const r = calcularResultado(e, a.respostas);
+  const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+  const resultado = [
+    {
+      pergunta: e.calculo === 'media' ? 'Média' : 'Pontuação total',
+      resposta:
+        r.pontuacao === null
+          ? '—'
+          : `${fmt(r.pontuacao)} (de ${fmt(r.minimo)} a ${fmt(r.maximo)})${
+              r.completo ? '' : ` · ${r.respondidas} de ${r.total} perguntas respondidas`
+            }`,
+    },
+    ...(r.faixa
+      ? [
+          {
+            pergunta: 'Classificação',
+            resposta: [r.faixa.rotulo, r.faixa.texto].filter(Boolean).join('\n'),
+          },
+        ]
+      : []),
+    ...r.alertas.map((x) => ({
+      pergunta: `Atenção: pergunta ${x.item}`,
+      resposta: `${x.texto}\nResposta: ${x.resposta}`,
+    })),
+    ...(a.observacoes ? [{ pergunta: 'Observações', resposta: a.observacoes }] : []),
+  ];
+  const respostas = e.itens.map((item, i) => {
+    const escolha = a.respostas[item.id];
+    const opcao =
+      escolha === null || escolha === undefined ? undefined : opcoesDoItem(e, item)[escolha];
+    const pontos =
+      escolha === null || escolha === undefined ? null : pontosDaResposta(e, item, escolha);
+    return {
+      pergunta: `${i + 1}. ${item.texto}`,
+      resposta: opcao
+        ? `${opcao.rotulo} (${pontos === 1 ? '1 ponto' : `${fmt(pontos ?? 0)} pontos`})`
+        : 'Sem resposta',
+    };
+  });
+  const secoes: DadosRelatorio['secoes'] = [
+    { titulo: 'Resultado', itens: resultado },
+    {
+      titulo: 'Respostas',
+      itens: e.instrucao
+        ? [{ pergunta: 'Instrução', resposta: e.instrucao }, ...respostas]
+        : respostas,
+    },
+  ];
+  if (e.referencia)
+    secoes.push({ titulo: 'Referência', itens: [{ pergunta: 'Fonte', resposta: e.referencia }] });
+  return {
+    tipo: 'relatorio',
+    titulo: a.nome,
+    paciente: { ...paciente, nascimento: paciente.nascimento ? dataBr(paciente.nascimento) : null },
+    sobre: `Aplicado em ${dataBr(a.aplicadoEm)}`,
+    secoes,
     profissional: base(profissional),
     localData: localData(profissional, emissao),
   };

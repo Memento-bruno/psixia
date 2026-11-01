@@ -5,6 +5,7 @@ import {
   Building2,
   CalendarSync,
   ChevronRight,
+  ClipboardCheck,
   ClipboardList,
   Database,
   FileText,
@@ -67,6 +68,9 @@ export function TelaMais() {
         </ItemConfig>
         <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
           Montar a anamnese, o histórico e formulários novos do seu jeito
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/questionarios" icone={ClipboardCheck} titulo="Questionários">
+          Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
         </ItemConfig>
         <CardSecao>
           <TituloSecao icone={SunMoon}>

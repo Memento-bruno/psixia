@@ -350,6 +350,53 @@ export const valores_resposta = sqliteTable(
   ],
 );
 
+// ─── Questionários: escalas e inventários com pontuação (31/10) ──────────────────────────────
+
+/**
+ * Um questionário que a psicóloga monta (ou copia de um exemplo de domínio público, como o GAD-7):
+ * perguntas, respostas com pontos e faixas de resultado. A estrutura inteira fica em JSON (ver
+ * `@psieasy/core` › questionarios): é pequena e muda de uma vez só no editor.
+ */
+export const questionarios = sqliteTable('questionarios', {
+  ...controle,
+  nome: text().notNull(),
+  /** Sigla curta (GAD-7, PHQ-9), usada no histórico e no gráfico. */
+  sigla: text(),
+  /** JSON `EstruturaQuestionario`. */
+  estrutura: text().notNull(),
+  /** Sobe a cada mudança salva; a aplicação guarda a foto da versão com que foi feita. */
+  versao: integer().notNull().default(1),
+  /** De onde veio: `exemplo:gad7`, `exemplo:phq9`, `modelo:21x4`… ou vazio (do zero). */
+  origem: text(),
+  arquivado_em: text(),
+});
+
+/** Uma aplicação de um questionário num paciente, com a resposta, o total e a faixa calculados. */
+export const aplicacoes_questionario = sqliteTable(
+  'aplicacoes_questionario',
+  {
+    ...controle,
+    questionario_id: text()
+      .notNull()
+      .references(() => questionarios.id),
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`. */
+    aplicado_em: text().notNull(),
+    versao_questionario: integer().notNull(),
+    /** JSON: a estrutura do questionário naquela hora, para o resultado sair igual para sempre. */
+    estrutura: text().notNull(),
+    /** JSON: para cada pergunta, o índice da resposta escolhida (ou `null`). */
+    respostas: text().notNull(),
+    pontuacao: real(),
+    /** Nome da faixa em que o total caiu ("Leve", "Moderada"…), ou vazio. */
+    faixa: text(),
+    observacoes: text(),
+  },
+  (t) => [index('aplicacoes_questionario_paciente').on(t.paciente_id, t.aplicado_em)],
+);
+
 // ─── Documentos ──────────────────────────────────────────────────────────────────────────────
 
 export const modelos_documento = sqliteTable(

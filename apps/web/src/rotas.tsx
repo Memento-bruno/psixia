@@ -43,6 +43,7 @@ import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
+import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 
@@ -258,9 +259,15 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/$id',
+    // `secao` abre a ficha numa seção; `aplicar`, já aplicando aquele questionário.
+    validateSearch: (s: Record<string, unknown>): { secao?: string; aplicar?: string } => ({
+      ...(typeof s.secao === 'string' ? { secao: s.secao } : {}),
+      ...(typeof s.aplicar === 'string' ? { aplicar: s.aplicar } : {}),
+    }),
     component: function Ficha() {
       const { id } = useParams({ from: '/pacientes/$id' });
-      return <TelaFicha key={id} id={id} />;
+      const busca = useSearch({ from: '/pacientes/$id' });
+      return <TelaFicha key={id} id={id} secaoInicial={busca.secao} aplicar={busca.aplicar} />;
     },
   }),
   createRoute({
@@ -350,6 +357,28 @@ const rotas = [
     component: function EditarFormulario() {
       const { id } = useParams({ from: '/configuracoes/formularios/$id' });
       return <TelaEditarFormulario key={id} id={id} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/questionarios',
+    // `paciente`: veio da ficha; o voltar e o "Aplicar" levam de volta a ele.
+    validateSearch: (s: Record<string, unknown>): { paciente?: string } =>
+      typeof s.paciente === 'string' ? { paciente: s.paciente } : {},
+    component: function Questionarios() {
+      const { paciente } = useSearch({ from: '/configuracoes/questionarios' });
+      return <TelaQuestionarios paciente={paciente} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/questionarios/$id',
+    validateSearch: (s: Record<string, unknown>): { paciente?: string } =>
+      typeof s.paciente === 'string' ? { paciente: s.paciente } : {},
+    component: function EditarQuestionario() {
+      const { id } = useParams({ from: '/configuracoes/questionarios/$id' });
+      const { paciente } = useSearch({ from: '/configuracoes/questionarios/$id' });
+      return <TelaEditarQuestionario key={id} id={id} paciente={paciente} />;
     },
   }),
   createRoute({

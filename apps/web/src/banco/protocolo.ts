@@ -19,6 +19,13 @@ import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { DadosProfissional, DocumentoEmitido, Imagem, TipoImagem } from './profissional';
+import type {
+  Aplicacao,
+  DadosAplicacao,
+  DadosQuestionario,
+  Questionario,
+  ResumoQuestionario,
+} from './questionarios';
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
@@ -166,6 +173,28 @@ export type Pedidos = {
   salvarTiposPaciente: { pedido: { tipos: TipoPaciente[] }; resposta: true };
   salvarConvenio: { pedido: { id: string | null; dados: DadosConvenio }; resposta: string };
   excluirConvenio: { pedido: { id: string }; resposta: true };
+  // Questionários com pontuação (escalas e inventários).
+  listarQuestionarios: { pedido: Record<string, never>; resposta: ResumoQuestionario[] };
+  obterQuestionario: { pedido: { id: string }; resposta: Questionario | null };
+  criarQuestionario: {
+    pedido: { origem?: string; dados?: DadosQuestionario };
+    resposta: string;
+  };
+  salvarQuestionario: { pedido: { id: string; dados: DadosQuestionario }; resposta: true };
+  arquivarQuestionario: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  excluirQuestionario: { pedido: { id: string }; resposta: true };
+  listarAplicacoes: { pedido: { pacienteId: string }; resposta: Aplicacao[] };
+  obterAplicacao: { pedido: { id: string }; resposta: Aplicacao | null };
+  salvarAplicacao: {
+    pedido: {
+      id: string | null;
+      questionarioId: string;
+      pacienteId: string;
+      dados: DadosAplicacao;
+    };
+    resposta: string;
+  };
+  excluirAplicacao: { pedido: { id: string }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   /** Campanhas: textos, contatos feitos e quem pediu para não receber mensagens. */
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };

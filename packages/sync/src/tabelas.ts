@@ -29,6 +29,8 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   versoes_formulario: { chave: ['modelo_id', 'versao'] },
   respostas_formulario: {},
   valores_resposta: { chave: ['resposta_id', 'campo_id'], clinicas: ['valor_texto'] },
+  questionarios: {},
+  aplicacoes_questionario: { clinicas: ['observacoes'] },
   modelos_documento: {},
   documentos_emitidos: {},
   arquivos: {},
