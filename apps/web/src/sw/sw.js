@@ -16,18 +16,24 @@ self.addEventListener('install', (e) => {
   );
 });
 
+// Quantas versões anteriores ficam guardadas. Cada publicação nova muda o nome dos arquivos de
+// assets/ e o servidor só tem os da versão atual. Uma aba aberta antes da publicação ainda pede os
+// arquivos antigos (o gerador de PDF, por exemplo, só é carregado no primeiro uso): sem a cópia da
+// versão anterior, o pedido falhava com "Failed to fetch dynamically imported module" (02/11).
+const VERSOES_ANTERIORES = 3;
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches
       .keys()
-      .then((nomes) =>
-        Promise.all(
-          nomes
-            // psieasy-: caches de antes do nome novo (ADR 0023).
-            .filter((n) => (n.startsWith('psixia-') || n.startsWith('psieasy-')) && n !== CACHE)
-            .map((n) => caches.delete(n)),
-        ),
-      )
+      .then((nomes) => {
+        // psieasy-: caches de antes do nome novo (ADR 0023). caches.keys() vem na ordem em que
+        // foram criados: ficam as últimas versões anteriores, o resto sai.
+        const antigos = nomes.filter(
+          (n) => (n.startsWith('psixia-') || n.startsWith('psieasy-')) && n !== CACHE,
+        );
+        return Promise.all(antigos.slice(0, -VERSOES_ANTERIORES).map((n) => caches.delete(n)));
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -62,9 +68,19 @@ async function arquivo(pedido) {
   const cache = await caches.open(CACHE);
   const guardado = await cache.match(pedido);
   if (guardado) return guardado;
+  const ehAsset = new URL(pedido.url).pathname.includes('/assets/');
+  // Arquivo de uma versão anterior (aba aberta antes da publicação) ou o compilador de PDF já
+  // baixado por outra versão: o nome tem o hash, então o conteúdo é o mesmo.
+  if (ehAsset) {
+    const deOutraVersao = await caches.match(pedido);
+    if (deOutraVersao) {
+      await cache.put(pedido, deOutraVersao.clone());
+      return deOutraVersao;
+    }
+  }
   const resposta = await fetch(pedido);
   // O compilador de PDF (11 MB) não vai no pacote inicial: fica guardado no primeiro uso.
-  if (resposta.ok && new URL(pedido.url).pathname.includes('/assets/')) {
+  if (resposta.ok && ehAsset) {
     await cache.put(pedido, resposta.clone());
   }
   return resposta;

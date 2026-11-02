@@ -2,10 +2,11 @@
 // lugar nenhum. Carregado só quando alguém importa um questionário. PDF que é só foto (digitalizado)
 // não tem texto: volta vazio e a tela pede para colar o texto.
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
+import { carregarModulo } from './carregarModulo';
 
 /** Junta os pedaços de texto de cada página em linhas, de cima para baixo. */
 export async function textoDoPdf(dados: ArrayBuffer, maxPaginas = 20): Promise<string> {
-  const pdfjs = await import('pdfjs-dist');
+  const pdfjs = await carregarModulo(() => import('pdfjs-dist'));
   const { default: worker } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
   pdfjs.GlobalWorkerOptions.workerSrc = worker;
   const tarefa = pdfjs.getDocument({ data: new Uint8Array(dados) });

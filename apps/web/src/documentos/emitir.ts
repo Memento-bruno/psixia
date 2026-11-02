@@ -1,5 +1,6 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { hojeLocal, paletaClinica } from '@psixia/core';
+import { carregarModulo } from '../app/carregarModulo';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -49,7 +50,10 @@ export async function emitirDocumento(
     ...(await corDocumento()),
   };
 
-  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', {
     pacienteId: ficha.id,
@@ -91,7 +95,10 @@ export async function emitirDoModelo(
     ),
     ...(await corDocumento()),
   };
-  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', {
     pacienteId: ficha.id,
@@ -112,7 +119,10 @@ export async function emitirRelatorio(
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const conteudo = await pedir('conteudoRelatorio', { pacienteId, modelo, opcoes });
   const dados = { ...relatorio(profissional, conteudo, hojeLocal()), ...(await corDocumento()) };
-  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', { pacienteId, dados });
   // Sem acentos no nome do arquivo: alguns navegadores trocam o nome por "download".
@@ -142,7 +152,10 @@ export async function emitirQuestionario(
     ),
     ...(await corDocumento()),
   };
-  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
   const pdf = await gerarPdf(dados, imagens);
   const numero = await pedir('registrarDocumento', { pacienteId: paciente.id, dados });
   const nome = nomeArquivo(`${a.sigla || a.nome} ${paciente.codigo} ${a.aplicadoEm} ${numero}.pdf`);
@@ -153,7 +166,10 @@ export async function emitirQuestionario(
 export async function baixarDeNovo(id: string): Promise<File> {
   const doc = await pedir('obterDocumentoEmitido', { id });
   if (!doc) throw new Error('Esse documento não guardou o texto e não dá para refazer.');
-  const [{ gerarPdf }, imagens] = await Promise.all([import('./pdf'), pedir('obterImagens', {})]);
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
   const pdf = await gerarPdf(doc.dados, imagens);
   const nome = nomeArquivo(`${[doc.dados.titulo, doc.numero].filter(Boolean).join(' ')}.pdf`);
   return new File([pdf as BlobPart], nome, { type: 'application/pdf' });
