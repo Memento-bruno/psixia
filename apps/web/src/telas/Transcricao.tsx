@@ -2,17 +2,19 @@
 // janelinha destacada da chamada. Antes de começar, o Psixia pede à psicóloga que avise o paciente
 // (o paciente não recebe nada do app). O áudio não é gravado: só o texto, que entra no registro da
 // sessão e pode ir para a evolução. Como funciona e de quem é a voz: app/transcricao.ts.
-import { Botao, CampoArea, Info, Segmentado } from '@psixia/ui';
-import { ArrowDownToLine, Mic, MicOff, Pause } from 'lucide-react';
+import { Botao, Info, Segmentado } from '@psixia/ui';
+import { Mic, MicOff, Pause } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   avisoDasVozes,
   type Captura,
   capturar,
-  escolherFontes,
+  type FonteSom,
+  fontesDoSom,
   instalarPortugues,
   juntarTrecho,
   ouvir,
+  podeOuvirAChamada,
   type SituacaoTranscricao,
   situacaoTranscricao,
 } from '../app/transcricao';
@@ -33,8 +35,9 @@ type Estado =
 export type Transcricao = ReturnType<typeof useTranscricao>;
 
 /**
- * O estado da transcrição de um registro, dividido entre o cartão e a janela destacada. `texto` é o
- * campo `transcricao` do registro; cada trecho reconhecido é somado a ele.
+ * O estado da transcrição de um registro, dividido entre o cartão e a janela destacada. `texto` é a
+ * evolução (as anotações da psicóloga): cada trecho reconhecido entra direto nela (pedido do Bruno,
+ * 02/11, 23h).
  */
 export function useTranscricao({
   online,
@@ -56,6 +59,18 @@ export function useTranscricao({
   const mudar = useRef(aoMudar);
   mudar.current = aoMudar;
   const parar = useRef<(() => void) | null>(null);
+  // Cada vez que liga, o primeiro trecho começa um parágrafo novo depois do que já está escrito.
+  const novoParagrafo = useRef(true);
+  // De onde vem o som: a psicóloga escolhe ao começar (vem marcado pelo "Sessão online").
+  const [fonte, setFonte] = useState<FonteSom>(
+    online && podeOuvirAChamada() ? 'chamada' : 'microfone',
+  );
+  // Volume do que está chegando (0 a 1): mostra que o som está entrando mesmo.
+  const [nivel, setNivel] = useState(0);
+  // Marcou ou desmarcou "Sessão online": a escolha do som acompanha.
+  useEffect(() => {
+    setFonte(online && podeOuvirAChamada() ? 'chamada' : 'microfone');
+  }, [online]);
 
   useEffect(() => {
     let vivo = true;
@@ -72,11 +87,12 @@ export function useTranscricao({
     parar.current?.();
     parar.current = null;
     setParcial('');
+    setNivel(0);
   }, []);
   // Saiu da tela: desliga o microfone.
   useEffect(() => encerrar, [encerrar]);
 
-  const fontes = escolherFontes(vozes, online);
+  const fontes = fontesDoSom(vozes, fonte);
 
   async function comecar() {
     encerrar();
@@ -98,10 +114,12 @@ export function useTranscricao({
           );
       }
       setEstado({ tipo: 'preparando', texto: 'Abrindo o som…' });
-      const captura: Captura = await capturar(fontes);
+      const captura: Captura = await capturar(fontes, setNivel);
+      novoParagrafo.current = true;
       const pararOuvir = ouvir(captura.trilha, {
         aoTrecho: (t) => {
-          atual.current = juntarTrecho(atual.current, t);
+          atual.current = juntarTrecho(atual.current, t, novoParagrafo.current);
+          novoParagrafo.current = false;
           mudar.current(atual.current);
         },
         aoParcial: setParcial,
@@ -125,6 +143,10 @@ export function useTranscricao({
     situacao,
     vozes,
     fontes,
+    fonte,
+    escolherFonte: setFonte,
+    podeOuvirAChamada: podeOuvirAChamada(),
+    nivel,
     online,
     estado,
     parcial,
@@ -146,6 +168,22 @@ export function useTranscricao({
   };
 }
 
+/** De onde vem o som: escolhido ao começar (no computador). */
+function EscolhaDaFonte({ t, compacto }: { t: Transcricao; compacto?: boolean | undefined }) {
+  if (!t.podeOuvirAChamada) return null;
+  return (
+    <Segmentado<FonteSom>
+      rotulo="De onde vem o som"
+      valor={t.fonte}
+      aoMudar={t.escolherFonte}
+      opcoes={[
+        { valor: 'chamada', rotulo: compacto ? 'Chamada' : 'Chamada no computador' },
+        { valor: 'microfone', rotulo: compacto ? 'Microfone' : 'Só o microfone' },
+      ]}
+    />
+  );
+}
+
 /** O pedido para avisar o paciente, antes da primeira vez em cada sessão. */
 function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) {
   return (
@@ -160,6 +198,7 @@ function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) 
           Por exemplo: “{FRASE_AVISO}” O Psixia não manda nada para o paciente: o aviso é seu.
         </p>
       )}
+      <EscolhaDaFonte t={t} compacto={compacto} />
       <p className="m-0 leading-relaxed">{avisoDasVozes(t.vozes, t.fontes, t.online)}</p>
       <div className="flex flex-wrap gap-2">
         <Botao
@@ -184,6 +223,23 @@ function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) 
   );
 }
 
+/** Barrinha do volume que está chegando: se não mexe, o som não está entrando. */
+function Volume({ nivel }: { nivel: number }) {
+  return (
+    <span
+      aria-hidden
+      title="Volume do som que está chegando"
+      data-volume={Math.round(nivel * 100)}
+      className="inline-block h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-borda/60"
+    >
+      <span
+        className="block h-full rounded-full bg-sucesso transition-[width] duration-150"
+        style={{ width: `${Math.min(100, Math.round(nivel * 100))}%` }}
+      />
+    </span>
+  );
+}
+
 function Situacao({ t, compacto }: { t: Transcricao; compacto?: boolean }) {
   const { estado } = t;
   if (estado.tipo === 'preparando')
@@ -201,11 +257,14 @@ function Situacao({ t, compacto }: { t: Transcricao; compacto?: boolean }) {
   if (estado.tipo !== 'ouvindo') return null;
   return (
     <p
-      className={`m-0 flex items-center gap-1.5 text-xs text-texto-suave ${compacto ? 'truncate' : ''}`}
+      className={`m-0 flex min-w-0 items-center gap-1.5 text-xs text-texto-suave ${compacto ? 'truncate' : ''}`}
       role="status"
     >
       <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-perigo" />
-      <span className="truncate">{t.parcial ? `…${t.parcial}` : 'Transcrevendo…'}</span>
+      <Volume nivel={t.nivel} />
+      <span className="truncate">
+        {t.parcial ? `…${t.parcial}` : 'Transcrevendo direto na evolução…'}
+      </span>
     </p>
   );
 }
@@ -225,75 +284,43 @@ function SemTranscricao() {
   );
 }
 
-/** No cartão do registro: o botão, o texto transcrito e "Pôr na evolução". */
-export function PainelTranscricao({
-  t,
-  texto,
-  aoMudar,
-  aoPorNaEvolucao,
-}: {
-  t: Transcricao;
-  texto: string;
-  aoMudar: (v: string) => void;
-  aoPorNaEvolucao: () => void;
-}) {
+/** No cartão do registro, logo abaixo da evolução: ligar, parar e o que está sendo ouvido. */
+export function PainelTranscricao({ t }: { t: Transcricao }) {
   if (t.situacao === undefined) return null;
-  if (t.situacao === 'indisponivel' && !texto.trim()) return <SemTranscricao />;
+  if (t.situacao === 'indisponivel') return <SemTranscricao />;
   return (
     <section aria-label="Transcrição da sessão" className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1 text-sm font-medium">
-          Transcrição
-          <Info rotulo="Sobre a transcrição">
-            Feita pelo navegador no próprio aparelho: o áudio não é gravado e não sai daqui. Só o
-            texto fica, junto com este registro. De quem é a voz: Configurações › Transcrição da
-            sessão.
-          </Info>
-        </span>
-        <span className="flex-1" />
-        {t.situacao !== 'indisponivel' &&
-          (t.ouvindo ? (
-            <Botao type="button" variante="perigo" tamanho="medio" onClick={t.pausar}>
-              <Pause size={16} aria-hidden />
-              Parar
-            </Botao>
-          ) : (
-            <Botao
-              type="button"
-              variante="suave"
-              tamanho="medio"
-              disabled={t.estado.tipo === 'preparando'}
-              onClick={t.tocar}
-            >
-              <Mic size={16} aria-hidden />
-              {texto.trim() ? 'Continuar transcrevendo' : 'Transcrever a sessão'}
-            </Botao>
-          ))}
+        {t.ouvindo ? (
+          <Botao type="button" variante="perigo" tamanho="medio" onClick={t.pausar}>
+            <Pause size={16} aria-hidden />
+            Parar a transcrição
+          </Botao>
+        ) : (
+          <Botao
+            type="button"
+            variante="suave"
+            tamanho="medio"
+            disabled={t.estado.tipo === 'preparando'}
+            onClick={t.tocar}
+          >
+            <Mic size={16} aria-hidden />
+            Transcrever a sessão
+          </Botao>
+        )}
+        <Info rotulo="Sobre a transcrição">
+          O que for dito entra direto na evolução, para você conferir e corrigir. Feita pelo
+          navegador no próprio aparelho: o áudio não é gravado e não sai daqui. De quem é a voz:
+          Configurações › Transcrição da sessão.
+        </Info>
+        <div className="min-w-0 flex-1">
+          <Situacao t={t} />
+        </div>
       </div>
-      {t.estado.tipo === 'avisar' && <PedidoDeAviso t={t} />}
-      <Situacao t={t} />
-      {(texto.trim() || t.ouvindo) && (
-        <>
-          <CampoArea
-            rotulo="Texto transcrito"
-            value={texto}
-            onChange={(e) => aoMudar(e.target.value)}
-            rows={5}
-            ajuda="Confira e corrija: a transcrição automática erra nomes e palavras."
-          />
-          <div className="flex flex-wrap gap-2">
-            <Botao
-              type="button"
-              variante="secundaria"
-              tamanho="pequeno"
-              disabled={!texto.trim()}
-              onClick={aoPorNaEvolucao}
-            >
-              <ArrowDownToLine size={14} aria-hidden />
-              Pôr na evolução
-            </Botao>
-          </div>
-        </>
+      {t.estado.tipo === 'avisar' ? (
+        <PedidoDeAviso t={t} />
+      ) : (
+        !t.ouvindo && t.estado.tipo !== 'preparando' && <EscolhaDaFonte t={t} />
       )}
     </section>
   );
@@ -332,12 +359,40 @@ export function TranscricaoCompacta({ t, tela }: { t: Transcricao; tela: boolean
   );
 }
 
-/** Junta a transcrição ao fim da evolução, com um título para separar do que foi escrito. */
-export function evolucaoComTranscricao(evolucao: string, transcricao: string): string {
-  const t = transcricao.trim();
-  if (!t) return evolucao;
-  const antes = evolucao.trimEnd();
-  return `${antes ? `${antes}\n\n` : ''}Transcrição da sessão:\n${t}`;
+/**
+ * Sessões transcritas entre 02/11 15h e 23h, quando a transcrição ficava num campo à parte: o texto
+ * continua guardado e um toque o põe na evolução.
+ */
+export function TranscricaoAntiga({
+  sessao,
+  aoUsar,
+}: {
+  sessao?: { transcricao?: string | null } | undefined;
+  aoUsar: (texto: string) => void;
+}) {
+  const [usada, setUsada] = useState(false);
+  const texto = sessao?.transcricao?.trim();
+  if (!texto || usada) return null;
+  return (
+    <details className="rounded-ui bg-superficie px-3 py-2 text-sm">
+      <summary className="cursor-pointer font-medium text-texto-suave">
+        Transcrição guardada à parte
+      </summary>
+      <p className="m-0 mt-2 whitespace-pre-wrap leading-relaxed">{texto}</p>
+      <Botao
+        type="button"
+        variante="secundaria"
+        tamanho="pequeno"
+        className="mt-2"
+        onClick={() => {
+          aoUsar(texto);
+          setUsada(true);
+        }}
+      >
+        Pôr na evolução
+      </Botao>
+    </details>
+  );
 }
 
 /** Configurações › Transcrição da sessão: de quem é a voz. */
