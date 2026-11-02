@@ -6,16 +6,8 @@ import {
   formatarReais,
   hojeLocal,
   resumoFinanceiro,
-  situacaoFinanceira,
 } from '@psixia/core';
-import {
-  Cabecalho,
-  CampoBusca,
-  Etiqueta,
-  estiloBotao,
-  FaixaDeNumeros,
-  Segmentado,
-} from '@psixia/ui';
+import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import { ChevronRight, Plus } from 'lucide-react';
 import { memo, useDeferredValue, useMemo, useState } from 'react';
@@ -25,6 +17,7 @@ import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { CartoesPacientes } from './CartoesPacientes';
 import { IconeAlerta } from './comum';
 import { ImportarDados, ResultadoImportacao } from './Importar';
+import { NumerosPacientes } from './NumerosPacientes';
 
 type Filtro = StatusPaciente | 'todos';
 
@@ -274,28 +267,6 @@ const LinhaLista = memo(function LinhaLista({
     </li>
   );
 });
-
-function NumerosPacientes({ linhas }: { linhas: LinhaPaciente[] }) {
-  const hoje = hojeLocal();
-  const sessoesHoje = linhas.flatMap((p) => p.sessoes).filter((s) => s.data === hoje).length;
-  const aReceber = linhas
-    .flatMap((p) => p.sessoes)
-    .filter((s) => situacaoFinanceira(s) === 'a_receber')
-    .reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
-  return (
-    <FaixaDeNumeros
-      itens={[
-        { rotulo: 'Hoje', valor: `${sessoesHoje} ${sessoesHoje === 1 ? 'sessão' : 'sessões'}` },
-        {
-          rotulo: 'A receber',
-          valor: formatarReais(aReceber),
-          tom: aReceber ? 'perigo' : 'normal',
-        },
-        { rotulo: 'Aniversário', valor: linhas.filter((p) => p.aniversario).length },
-      ]}
-    />
-  );
-}
 
 /** A regra dos 90 dias mudou alguém de ativo para inativo ao abrir o app: avisa uma vez. */
 function AvisoInativados({ aoVer }: { aoVer: () => void }) {

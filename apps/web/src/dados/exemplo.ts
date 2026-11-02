@@ -160,6 +160,25 @@ export const PACIENTES_EXEMPLO: PacienteExemplo[] = [
     tomaMedicacao: true,
     sessoes: [paga(300)],
   },
+  {
+    // Vinha a cada 14 dias, sumiu e faltou (avisando) as duas últimas: aparece em "Risco de evadir".
+    id: '11',
+    codigo: 'P000081',
+    nome: 'Rafael Moura',
+    cpf: null,
+    status: 'ativo',
+    nascimento: '1992-07-09',
+    tomaMedicacao: false,
+    celular: '+5511900000081',
+    sessoes: [
+      paga(84),
+      paga(70),
+      paga(56),
+      paga(42),
+      { ...paga(28), presenca: 'falta_justificada', paga: false },
+      { ...paga(14), presenca: 'falta_justificada', paga: false },
+    ],
+  },
 ];
 
 export { hoje };
