@@ -1736,6 +1736,48 @@ details p {
   color: var(--texto-suave);
   max-width: 34rem;
 }
+.passo-lista {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  max-width: 36rem;
+  display: grid;
+  gap: 10px;
+}
+.passo-lista li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--texto-suave);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.passo-lista svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--primaria-clara);
+  fill: none;
+  stroke: var(--primaria);
+  stroke-width: 2.4;
+}
+.passo-lista strong {
+  color: var(--texto);
+  font-weight: 600;
+}
+.passo-nota {
+  margin-top: 14px;
+  max-width: 36rem;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--primaria-clara);
+  color: var(--texto);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
 .passo-imagem {
   margin-top: 20px;
 }
