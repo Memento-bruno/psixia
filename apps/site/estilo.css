@@ -390,14 +390,14 @@ svg {
   }
 }
 .titulo-palco {
-  font-size: clamp(2.9rem, 8.4vw, 6.4rem);
+  font-size: clamp(2.3rem, 8.4vw, 6.4rem);
   font-weight: 500;
   letter-spacing: -0.05em;
   line-height: 0.98;
 }
 @media (min-width: 1000px) {
   .titulo-palco {
-    font-size: clamp(3rem, 6vw, 6.4rem);
+    font-size: clamp(3rem, 5.2vw, 5.6rem);
   }
 }
 .linha {
@@ -420,19 +420,6 @@ svg {
   font-size: clamp(1.02rem, 1.4vw, 1.15rem);
   color: var(--texto-suave);
 }
-.aparelhos {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  font-size: 0.88rem;
-  color: var(--texto-fraco);
-}
-.aparelhos svg {
-  width: 18px;
-  height: 18px;
-}
-
 /* A arte da direita: a bolha com o logo em cima e os dois cartões lado a lado embaixo, sem nada
    por cima de nada (o Bruno pediu em 02/11: elementos sobrepostos ficavam ilegíveis). */
 .palco-arte {
