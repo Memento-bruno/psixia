@@ -49,19 +49,43 @@
   z-index: -1;
   pointer-events: none;
 }
-.mf-bolha {
+/* Vídeo de fundo (feito com IA, sem som): quem criou o Psixia trabalhando no computador.
+   O véu escurece a esquerda, onde fica o texto, e deixa a cena aparecer à direita. */
+.mf-video {
   position: absolute;
-  width: min(78vw, 640px);
-  aspect-ratio: 1;
-  right: -18%;
-  top: 6%;
-  opacity: 0.9;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% center;
 }
-@media (min-width: 900px) {
-  .mf-bolha {
-    right: -6%;
-    top: 50%;
-    transform: translateY(-50%);
+.mf-veu {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(8 11 22 / 0.94) 0%,
+      rgb(8 11 22 / 0.78) 38%,
+      rgb(8 11 22 / 0.25) 70%,
+      rgb(8 11 22 / 0.35) 100%
+    ),
+    linear-gradient(0deg, rgb(8 11 22 / 0.85) 0%, transparent 45%),
+    linear-gradient(180deg, rgb(8 11 22 / 0.6) 0%, transparent 25%);
+}
+@media (max-width: 899px) {
+  .mf-video {
+    object-position: 78% center;
+  }
+  .mf-veu {
+    background:
+      linear-gradient(
+        0deg,
+        rgb(8 11 22 / 0.96) 0%,
+        rgb(8 11 22 / 0.82) 50%,
+        rgb(8 11 22 / 0.35) 100%
+      ),
+      linear-gradient(180deg, rgb(8 11 22 / 0.6) 0%, transparent 25%);
   }
 }
 .mf-luz {
@@ -114,7 +138,7 @@
 }
 .mf-titulo {
   margin-top: 24px;
-  font-size: clamp(2rem, 7.6vw, 6.4rem);
+  font-size: clamp(2rem, 7.2vw, 5.8rem);
   font-weight: 500;
   letter-spacing: -0.055em;
   line-height: 0.98;
@@ -124,8 +148,11 @@
   overflow: hidden;
   padding-bottom: 0.08em;
 }
-.mf-titulo .linha > span {
+.mf-titulo .linha > span,
+.js .mf-titulo .linha > span {
   display: inline-block;
+  transform: none;
+  transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .mf-titulo .linha > span {
@@ -186,6 +213,53 @@
 }
 .mf-descer:hover svg {
   transform: rotate(135deg);
+}
+
+/* Cartão de vidro no canto da abertura */
+.mf-legenda {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  max-width: 340px;
+  margin-top: 40px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  color: rgb(255 255 255 / 0.72);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.mf-legenda strong {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+}
+.mf-legenda-icone {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7dd3fc, #c4b5fd);
+  color: #0b0f1c;
+}
+.mf-legenda-icone svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+@media (min-width: 900px) {
+  .mf-legenda {
+    position: absolute;
+    right: 48px;
+    bottom: 56px;
+    margin: 0;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
 }
 
 /* Seções */
@@ -613,12 +687,6 @@
 /* Celular: sem efeitos pesados (mesma regra da página inicial). */
 @media (hover: none), (max-width: 999px) {
   .mf-luz {
-    display: none;
-  }
-  .mf-bolha .bolha {
-    animation: none;
-  }
-  .mf-bolha .bolha::after {
     display: none;
   }
 }
