@@ -8,6 +8,46 @@ import {
   tocarEntrarComGoogle,
 } from '../apps/web/tests/apoio';
 
+test('a página inicial abre com as telas, o tour e os botões de entrar, sem erro de CSP', async ({
+  page,
+}) => {
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  page.on('pageerror', (e) => erros.push(e.message));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('consultório');
+  await expect(page.getByRole('link', { name: 'Entrar com Google' }).first()).toHaveAttribute(
+    'href',
+    './app/?conta=google',
+  );
+  await expect(page.getByRole('link', { name: 'Entrar com Outlook' }).first()).toHaveAttribute(
+    'href',
+    './app/?conta=microsoft',
+  );
+  await page.getByRole('tab', { name: 'Financeiro' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Financeiro e análises de receita' }),
+  ).toBeVisible();
+  await expect(page.locator('#tour-imagem')).toHaveAttribute('src', './telas/pc-financeiro.webp');
+  // Cada imagem da página carrega (nada bloqueado pelo isolamento do site). As de baixo são
+  // preguiçosas (loading="lazy"): cada uma é trazida para a vista antes de conferir.
+  for (const img of await page.locator('img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete)).toBe(true);
+  }
+  const quebradas = await page.$$eval('img', (imgs) =>
+    imgs
+      .filter((i) => !(i as HTMLImageElement).naturalWidth)
+      .map((i) => (i as HTMLImageElement).src),
+  );
+  expect(quebradas).toEqual([]);
+  // A página não rola para o lado no celular.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+  expect(erros).toEqual([]);
+});
+
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
   page,
 }) => {
@@ -15,7 +55,7 @@ test('as quatro provas do site funcionam no site publicado, com CSP e isolamento
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
   page.on('pageerror', (e) => erros.push(e.message));
 
-  await page.goto('/');
+  await page.goto('/provas/');
   await expect(page.getByRole('link')).toHaveCount(7);
 
   await page.goto('/prova-1/');

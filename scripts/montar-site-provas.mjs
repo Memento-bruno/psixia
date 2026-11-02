@@ -44,12 +44,15 @@ const PROVAS = [
 rmSync('site', { recursive: true, force: true });
 mkdirSync('site');
 for (const p of PROVAS) cpSync(p.origem, `site/${p.pasta}`, { recursive: true });
+// A página inicial do Psixia (apps/site) fica na raiz do site; a lista das provas passa para /provas/.
+cpSync('apps/site', 'site', { recursive: true });
+mkdirSync('site/provas');
 
-const itens = PROVAS.map((p) => `      <li><a href="./${p.pasta}/">${p.titulo}</a></li>`).join(
+const itens = PROVAS.map((p) => `      <li><a href="../${p.pasta}/">${p.titulo}</a></li>`).join(
   '\n',
 );
 writeFileSync(
-  'site/index.html',
+  'site/provas/index.html',
   `<!doctype html>
 <html lang="pt-BR">
   <head>
@@ -98,6 +101,7 @@ writeFileSync(
   X-Robots-Tag: noindex
 
 ${regra('/', csp(''))}
+${regra('/provas/*', csp(''))}
 ${regra('/prova-1/*', csp(''))}
 ${regra('/prova-2/*', csp('', ' https:'))}
 ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
