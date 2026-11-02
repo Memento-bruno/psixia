@@ -41,6 +41,28 @@ document.addEventListener('DOMContentLoaded', () => {
       else videoChamada.pause();
     }).observe(videoChamada);
   }
+  // "Cifrado": o texto do lado do Drive fica se embaralhando enquanto a seção está na tela.
+  const embaralhado = document.querySelector('.cifra-embaralhado');
+  if (embaralhado && !calmo && 'IntersectionObserver' in window) {
+    const linhas = embaralhado.dataset.cifra.split('|');
+    const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz0123456789#$%&@!?';
+    const sortear = (t) =>
+      [...t]
+        .map((c) => (c === ' ' ? ' ' : letras[Math.floor(Math.random() * letras.length)]))
+        .join('');
+    let relogio = 0;
+    const desenhar = () => {
+      embaralhado.replaceChildren();
+      linhas.forEach((l, i) => {
+        if (i) embaralhado.append(document.createElement('br'));
+        embaralhado.append(sortear(l));
+      });
+    };
+    new IntersectionObserver(([item]) => {
+      clearInterval(relogio);
+      if (item.isIntersecting) relogio = setInterval(desenhar, 140);
+    }).observe(embaralhado);
+  }
   // Funções em sequência: no computador, a tela parada troca quando cada texto chega ao meio da tela.
   const passos = [...document.querySelectorAll('.passo-historia')];
   const imagem = document.getElementById('historia-imagem');

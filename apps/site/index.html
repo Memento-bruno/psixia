@@ -80,12 +80,6 @@
           </header>
 
           <div class="palco-grade">
-            <ul class="numeros" aria-label="Em poucas palavras">
-              <li><strong>1</strong><span>app para o consultório</span></li>
-              <li><strong>3</strong><span>computador, tablet e celular, os mesmos dados</span></li>
-              <li><strong>0</strong><span>dados de paciente com a gente</span></li>
-            </ul>
-
             <div class="palco-texto">
               <p class="selo-teste"><span class="ponto" aria-hidden="true"></span>Fase de teste: acesso grátis</p>
               <h1 class="titulo-palco">
@@ -170,6 +164,34 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- O que é cifrado, sem palavras técnicas. -->
+      <section class="secao largura" id="cifrado">
+        <div class="cabeca-secao">
+          <div>
+            <p class="sobretitulo">Sem complicação</p>
+            <h2 class="titulo-secao">O que quer dizer "cifrado"?</h2>
+          </div>
+          <p class="lead">Cifrar é embaralhar as informações com uma chave secreta. Quem tem a chave lê normalmente. Quem não tem vê só uma sopa de letras sem sentido.</p>
+        </div>
+        <div class="cifra-demo revelar">
+          <div class="cifra-lado">
+            <p class="cifra-rotulo"><svg aria-hidden="true"><use href="#i-computador"/></svg>No seu aparelho</p>
+            <p class="cifra-texto">Paciente: Ana Souza<br />Sessão 12: relatou melhora no sono e menos crises de ansiedade.</p>
+          </div>
+          <div class="cifra-meio" aria-hidden="true"><span><svg aria-hidden="true"><use href="#i-cadeado"/></svg></span></div>
+          <div class="cifra-lado cifra-escuro">
+            <p class="cifra-rotulo"><svg aria-hidden="true"><use href="#i-nuvem"/></svg>No seu Drive (e para qualquer outra pessoa)</p>
+            <p class="cifra-texto cifra-embaralhado" data-cifra="Paciente: Ana Souza|Sessão 12: relatou melhora no sono e menos crises de ansiedade.">kQ7#vX2p: Zr8 !mL0w<br />Tf9@d 4h: Wq2#nb3 yK8$ae x0 vJ7 p Lr5c Qz1!h vB6s m Tg4#kw.</p>
+          </div>
+        </div>
+        <ol class="cifra-passos revelar">
+          <li><span>1</span><strong>Você escreve</strong>No seu computador ou celular, tudo aparece normal, como em qualquer programa.</li>
+          <li><span>2</span><strong>O Psixia tranca</strong>Antes de sair do aparelho, os dados são embaralhados com uma chave que só a sua conta Google ou Microsoft abre.</li>
+          <li><span>3</span><strong>Guardado embaralhado</strong>No Drive fica só a sopa de letras. Nem o Google, nem a Microsoft, nem nós conseguimos ler.</li>
+        </ol>
+        <p class="cifra-analogia"><svg aria-hidden="true"><use href="#i-cadeado"/></svg>É como mandar uma carta dentro de um cofre: o carteiro leva, mas só quem tem a chave abre. Por isso, cuide bem da sua conta: sem ela, ninguém consegue abrir o cofre, nem nós.</p>
       </section>
 
       <!-- As funções do app, uma por vez, conforme a página desce. -->
@@ -281,19 +303,36 @@
         </ul>
       </section>
 
-      <!-- Celular -->
-      <section class="secao largura celulares">
-        <div>
-          <p class="sobretitulo">No bolso também</p>
-          <h2 class="titulo-secao">O consultório no celular, entre uma sessão e outra</h2>
-          <p class="lead">Veja a agenda do dia, abra a ficha antes de chamar o paciente, marque a presença e confira quem pagou. O que você faz no computador aparece no celular e no tablet, e o contrário também.</p>
-          <p class="miudo">Instale pelo navegador, sem loja de aplicativos: no Android e no iPhone, o Psixia vira um ícone na tela inicial.</p>
+      <!-- Aparelhos: desenhos animados, sem prints. -->
+      <section class="secao largura" id="aparelhos">
+        <div class="cabeca-secao">
+          <div>
+            <p class="sobretitulo">No consultório, em casa ou no caminho</p>
+            <h2 class="titulo-secao">De onde você quiser</h2>
+          </div>
+          <p class="lead">Computador, notebook, tablet ou celular. O que você faz num aparece nos outros, e funciona até sem internet. Instale pelo navegador, sem loja de aplicativos: o Psixia vira um ícone na tela inicial.</p>
         </div>
-        <div class="trio revelar">
-          <div class="bolha bolha-pequena" aria-hidden="true"></div>
-          <img loading="lazy" src="./telas/celular-ficha.webp" width="540" height="1099" alt="Ficha do paciente no celular." />
-          <img loading="lazy" src="./telas/celular-inicio.webp" width="540" height="1099" alt="Tela Início no celular, com os números do ano." />
-          <img loading="lazy" src="./telas/celular-financeiro.webp" width="540" height="1099" alt="Financeiro no celular." />
+        <div class="aparelhos-grade revelar">
+          <figure class="aparelho ap-computador" style="--d:0">
+            <span class="ap-corpo"><span class="ap-tela"><span class="ap-ui ap-ui-ap-computador"><span class="ap-topo"><b></b><em></em></span><span class="ap-cartoes"><i></i><i></i><i></i></span><span class="ap-barras"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></span><span class="ap-linhas"><i></i><i></i></span></span></span></span><span class="ap-pe"></span>
+            <span class="ap-sync"><svg aria-hidden="true"><use href="#i-check"/></svg>Sincronizado</span>
+            <figcaption>Computador</figcaption>
+          </figure>
+          <figure class="aparelho ap-notebook" style="--d:1">
+            <span class="ap-corpo"><span class="ap-tela"><span class="ap-ui ap-ui-ap-notebook"><span class="ap-topo"><b></b><em></em></span><span class="ap-cartoes"><i></i><i></i><i></i></span><span class="ap-barras"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></span><span class="ap-linhas"><i></i><i></i></span></span></span></span><span class="ap-base"></span>
+            <span class="ap-sync"><svg aria-hidden="true"><use href="#i-check"/></svg>Sincronizado</span>
+            <figcaption>Notebook</figcaption>
+          </figure>
+          <figure class="aparelho ap-tablet" style="--d:2">
+            <span class="ap-corpo"><span class="ap-tela"><span class="ap-ui ap-ui-ap-tablet"><span class="ap-topo"><b></b><em></em></span><span class="ap-cartoes"><i></i><i></i><i></i></span><span class="ap-barras"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></span><span class="ap-linhas"><i></i><i></i></span></span></span></span>
+            <span class="ap-sync"><svg aria-hidden="true"><use href="#i-check"/></svg>Sincronizado</span>
+            <figcaption>Tablet</figcaption>
+          </figure>
+          <figure class="aparelho ap-celular" style="--d:3">
+            <span class="ap-corpo"><span class="ap-tela"><span class="ap-ui ap-ui-ap-celular"><span class="ap-topo"><b></b><em></em></span><span class="ap-cartoes"><i></i><i></i><i></i></span><span class="ap-barras"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i></span><span class="ap-linhas"><i></i><i></i></span></span></span></span>
+            <span class="ap-sync"><svg aria-hidden="true"><use href="#i-check"/></svg>Sincronizado</span>
+            <figcaption>Celular</figcaption>
+          </figure>
         </div>
       </section>
 
