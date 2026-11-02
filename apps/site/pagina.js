@@ -33,6 +33,14 @@ document.addEventListener('DOMContentLoaded', () => {
       else video.pause();
     }).observe(palco);
   }
+  // O vídeo da chamada final só carrega e toca quando a seção aparece, e para quando sai.
+  const videoChamada = document.querySelector('.video-chamada');
+  if (videoChamada && !calmo && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([item]) => {
+      if (item.isIntersecting) videoChamada.play().catch(() => {});
+      else videoChamada.pause();
+    }).observe(videoChamada);
+  }
   // Funções em sequência: no computador, a tela parada troca quando cada texto chega ao meio da tela.
   const passos = [...document.querySelectorAll('.passo-historia')];
   const imagem = document.getElementById('historia-imagem');
