@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   avisoDasVozes,
-  escolherFontes,
+  fontesDoSom,
   juntarTrecho,
   mensagemDoErro,
   ouvir,
@@ -16,18 +16,17 @@ afterEach(() => {
 });
 
 describe('de quem é a voz', () => {
-  it('as duas vozes no online do computador: microfone e som da chamada', () => {
-    expect(escolherFontes('ambas', true, true)).toEqual({ microfone: true, chamada: true });
+  it('chamada no computador com as duas vozes: microfone e som da chamada', () => {
+    expect(fontesDoSom('ambas', 'chamada')).toEqual({ microfone: true, chamada: true });
   });
-  it('só o paciente no online do computador: só o som da chamada', () => {
-    expect(escolherFontes('paciente', true, true)).toEqual({ microfone: false, chamada: true });
+  it('só o paciente na chamada: só o som da chamada', () => {
+    expect(fontesDoSom('paciente', 'chamada')).toEqual({ microfone: false, chamada: true });
   });
-  it('presencial, ou aparelho que não ouve a chamada: microfone, com aviso', () => {
-    const presencial = escolherFontes('paciente', false, true);
-    expect(presencial).toEqual({ microfone: true, chamada: false });
-    expect(avisoDasVozes('paciente', presencial, false)).toMatch(/presencial.*todo mundo/);
-    const celular = escolherFontes('paciente', true, false);
-    expect(avisoDasVozes('paciente', celular, true)).toMatch(/não consegue ouvir só a chamada/);
+  it('só o microfone: avisa que ouve todo mundo', () => {
+    const mic = fontesDoSom('paciente', 'microfone');
+    expect(mic).toEqual({ microfone: true, chamada: false });
+    expect(avisoDasVozes('paciente', mic, false)).toMatch(/presencial.*todo mundo/);
+    expect(avisoDasVozes('paciente', mic, true)).toMatch(/não consegue ouvir só a chamada/);
   });
 });
 
@@ -37,6 +36,9 @@ describe('texto transcrito', () => {
     t = juntarTrecho(t, 'mas acordei cansada?');
     expect(t).toBe('Hoje eu dormi melhor. Mas acordei cansada?');
     expect(juntarTrecho(t, '   ')).toBe(t);
+    expect(juntarTrecho('Anotação minha.', 'falou da mãe', true)).toBe(
+      'Anotação minha.\n\nFalou da mãe.',
+    );
   });
   it('silêncio não para a transcrição; falta de permissão para', () => {
     expect(mensagemDoErro('no-speech')).toBeNull();

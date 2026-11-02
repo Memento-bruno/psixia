@@ -21,8 +21,8 @@ import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from '
 import { IANoRegistro } from './IA';
 import { CamposOnline } from './SessaoOnline';
 import {
-  evolucaoComTranscricao,
   PainelTranscricao,
+  TranscricaoAntiga,
   TranscricaoCompacta,
   useTranscricao,
 } from './Transcricao';
@@ -49,8 +49,6 @@ export type Campos = {
   online?: boolean;
   link?: string;
   convite?: boolean;
-  /** A transcrição automática (Transcricao.tsx); falta em rascunhos de antes de 02/11. */
-  transcricao?: string;
 };
 
 /** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
@@ -178,7 +176,6 @@ export function useCamposSessao(
     online: sessao?.online ?? false,
     link: sessao?.link_reuniao ?? '',
     convite: !!sessao?.convite_email,
-    transcricao: sessao?.transcricao ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -232,7 +229,6 @@ export function useCamposSessao(
       // Campo vazio numa sessão que já tem o link do Meet: fica o do Google.
       link_reuniao: link || (campos.online ? (sessao?.link_reuniao ?? null) : null),
       convite_email: campos.online && campos.convite ? ficha.email : null,
-      transcricao: campos.transcricao ?? '',
     };
     setGravando(true);
     try {
@@ -294,8 +290,8 @@ function FormSessao({
   const minutos = Number(duracao) || MINUTOS_PADRAO;
   const transcricao = useTranscricao({
     online: !!campos.online,
-    texto: campos.transcricao ?? '',
-    aoMudar: mudar('transcricao'),
+    texto: evolucao,
+    aoMudar: setEvolucao,
   });
 
   async function salvar(e?: FormEvent) {
@@ -405,14 +401,11 @@ function FormSessao({
         onChange={(e) => setEvolucao(e.target.value)}
         rows={6}
       />
+      <PainelTranscricao t={transcricao} />
       <IANoRegistro texto={evolucao} aoUsar={setEvolucao} />
-      <PainelTranscricao
-        t={transcricao}
-        texto={campos.transcricao ?? ''}
-        aoMudar={mudar('transcricao')}
-        aoPorNaEvolucao={() =>
-          setEvolucao(evolucaoComTranscricao(evolucao, campos.transcricao ?? ''))
-        }
+      <TranscricaoAntiga
+        sessao={sessao}
+        aoUsar={(t) => setEvolucao(`${evolucao.trimEnd()}${evolucao.trim() ? '\n\n' : ''}${t}`)}
       />
       <CampoTexto
         rotulo="Objetivo"

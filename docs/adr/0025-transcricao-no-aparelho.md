@@ -44,3 +44,15 @@ de sincronização guarda as duas versões) e o botão "Pôr na evolução" junt
 - Firefox, Safari e a maioria dos celulares não transcrevem por enquanto.
 - Precisa de teste real no Chrome do Bruno: se o Chrome dele não tiver português no aparelho, o
   botão não aparece.
+
+## Revisão em 2026-11-02 (23h), depois do primeiro teste do Bruno
+
+- **Direto na evolução.** O Bruno pediu que o texto caia direto nas anotações. A caixa "Texto
+  transcrito" saiu: cada trecho entra na evolução (um parágrafo novo cada vez que liga), visível
+  também na janelinha destacada. A coluna `sessoes.transcricao` fica só para as sessões transcritas
+  nessas horas: a tela da sessão mostra "Transcrição guardada à parte" com "Pôr na evolução".
+- **Som do computador.** Antes, o som da chamada só era ouvido se "Sessão online" estivesse marcada;
+  sem isso, só o microfone, e com fone (ou com o cancelamento de eco do Chrome) a voz do paciente
+  não entrava. Agora a psicóloga escolhe ao começar: "Chamada no computador" ou "Só o microfone"
+  (vem marcado pelo "Sessão online"). O som sempre passa por um `AudioContext` retomado depois das
+  permissões e aparece uma barrinha de volume, para ver se o som está chegando.

@@ -14,12 +14,7 @@ import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from '
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 import { CamposOnline } from './SessaoOnline';
-import {
-  evolucaoComTranscricao,
-  PainelTranscricao,
-  TranscricaoCompacta,
-  useTranscricao,
-} from './Transcricao';
+import { PainelTranscricao, TranscricaoCompacta, useTranscricao } from './Transcricao';
 
 const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).map((p) => ({
   valor: p,
@@ -47,8 +42,8 @@ export function NovaSessaoNaFicha({
   const minutos = Number(campos.duracao) || MINUTOS_PADRAO;
   const transcricao = useTranscricao({
     online: !!campos.online,
-    texto: campos.transcricao ?? '',
-    aoMudar: mudar('transcricao'),
+    texto: campos.evolucao,
+    aoMudar: mudar('evolucao'),
   });
   const [registrada, setRegistrada] = useState(false);
   useEffect(() => {
@@ -151,15 +146,8 @@ export function NovaSessaoNaFicha({
           rows={7}
           placeholder="Escreva durante ou logo após a sessão: o que a pessoa trouxe, como estava, o que foi trabalhado…"
         />
+        <PainelTranscricao t={transcricao} />
         <IANoRegistro texto={campos.evolucao} aoUsar={mudar('evolucao')} />
-        <PainelTranscricao
-          t={transcricao}
-          texto={campos.transcricao ?? ''}
-          aoMudar={mudar('transcricao')}
-          aoPorNaEvolucao={() =>
-            mudar('evolucao')(evolucaoComTranscricao(campos.evolucao, campos.transcricao ?? ''))
-          }
-        />
         <details className="rounded-ui bg-superficie px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium text-texto-suave">
             Objetivo, observações e duração

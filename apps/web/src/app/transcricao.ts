@@ -103,15 +103,17 @@ export function podeOuvirAChamada(): boolean {
   );
 }
 
-/** De onde vem o som, conforme a configuração e o tipo de sessão. */
+/** De onde vem o som: os aparelhos abertos para ouvir. */
 export type Fontes = { microfone: boolean; chamada: boolean };
 
-export function escolherFontes(
-  vozes: VozesTranscricao,
-  online: boolean,
-  ouveChamada = podeOuvirAChamada(),
-): Fontes {
-  if (!online || !ouveChamada) return { microfone: true, chamada: false };
+/**
+ * O que a psicóloga escolhe ao começar: o som da chamada no computador (aba do Meet ou tela
+ * inteira) ou só o microfone (presencial, celular).
+ */
+export type FonteSom = 'chamada' | 'microfone';
+
+export function fontesDoSom(vozes: VozesTranscricao, fonte: FonteSom): Fontes {
+  if (fonte === 'microfone') return { microfone: true, chamada: false };
   return vozes === 'paciente'
     ? { microfone: false, chamada: true }
     : { microfone: true, chamada: true };
@@ -123,27 +125,40 @@ export function avisoDasVozes(vozes: VozesTranscricao, fontes: Fontes, online: b
     return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
   if (fontes.chamada)
     return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
+  const fone =
+    ' Com fone de ouvido, a voz do paciente não chega ao microfone: no computador, escolha "Chamada no computador".';
   if (vozes === 'paciente')
     return online
-      ? 'Neste aparelho o Psixia não consegue ouvir só a chamada: o microfone vai ouvir as duas vozes. Apague o que não for do paciente.'
+      ? `Pelo microfone o Psixia não consegue ouvir só a chamada: as duas vozes vão aparecer. Apague o que não for do paciente.${fone}`
       : 'Na sessão presencial o microfone ouve todo mundo na sala: a sua voz também vai aparecer. Apague o que não for do paciente.';
-  return 'As duas vozes, pelo microfone deste aparelho.';
+  return `As duas vozes, pelo microfone deste aparelho.${online ? fone : ''}`;
 }
 
-/** Junta um trecho reconhecido ao texto: maiúscula no começo e ponto no fim de cada frase. */
-export function juntarTrecho(texto: string, trecho: string): string {
+/**
+ * Junta um trecho reconhecido ao texto: maiúscula no começo e ponto no fim de cada frase.
+ * `paragrafo`: começa um parágrafo novo depois do que já está escrito (cada vez que liga).
+ */
+export function juntarTrecho(texto: string, trecho: string, paragrafo = false): string {
   let t = trecho.trim().replace(/\s+/g, ' ');
   if (!t) return texto;
   t = t[0]?.toLocaleUpperCase('pt-BR') + t.slice(1);
   if (!/[.!?…]$/.test(t)) t += '.';
   const antes = texto.trimEnd();
-  return antes ? `${antes} ${t}` : t;
+  if (!antes) return t;
+  return paragrafo ? `${antes}\n\n${t}` : `${antes} ${t}`;
 }
 
 export type Captura = { trilha: MediaStreamTrack; parar(): void };
 
-/** Abre o microfone e/ou o som da chamada e devolve uma trilha só (misturada, se forem as duas). */
-export async function capturar(fontes: Fontes): Promise<Captura> {
+/**
+ * Abre o microfone e/ou o som da chamada e devolve uma trilha só, sempre passando por um
+ * `AudioContext` (mistura as duas e mede o volume para a barrinha da tela). `aoNivel` recebe o
+ * volume de 0 a 1, umas 8 vezes por segundo.
+ */
+export async function capturar(
+  fontes: Fontes,
+  aoNivel?: (nivel: number) => void,
+): Promise<Captura> {
   const md = navigator.mediaDevices;
   const abertos: MediaStream[] = [];
   const pararTudo = () => {
@@ -173,17 +188,34 @@ export async function capturar(fontes: Fontes): Promise<Captura> {
         }),
       );
     const trilhas = abertos.flatMap((s) => s.getAudioTracks());
-    if (trilhas.length === 1) return { trilha: trilhas[0] as MediaStreamTrack, parar: pararTudo };
     const ctx = new AudioContext();
+    // Criado depois de esperar as permissões: o Chrome pode deixá-lo suspenso (som mudo).
+    await ctx.resume().catch(() => {});
     const destino = ctx.createMediaStreamDestination();
+    const medidor = ctx.createAnalyser();
+    medidor.fftSize = 512;
     for (const s of abertos)
-      if (s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(destino);
+      if (s.getAudioTracks().length) {
+        const fonte = ctx.createMediaStreamSource(s);
+        fonte.connect(destino);
+        fonte.connect(medidor);
+      }
     const trilha = destino.stream.getAudioTracks()[0] as MediaStreamTrack;
-    // Se a psicóloga parar de compartilhar a chamada, a mistura acaba junto.
+    // Se a psicóloga parar de compartilhar a chamada, a transcrição acaba junto.
     for (const t of trilhas) t.addEventListener('ended', () => trilha.stop());
+    const amostras = new Float32Array(medidor.fftSize);
+    const relogio = aoNivel
+      ? setInterval(() => {
+          medidor.getFloatTimeDomainData(amostras);
+          let pico = 0;
+          for (const v of amostras) pico = Math.max(pico, Math.abs(v));
+          aoNivel(Math.min(1, pico * 2));
+        }, 120)
+      : undefined;
     return {
       trilha,
       parar: () => {
+        clearInterval(relogio);
         pararTudo();
         trilha.stop();
         void ctx.close();
