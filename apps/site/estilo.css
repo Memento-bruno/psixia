@@ -333,22 +333,14 @@ svg {
   color: var(--texto);
   background: var(--superficie);
 }
-/* Logo à direita e Entrar à esquerda (pedido do Bruno, 02/11). */
 .topo-acoes {
-  order: 0;
-}
-.menu {
-  order: 1;
-}
-.topo .marca {
-  order: 2;
   margin-left: auto;
 }
 @media (min-width: 860px) {
   .menu {
     display: flex;
   }
-  .topo .marca {
+  .topo-acoes {
     margin-left: 0;
   }
 }
@@ -362,7 +354,8 @@ svg {
 }
 @media (min-width: 1000px) {
   .palco-grade {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    /* Arte (bolha e cartões) à esquerda e texto à direita (pedido do Bruno, 02/11). */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     align-items: center;
     gap: 32px;
   }
@@ -453,7 +446,7 @@ svg {
 }
 @media (min-width: 1000px) {
   .palco-arte {
-    order: 0;
+    order: -1;
     gap: 16px;
   }
 }
