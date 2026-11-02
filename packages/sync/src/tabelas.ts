@@ -21,7 +21,7 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   contatos_emergencia: {},
   profissionais: {},
   agenda_eventos: {},
-  sessoes: { clinicas: ['objetivo', 'evolucao', 'observacoes'] },
+  sessoes: { clinicas: ['objetivo', 'evolucao', 'observacoes', 'transcricao'] },
   modelos_formulario: {},
   secoes_formulario: {},
   campos_formulario: {},

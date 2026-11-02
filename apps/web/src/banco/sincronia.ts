@@ -68,6 +68,7 @@ const ROTULOS: Record<string, string> = {
   evolucao: 'Evolução',
   objetivo: 'Objetivo',
   observacoes: 'Observações',
+  transcricao: 'Transcrição',
 };
 
 const dataBr = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : 'sem data');

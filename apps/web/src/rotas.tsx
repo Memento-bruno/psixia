@@ -47,6 +47,7 @@ import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
+import { TelaTranscricao } from './telas/Transcricao';
 
 // Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
 const NAVEGACAO = [
@@ -401,6 +402,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/convenios',
     component: TelaConvenios,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/transcricao',
+    component: TelaTranscricao,
   }),
   createRoute({
     getParentRoute: () => raiz,
