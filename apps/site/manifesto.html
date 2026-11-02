@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Manifesto · Psixia</title>
+    <meta
+      name="description"
+      content="Por que o Psixia existe: um app de consultório feito pelo marido de uma psicóloga, com preço justo, novidades sem cobrança e o objetivo de um dia ser gratuito para todos os profissionais de saúde mental."
+    />
+    <meta name="theme-color" content="#0e1320" />
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <link rel="preload" href="./fonte/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./estilo.css" />
+    <link rel="stylesheet" href="./manifesto.css" />
+    <script src="./pagina.js" defer></script>
+  </head>
+  <body class="mf">
+    <svg width="0" height="0" class="sprite" aria-hidden="true">
+      <defs>
+        <symbol id="i-seta" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+        <symbol id="i-voltar" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+        <symbol id="i-coracao" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></symbol>
+        <symbol id="i-balanca" viewBox="0 0 24 24"><path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3.5 3.5 0 0 0 6 0zM19 7l-3 7a3.5 3.5 0 0 0 6 0z"/></symbol>
+        <symbol id="i-chave" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></symbol>
+        <symbol id="i-servidor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></symbol>
+        <symbol id="i-presente" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+        <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-google" viewBox="0 0 24 24"><path fill="#4285F4" stroke="none" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5a5.6 5.6 0 0 1-2.4 3.6v3h3.9c2.2-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" stroke="none" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.7-5H1.3v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" stroke="none" d="M5.3 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.3a12 12 0 0 0 0 10.8z"/><path fill="#EA4335" stroke="none" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.3 6.6l4 3.1c.9-2.9 3.6-4.9 6.7-4.9z"/></symbol>
+        <symbol id="i-microsoft" viewBox="0 0 23 23"><path fill="#f35325" stroke="none" d="M1 1h10v10H1z"/><path fill="#81bc06" stroke="none" d="M12 1h10v10H12z"/><path fill="#05a6f0" stroke="none" d="M1 12h10v10H1z"/><path fill="#ffba08" stroke="none" d="M12 12h10v10H12z"/></symbol>
+        <symbol id="i-logo" viewBox="0 0 599 816"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M85 807C174 798 280 749 340 689C372 656 391 623 400 584C404 568 404 523 400 509C392 478 379 452 357 428C332 401 306 382 250 353C199 326 186 317 163 296C148 281 140 270 133 256C120 230 119 197 130 170C150 122 197 84 248 74C259 71 290 70 303 72C362 79 414 114 428 158C438 187 435 228 422 268C408 308 387 335 355 352C347 357 347 358 353 360C377 369 430 371 464 365C504 357 568 335 582 324C600 310 591 267 560 221C540 191 500 146 448 94C397 45 354 21 294 10C279 8 229 8 213 11C97 32 15 125 9 240C8 253 8 353 8 520L8 780L11 785C17 798 26 805 42 807C51 808 73 808 85 807ZM327 197C338 193 343 186 345 175C348 155 336 140 316 140C294 140 280 159 288 180C290 186 298 196 304 198C310 200 321 199 327 197Z"/></symbol>
+      </defs>
+    </svg>
+
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+    <main id="conteudo">
+      <!-- Abertura escura, com a bolha do Psixia ao fundo -->
+      <section class="mf-palco">
+        <div class="mf-palco-cartao">
+          <div class="mf-atmosfera" aria-hidden="true">
+            <div class="mf-bolha"><div class="bolha"><span class="bolha-brilho"></span><span class="bolha-reflexo"></span></div></div>
+            <span class="mf-luz mf-luz-1"></span><span class="mf-luz mf-luz-2"></span>
+          </div>
+          <header class="topo mf-topo">
+            <a class="marca" href="./" aria-label="Psixia, voltar para a página inicial">
+              <span class="selo"><svg aria-hidden="true"><use href="#i-logo"/></svg></span>Psixia
+            </a>
+            <div class="topo-acoes">
+              <a class="pilula pilula-vidro mf-voltar" href="./"><svg aria-hidden="true"><use href="#i-voltar"/></svg>Página inicial</a>
+            </div>
+          </header>
+
+          <div class="mf-abertura">
+            <p class="mf-rotulo">Manifesto</p>
+            <h1 class="mf-titulo">
+              <span class="linha"><span>Cuidar de quem cuida</span></span>
+              <span class="linha"><span>não deveria custar</span></span>
+              <span class="linha"><span class="mf-tom">uma mensalidade.</span></span>
+            </h1>
+            <p class="mf-lead">A história de por que o Psixia existe, para onde vai o que você paga e aonde ele quer chegar.</p>
+            <a class="mf-descer" href="#comeco"><span>Ler o manifesto</span><svg aria-hidden="true"><use href="#i-seta"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <!-- A origem -->
+      <section class="largura mf-secao" id="comeco">
+        <div class="mf-origem">
+          <div class="mf-origem-lado">
+            <p class="sobretitulo">Como tudo começou</p>
+            <p class="mf-numero" aria-hidden="true">01</p>
+          </div>
+          <div class="mf-texto revelar">
+            <p class="mf-capitular">O Psixia nasceu dentro de casa. Foi criado pelo marido de uma psicóloga que estava cansado de ver a esposa pagar, todo mês, mensalidades para serviços de gestão de consultório.</p>
+            <p>Mensalidades muitas vezes abusivas, cobradas por recursos tão simples, como uma agenda, um cadastro de pacientes, um recibo, que poderiam ser oferecidos praticamente de graça.</p>
+            <p>Ele achou isso um absurdo. E, em vez de só reclamar, decidiu construir o próprio aplicativo e dividir com outros profissionais, cobrando um valor justo.</p>
+          </div>
+        </div>
+        <blockquote class="mf-citacao revelar">
+          <svg aria-hidden="true" class="mf-aspas" viewBox="0 0 48 36"><path d="M0 36V22C0 9 7 2 19 0l2 5c-7 2-10 6-10 12h9v19zm27 0V22C27 9 34 2 46 0l2 5c-7 2-10 6-10 12h9v19z"/></svg>
+          <p>Ferramenta simples não precisa de preço abusivo. Precisa de alguém disposto a fazer bem feito e cobrar o justo.</p>
+        </blockquote>
+      </section>
+
+      <!-- Os compromissos -->
+      <section class="largura mf-secao" id="compromissos">
+        <div class="cabeca-secao">
+          <div>
+            <p class="sobretitulo">O que o Psixia promete</p>
+            <h2 class="titulo-secao">Três compromissos com quem atende</h2>
+          </div>
+          <p class="lead">Escritos aqui para você cobrar da gente.</p>
+        </div>
+        <ol class="mf-compromissos">
+          <li class="mf-compromisso revelar">
+            <span class="mf-icone"><svg aria-hidden="true"><use href="#i-balanca"/></svg></span>
+            <span class="mf-ordem" aria-hidden="true">01</span>
+            <h3>Um valor justo, sem mensalidade</h3>
+            <p>Você paga uma taxa de utilização de <strong>R$ 150 a cada 3 anos</strong>. Não é assinatura, não tem plano básico nem premium, e nada é cobrado sozinho todo mês.</p>
+            <p class="mf-conta">Dá cerca de <strong>R$ 4,17 por mês</strong>.</p>
+          </li>
+          <li class="mf-compromisso revelar">
+            <span class="mf-icone"><svg aria-hidden="true"><use href="#i-chave"/></svg></span>
+            <span class="mf-ordem" aria-hidden="true">02</span>
+            <h3>Cada real mantém o app de pé</h3>
+            <p>O que entra é usado para dar sustentação ao aplicativo, corrigir os erros que aparecerem e manter o servidor no ar pelo máximo de tempo possível.</p>
+          </li>
+          <li class="mf-compromisso mf-compromisso-destaque revelar">
+            <span class="mf-icone"><svg aria-hidden="true"><use href="#i-presente"/></svg></span>
+            <span class="mf-ordem" aria-hidden="true">03</span>
+            <h3>Novidades sem cobrança</h3>
+            <p>A ideia é levar recursos novos ao Psixia sem cobrar por eles. Só vai ter custo, no futuro, o recurso que precisar de algum tipo de pagamento para funcionar, e apenas para a psicóloga que escolher usá-lo.</p>
+          </li>
+        </ol>
+      </section>
+
+      <!-- Para onde vai o dinheiro -->
+      <section class="largura mf-secao">
+        <div class="mf-destino revelar">
+          <div class="mf-destino-texto">
+            <p class="sobretitulo">Para onde vai o seu pagamento</p>
+            <h2 class="titulo-secao">Nada de lucro de mensalidade.<br />Só o que faz o Psixia continuar.</h2>
+          </div>
+          <ul class="mf-destino-lista">
+            <li>
+              <span class="mf-icone"><svg aria-hidden="true"><use href="#i-coracao"/></svg></span>
+              <span><strong>Sustentação do aplicativo</strong>Tempo e cuidado para o Psixia seguir funcionando bem no computador, no tablet e no celular.</span>
+            </li>
+            <li>
+              <span class="mf-icone"><svg aria-hidden="true"><use href="#i-check"/></svg></span>
+              <span><strong>Correção de erros</strong>Quando algo der errado, o conserto vem para todo mundo, sem custo extra.</span>
+            </li>
+            <li>
+              <span class="mf-icone"><svg aria-hidden="true"><use href="#i-servidor"/></svg></span>
+              <span><strong>Servidor no ar</strong>Manter o serviço ativo pelo máximo de tempo possível, para você não ficar na mão.</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- O horizonte -->
+      <section class="largura mf-secao">
+        <div class="painel-escuro mf-horizonte revelar">
+          <div class="mf-horizonte-luz" aria-hidden="true"></div>
+          <div class="painel-conteudo">
+            <p class="sobretitulo">Aonde queremos chegar</p>
+            <h2 class="mf-horizonte-titulo">Um dia, o Psixia vai ser <span class="mf-tom">gratuito para todos</span> os profissionais de saúde mental.</h2>
+            <p class="lead">Esse é o objetivo desde o primeiro dia. O Psixia foi criado para, no futuro, ser completamente gratuito para todos os prestadores de serviço da área de saúde mental.</p>
+            <ol class="mf-trilha" aria-label="O caminho do Psixia">
+              <li class="mf-passo-agora">
+                <span class="mf-marco" aria-hidden="true"></span>
+                <span class="mf-passo-quando">Hoje</span>
+                <strong>Fase de teste</strong>
+                <span>Acesso grátis enquanto o app é testado.</span>
+              </li>
+              <li>
+                <span class="mf-marco" aria-hidden="true"></span>
+                <span class="mf-passo-quando">No lançamento</span>
+                <strong>Preço justo</strong>
+                <span>R$ 150 a cada 3 anos, para manter tudo funcionando.</span>
+              </li>
+              <li class="mf-passo-futuro">
+                <span class="mf-marco" aria-hidden="true"><svg aria-hidden="true"><use href="#i-sol"/></svg></span>
+                <span class="mf-passo-quando">O objetivo</span>
+                <strong>Gratuito para todos</strong>
+                <span>Psicólogos e todos os profissionais de saúde mental.</span>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- Assinatura e chamada -->
+      <section class="largura mf-secao mf-fim">
+        <div class="mf-assinatura revelar">
+          <span class="selo mf-selo-grande"><svg aria-hidden="true"><use href="#i-logo"/></svg></span>
+          <p class="mf-assinatura-frase">Feito em casa, para o consultório dela.<br /><span class="mf-tom-claro">E agora, para o seu também.</span></p>
+          <div class="entrar entrar-centro">
+            <a class="pilula pilula-escura" href="./app/?conta=google">
+              <svg aria-hidden="true" class="marca-conta"><use href="#i-google"/></svg>Entrar com Google
+              <span class="pilula-seta"><svg aria-hidden="true"><use href="#i-seta"/></svg></span>
+            </a>
+            <a class="pilula pilula-contorno" href="./app/?conta=microsoft">
+              <svg aria-hidden="true" class="marca-conta"><use href="#i-microsoft"/></svg>Entrar com Outlook
+            </a>
+          </div>
+          <p class="miudo">Grátis durante a fase de teste.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape largura">
+      <a class="marca" href="./"><span class="selo"><svg aria-hidden="true"><use href="#i-logo"/></svg></span>Psixia</a>
+      <nav aria-label="Rodapé">
+        <a href="./">Página inicial</a>
+        <a href="./sobre/privacidade.html">Política de privacidade</a>
+        <a href="./sobre/termos.html">Termos de uso</a>
+        <a href="./app/">Abrir o app</a>
+      </nav>
+      <p class="miudo">Psixia está em fase de teste.</p>
+    </footer>
+  </body>
+</html>

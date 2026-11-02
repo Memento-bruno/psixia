@@ -1629,6 +1629,67 @@ details p {
   align-content: center;
 }
 
+/* Convite para o Manifesto (página manifesto.html) */
+.convite-manifesto {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 40px 24px;
+  border-radius: 32px;
+  background:
+    radial-gradient(90% 120% at 100% 0%, rgb(124 92 255 / 0.5), transparent 60%),
+    linear-gradient(150deg, #13204d, #0b0f1c);
+  color: #fff;
+  text-decoration: none;
+  transition: transform 0.3s;
+}
+@media (min-width: 720px) {
+  .convite-manifesto {
+    padding: 64px;
+  }
+}
+.convite-manifesto:hover {
+  transform: translateY(-4px);
+}
+.convite-manifesto .sobretitulo {
+  color: #a9c1ff;
+}
+.convite-manifesto-titulo {
+  position: relative;
+  max-width: 24ch;
+  font-size: clamp(1.7rem, 3.8vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.1;
+}
+.convite-manifesto-pe {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  color: rgb(255 255 255 / 0.78);
+  font-weight: 500;
+}
+.convite-manifesto .pilula-seta svg {
+  width: 18px;
+  height: 18px;
+}
+.convite-manifesto:hover .pilula-seta {
+  transform: rotate(45deg);
+}
+.convite-manifesto-luz {
+  position: absolute;
+  right: -10%;
+  bottom: -60%;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(125 211 252 / 0.35), transparent);
+}
+
 /* Rodapé */
 .rodape {
   display: flex;
