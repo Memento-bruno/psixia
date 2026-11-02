@@ -20,5 +20,12 @@
   // Recado do login para o Psixia instalado no iPhone (servidor/ponte.ts). Durable Object com
   // SQLite, que o plano gratuito permite.
   "durable_objects": { "bindings": [{ "name": "RECADOS", "class_name": "Recado" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recado"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recado"] }],
+  // Limite de pedidos a /api/ por endereço (01/11), grátis no plano gratuito. O workers.dev não tem
+  // as regras de limite do painel (elas valem só para domínio próprio); este limite fica no Worker.
+  // Uso normal: renovar o acesso do Google 1 vez por hora; o recado, a cada 2 a 5 s durante o login.
+  "ratelimits": [
+    { "name": "LIMITE_TOKEN", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LIMITE_API", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ]
 }

@@ -23,10 +23,17 @@ type Recados = {
   get(id: unknown): { fetch: (r: Request) => Promise<Response> };
 };
 
+/** Limite de pedidos do Cloudflare (Workers Rate Limiting, grátis): conta por chave e minuto. */
+type Limite = { limit(o: { key: string }): Promise<{ success: boolean }> };
+
 type Env = {
   ASSETS: { fetch: (r: Request) => Promise<Response> };
   GOOGLE_CLIENT_SECRET?: string;
   RECADOS?: Recados;
+  /** Troca e renovação do acesso do Google: poucos por minuto por endereço. */
+  LIMITE_TOKEN?: Limite;
+  /** O resto de /api/ (recado do login, estado da ponte). */
+  LIMITE_API?: Limite;
 };
 
 const VALIDADE_RECADO_MS = 10 * 60_000;
@@ -91,11 +98,16 @@ function doSite(req: Request, url: URL): boolean {
 
 const ESTADO_VALIDO = /^[A-Za-z0-9_-]{43}$/;
 
+/** A pergunta do app "esta ponte guarda recados?": responde sem acordar um Durable Object. */
+const ESTADO_DE_TESTE = '0'.repeat(43);
+
 async function recado(req: Request, env: Env, url: URL): Promise<Response> {
   if (!doSite(req, url)) return json({ error: 'origem' }, 403);
   if (!env.RECADOS) return json({ error: 'sem_recados' }, 503);
   const estado = url.searchParams.get('estado') ?? '';
   if (!ESTADO_VALIDO.test(estado)) return json({ error: 'pedido' }, 400);
+  if (estado === ESTADO_DE_TESTE)
+    return req.method === 'GET' ? json({}) : json({ error: 'pedido' }, 400);
   const caixa = env.RECADOS.get(env.RECADOS.idFromName(estado));
   if (req.method === 'GET') return caixa.fetch(new Request('https://recado/', { method: 'GET' }));
   let p: ConteudoRecado;
@@ -178,9 +190,50 @@ async function token(req: Request, env: Env, url: URL): Promise<Response> {
   );
 }
 
+/**
+ * Limite de pedidos por endereço (pedido do Bruno, 01/11: ficar no gratuito e barrar abuso). O app
+ * em uso normal fica muito abaixo: o acesso do Google é renovado uma vez por hora, e o recado do
+ * login é lido a cada 2 a 5 segundos só durante um login. Sem o limite ligado, deixa passar.
+ */
+async function dentroDoLimite(limite: Limite | undefined, req: Request, rota: string) {
+  if (!limite) return true;
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip';
+  try {
+    return (await limite.limit({ key: `${rota}:${ip}` })).success;
+  } catch {
+    return true; // O limite fora do ar não derruba o login.
+  }
+}
+
+const devagar = () =>
+  new Response(
+    JSON.stringify({
+      error: 'muitos_pedidos',
+      error_description: 'Muitos pedidos seguidos. Espere um minuto e tente de novo.',
+    }),
+    {
+      status: 429,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store',
+        'Retry-After': '60',
+        'X-Content-Type-Options': 'nosniff',
+      },
+    },
+  );
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/')) {
+      const token = url.pathname === '/api/google/token';
+      const ok = await dentroDoLimite(
+        token ? env.LIMITE_TOKEN : env.LIMITE_API,
+        req,
+        token ? 'token' : 'api',
+      );
+      if (!ok) return devagar();
+    }
     if (url.pathname === '/api/google/estado')
       return json({ pronto: Boolean(env.GOOGLE_CLIENT_SECRET) });
     if (url.pathname === '/api/google/token' && req.method === 'POST') return token(req, env, url);

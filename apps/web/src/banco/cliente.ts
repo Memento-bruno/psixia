@@ -17,8 +17,16 @@ const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'modu
 const pendentes = new Map<number, { ok: (v: unknown) => void; erro: (e: Error) => void }>();
 let proximo = 1;
 
+const aoGravarOuvintes = new Set<() => void>();
+/** Avisa quando um pedido gravou algo que vai para a nuvem. Devolve como parar de ouvir. */
+export function aoGravar(ouvinte: () => void): () => void {
+  aoGravarOuvintes.add(ouvinte);
+  return () => aoGravarOuvintes.delete(ouvinte);
+}
+
 worker.onmessage = (ev: MessageEvent<Retorno>) => {
   const r = ev.data;
+  if (r.ok && r.gravou) for (const o of aoGravarOuvintes) o();
   const p = pendentes.get(r.id);
   if (!p) return;
   pendentes.delete(r.id);
