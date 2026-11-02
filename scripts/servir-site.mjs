@@ -17,6 +17,7 @@ const TIPOS = {
   '.png': 'image/png',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
   '.css': 'text/css',
 };
 // Interpreta o _headers do jeito do Cloudflare: blocos "caminho" + linhas indentadas "Nome: valor".
