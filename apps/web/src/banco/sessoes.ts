@@ -207,6 +207,25 @@ export function marcarPresenca(
   });
 }
 
+/**
+ * Muda o dia e a hora de uma sessão arrastada na Agenda (pedido do Bruno, 02/11). Só o horário:
+ * o resto da sessão fica como está. A cópia automática leva o novo horário ao Google e ao Outlook.
+ */
+export function moverSessao(
+  banco: Banco,
+  id: string,
+  data: string,
+  hora: string,
+  agora = new Date(),
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new Error('Escolha a data da sessão.');
+  if (!HORA.test(hora)) throw new Error('Hora inválida.');
+  banco.run(
+    'UPDATE sessoes SET data = ?, hora_inicio = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+    [data, hora, agora.toISOString(), id],
+  );
+}
+
 /** Valor de uma ou mais sessões (o financeiro do paciente edita na própria linha). */
 export function definirValor(
   banco: Banco,

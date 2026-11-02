@@ -366,11 +366,14 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
     };
     document.addEventListener('visibilitychange', aoVoltar);
     window.addEventListener('focus', aoVoltar);
-    const aoCancelar = (id: string) => setItens((l) => l.filter((x) => x.id !== id));
-    ouvintesCancelados.add(aoCancelar);
+    const aoMudar = (id: string, novo: CompromissoExterno | null) =>
+      setItens((l) =>
+        novo ? l.map((x) => (x.id === id ? novo : x)) : l.filter((x) => x.id !== id),
+      );
+    ouvintesMudados.add(aoMudar);
     return () => {
       vivo = false;
-      ouvintesCancelados.delete(aoCancelar);
+      ouvintesMudados.delete(aoMudar);
       window.clearInterval(i);
       document.removeEventListener('visibilitychange', aoVoltar);
       window.removeEventListener('focus', aoVoltar);
@@ -413,13 +416,27 @@ export class SemPermissaoDeEditar extends Error {
   }
 }
 
-const ouvintesCancelados = new Set<(id: string) => void>();
+/** Avisa as Agendas abertas: `null` = saiu (cancelado); senão, o compromisso com o novo horário. */
+const ouvintesMudados = new Set<(id: string, novo: CompromissoExterno | null) => void>();
 
-/**
- * Cancela o compromisso na conta de onde veio (no repetido, só esta vez) e tira da Agenda na hora.
- * Quem a psicóloga convidou recebe o aviso de cancelamento do próprio Google ou Outlook.
- */
-export async function cancelarCompromisso(c: CompromissoExterno): Promise<void> {
+function trocarNaMemoria(id: string, novo: CompromissoExterno | null) {
+  for (const [chave, g] of guardados)
+    guardados.set(chave, {
+      // Mudou de horário: talvez para outra semana, que lê de novo da conta ao abrir.
+      quando: novo ? 0 : g.quando,
+      itens: novo
+        ? g.itens.map((i) => (i.id === id ? novo : i))
+        : g.itens.filter((i) => i.id !== id),
+    });
+  for (const o of ouvintesMudados) o(id, novo);
+}
+
+/** Abre o acesso da conta do compromisso e traduz os erros para a psicóloga. */
+async function editarNaConta(
+  c: CompromissoExterno,
+  acao: (cal: ReturnType<typeof calendario>) => Promise<void>,
+  naoDeixou: string,
+): Promise<void> {
   const p: Provedor = c.conta === 'Google' ? 'google' : 'microsoft';
   const config = (await pedir('obterAgendasExternas', {})).find((x) => x.provedor === p);
   if (!config) throw new Error(`O ${NOME_AGENDA_EXTERNA[p]} não está mais ligado ao Psixia.`);
@@ -431,12 +448,12 @@ export async function cancelarCompromisso(c: CompromissoExterno): Promise<void> 
   if (p === 'google' && acesso.escopos !== undefined && !acesso.escopos.includes(EDITAR_EVENTOS))
     throw new SemPermissaoDeEditar();
   try {
-    await calendario(p, acesso.token).cancelarCompromisso(c.agendaId, c.eventoId);
+    await acao(calendario(p, acesso.token));
   } catch (e) {
     if (e instanceof ErroAgenda && e.status === 403 && p === 'google')
       throw /insufficient|scope/i.test(e.message)
         ? new SemPermissaoDeEditar()
-        : new Error('O Google não deixou cancelar este evento (a agenda é só de leitura).');
+        : new Error(naoDeixou);
     if (e instanceof ErroAgenda && e.status === 401) {
       esquecerAcesso('agenda', p);
       mudar(p, { tipo: 'entrar', config });
@@ -446,9 +463,36 @@ export async function cancelarCompromisso(c: CompromissoExterno): Promise<void> 
       throw new Error('Sem internet agora. Tente de novo daqui a pouco.');
     throw e;
   }
-  for (const [chave, g] of guardados)
-    guardados.set(chave, { ...g, itens: g.itens.filter((i) => i.id !== c.id) });
-  for (const o of ouvintesCancelados) o(c.id);
+}
+
+/**
+ * Cancela o compromisso na conta de onde veio (no repetido, só esta vez) e tira da Agenda na hora.
+ * Quem a psicóloga convidou recebe o aviso de cancelamento do próprio Google ou Outlook.
+ */
+export async function cancelarCompromisso(c: CompromissoExterno): Promise<void> {
+  await editarNaConta(
+    c,
+    (cal) => cal.cancelarCompromisso(c.agendaId, c.eventoId),
+    'O Google não deixou cancelar este evento (a agenda é só de leitura).',
+  );
+  trocarNaMemoria(c.id, null);
+}
+
+/**
+ * Muda o horário do compromisso na conta de onde veio (arrastado na Agenda, pedido do Bruno,
+ * 02/11) e já mostra no lugar novo. No repetido, só esta vez.
+ */
+export async function moverCompromisso(
+  c: CompromissoExterno,
+  inicio: string,
+  fim: string,
+): Promise<void> {
+  await editarNaConta(
+    c,
+    (cal) => cal.moverCompromisso(c.agendaId, c.eventoId, inicio, fim),
+    'O Google não deixou mudar este evento (a agenda é só de leitura).',
+  );
+  trocarNaMemoria(c.id, { ...c, inicio, fim });
 }
 
 /** Esquece os compromissos guardados (ao desligar ou mudar uma conta). */

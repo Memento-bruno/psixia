@@ -644,9 +644,20 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   // Ana tem sessão hoje nos pacientes de exemplo.
   await expect(page.getByRole('link', { name: /Ana Beatriz Lopes/ }).first()).toBeVisible();
 
-  // O "hoje" do navegador (fuso de São Paulo), não o da máquina que roda o teste.
-  const iso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  // Uma semana atrás (no passado), o + registra a sessão que já aconteceu; no futuro, agenda
+  // (pedido do Bruno, 02/11; o futuro fica no teste agendar.spec.ts).
+  const hojeIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const iso = new Date(
+    Date.UTC(
+      Number(hojeIso.slice(0, 4)),
+      Number(hojeIso.slice(5, 7)) - 1,
+      Number(hojeIso.slice(8, 10)) - 7,
+    ),
+  )
+    .toISOString()
+    .slice(0, 10);
   const br = `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+  await page.getByRole('button', { name: 'Anterior' }).click();
   // No computador, a grade de horários; no celular, a semana é uma lista de dias com um + em cada.
   if (celular)
     await page.getByRole('button', { name: `Marcar sessão em ${br}`, exact: true }).click();
@@ -669,7 +680,7 @@ test('agenda: semana e mês mostram as sessões e um horário vazio vira sessão
   await expect(page.getByRole('link', { name: /0[78]:00, Juliana Castro/ })).toBeVisible();
   await page.getByRole('radio', { name: 'Mês' }).click();
   await page.getByRole('button', { name: new RegExp(`^${br}: \\d+ sess`) }).click();
-  await expect(page.getByRole('list', { name: 'Sessões de hoje' })).toContainText('Juliana Castro');
+  await expect(page.getByRole('list', { name: 'Sessões do dia' })).toContainText('Juliana Castro');
 
   // Abrir um dia pelo mês não muda a visão guardada: ao reabrir, volta ao mês.
   await page.reload();
