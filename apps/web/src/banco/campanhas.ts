@@ -140,6 +140,8 @@ export function salvarCampanha(banco: Banco, c: Campanha, agora = new Date()): s
     )
       erros.filtro = 'Um "de" ficou maior que o "até". Confira os números.';
     else if (f.soEscolhidos && !f.incluir.length) erros.filtro = 'Escolha pelo menos um paciente.';
+    else if (f.devendoMes != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(f.devendoMes))
+      erros.filtro = 'O mês da cobrança não é válido.';
   }
   if (c.modeloMeta?.nome.trim() && !nomeDeModeloValido(c.modeloMeta.nome))
     erros.modeloMeta = 'Use o nome do modelo como está na Meta: letras minúsculas, números e _.';

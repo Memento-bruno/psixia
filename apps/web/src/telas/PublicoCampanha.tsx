@@ -4,7 +4,7 @@ import { hojeLocal } from '@psixia/core';
 import { Botao, CampoEscolha, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
-import { type Filtro, filtrarPublico } from '../app/campanhas';
+import { type Filtro, filtrarPublico, nomeDoMes } from '../app/campanhas';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { Atendimento } from '../banco/convenios';
@@ -84,6 +84,19 @@ export function PublicoCampanha({
                 { valor: 'todos', rotulo: 'Ativos e inativos' },
               ]}
               ajuda="Pacientes de alta nunca entram."
+            />
+            <CampoEscolha
+              rotulo="Com pagamento em aberto"
+              value={f.devendoMes ?? ''}
+              onChange={(e) => muda('devendoMes', e.target.value || null)}
+              opcoes={[
+                { valor: '', rotulo: 'Não filtrar' },
+                ...mesesParaCobrar(hoje, f.devendoMes).map((m) => ({
+                  valor: m,
+                  rotulo: `Devendo sessões de ${nomeDoMes(m)}`,
+                })),
+              ]}
+              ajuda="Só quem ainda tem sessão a receber naquele mês. Quem paga sai da lista sozinho."
             />
           </div>
           {atendimento && (
@@ -342,4 +355,21 @@ function Faixa({
       </div>
     </fieldset>
   );
+}
+
+/** Os últimos 24 meses (do mais novo), mais o mês já escolhido se ficou mais para trás. */
+function mesesParaCobrar(hoje: string, escolhido: string | null | undefined): string[] {
+  const r: string[] = [];
+  let a = Number(hoje.slice(0, 4));
+  let m = Number(hoje.slice(5, 7));
+  for (let i = 0; i < 24; i++) {
+    r.push(`${a}-${String(m).padStart(2, '0')}`);
+    m--;
+    if (m === 0) {
+      m = 12;
+      a--;
+    }
+  }
+  if (escolhido && !r.includes(escolhido)) r.push(escolhido);
+  return r;
 }

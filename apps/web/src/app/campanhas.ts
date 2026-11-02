@@ -9,7 +9,7 @@
 // - Os textos não levam nada clínico (o WhatsApp e o e-mail podem ser vistos por outra pessoa) nem
 //   preço ou desconto (Código de Ética do psicólogo, art. 20).
 // - Depois de um contato, o paciente sai da lista por um tempo, para não insistir.
-import { linkHttps } from '@psixia/core';
+import { formatarReais, linkHttps, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   dataDeSaida,
@@ -114,6 +114,11 @@ export type Filtro = {
   faltasMin: number | null;
   /** Faz aniversário hoje ou nos próximos N dias. */
   aniversarioDias: number | null;
+  /**
+   * Só quem tem sessão a receber neste mês (`2026-10`), vindo do detalhe do mês no Financeiro
+   * (pedido do Bruno, 02/11). Opcional: as campanhas gravadas antes não têm.
+   */
+  devendoMes?: string | null;
   /** Escolhidos à mão: entram mesmo fora dos filtros. */
   incluir: string[];
   /** Tirados à mão: ficam de fora mesmo dentro dos filtros. */
@@ -721,6 +726,15 @@ export function filtrarPublico(
       if (semVir === null || !dentro(semVir, f.semVirMin, f.semVirMax)) continue;
     }
     if (f.semMarcada && temMarcada(p, hoje)) continue;
+    if (f.devendoMes) {
+      const mes = f.devendoMes;
+      const devidas = p.sessoes.filter(
+        (s) => !!s.data?.startsWith(mes) && situacaoFinanceira(s) === 'a_receber',
+      );
+      if (!devidas.length) continue;
+      const total = devidas.reduce((t, s) => t + (s.valor_centavos ?? 0), 0);
+      partes.push(`deve ${formatarReais(total)} de ${nomeDoMes(mes)}`);
+    }
     if (f.idadeMin !== null || f.idadeMax !== null) {
       if (!p.nascimento) continue;
       const anos = idade(p.nascimento, hoje);
@@ -855,4 +869,53 @@ export function resultado(
     if (p && deuCerto(publico, p, em)) voltaram++;
   }
   return { contatados: primeiro.size, voltaram };
+}
+
+const NOMES_MESES = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/** `2026-10` → `outubro de 2026`. */
+export function nomeDoMes(mes: string): string {
+  return `${NOMES_MESES[Number(mes.slice(5, 7)) - 1] ?? mes.slice(5, 7)} de ${mes.slice(0, 4)}`;
+}
+
+/** A categoria onde as campanhas de cobrança ficam (criada na primeira vez). */
+export const CATEGORIA_COBRANCA = 'Cobranças';
+
+/**
+ * A campanha de cobrança de um mês (pedido do Bruno, 02/11): público = quem ainda deve sessões
+ * daquele mês (ativos e inativos; quem paga sai sozinho da lista). O texto não fala em valores nem
+ * em "R$" (cada paciente deve um valor diferente; o valor exato vai no botão Cobrar do Financeiro).
+ */
+export function campanhaDeCobranca(mes: string): Campanha {
+  const nome = nomeDoMes(mes);
+  const soMes = nome.split(' de ')[0] ?? nome;
+  return {
+    id: '',
+    nome: `Cobrança de ${nome}`,
+    publico: 'personalizado',
+    assunto: `Pagamento das sessões de ${soMes}`,
+    texto: [
+      'Olá, {nome}!',
+      '',
+      `Passando para lembrar que há sessões de ${soMes} com o pagamento em aberto. Se você já acertou, por favor desconsidere esta mensagem.`,
+      '',
+      'Qualquer dúvida, estou à disposição.',
+      '',
+      '{profissional}',
+    ].join('\n'),
+    filtro: { ...FILTRO_VAZIO, situacao: 'todos', devendoMes: mes },
+  };
 }
