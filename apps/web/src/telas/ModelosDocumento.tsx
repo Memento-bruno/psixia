@@ -6,6 +6,7 @@ import { Botao, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { carregarModulo } from '../app/carregarModulo';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModeloDocumento } from '../banco/modelosDocumento';
 import type { DadosProfissional } from '../banco/profissional';
@@ -219,7 +220,7 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
         ...(await corDocumento()),
       };
       const [{ gerarPdf }, imagens] = await Promise.all([
-        import('../documentos/pdf'),
+        carregarModulo(() => import('../documentos/pdf')),
         pedir('obterImagens', {}),
       ]);
       const pdf = await gerarPdf(dados, imagens);

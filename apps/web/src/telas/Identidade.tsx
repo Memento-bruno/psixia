@@ -10,6 +10,7 @@ import {
 import { aplicarCorClinica, Botao, Info } from '@psixia/ui';
 import { Check, FileText, Pipette, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { carregarModulo } from '../app/carregarModulo';
 import { pedir } from '../banco/cliente';
 import type { Imagem } from '../banco/profissional';
 import { corDocumento, entregar } from '../documentos/emitir';
@@ -150,7 +151,7 @@ export function TelaIdentidade() {
         ...(await corDocumento()),
       };
       const [{ gerarPdf }, imagens] = await Promise.all([
-        import('../documentos/pdf'),
+        carregarModulo(() => import('../documentos/pdf')),
         pedir('obterImagens', {}),
       ]);
       const pdf = await gerarPdf(dados, imagens);

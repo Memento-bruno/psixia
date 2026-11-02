@@ -32,6 +32,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import { carregarModulo } from '../app/carregarModulo';
 import { pedirIAComInstrucao, situacaoIA } from '../app/ia';
 import { pedir } from '../banco/cliente';
 import type { Questionario, ResumoQuestionario } from '../banco/questionarios';
@@ -807,7 +808,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       const ehTexto = arquivo.type.startsWith('text/') || /\.txt$/i.test(arquivo.name);
       const texto = ehTexto
         ? new TextDecoder().decode(dados)
-        : await (await import('../app/lerPdf')).textoDoPdf(dados);
+        : await (await carregarModulo(() => import('../app/lerPdf'))).textoDoPdf(dados);
       ler(texto, arquivo.name);
     } catch (x) {
       setErro(`Não deu para ler o arquivo: ${mensagemDe(x)}`);
