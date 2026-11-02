@@ -1,115 +1,341 @@
+/* biome-ignore-all lint/style/noDescendingSpecificity: a página é organizada por seção, não por especificidade. */
+/*
+ * Política de privacidade e termos de uso, no mesmo visual da página inicial (apps/site): fundo
+ * cinza-azulado, cartão branco grande, títulos finos, resumo em destaque e sumário ao lado.
+ */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../fonte/inter-latin-wght-normal.woff2") format("woff2-variations");
+}
+
 :root {
-  color-scheme: light dark;
-  --texto: #0f1b2d;
-  --suave: #4a5a70;
-  --fundo: #ffffff;
-  --superficie: #f2f6fb;
-  --primaria: #1f5fbf;
-  --aviso: #8a5a00;
-  --aviso-fundo: #fff4d6;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --fundo: #e9edf4;
+  --cartao: #ffffff;
+  --superficie: #f3f5f9;
+  --borda: #e5e7eb;
+  --texto: #111827;
+  --texto-suave: #4b5563;
+  --texto-fraco: #6b7280;
+  --primaria: #2549b8;
+  --primaria-clara: #e0e9ff;
+  --aviso: #7a4b00;
+  --aviso-fundo: #fdf0d5;
+  --sombra: 0 1px 2px rgb(16 24 40 / 0.05), 0 24px 48px -24px rgb(16 24 40 / 0.22);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --texto: #e6edf6;
-    --suave: #a7b4c6;
-    --fundo: #0e141c;
-    --superficie: #17202b;
-    --primaria: #7fb0ff;
-    --aviso: #ffd27a;
-    --aviso-fundo: #3a2c0a;
+    color-scheme: dark;
+    --fundo: #0b0d11;
+    --cartao: #13161c;
+    --superficie: #1a1d24;
+    --borda: #262a33;
+    --texto: #e7e9ee;
+    --texto-suave: #a7afbb;
+    --texto-fraco: #8a919c;
+    --primaria: #8eaaff;
+    --primaria-clara: #1c2a4d;
+    --aviso: #f5cf7a;
+    --aviso-fundo: #3a2e12;
+    --sombra: 0 0 0 1px #262a33;
   }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+  -webkit-text-size-adjust: 100%;
 }
 body {
   margin: 0;
   background: var(--fundo);
   color: var(--texto);
-  line-height: 1.6;
-}
-header,
-main,
-footer {
-  max-width: 44rem;
-  margin: 0 auto;
-  padding: 0 16px;
-}
-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  align-items: center;
-  padding-top: 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--superficie);
-}
-header strong {
-  font-size: 1.25rem;
-  margin-right: auto;
+  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.7;
 }
 a {
   color: var(--primaria);
 }
+
+/* Topo */
+.topo {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 16px;
+}
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 1.1rem;
+  letter-spacing: -0.02em;
+  color: var(--texto);
+  text-decoration: none;
+}
+.selo {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #2549b8;
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+}
+.selo svg {
+  width: 13px;
+  height: 18px;
+}
+.topo nav {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+.topo nav a {
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--texto-suave);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+.topo nav a[aria-current="page"] {
+  background: var(--cartao);
+  color: var(--texto);
+  box-shadow: var(--sombra);
+}
+.entrar {
+  display: none;
+  padding: 9px 20px;
+  border-radius: 999px;
+  background: var(--texto);
+  color: var(--cartao);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+@media (min-width: 720px) {
+  .topo {
+    padding: 24px 32px;
+  }
+  .entrar {
+    display: inline-block;
+  }
+}
+
+/* Página: sumário ao lado e o texto num cartão grande */
+.pagina,
+body > main {
+  max-width: 1200px;
+  margin: 0 auto 48px;
+  padding: 0 12px;
+}
+.pagina {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+@media (min-width: 1000px) {
+  .pagina {
+    grid-template-columns: 250px minmax(0, 1fr);
+    padding: 0 32px;
+    gap: 40px;
+  }
+}
+main {
+  background: var(--cartao);
+  border-radius: 28px;
+  padding: 32px 20px 40px;
+  box-shadow: var(--sombra);
+}
+.pagina main {
+  max-width: none;
+  margin: 0;
+}
+@media (min-width: 720px) {
+  main {
+    border-radius: 36px;
+    padding: 56px 64px 64px;
+  }
+}
+main > * {
+  max-width: 46rem;
+}
+.sumario {
+  display: none;
+}
+@media (min-width: 1000px) {
+  .sumario {
+    display: block;
+    position: sticky;
+    top: 24px;
+    max-height: calc(100vh - 48px);
+    overflow: auto;
+    padding: 8px 0;
+  }
+}
+.sumario p {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--texto-fraco);
+}
+.sumario ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: item;
+  border-left: 1px solid var(--borda);
+}
+.sumario li {
+  counter-increment: item;
+}
+.sumario a {
+  display: block;
+  padding: 6px 0 6px 16px;
+  margin-left: -1px;
+  border-left: 2px solid transparent;
+  color: var(--texto-suave);
+  text-decoration: none;
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+.sumario a:hover {
+  color: var(--texto);
+}
+.sumario a[aria-current] {
+  color: var(--primaria);
+  border-left-color: var(--primaria);
+  font-weight: 500;
+}
+
+/* Texto */
+.rascunho {
+  display: inline-block;
+  margin: 0 0 28px;
+  padding: 10px 16px;
+  border-radius: 16px;
+  background: var(--aviso-fundo);
+  color: var(--aviso);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
 h1 {
-  font-size: 1.75rem;
-  line-height: 1.25;
-  margin: 28px 0 8px;
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  margin: 0 0 8px;
+}
+h1 + p {
+  color: var(--texto-fraco);
+  margin-top: 0;
 }
 h2 {
-  font-size: 1.15rem;
-  margin: 28px 0 6px;
+  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  margin: 56px 0 12px;
+  padding-top: 32px;
+  border-top: 1px solid var(--borda);
+}
+h3 {
+  font-size: 1.08rem;
+  font-weight: 500;
+  margin: 28px 0 8px;
 }
 p,
 li {
-  color: var(--suave);
+  color: var(--texto-suave);
 }
-.rascunho {
-  background: var(--aviso-fundo);
-  color: var(--aviso);
-  padding: 12px;
-  border-radius: 8px;
-  margin-top: 16px;
-}
-.botao {
-  display: inline-block;
-  background: var(--primaria);
-  color: var(--fundo);
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.cartoes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 12px;
-  padding: 0;
-  list-style: none;
-}
-.cartoes li {
-  background: var(--superficie);
-  border-radius: 8px;
-  padding: 12px 14px;
-}
-.cartoes strong {
+strong {
   color: var(--texto);
-  display: block;
+  font-weight: 600;
 }
-footer {
-  margin-top: 40px;
-  padding-top: 16px;
-  padding-bottom: 32px;
-  font-size: 0.9rem;
-  border-top: 1px solid var(--superficie);
+ul,
+ol {
+  padding-left: 1.3rem;
+}
+li {
+  margin: 6px 0;
+}
+li::marker {
+  color: var(--primaria);
 }
 .resumo {
-  background: var(--superficie);
-  border-radius: 8px;
-  padding: 4px 16px 8px;
-  margin-top: 20px;
+  margin: 36px 0 8px;
+  padding: 28px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, var(--primaria-clara), transparent 140%);
+  border: 1px solid color-mix(in srgb, var(--primaria) 25%, transparent);
 }
 .resumo h2 {
-  margin-top: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
 }
 .resumo li {
   color: var(--texto);
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 16px 0;
+  font-size: 0.92rem;
+  display: block;
+  overflow-x: auto;
+}
+th,
+td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: top;
+}
+th {
+  font-weight: 500;
+  color: var(--texto);
+  background: var(--superficie);
+}
+code {
+  font-size: 0.88em;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--superficie);
+}
+
+/* Rodapé */
+footer {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 16px 48px;
+  font-size: 0.9rem;
+  color: var(--texto-fraco);
+}
+@media (min-width: 720px) {
+  footer {
+    padding: 0 32px 48px;
+  }
+}
+@media print {
+  body {
+    background: #fff;
+  }
+  .topo,
+  .sumario,
+  footer {
+    display: none;
+  }
+  main {
+    box-shadow: none;
+    padding: 0;
+  }
 }
