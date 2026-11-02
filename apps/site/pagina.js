@@ -23,6 +23,17 @@ document.addEventListener('DOMContentLoaded', () => {
     video.removeAttribute('autoplay');
     video.pause();
   }
+  // Manifesto: o vídeo do fundo fica parado com pedido de menos movimento e pausa fora da tela.
+  const videoManifesto = document.querySelector('.mf-video');
+  if (videoManifesto && calmo) {
+    videoManifesto.removeAttribute('autoplay');
+    videoManifesto.pause();
+  } else if (videoManifesto && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([item]) => {
+      if (item.isIntersecting) videoManifesto.play().catch(() => {});
+      else videoManifesto.pause();
+    }).observe(videoManifesto);
+  }
   // Quando a abertura sai da tela, o vídeo e as animações dela param, para a rolagem ficar leve.
   if (palco && 'IntersectionObserver' in window) {
     new IntersectionObserver(([item]) => {
