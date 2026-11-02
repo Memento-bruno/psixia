@@ -63,6 +63,16 @@ function AvisoDuasEtapas() {
   );
 }
 
+/**
+ * A página inicial do site (apps/site) abre o app com ?conta=google ou ?conta=microsoft: a tela de
+ * entrar já mostra só o botão da conta que a pessoa escolheu lá (o login em si continua precisando
+ * do toque aqui, senão o navegador bloqueia a janela).
+ */
+function contaDaPaginaInicial(): Provedor | undefined {
+  const c = new URLSearchParams(location.search).get('conta');
+  return c === 'google' || c === 'microsoft' ? c : undefined;
+}
+
 const mensagem = (e: unknown) =>
   e instanceof TypeError
     ? 'Sem conexão com a conta. Confira a internet e tente de novo.'
@@ -171,6 +181,7 @@ export function TelaEntrar() {
   const { definirSituacao } = useSessao();
   const [acesso, setAcesso] = useState<Acesso>();
   const [digital, setDigital] = useState(false);
+  const [escolhida, setEscolhida] = useState(contaDaPaginaInicial);
 
   if (digital) {
     return (
@@ -197,7 +208,16 @@ export function TelaEntrar() {
               mesmos dados, sem senha para lembrar.
             </Info>
           </p>
-          <BotoesConta aoAcesso={setAcesso} />
+          <BotoesConta {...(escolhida ? { provedores: [escolhida] } : {})} aoAcesso={setAcesso} />
+          {escolhida && (
+            <button
+              type="button"
+              className="m-0 cursor-pointer border-0 bg-transparent p-0 text-center text-sm text-primaria"
+              onClick={() => setEscolhida(undefined)}
+            >
+              Entrar com outra conta
+            </button>
+          )}
           <AvisoDuasEtapas />
           <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
             Usa a versão antiga?

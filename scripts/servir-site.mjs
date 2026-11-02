@@ -15,6 +15,8 @@ const TIPOS = {
   '.ttf': 'font/ttf',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.woff2': 'font/woff2',
   '.css': 'text/css',
 };
 // Interpreta o _headers do jeito do Cloudflare: blocos "caminho" + linhas indentadas "Nome: valor".
