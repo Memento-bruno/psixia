@@ -23,6 +23,16 @@ document.addEventListener('DOMContentLoaded', () => {
     video.removeAttribute('autoplay');
     video.pause();
   }
+  // Quando a abertura sai da tela, o vídeo e as animações dela param, para a rolagem ficar leve.
+  if (palco && 'IntersectionObserver' in window) {
+    new IntersectionObserver(([item]) => {
+      const visivel = item.isIntersecting;
+      palco.classList.toggle('parado', !visivel);
+      if (!video || calmo) return;
+      if (visivel) video.play().catch(() => {});
+      else video.pause();
+    }).observe(palco);
+  }
   // Funções em sequência: no computador, a tela parada troca quando cada texto chega ao meio da tela.
   const passos = [...document.querySelectorAll('.passo-historia')];
   const imagem = document.getElementById('historia-imagem');
