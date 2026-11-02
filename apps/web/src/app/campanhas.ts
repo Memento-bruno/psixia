@@ -391,8 +391,16 @@ export const VARIAVEIS: readonly Variavel[] = [
 /** Os dados da sessão que o lembrete usa: {data}, {horario} e {link}. */
 export type DadosSessao = { data: string; horario: string; link: string };
 
-/** Para a prévia, quando ainda não há ninguém com sessão amanhã. */
-export const SESSAO_EXEMPLO: DadosSessao = { data: '31/10', horario: '14:00', link: '' };
+/** Para a prévia, quando ainda não há ninguém com sessão amanhã: amanhã de verdade, às 14:00. */
+export const SESSAO_EXEMPLO: DadosSessao = {
+  data: (() => {
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    return `${String(amanha.getDate()).padStart(2, '0')}/${String(amanha.getMonth() + 1).padStart(2, '0')}`;
+  })(),
+  horario: '14:00',
+  link: '',
+};
 
 /**
  * O texto pronto para um paciente: {nome} vira o primeiro nome; {profissional}, o nome dela; e, no

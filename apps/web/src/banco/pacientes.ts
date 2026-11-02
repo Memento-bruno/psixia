@@ -78,6 +78,7 @@ export type CadastroAnterior = Partial<
   Pick<
     DadosPaciente,
     | 'nome'
+    | 'nascimento'
     | 'formacao'
     | 'profissao'
     | 'nacionalidade'
@@ -103,6 +104,10 @@ export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {
   if (!nome) erros.nome = 'Digite o nome.';
   else if (novo('nome', nome) && !nomeValido(nome))
     erros.nome = `Use só letras, espaços, ponto, hífen e apóstrofo (até ${LIMITES.nome}).`;
+  // Nascimento no futuro é erro de digitação (o que já veio gravado assim do app antigo passa).
+  const nascimento = limpo(d.nascimento);
+  if (nascimento && novo('nascimento', nascimento) && nascimento > hojeLocal())
+    erros.nascimento = 'O nascimento não pode ser depois de hoje.';
   const cpf = limpo(d.cpf);
   if (cpf && !cpfValido(cpf)) erros.cpf = 'CPF inválido: confira os números.';
   const email = limpo(d.email);
@@ -215,7 +220,7 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
 /** O que está gravado agora, para a regra dos formatos só valer para o que mudou. */
 function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
   const [p] = banco.all<CadastroAnterior>(
-    `SELECT p.nome, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.email, p.celular,
+    `SELECT p.nome, p.nascimento, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.email, p.celular,
             c.nome AS contato_nome, c.telefone AS contato_telefone
        FROM pacientes p
        LEFT JOIN contatos_emergencia c
