@@ -15,7 +15,7 @@ import {
   estiloBotao,
   Info,
 } from '@psixia/ui';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowDown,
   ArrowUp,
@@ -47,9 +47,11 @@ import {
   agruparPorCategoria,
   alertaEtico,
   CAMPANHAS_PADRAO,
+  CATEGORIA_COBRANCA,
   type Campanha,
   type Canal,
   type Categoria,
+  campanhaDeCobranca,
   categoriaDe,
   type EstadoCampanhas,
   FILTRO_VAZIO,
@@ -133,11 +135,26 @@ function useEstado() {
   return { estado, setEstado, marca, profissional: marca.profissional, recarregar };
 }
 
-export function TelaCampanhas() {
+/**
+ * `cobrar` (`2026-10`): veio do botão "Criar campanha" do detalhe do mês no Financeiro (pedido do
+ * Bruno, 02/11). Abre uma campanha nova já com o público de quem deve aquele mês, na categoria
+ * Cobranças; ela revisa o texto e grava.
+ */
+export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) {
   const { pacientes } = useSessao();
+  const navegar = useNavigate();
   const { estado, setEstado, marca, profissional, recarregar } = useEstado();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
+  useEffect(() => {
+    if (!estado || !cobrar) return;
+    const cobranca = estado.categorias.find(
+      (x) => x.nome.toLocaleLowerCase('pt-BR') === CATEGORIA_COBRANCA.toLocaleLowerCase('pt-BR'),
+    );
+    setEditando({ ...campanhaDeCobranca(cobrar), categoria: cobranca?.id ?? NOVA_CATEGORIA });
+    // Tira o ?cobrar do endereço: voltar ou recarregar não abre outra campanha nova.
+    void navegar({ to: '/campanhas', search: {}, replace: true });
+  }, [estado, cobrar, navegar]);
   // `so`: o e-mail com visual para um paciente só (o botão E-mail da linha dele).
   const [emMassa, setEmMassa] = useState<{
     tipo: 'email' | 'whatsapp' | 'whatsappApi';
@@ -788,8 +805,13 @@ function EditorCampanha({
   aoGravar: (id: string) => Promise<void>;
 }) {
   const [c, setC] = useState(campanha);
-  const [categoria, setCategoria] = useState(() => categoriaDe(campanha, categorias));
-  const [novaCategoria, setNovaCategoria] = useState('');
+  // A campanha de cobrança chega com a categoria "nova" quando Cobranças ainda não existe.
+  const [categoria, setCategoria] = useState(() =>
+    campanha.categoria === NOVA_CATEGORIA ? NOVA_CATEGORIA : categoriaDe(campanha, categorias),
+  );
+  const [novaCategoria, setNovaCategoria] = useState(() =>
+    campanha.categoria === NOVA_CATEGORIA ? CATEGORIA_COBRANCA : '',
+  );
   const [erros, setErros] = useState<Record<string, string>>({});
   const mensagem = useRef<HTMLTextAreaElement>(null);
   const padrao = padraoDe(campanha.id);

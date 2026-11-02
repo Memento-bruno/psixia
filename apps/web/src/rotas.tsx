@@ -30,6 +30,7 @@ import { TelaConvenios } from './telas/Convenios';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
+import { TelaMesFinanceiro } from './telas/FinanceiroMes';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
@@ -301,7 +302,18 @@ const rotas = [
       return <TelaSessao key={sessao} id={id} sessaoId={sessao} />;
     },
   }),
-  createRoute({ getParentRoute: () => raiz, path: '/campanhas', component: TelaCampanhas }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas',
+    validateSearch: (s: Record<string, unknown>): { cobrar?: string } =>
+      typeof s.cobrar === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s.cobrar)
+        ? { cobrar: s.cobrar }
+        : {},
+    component: function Campanhas() {
+      const { cobrar } = useSearch({ from: '/campanhas' });
+      return <TelaCampanhas cobrar={cobrar} />;
+    },
+  }),
   createRoute({ getParentRoute: () => raiz, path: '/painel', component: () => <Painel /> }),
   // Endereço antigo de Mais (antes do redesign).
   createRoute({
@@ -312,6 +324,14 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/$mes',
+    component: function MesFinanceiro() {
+      const { mes } = useParams({ from: '/financeiro/$mes' });
+      return <TelaMesFinanceiro key={mes} mes={mes} />;
+    },
+  }),
   createRoute({ getParentRoute: () => raiz, path: '/configuracoes', component: TelaMais }),
   createRoute({
     getParentRoute: () => raiz,
