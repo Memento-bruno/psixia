@@ -259,6 +259,11 @@ export type Calendario = {
    * Quem foi convidado pela psicóloga recebe o aviso de cancelamento.
    */
   cancelarCompromisso(agendaId: string, eventoId: string): Promise<void>;
+  /**
+   * Muda o horário de um compromisso das outras agendas, arrastado na Agenda (pedido do Bruno,
+   * 02/11). No repetido, só esta vez. Quem foi convidado recebe o aviso do novo horário.
+   */
+  moverCompromisso(agendaId: string, eventoId: string, inicio: Local, fim: Local): Promise<void>;
 };
 
 const GOOGLE = 'https://www.googleapis.com/calendar/v3';
@@ -477,6 +482,19 @@ function google(token: string): Calendario {
         { method: 'DELETE' },
       );
     },
+    async moverCompromisso(agendaId, eventoId, inicio, fim) {
+      await chamar(
+        token,
+        `${GOOGLE}/calendars/${encodeURIComponent(agendaId)}/events/${encodeURIComponent(eventoId)}?sendUpdates=all`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({
+            start: { dateTime: `${inicio}:00`, timeZone: fuso() },
+            end: { dateTime: `${fim}:00`, timeZone: fuso() },
+          }),
+        },
+      );
+    },
   };
 }
 
@@ -636,6 +654,15 @@ function microsoft(token: string): Calendario {
       if (j.isOrganizer && j.attendees?.length)
         await chamar(token, `${url}/cancel`, { method: 'POST', body: JSON.stringify({}) });
       else await chamar(token, url, { method: 'DELETE' });
+    },
+    async moverCompromisso(_agendaId, eventoId, inicio, fim) {
+      await chamar(token, `${GRAPH}/me/events/${encodeURIComponent(eventoId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          start: { dateTime: `${inicio}:00`, timeZone: fuso() },
+          end: { dateTime: `${fim}:00`, timeZone: fuso() },
+        }),
+      });
     },
   };
 }

@@ -230,6 +230,7 @@ export type Pedidos = {
     resposta: { nome: string; csv: string; linhas: number };
   };
   importarPlanilhaPacientes: { pedido: { texto: string }; resposta: ResultadoPlanilha };
+  moverSessao: { pedido: { id: string; data: string; hora: string }; resposta: true };
   marcarPresenca: { pedido: { ids: string[]; presenca: Presenca | null }; resposta: true };
   listarLixeira: { pedido: Record<string, never>; resposta: ItemLixeira[] };
   restaurarDaLixeira: { pedido: { tipo: ItemLixeira['tipo']; id: string }; resposta: true };

@@ -124,6 +124,7 @@ import {
   guardarLinksReuniao,
   marcarPagas,
   marcarPresenca,
+  moverSessao,
 } from './sessoes';
 import { conflitosComContexto, situacaoSync } from './sincronia';
 
@@ -1098,6 +1099,10 @@ const tratadores: {
   },
   exportarPlanilha: async ({ tipo, filtro }) => exportarPlanilha(aberto(), tipo, filtro),
   importarPlanilhaPacientes: async ({ texto }) => importarPlanilhaPacientes(aberto(), texto),
+  moverSessao: async ({ id, data, hora }) => {
+    moverSessao(aberto(), id, data, hora);
+    return true;
+  },
   marcarPresenca: async ({ ids, presenca }) => {
     marcarPresenca(aberto(), ids, presenca);
     return true;
