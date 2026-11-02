@@ -1,5 +1,19 @@
 // Cadastro de pacientes: ficha completa, criar, editar e mandar para a lixeira.
-import { cpfValido, digitos, emailValido, hojeLocal, normalizarCelular } from '@psixia/core';
+import {
+  cpfValido,
+  digitos,
+  emailSeguro,
+  emailValido,
+  hojeLocal,
+  LIMITES,
+  lerNaturalidade,
+  NACIONALIDADES,
+  nomeValido,
+  normalizarCelular,
+  telefoneValido,
+  textoValido,
+  UFS,
+} from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import type { StatusPaciente } from './consultas';
 import { conferirTipoDoPaciente } from './convenios';
@@ -50,23 +64,80 @@ export class ErroValidacao extends Error {
   }
 }
 
-const limpo = (s: string | null) => {
-  const t = s?.trim() ?? '';
+// Quebras de linha, tabulações e outros caracteres de controle nunca entram no cadastro.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: é justamente o que se quer tirar.
+const CONTROLE = /[\u0000-\u001f\u007f]/g;
+
+const limpo = (s: string | null | undefined) => {
+  const t = s?.replace(CONTROLE, ' ').trim() ?? '';
   return t === '' ? null : t;
 };
 
-/** Confere e normaliza. CPF e celular vazios são aceitos; preenchidos, precisam estar certos. */
-export function validarPaciente(d: DadosPaciente): DadosPaciente {
+/** Os campos de texto que já estavam gravados (para não travar o que veio do app antigo). */
+export type CadastroAnterior = Partial<
+  Pick<
+    DadosPaciente,
+    | 'nome'
+    | 'formacao'
+    | 'profissao'
+    | 'nacionalidade'
+    | 'naturalidade'
+    | 'email'
+    | 'celular'
+    | 'contato_nome'
+    | 'contato_telefone'
+  >
+>;
+
+/**
+ * Confere e normaliza. CPF e celular vazios são aceitos; preenchidos, precisam estar certos.
+ * Formatos fixos (01/11): nome, naturalidade, profissão, formação, nacionalidade, e-mail e
+ * telefones só com os caracteres e o tamanho de cada formato. Um valor que já estava gravado
+ * igual (do app antigo) não é recusado: só o que a psicóloga digita agora passa pela regra.
+ */
+export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {}): DadosPaciente {
   const erros: Record<string, string> = {};
+  const novo = (k: keyof CadastroAnterior, v: string | null) =>
+    v !== null && v !== (limpo(anterior[k]) ?? null);
   const nome = limpo(d.nome);
   if (!nome) erros.nome = 'Digite o nome.';
+  else if (novo('nome', nome) && !nomeValido(nome))
+    erros.nome = `Use só letras, espaços, ponto, hífen e apóstrofo (até ${LIMITES.nome}).`;
   const cpf = limpo(d.cpf);
   if (cpf && !cpfValido(cpf)) erros.cpf = 'CPF inválido: confira os números.';
   const email = limpo(d.email);
-  if (email && !emailValido(email)) erros.email = 'E-mail inválido.';
+  if (email && (!emailValido(email) || (novo('email', email) && !emailSeguro(email))))
+    erros.email = 'E-mail inválido.';
   const celular = limpo(d.celular);
-  if (celular && !normalizarCelular(celular))
+  if (
+    celular &&
+    (!normalizarCelular(celular) || (novo('celular', celular) && !telefoneValido(celular)))
+  )
     erros.celular = 'Celular inválido. Ex.: (11) 98888-7777';
+  // O app antigo gravava "() -" quando o telefone ficava em branco.
+  const contatoTelefone = digitos(d.contato_telefone ?? '') ? limpo(d.contato_telefone) : null;
+  if (novo('contato_telefone', contatoTelefone) && !telefoneValido(contatoTelefone ?? ''))
+    erros.contato_telefone = 'Telefone inválido. Ex.: (11) 98888-7777';
+  const contatoNome = limpo(d.contato_nome);
+  if (novo('contato_nome', contatoNome) && !nomeValido(contatoNome ?? ''))
+    erros.contato_nome = 'Use só letras, espaços, ponto, hífen e apóstrofo.';
+  for (const k of ['formacao', 'profissao'] as const) {
+    const v = limpo(d[k]);
+    if (novo(k, v) && !textoValido(v ?? ''))
+      erros[k] = `Use letras, números e pontuação simples (até ${LIMITES.texto}).`;
+  }
+  const nacionalidade = limpo(d.nacionalidade);
+  if (
+    novo('nacionalidade', nacionalidade) &&
+    !(NACIONALIDADES as readonly string[]).includes(nacionalidade ?? '')
+  )
+    erros.nacionalidade = 'Escolha uma nacionalidade da lista.';
+  const naturalidade = limpo(d.naturalidade);
+  if (novo('naturalidade', naturalidade)) {
+    const { cidade, uf } = lerNaturalidade(naturalidade);
+    if (!nomeValido(cidade, LIMITES.texto) || (uf && !(UFS as readonly string[]).includes(uf)))
+      erros.naturalidade = 'Digite só o nome da cidade e escolha o estado.';
+  }
   if (d.valor_sessao_centavos !== null && d.valor_sessao_centavos < 0)
     erros.valor_sessao_centavos = 'Valor inválido.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
@@ -82,8 +153,8 @@ export function validarPaciente(d: DadosPaciente): DadosPaciente {
     profissao: limpo(d.profissao),
     nacionalidade: limpo(d.nacionalidade),
     naturalidade: limpo(d.naturalidade),
-    contato_nome: limpo(d.contato_nome),
-    contato_telefone: limpo(d.contato_telefone),
+    contato_nome: contatoNome,
+    contato_telefone: contatoTelefone,
     ...(d.tipo === undefined ? {} : { tipo: limpo(d.tipo) }),
     ...(d.convenio_id === undefined ? {} : { convenio_id: limpo(d.convenio_id) }),
   };
@@ -141,8 +212,23 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
   return id;
 }
 
+/** O que está gravado agora, para a regra dos formatos só valer para o que mudou. */
+function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
+  const [p] = banco.all<CadastroAnterior>(
+    `SELECT p.nome, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.email, p.celular,
+            c.nome AS contato_nome, c.telefone AS contato_telefone
+       FROM pacientes p
+       LEFT JOIN contatos_emergencia c
+         ON c.id = (SELECT id FROM contatos_emergencia
+                     WHERE paciente_id = p.id AND excluido_em IS NULL ORDER BY criado_em LIMIT 1)
+      WHERE p.id = ?`,
+    [id],
+  );
+  return p ?? {};
+}
+
 export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, agora = new Date()) {
-  const d = validarPaciente(dados);
+  const d = validarPaciente(dados, cadastroGravado(banco, id));
   const iso = agora.toISOString();
   const c = colunasPaciente(d);
   emTransacao(banco, () => {

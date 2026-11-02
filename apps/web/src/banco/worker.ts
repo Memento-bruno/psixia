@@ -106,6 +106,7 @@ import {
 import type {
   Mensagem,
   Pedidos,
+  ProntoParaSair,
   Provedor,
   ResumoImportacao,
   Retorno,
@@ -379,12 +380,37 @@ function sincronizador(pasta: PastaRemota): Sincronizador {
 /** Uma rodada por vez, mesmo que a tela peça de novo enquanto a anterior não terminou. */
 let rodadaEmAndamento: Promise<Resumo> | null = null;
 
-/** Depois de cada pedido: o que mudou ganha carimbo (ou some, se este aparelho não sincroniza). */
-function carimbarDepois(): void {
-  if (!banco) return;
+/** O que este aparelho ainda não mandou para a nuvem (carimba a fila antes de contar). */
+function prontoParaSair(b: Banco): ProntoParaSair {
+  const eu = identidadeDoAparelho(b);
+  if (eu) carimbar(b, eu.id);
+  const local = (chave: string) =>
+    Number(valor(b, 'SELECT count(*) FROM sync_local WHERE chave = ?', [chave]) ?? 0) > 0;
+  return {
+    ligada: eu !== null,
+    pendentes:
+      Number(valor(b, 'SELECT count(*) FROM alteracoes_fila') ?? 0) +
+      (eu
+        ? Number(
+            valor(
+              b,
+              'SELECT count(*) FROM alteracoes WHERE dispositivo_id = ? AND enviada_em IS NULL',
+              [eu.id],
+            ) ?? 0,
+          )
+        : 0),
+    retratoPendente: local('retrato_pendente'),
+    cofrePendente: local('cofre_pendente'),
+  };
+}
+
+/** Carimba o que o pedido gravou. Devolve quantas alterações novas vão para a nuvem. */
+function carimbarDepois(): number {
+  if (!banco) return 0;
   const eu = identidadeDoAparelho(banco);
-  if (eu) carimbar(banco, eu.id);
-  else banco.run('DELETE FROM alteracoes_fila');
+  if (eu) return carimbar(banco, eu.id);
+  banco.run('DELETE FROM alteracoes_fila');
+  return 0;
 }
 
 /**
@@ -681,6 +707,28 @@ const tratadores: {
   bloquear: async () => {
     fecharBanco();
     return situacao();
+  },
+  prontoParaSair: async () => prontoParaSair(aberto()),
+  sairLimpando: async ({ mesmoComPendencias }) => {
+    const b = aberto();
+    // Uma rodada no meio terminaria escrevendo no banco que está sendo apagado.
+    await rodadaEmAndamento?.catch(() => undefined);
+    if (!mesmoComPendencias) {
+      const p = prontoParaSair(b);
+      if (!p.ligada || p.pendentes > 0 || p.retratoPendente || p.cofrePendente) {
+        throw new ErroApp(
+          'pendente',
+          'Ainda há dados deste aparelho que não foram para a nuvem. Nada foi apagado.',
+        );
+      }
+    }
+    // Só os arquivos deste navegador (banco, cofre, ensaio de restauração). A pasta do Psixia no
+    // Google Drive ou no OneDrive não é lida nem escrita aqui: nenhuma chamada à nuvem.
+    fecharBanco();
+    await pool.wipeFiles();
+    // Solta os arquivos e apaga a pasta do SQLite no OPFS; a tela recarrega logo depois.
+    await pool.removeVfs();
+    return true;
   },
   chaveDaAba: async () => {
     if (!banco || !chaveAberta) throw new ErroApp('bloqueado', 'O app está bloqueado.');
@@ -1174,8 +1222,9 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     await pronto;
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
     const resultado = await fn(dados);
-    carimbarDepois();
-    retorno = { id, ok: true, resultado };
+    // A tela sincroniza logo depois de uma gravação (em vez de perguntar à nuvem a cada minuto).
+    const gravou = carimbarDepois() > 0 && !tipo.startsWith('sync');
+    retorno = gravou ? { id, ok: true, resultado, gravou } : { id, ok: true, resultado };
   } catch (erro) {
     const mensagem = String((erro as Error)?.message ?? erro);
     if (erro instanceof BackupInvalido) {

@@ -433,6 +433,13 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   await page.getByRole('link', { name: /Juliana Castro/ }).click();
   await page.getByLabel('Evolução').fill('Texto inventado que não pode se perder.');
   await page.waitForTimeout(1_500);
+  // A chave do banco não fica em nenhum armazenamento que vai para o disco (só na memória do
+  // service worker): nada no sessionStorage nem no localStorage.
+  const guardado = await page.evaluate(() =>
+    JSON.stringify({ ...sessionStorage, ...localStorage }),
+  );
+  expect(guardado).not.toContain('psixia.aba');
+  expect(guardado).not.toMatch(/"chave"/);
 
   // F5 não pede a conta de novo: a aba continua aberta.
   await page.reload();

@@ -13,7 +13,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@mlc-ai/web-llm": "0.2.86",
     "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
     "@myriaddreamin/typst.ts": "0.7.0",
     "@psixia/core": "workspace:*",
