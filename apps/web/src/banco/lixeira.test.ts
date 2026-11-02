@@ -6,7 +6,7 @@ import { gravarExemplo, listarPacientes } from './consultas';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import { arquivarPaciente } from './pacientes';
 import { lerRascunho, salvarRascunho } from './rascunhos';
-import { arquivarSessoes, marcarPresenca } from './sessoes';
+import { arquivarSessoes, marcarPresenca, moverSessao } from './sessoes';
 
 function comExemplo(): Banco {
   const b = abrirBancoNode();
@@ -64,6 +64,24 @@ describe('presença e rascunho', () => {
         .find((p) => p.id === ana?.id)
         ?.sessoes.find((s) => s.id === hoje.id)?.presenca,
     ).toBeNull();
+  });
+
+  it('move a sessão para outro dia e hora sem mexer no resto', () => {
+    const b = comExemplo();
+    const ana = listarPacientes(b).find((p) => p.nome.startsWith('Ana'));
+    const s = ana?.sessoes.find((x) => x.presenca === null);
+    if (!s) throw new Error('Ana sem sessão a marcar');
+    moverSessao(b, s.id, '2030-01-15', '09:30');
+    const depois = listarPacientes(b)
+      .find((p) => p.id === ana?.id)
+      ?.sessoes.find((x) => x.id === s.id);
+    expect(depois).toMatchObject({
+      data: '2030-01-15',
+      hora_inicio: '09:30',
+      presenca: null,
+      duracao_min: s.duracao_min,
+    });
+    expect(() => moverSessao(b, s.id, '2030-01-15', '25:00')).toThrow('Hora inválida.');
   });
 
   it('guarda, troca e apaga o rascunho', () => {

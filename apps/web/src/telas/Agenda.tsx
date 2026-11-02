@@ -48,6 +48,18 @@ import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { NOME_PRESENCA } from './comum';
+import {
+  type Arrastavel,
+  type Arrasto,
+  AvisoMover,
+  ESTILO_ARRASTAVEL,
+  idDe,
+  MoverParaDia,
+  ondeEsta,
+  podeArrastar,
+  useArrastar,
+  useMover,
+} from './MoverNaAgenda';
 
 const DIA_LONGO = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'long',
@@ -102,7 +114,7 @@ export function TelaAgenda() {
   const [dia, setDiaLocal] = useState(lembrado.data ?? hoje);
   const [visao, setVisaoLocal] = useState<Visao>(visaoInicial);
   const [escolher, setEscolher] = useState<{ data: string; hora?: string } | null>(null);
-  const [agendar, setAgendar] = useState<{ data: string } | null>(null);
+  const [agendar, setAgendar] = useState<{ data: string; hora?: string } | null>(null);
   const setDia = (d: string) => {
     lembrado.data = d;
     setDiaLocal(d);
@@ -187,7 +199,7 @@ export function TelaAgenda() {
           <LigacaoAgenda />
           <Info rotulo="Como ler a agenda">
             {visao === 'semana' &&
-              'Toque num horário vazio (no celular, no + do dia) para marcar uma sessão. '}
+              'O + num horário que ainda vem (no celular, o + do dia) agenda uma sessão; num que já passou, registra a sessão. Para mudar de horário, arraste a sessão a marcar ou o compromisso (no toque, segure um instante antes de arrastar). '}
             Cores: azul a marcar, verde veio, vermelho faltou, cinza falta justificada. Listrado:
             ocupado na sua agenda do Google ou do Outlook.
           </Info>
@@ -210,7 +222,17 @@ export function TelaAgenda() {
         <VisaoSemana
           dia={dia}
           hoje={hoje}
-          aoEscolherHorario={(d, hora) => setEscolher({ data: d, hora })}
+          aoEscolherHorario={(d, hora) => {
+            // O + num horário que ainda vem agenda a sessão; no que já passou, registra (pedido do
+            // Bruno, 02/11). No celular o + é do dia inteiro: de hoje em diante, agenda.
+            const agora = new Date();
+            const passou = hora
+              ? d < hoje ||
+                (d === hoje && minutos(hora) + 60 <= agora.getHours() * 60 + agora.getMinutes())
+              : d < hoje;
+            if (passou) setEscolher({ data: d, ...(hora ? { hora } : {}) });
+            else setAgendar({ data: d, ...(hora ? { hora } : {}) });
+          }}
         />
       )}
       {visao === 'mes' && (
@@ -231,7 +253,14 @@ export function TelaAgenda() {
           pacientes={pacientes}
         />
       )}
-      {agendar && <AgendarSessao data={agendar.data} naAgenda aoFechar={() => setAgendar(null)} />}
+      {agendar && (
+        <AgendarSessao
+          data={agendar.data}
+          hora={agendar.hora}
+          naAgenda
+          aoFechar={() => setAgendar(null)}
+        />
+      )}
     </>
   );
 }
@@ -335,9 +364,14 @@ function LinhaSessao({
   sessao: s,
   mostrarData,
   rotular = false,
+  aoSegurar,
+  apagado = false,
 }: {
   sessao: Compromisso;
   mostrarData: boolean;
+  /** Segurar e arrastar muda o horário (semana no celular). */
+  aoSegurar?: Segurar | undefined;
+  apagado?: boolean;
   /** Nome curto do link, como o bloco da grade da semana ("14:00, Ana, presente"). */
   rotular?: boolean;
 }) {
@@ -369,10 +403,20 @@ function LinhaSessao({
   const cancelavel = s.presenca === null && !!s.data && s.data >= hojeLocal();
 
   return (
-    <li className="group flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda-suave px-4 py-3 first:border-t-0 sm:flex-nowrap">
+    <li
+      className={`group flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda-suave px-4 py-3 first:border-t-0 sm:flex-nowrap ${apagado ? 'opacity-40' : ''}`}
+    >
       <Link
         to="/pacientes/$id/sessoes/$sessao"
         params={{ id: s.paciente.id, sessao: s.id }}
+        {...(aoSegurar && podeArrastar({ tipo: 'sessao', c: s })
+          ? {
+              onPointerDown: (ev: React.PointerEvent<HTMLElement>) =>
+                aoSegurar(ev, { tipo: 'sessao', c: s }),
+              draggable: false,
+              style: ESTILO_ARRASTAVEL,
+            }
+          : {})}
         {...(rotular
           ? {
               'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
@@ -487,13 +531,30 @@ function Conta({ e }: { e: CompromissoExterno }) {
 }
 
 /** Um compromisso do Google Agenda ou do Outlook: tocar mostra os detalhes e deixa cancelar. */
-function LinhaExterna({ e, hora }: { e: CompromissoExterno; hora: string }) {
+function LinhaExterna({
+  e,
+  hora,
+  aoSegurar,
+  apagado = false,
+}: {
+  e: CompromissoExterno;
+  hora: string;
+  aoSegurar?: Segurar | undefined;
+  apagado?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
+  const item: Arrastavel = { tipo: 'externo', e };
   return (
-    <li className="border-t border-borda-suave first:border-t-0">
+    <li className={`border-t border-borda-suave first:border-t-0 ${apagado ? 'opacity-40' : ''}`}>
       <button
         type="button"
         onClick={() => setAberto(true)}
+        {...(aoSegurar && podeArrastar(item)
+          ? {
+              onPointerDown: (ev: React.PointerEvent<HTMLElement>) => aoSegurar(ev, item),
+              style: ESTILO_ARRASTAVEL,
+            }
+          : {})}
         aria-label={`${hora || 'Dia todo'}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
         className="flex w-full items-center gap-3 px-4 py-3 text-left text-texto-suave transition-colors hover:bg-superficie"
       >
@@ -696,21 +757,83 @@ function VisaoSemana({
   const minutoAgora = agora.getHours() * 60 + agora.getMinutes();
   const largo = useTelaMedia();
 
+  // Arrastar para mudar de horário (pedido do Bruno, 02/11).
+  const grade = useRef<HTMLDivElement>(null);
+  const { mover, aviso, fecharAviso } = useMover();
+  const [paraDia, setParaDia] = useState<{ item: Arrastavel; data: string } | null>(null);
+  const alvoNaGrade = (a: Arrasto): { data: string; inicio: number } | null => {
+    const colunas = grade.current?.querySelectorAll<HTMLElement>('[data-dia]') ?? [];
+    for (const col of colunas) {
+      const r = col.getBoundingClientRect();
+      if (a.ponto.x < r.left || a.ponto.x >= r.right) continue;
+      const { duracao } = ondeEsta(a.item);
+      const bruto = de * 60 + ((a.ponto.y - a.pegouEm - r.top) / HORA_PX) * 60;
+      const teto = Math.min(ate * 60 - 15, 24 * 60 - duracao);
+      const inicio = Math.max(de * 60, Math.min(teto, Math.round(bruto / 15) * 15));
+      return { data: col.dataset.dia as string, inicio };
+    }
+    return null;
+  };
+  const diaNaLista = (p: { x: number; y: number }): string | null => {
+    const el = document.elementFromPoint(p.x, p.y)?.closest<HTMLElement>('[data-dia]');
+    return el?.dataset.dia ?? null;
+  };
+  const { arrasto, iniciar } = useArrastar((a) => {
+    if (largo) {
+      const alvo = alvoNaGrade(a);
+      if (alvo) void mover(a.item, alvo.data, alvo.inicio);
+      return;
+    }
+    const d = diaNaLista(a.ponto);
+    if (d) setParaDia({ item: a.item, data: d });
+  });
+  const alvo = arrasto && largo ? alvoNaGrade(arrasto) : null;
+  const arrastando = arrasto ? idDe(arrasto.item) : null;
+  const extras = (
+    <>
+      {arrasto && !largo && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-50 max-w-[60vw] -translate-x-1/2 -translate-y-full truncate rounded-full bg-primaria px-3 py-1.5 text-xs font-semibold text-sobre-primaria shadow-ui"
+          style={{ left: arrasto.ponto.x, top: arrasto.ponto.y - 12 }}
+        >
+          {arrasto.item.tipo === 'sessao' ? arrasto.item.c.paciente.nome : arrasto.item.e.titulo}
+        </div>
+      )}
+      {paraDia && (
+        <MoverParaDia
+          item={paraDia.item}
+          data={paraDia.data}
+          aoMover={(d, inicio) => void mover(paraDia.item, d, inicio)}
+          aoFechar={() => setParaDia(null)}
+        />
+      )}
+      <AvisoMover aviso={aviso} aoFechar={fecharAviso} />
+    </>
+  );
+
   // No celular a semana vira uma lista de dias que desce com a tela (pedido do Bruno, 31/10): a
   // grade de 7 colunas não cabe e obrigava a deslizar para o lado.
   if (!largo)
     return (
-      <SemanaEmLista
-        dias={visiveis}
-        hoje={hoje}
-        daSemana={daSemana}
-        externosPorDia={externosPorDia}
-        aoMarcar={(d) => aoEscolherHorario(d, '')}
-      />
+      <>
+        <SemanaEmLista
+          dias={visiveis}
+          hoje={hoje}
+          daSemana={daSemana}
+          externosPorDia={externosPorDia}
+          aoMarcar={(d) => aoEscolherHorario(d, '')}
+          aoSegurar={iniciar}
+          arrastando={arrastando}
+          diaSobre={arrasto ? diaNaLista(arrasto.ponto) : null}
+        />
+        {extras}
+      </>
     );
 
   return (
     <div className="px-4 pb-6 lg:px-6">
+      {extras}
       <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie-elevada">
         <div className="min-w-[44rem]">
           <div
@@ -766,6 +889,7 @@ function VisaoSemana({
             </div>
           )}
           <div
+            ref={grade}
             className="relative grid"
             style={{ gridTemplateColumns: `3.5rem repeat(${visiveis.length}, minmax(0, 1fr))` }}
           >
@@ -803,6 +927,7 @@ function VisaoSemana({
               return (
                 <div
                   key={d}
+                  data-dia={d}
                   className={`relative border-l border-borda-suave ${d === hoje ? 'bg-info-fundo/30' : ''}`}
                 >
                   {horas.map((h) => (
@@ -834,12 +959,44 @@ function VisaoSemana({
                       }}
                     >
                       {g.c.tipo === 'sessao' ? (
-                        <BlocoSessao c={g.c.c} cheio />
+                        <BlocoSessao
+                          c={g.c.c}
+                          cheio
+                          aoSegurar={iniciar}
+                          apagado={arrastando === g.c.c.id}
+                        />
                       ) : (
-                        <BlocoExterno e={g.c.e} cheio />
+                        <BlocoExterno
+                          e={g.c.e}
+                          cheio
+                          aoSegurar={iniciar}
+                          apagado={arrastando === g.c.e.id}
+                        />
                       )}
                     </div>
                   ))}
+                  {alvo?.data === d && arrasto && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col overflow-hidden rounded-lg border-2 border-dashed border-primaria bg-info-fundo/90 px-2 py-1 text-[11px] leading-tight text-texto shadow-ui"
+                      style={{
+                        top: ((alvo.inicio - de * 60) / 60) * HORA_PX,
+                        height: Math.max(22, (ondeEsta(arrasto.item).duracao / 60) * HORA_PX - 2),
+                      }}
+                    >
+                      <span className="truncate text-xs font-semibold">
+                        {arrasto.item.tipo === 'sessao'
+                          ? arrasto.item.c.paciente.nome
+                          : arrasto.item.e.titulo}
+                      </span>
+                      <span className="font-semibold text-primaria tabular-nums">
+                        {horaDeMinutos(alvo.inicio)} a{' '}
+                        {horaDeMinutos(
+                          Math.min(24 * 60 - 1, alvo.inicio + ondeEsta(arrasto.item).duracao),
+                        )}
+                      </span>
+                    </div>
+                  )}
                   {d === hoje && minutoAgora >= de * 60 && minutoAgora <= ate * 60 && (
                     <div
                       aria-hidden
@@ -856,7 +1013,7 @@ function VisaoSemana({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3 text-xs text-texto-suave">
-        <span>Toque num horário vazio para marcar uma sessão.</span>
+        <span>+ no futuro agenda, no passado registra. Arraste para mudar de horário.</span>
         <ul aria-label="Legenda" className="m-0 flex list-none flex-wrap gap-x-3 gap-y-1 p-0">
           {LEGENDA.map((l) => (
             <li key={l.rotulo} className="inline-flex items-center gap-1.5">
@@ -882,12 +1039,18 @@ function SemanaEmLista({
   daSemana,
   externosPorDia,
   aoMarcar,
+  aoSegurar,
+  arrastando,
+  diaSobre,
 }: {
   dias: readonly string[];
   hoje: string;
   daSemana: readonly Compromisso[];
   externosPorDia: Map<string, ReturnType<typeof externosDoDia>>;
   aoMarcar: (data: string) => void;
+  aoSegurar: Segurar;
+  arrastando: string | null;
+  diaSobre: string | null;
 }) {
   return (
     <div className="flex flex-col gap-3 px-4 pb-6">
@@ -901,8 +1064,9 @@ function SemanaEmLista({
         return (
           <section
             key={d}
+            data-dia={d}
             aria-label={DIA_LONGO.format(data(d))}
-            className={`rounded-2xl border bg-superficie-elevada ${ehHoje ? 'border-primaria/40' : 'border-borda'}`}
+            className={`rounded-2xl border bg-superficie-elevada transition-shadow ${diaSobre === d ? 'border-primaria ring-2 ring-primaria/40' : ehHoje ? 'border-primaria/40' : 'border-borda'}`}
           >
             <header className="flex items-center gap-3 px-4 py-2.5">
               <span
@@ -934,9 +1098,22 @@ function SemanaEmLista({
               <ol className="m-0 list-none border-t border-borda-suave p-0">
                 {linhas.map((l) =>
                   l.tipo === 'sessao' ? (
-                    <LinhaSessao key={l.s.id} sessao={l.s} mostrarData={false} rotular />
+                    <LinhaSessao
+                      key={l.s.id}
+                      sessao={l.s}
+                      mostrarData={false}
+                      rotular
+                      aoSegurar={aoSegurar}
+                      apagado={arrastando === l.s.id}
+                    />
                   ) : (
-                    <LinhaExterna key={l.e.id} e={l.e} hora={l.hora} />
+                    <LinhaExterna
+                      key={l.e.id}
+                      e={l.e}
+                      hora={l.hora}
+                      aoSegurar={aoSegurar}
+                      apagado={arrastando === l.e.id}
+                    />
                   ),
                 )}
               </ol>
@@ -960,15 +1137,36 @@ const LEGENDA = [
   },
 ];
 
-function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) {
+type Segurar = (ev: React.PointerEvent<HTMLElement>, item: Arrastavel) => void;
+
+function BlocoSessao({
+  c,
+  cheio = false,
+  aoSegurar,
+  apagado = false,
+}: {
+  c: Compromisso;
+  cheio?: boolean;
+  aoSegurar?: Segurar;
+  apagado?: boolean;
+}) {
   const situacao = c.presenca ? NOME_PRESENCA[c.presenca] : 'presença a marcar';
+  const item: Arrastavel = { tipo: 'sessao', c };
+  const arrastavel = !!aoSegurar && podeArrastar(item);
   return (
     <Link
       to="/pacientes/$id/sessoes/$sessao"
       params={{ id: c.paciente.id, sessao: c.id }}
+      {...(arrastavel
+        ? {
+            onPointerDown: (ev: React.PointerEvent<HTMLElement>) => aoSegurar?.(ev, item),
+            draggable: false,
+            style: ESTILO_ARRASTAVEL,
+          }
+        : {})}
       aria-label={`${c.hora_inicio ?? 'Sem hora'}, ${c.paciente.nome}, ${situacao.toLowerCase()}`}
       title={`${c.hora_inicio ?? ''} ${c.paciente.nome} · ${situacao}`}
-      className={`flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-[11px] leading-tight no-underline shadow-ui transition-[filter,transform] hover:-translate-y-px hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''}`}
+      className={`flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-[11px] leading-tight no-underline shadow-ui transition-[filter,transform,opacity] hover:-translate-y-px hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''} ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${apagado ? 'opacity-40' : ''}`}
     >
       <span className="truncate text-xs font-semibold">{c.paciente.nome}</span>
       {c.hora_inicio && (
@@ -981,19 +1179,35 @@ function BlocoSessao({ c, cheio = false }: { c: Compromisso; cheio?: boolean }) 
   );
 }
 
-function BlocoExterno({ e, cheio = false }: { e: CompromissoExterno; cheio?: boolean }) {
+function BlocoExterno({
+  e,
+  cheio = false,
+  aoSegurar,
+  apagado = false,
+}: {
+  e: CompromissoExterno;
+  cheio?: boolean;
+  aoSegurar?: Segurar;
+  apagado?: boolean;
+}) {
   const hora = e.diaInteiro ? 'Dia todo' : `${e.inicio.slice(11, 16)} a ${e.fim.slice(11, 16)}`;
   const [aberto, setAberto] = useState(false);
+  const item: Arrastavel = { tipo: 'externo', e };
+  const arrastavel = !!aoSegurar && podeArrastar(item);
   return (
     <>
       <button
         type="button"
         onClick={() => setAberto(true)}
+        onPointerDown={arrastavel ? (ev) => aoSegurar?.(ev, item) : undefined}
         aria-label={`${hora}, ${e.livre ? 'livre' : 'ocupado'}: ${e.titulo} (${e.conta} · ${e.agenda})`}
         title={`${hora} · ${e.titulo} · ${e.conta} · ${e.agenda}${e.livre ? ' · livre' : ''}`}
-        className={`flex w-full flex-col overflow-hidden rounded-lg border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-left text-[11px] leading-tight text-texto-suave hover:brightness-95 ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''}`}
+        className={`flex w-full flex-col overflow-hidden rounded-lg border border-l-[3px] border-borda border-l-texto-fraco bg-superficie px-1.5 py-1 text-left text-[11px] leading-tight text-texto-suave hover:brightness-95 ${cheio ? 'h-full' : ''} ${e.livre ? 'border-dashed opacity-80' : ''} ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${apagado ? 'opacity-40' : ''}`}
         // Listras = ocupado; o marcado como livre no Google ou no Outlook fica liso e tracejado.
-        style={e.livre ? undefined : { backgroundImage: LISTRAS }}
+        style={{
+          ...(e.livre ? {} : { backgroundImage: LISTRAS }),
+          ...(arrastavel ? ESTILO_ARRASTAVEL : {}),
+        }}
       >
         <span className="truncate font-semibold">{e.titulo}</span>
         <span className="truncate tabular-nums opacity-75">

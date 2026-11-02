@@ -345,3 +345,63 @@ test('cancelar: a sessão agendada some do Google e o compromisso de fora é can
   expect(falsa.agendas.get('pessoal@gmail.com')?.has('dentista')).toBe(false);
   expect(falsa.agendas.get('pessoal@gmail.com')?.has('lembrete')).toBe(true);
 });
+
+// Arrastar (pedido do Bruno, 02/11): a sessão muda de horário também no Google; o compromisso de
+// outra agenda muda lá na conta, com aviso aos convidados.
+test('arrastar: a sessão e o compromisso de fora mudam de horário no Google', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'celular-chromium', 'a grade de horários é do computador');
+  const falsa = new GoogleAgendaFalsa();
+  await simular(page, falsa);
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  const janela = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Ligar Google Agenda' }).click();
+  await (await janela).waitForEvent('close');
+  await expect(page.getByRole('status').filter({ hasText: /Atualizada às/ })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  await page.getByRole('main').getByRole('button', { name: 'Agendar nova sessão' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Agendar nova sessão' });
+  await dialogo.getByRole('searchbox', { name: 'Buscar paciente' }).fill('juliana');
+  await dialogo.getByRole('button', { name: /Juliana Castro/ }).click();
+  await dialogo.getByLabel('Data').fill(HOJE);
+  await dialogo.getByLabel('Hora').fill('06:10');
+  await dialogo.getByRole('button', { name: 'Agendar', exact: true }).click();
+  await dialogo.getByRole('button', { name: 'Pronto' }).click();
+  const naHora = (h: string) =>
+    falsa.eventos().filter((e) => e.start.dateTime.includes(`${HOJE}T${h}`)).length;
+  await expect.poll(() => naHora('06:10'), { timeout: 20_000 }).toBe(1);
+  await page.getByRole('radio', { name: 'Semana' }).click();
+
+  const arrastar = async (alvo: ReturnType<Page['getByLabel']>, dy: number) => {
+    const c = await alvo.boundingBox();
+    if (!c) throw new Error('sem o bloco');
+    await page.mouse.move(c.x + c.width / 2, c.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2, c.y + 16);
+    await page.mouse.move(c.x + c.width / 2, c.y + 8 + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  // A sessão uma hora para baixo: 06:10 vira 07:15 (de 15 em 15 minutos) e o Google acompanha.
+  await arrastar(page.getByRole('link', { name: /^06:10, Juliana Castro/ }), 52);
+  await expect(page.getByRole('link', { name: /^07:15, Juliana Castro/ })).toBeVisible();
+  await expect.poll(() => naHora('07:15'), { timeout: 20_000 }).toBe(1);
+  expect(naHora('06:10')).toBe(0);
+
+  // O dentista das 08:00 duas horas para baixo: muda no Google, com aviso aos convidados.
+  await arrastar(page.getByLabel(/ocupado: Dentista \(Google · Pessoal\)/), 2 * 52);
+  await expect(page.getByRole('status').filter({ hasText: 'movido para' })).toContainText(
+    '“Dentista” movido',
+  );
+  const dentista = falsa.agendas.get('pessoal@gmail.com')?.get('dentista');
+  expect(dentista?.start.dateTime).toBe(`${HOJE}T10:00:00`);
+  expect(dentista?.end.dateTime).toBe(`${HOJE}T11:00:00`);
+  expect(falsa.avisos.at(-1)).toBe('all');
+  await expect(page.getByLabel(/10:00 a 11:00, ocupado: Dentista/)).toBeVisible();
+});
