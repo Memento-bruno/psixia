@@ -22,13 +22,30 @@ const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).ma
 const computador = () =>
   window.matchMedia('(pointer: fine)').matches && window.matchMedia('(min-width: 768px)').matches;
 
-/** Dá à janela os estilos e o tema do app, para ela ter a mesma cara. */
+/**
+ * Dá à janela os estilos e o tema do app, para ela ter a mesma cara. Copia o texto das regras, já
+ * carregado nesta aba, em vez de pedir o arquivo .css de novo: depois de uma publicação nova o
+ * arquivo antigo some do servidor e a janela abria sem visual nenhum (Bruno, 02/11).
+ */
 function vestir(janela: Window) {
   const doc = janela.document;
-  for (const el of document.querySelectorAll('style, link[rel="stylesheet"]')) {
-    const copia = el.cloneNode(true) as HTMLElement;
-    if (copia instanceof HTMLLinkElement && el instanceof HTMLLinkElement) copia.href = el.href;
-    doc.head.append(copia);
+  for (const folha of Array.from(document.styleSheets)) {
+    let regras: string | null = null;
+    try {
+      regras = Array.from(folha.cssRules, (r) => r.cssText).join('\n');
+    } catch {
+      // Folha de outro endereço (não há no app): cai para o link.
+    }
+    if (regras !== null) {
+      const estilo = doc.createElement('style');
+      estilo.textContent = regras;
+      doc.head.append(estilo);
+    } else if (folha.ownerNode instanceof HTMLLinkElement) {
+      const link = doc.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = folha.ownerNode.href;
+      doc.head.append(link);
+    }
   }
   for (const a of document.documentElement.attributes)
     doc.documentElement.setAttribute(a.name, a.value);
