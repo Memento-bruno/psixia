@@ -79,7 +79,8 @@ export function useArrastar(aoSoltar: (a: Arrasto) => void) {
     if (ev.button !== 0 || !podeArrastar(item)) return;
     limpar.current?.();
     const inicio = { x: ev.clientX, y: ev.clientY };
-    const pegouEm = ev.clientY - ev.currentTarget.getBoundingClientRect().top;
+    const bloco = ev.currentTarget;
+    const pegouEm = ev.clientY - bloco.getBoundingClientRect().top;
     const toque = ev.pointerType !== 'mouse';
     let ativo: Arrasto | null = null;
     let ultimo = inicio;
@@ -123,9 +124,13 @@ export function useArrastar(aoSoltar: (a: Arrasto) => void) {
     const segurarTela = (e: TouchEvent) => {
       if (ativo) e.preventDefault();
     };
+    // Só o clique que o próprio bloco recebe ao soltar (não abre a sessão); um clique em outro
+    // lugar logo depois (o "Mover" do diálogo no celular) passa normalmente.
     const engolirClique = (e: MouseEvent) => {
+      if (!(e.target instanceof Node) || !bloco.contains(e.target)) return;
       e.preventDefault();
       e.stopPropagation();
+      window.removeEventListener('click', engolirClique, { capture: true });
     };
     const semMenu = (e: Event) => {
       if (ativo || toque) e.preventDefault();
@@ -135,8 +140,8 @@ export function useArrastar(aoSoltar: (a: Arrasto) => void) {
       const final = ativo;
       fim();
       if (!final) return;
-      window.addEventListener('click', engolirClique, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', engolirClique, { capture: true }), 50);
+      window.addEventListener('click', engolirClique, { capture: true });
+      setTimeout(() => window.removeEventListener('click', engolirClique, { capture: true }), 300);
       soltar.current({ ...final, ponto: { x: e.clientX, y: e.clientY } });
     };
     const cancelar = (e: PointerEvent) => {

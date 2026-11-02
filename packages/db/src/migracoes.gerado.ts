@@ -108,5 +108,12 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "-- O nome PsiEasy é marca registrada de outro programa. Os formulários que vieram do app antigo\n-- (\"Anamnese (padrão PsiEasy)\" e \"Histórico médico e psicológico (padrão PsiEasy)\") passam a se\n-- chamar \"(padrão Psixia)\". Só troca o final do nome: um formulário que a psicóloga renomeou fica\n-- como está. A coluna padrao_psieasy continua com o mesmo nome (mudar quebraria bancos e backups).\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão PsiEasy)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão PsiEasy)';",
       "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão PsiEasy)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão PsiEasy)';"
     ]
+  },
+  {
+    "versao": 9,
+    "nome": "0008_transcricao_sessao",
+    "comandos": [
+      "ALTER TABLE `sessoes` ADD `transcricao` text;"
+    ]
   }
 ];

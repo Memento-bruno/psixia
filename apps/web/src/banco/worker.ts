@@ -127,6 +127,7 @@ import {
   moverSessao,
 } from './sessoes';
 import { conflitosComContexto, situacaoSync } from './sincronia';
+import { salvarVozesTranscricao, vozesTranscricao } from './transcricao';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
@@ -1038,6 +1039,11 @@ const tratadores: {
   },
   palavrasFrequentes: async (filtro) => palavrasFrequentes(aberto(), filtro),
   palavrasIgnoradas: async () => palavrasIgnoradas(aberto()),
+  vozesTranscricao: async () => vozesTranscricao(aberto()),
+  salvarVozesTranscricao: async ({ vozes }) => {
+    salvarVozesTranscricao(aberto(), vozes);
+    return true;
+  },
   obterAtendimento: async () => obterAtendimento(aberto()),
   salvarTiposPaciente: async ({ tipos }) => {
     salvarTipos(aberto(), tipos);

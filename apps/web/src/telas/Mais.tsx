@@ -12,6 +12,7 @@ import {
   LifeBuoy,
   LogOut,
   type LucideIcon,
+  Mic,
   Palette,
   RefreshCw,
   ShieldCheck,
@@ -71,6 +72,9 @@ export function TelaMais() {
         </ItemConfig>
         <ItemConfig to="/configuracoes/questionarios" icone={ClipboardCheck} titulo="Questionários">
           Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
+        </ItemConfig>
+        <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição da sessão">
+          De quem é a voz transcrita: paciente e psicóloga, ou só o paciente
         </ItemConfig>
         <CardSecao>
           <TituloSecao icone={SunMoon}>

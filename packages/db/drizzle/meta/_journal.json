@@ -57,6 +57,13 @@
       "when": 1793559956390,
       "tag": "0007_modelos_padrao_psixia",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793632941809,
+      "tag": "0008_transcricao_sessao",
+      "breakpoints": true
     }
   ]
 }

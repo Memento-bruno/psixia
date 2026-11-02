@@ -1,5 +1,4 @@
-// Pacientes. No computador, cada paciente é um cartão com o resumo dele (redesign, 2026-10-23); no
-// celular, a lista. A mesma lista, compacta, fica na gaveta de pacientes, aberta em qualquer tela.
+// Pacientes, em cartões (cada um com o resumo do paciente) ou em lista, à escolha de quem usa. A mesma lista, compacta, fica na gaveta de pacientes, aberta em qualquer tela.
 import {
   buscarPacientes,
   fazAniversario,
@@ -9,8 +8,8 @@ import {
 } from '@psixia/core';
 import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, Plus } from 'lucide-react';
-import { memo, useDeferredValue, useMemo, useState } from 'react';
+import { ChevronRight, LayoutGrid, List, Plus } from 'lucide-react';
+import { memo, type ReactNode, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
@@ -71,9 +70,70 @@ const lembrado = { termo: '', filtro: 'ativo' as Filtro };
 
 const BOTAO_NOVO = estiloBotao({ variante: 'primaria' });
 
-// Cartões no computador e no celular (pedido do Bruno, 26/10); a gaveta lateral segue em lista.
+type Exibicao = 'cartoes' | 'lista';
+
+// Cartões ou lista, à escolha (pedido do Bruno, 02/11): cartões no primeiro uso; depois, a
+// última escolha, guardada neste aparelho (como a visão da Agenda). A gaveta lateral segue em lista.
+const CHAVE_EXIBICAO = 'psixia.pacientes.exibicao';
+
+function exibicaoInicial(): Exibicao {
+  try {
+    if (localStorage.getItem(CHAVE_EXIBICAO) === 'lista') return 'lista';
+  } catch {}
+  return 'cartoes';
+}
+
 export function TelaPacientes() {
-  return <ListaPacientes cartoes />;
+  const [exibicao, setExibicaoLocal] = useState<Exibicao>(exibicaoInicial);
+  const setExibicao = (e: Exibicao) => {
+    setExibicaoLocal(e);
+    try {
+      localStorage.setItem(CHAVE_EXIBICAO, e);
+    } catch {}
+  };
+  return (
+    <ListaPacientes
+      cartoes={exibicao === 'cartoes'}
+      seletor={<SeletorExibicao valor={exibicao} aoMudar={setExibicao} />}
+    />
+  );
+}
+
+const OPCOES_EXIBICAO = [
+  { valor: 'cartoes', rotulo: 'Cartões', Icone: LayoutGrid },
+  { valor: 'lista', rotulo: 'Lista', Icone: List },
+] as const;
+
+/** Dois botões só com ícone (o nome aparece ao passar o mouse e é lido pelo leitor de tela). */
+function SeletorExibicao({ valor, aoMudar }: { valor: Exibicao; aoMudar: (e: Exibicao) => void }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Ver pacientes em"
+      className="flex gap-0.5 rounded-ui bg-superficie p-[3px]"
+    >
+      {OPCOES_EXIBICAO.map(({ valor: v, rotulo, Icone }) => {
+        const ativo = v === valor;
+        return (
+          // biome-ignore lint/a11y/useSemanticElements: botões de rádio estilizados como segmento
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={ativo}
+            aria-label={rotulo}
+            title={rotulo}
+            onClick={() => aoMudar(v)}
+            className={`grid size-[34px] place-items-center rounded-[6px] transition-colors ${
+              ativo ? 'bg-segmento text-texto shadow-ui' : 'text-texto-suave hover:text-texto'
+            }`}
+          >
+            <Icone size={16} strokeWidth={2.2} aria-hidden />
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -83,9 +143,12 @@ export function TelaPacientes() {
 export function ListaPacientes({
   lateral = false,
   cartoes = false,
+  seletor,
 }: {
   lateral?: boolean;
   cartoes?: boolean;
+  /** Na tela de Pacientes: a escolha entre cartões e lista, ao lado do "Novo". */
+  seletor?: ReactNode;
 }) {
   const { pacientes, carregado } = useSessao();
   const linhas = useLinhasPacientes();
@@ -185,6 +248,7 @@ export function ListaPacientes({
         titulo="Pacientes"
         acao={
           <div className="flex items-center gap-2">
+            {seletor}
             <Link to="/pacientes/novo" className={BOTAO_NOVO}>
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Novo

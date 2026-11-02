@@ -174,11 +174,13 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
   const hoje = hojeLocal();
 
   function abrir(id: string | null) {
-    setAberta(id);
+    // Fechar guarda FECHADAS (não null): com null caía no "abre o primeiro" e o cartão de
+    // Lembretes nunca fechava (Bruno, 02/11).
+    const valor = id ?? FECHADAS;
+    setAberta(valor);
     setEmMassa(null);
     try {
-      if (id === null) localStorage.setItem(CHAVE_ABERTA, FECHADAS);
-      else localStorage.setItem(CHAVE_ABERTA, id);
+      localStorage.setItem(CHAVE_ABERTA, valor);
     } catch {
       // Sem localStorage (modo privado): fica só enquanto o app está aberto.
     }
@@ -357,12 +359,19 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
                         : 'border-borda bg-superficie-elevada hover:bg-superficie'
                     }`}
                   >
-                    <span className="text-[11px] font-semibold tracking-wide text-texto-suave uppercase">
-                      {PUBLICOS[c.publico].nome}
+                    {/* Deixa claro que é uma campanha (mensagem para um grupo de pacientes), não
+                        uma sessão: "Lembrete da sessão de amanhã" parecia sessão (Bruno, 02/11). */}
+                    <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-primaria uppercase">
+                      <Megaphone size={13} aria-hidden className="shrink-0" />
+                      Campanha
                     </span>
                     <span className="text-sm font-semibold">{c.nome}</span>
+                    <span className="text-xs text-texto-suave">
+                      Quem recebe: {PUBLICOS[c.publico].nome}
+                    </span>
                     <span className="text-xs text-texto-suave tabular-nums">
-                      {l?.contatar.length ?? 0} para contatar
+                      {l?.contatar.length ?? 0}{' '}
+                      {(l?.contatar.length ?? 0) === 1 ? 'paciente' : 'pacientes'} para contatar
                       {r.contatados > 0 &&
                         ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
                     </span>
@@ -386,6 +395,9 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
                 <Megaphone size={16} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[11px] font-semibold tracking-wide text-primaria uppercase">
+                  Campanha
+                </span>
                 <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
                   <span className="min-w-0 break-words">{atual.nome}</span>
                   <Info rotulo="Para quem é esta campanha">
