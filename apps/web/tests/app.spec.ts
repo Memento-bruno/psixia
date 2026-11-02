@@ -75,6 +75,29 @@ test('filtro por situação', async ({ page }) => {
   await expect(lista).toContainText('Igor Tavares');
 });
 
+test('pacientes em cartões ou lista, e a escolha fica no aparelho', async ({ page }) => {
+  await usarExemplo(page);
+  const lista = page.getByRole('list', { name: 'Lista de pacientes' });
+  const cartoes = page.getByRole('radio', { name: 'Cartões', exact: true });
+  const emLista = page.getByRole('radio', { name: 'Lista', exact: true });
+  // Cartões no primeiro uso: cada um mostra sessões, presença e última.
+  await expect(cartoes).toHaveAttribute('aria-checked', 'true');
+  await expect(lista.getByText('presença').first()).toBeVisible();
+  await emLista.click();
+  await expect(emLista).toHaveAttribute('aria-checked', 'true');
+  await expect(lista.getByText('presença')).toHaveCount(0);
+  await expect(lista).toContainText('Ana Beatriz Lopes');
+  // Sai e volta: continua em lista.
+  await nav(page).getByRole('link', { name: 'Financeiro' }).click();
+  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(emLista).toHaveAttribute('aria-checked', 'true');
+  expect(await page.evaluate(() => localStorage.getItem('psixia.pacientes.exibicao'))).toBe(
+    'lista',
+  );
+  await cartoes.click();
+  await expect(lista.getByText('presença').first()).toBeVisible();
+});
+
 test('tema escuro fica guardado', async ({ page }) => {
   await entrarNoApp(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
