@@ -10,7 +10,7 @@ playwright-report/
 *.sqlite
 *.sqlite3
 spikes/**/out/
-site/
+/site/
 apps/verificador/bancos-teste/
 apps/web/bancos-teste/
 .wrangler/
