@@ -29,6 +29,8 @@ export type DadosSessao = {
   online?: boolean;
   link_reuniao?: string | null;
   convite_email?: string | null;
+  /** A transcrição automática da sessão (Transcricao.tsx). Sem o campo, a edição não mexe nela. */
+  transcricao?: string | null;
 };
 
 export type SessaoCompleta = Omit<DadosSessao, 'data'> & {
@@ -50,6 +52,7 @@ function conferir(d: DadosSessao): DadosSessao {
     objetivo: t(d.objetivo),
     evolucao: t(d.evolucao),
     observacoes: t(d.observacoes),
+    ...(d.transcricao === undefined ? {} : { transcricao: t(d.transcricao) }),
   };
   if (d.online === undefined) return r;
   const link = d.online ? d.link_reuniao?.trim() || null : null;
@@ -118,6 +121,11 @@ export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora
       id,
     ]);
   }
+  if (d.transcricao !== undefined)
+    banco.run('UPDATE sessoes SET transcricao = ? WHERE id = ? AND excluido_em IS NULL', [
+      d.transcricao,
+      id,
+    ]);
   if (d.online !== undefined)
     banco.run(
       `UPDATE sessoes SET online = ?, link_reuniao = ?, convite_email = ?

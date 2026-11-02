@@ -41,9 +41,9 @@ async function abrirJanela(): Promise<Window | null> {
   const api = pip();
   let janela: Window | null = null;
   if (api) {
-    janela = await api.requestWindow({ width: 340, height: 230 }).catch(() => null);
+    janela = await api.requestWindow({ width: 360, height: 280 }).catch(() => null);
   } else {
-    janela = window.open('', 'psixia-anotacoes', 'popup,width=380,height=300');
+    janela = window.open('', 'psixia-anotacoes', 'popup,width=400,height=340');
     // Uma janela que já estava aberta, de outra sessão: começa limpa.
     if (janela) janela.document.body.replaceChildren();
   }
@@ -116,6 +116,7 @@ export function AnotacoesDestacadas({
   aoRegistrar,
   aoFechar,
   tempo,
+  transcricao,
 }: {
   destaque: Destaque;
   nome: string;
@@ -129,6 +130,8 @@ export function AnotacoesDestacadas({
   aoFechar: () => void;
   /** O tempo da sessão, compacto (Cronometro.tsx). */
   tempo?: ReactNode;
+  /** Ligar e parar a transcrição (Transcricao.tsx). */
+  transcricao?: ReactNode;
 }) {
   // Tela inteira no celular: Voltar (ou o voltar do aparelho) fecha.
   useEffect(() => {
@@ -195,6 +198,7 @@ export function AnotacoesDestacadas({
           {rotuloRegistrar}
         </button>
       </div>
+      {transcricao}
       <textarea
         aria-label="Anotações da sessão"
         value={texto}

@@ -205,6 +205,11 @@ export const sessoes = sqliteTable(
     link_reuniao: text(),
     /** O e-mail do paciente que recebe o convite do Google Agenda (vazio = sem convite). */
     convite_email: text(),
+    /**
+     * A transcrição automática da sessão (pedido do Bruno, 02/11), feita no próprio aparelho. Texto
+     * clínico, como a evolução: fica no banco cifrado e só sai dele cifrado.
+     */
+    transcricao: text(),
     agenda_evento_id: text().references((): AnySQLiteColumn => agenda_eventos.id, {
       onDelete: 'set null',
     }),

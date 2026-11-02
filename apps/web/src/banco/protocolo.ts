@@ -41,6 +41,7 @@ import type {
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
+import type { VozesTranscricao } from './transcricao';
 
 export type Provedor = 'google' | 'microsoft';
 type Nuvem = { provedor: Provedor; token: string };
@@ -187,6 +188,9 @@ export type Pedidos = {
     resposta: { palavra: string; sessoes: number }[];
   };
   palavrasIgnoradas: { pedido: Record<string, never>; resposta: string[] };
+  /** Configurações › Transcrição: de quem é a voz transcrita. */
+  vozesTranscricao: { pedido: Record<string, never>; resposta: VozesTranscricao };
+  salvarVozesTranscricao: { pedido: { vozes: VozesTranscricao }; resposta: true };
   /** Tipos de paciente e convênios/plataformas (Configurações > Tipos de paciente e convênios). */
   obterAtendimento: { pedido: Record<string, never>; resposta: Atendimento };
   salvarTiposPaciente: { pedido: { tipos: TipoPaciente[] }; resposta: true };
