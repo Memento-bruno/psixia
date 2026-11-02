@@ -380,11 +380,13 @@ function sincronizador(pasta: PastaRemota): Sincronizador {
 let rodadaEmAndamento: Promise<Resumo> | null = null;
 
 /** Depois de cada pedido: o que mudou ganha carimbo (ou some, se este aparelho não sincroniza). */
-function carimbarDepois(): void {
-  if (!banco) return;
+/** Carimba o que o pedido gravou. Devolve quantas alterações novas vão para a nuvem. */
+function carimbarDepois(): number {
+  if (!banco) return 0;
   const eu = identidadeDoAparelho(banco);
-  if (eu) carimbar(banco, eu.id);
-  else banco.run('DELETE FROM alteracoes_fila');
+  if (eu) return carimbar(banco, eu.id);
+  banco.run('DELETE FROM alteracoes_fila');
+  return 0;
 }
 
 /**
@@ -1174,8 +1176,9 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     await pronto;
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
     const resultado = await fn(dados);
-    carimbarDepois();
-    retorno = { id, ok: true, resultado };
+    // A tela sincroniza logo depois de uma gravação (em vez de perguntar à nuvem a cada minuto).
+    const gravou = carimbarDepois() > 0 && !tipo.startsWith('sync');
+    retorno = gravou ? { id, ok: true, resultado, gravou } : { id, ok: true, resultado };
   } catch (erro) {
     const mensagem = String((erro as Error)?.message ?? erro);
     if (erro instanceof BackupInvalido) {

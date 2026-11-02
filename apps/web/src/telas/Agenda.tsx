@@ -36,6 +36,7 @@ import {
   PROVEDORES_AGENDA,
   SemPermissaoDeEditar,
   useCompromissosExternos,
+  useConferirAgendaAoAbrir,
   useSituacoesAgenda,
 } from '../app/agendaExterna';
 import { cancelarSessao } from '../app/cancelarSessao';
@@ -96,6 +97,7 @@ function visaoInicial(): Visao {
 
 export function TelaAgenda() {
   const { pacientes } = useSessao();
+  useConferirAgendaAoAbrir();
   const hoje = hojeLocal();
   const [dia, setDiaLocal] = useState(lembrado.data ?? hoje);
   const [visao, setVisaoLocal] = useState<Visao>(visaoInicial);
