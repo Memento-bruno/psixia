@@ -1,5 +1,18 @@
 // Cadastro e edição do paciente. Só o nome é obrigatório; o resto pode vir depois.
-import { formatarCpf, lerReais, mascararCpf } from '@psixia/core';
+import {
+  filtrarEmail,
+  filtrarNome,
+  filtrarTexto,
+  formatarCpf,
+  juntarNaturalidade,
+  LIMITES,
+  lerNaturalidade,
+  lerReais,
+  mascararCpf,
+  mascararTelefone,
+  NACIONALIDADES,
+  UFS,
+} from '@psixia/core';
 import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
@@ -171,6 +184,44 @@ function CampoConvenio({
   );
 }
 
+/**
+ * Naturalidade em duas partes (01/11): a cidade (só letras) e o estado (lista das 27 UFs, ou
+ * "Exterior" em branco). Grava `Cidade - UF`; a cidade sozinha, como no app antigo, continua valendo.
+ * A cidade fica num estado próprio para o espaço entre as palavras não sumir enquanto se digita.
+ */
+function CampoNaturalidade({
+  valor,
+  aoMudar,
+  erro,
+}: {
+  valor: string;
+  aoMudar: (e: { target: { value: string } }) => void;
+  erro?: string | undefined;
+}) {
+  const [partes, setPartes] = useState(() => lerNaturalidade(valor));
+  const mudar = (p: { cidade: string; uf: string }) => {
+    setPartes(p);
+    aoMudar({ target: { value: juntarNaturalidade(p.cidade, p.uf) } });
+  };
+  return (
+    <div className="grid grid-cols-[1fr_7rem] gap-2">
+      <CampoTexto
+        rotulo="Naturalidade (cidade)"
+        value={partes.cidade}
+        onChange={(e) => mudar({ ...partes, cidade: filtrarNome(e.target.value, LIMITES.texto) })}
+        maxLength={LIMITES.texto}
+        erro={erro}
+      />
+      <CampoEscolha
+        rotulo="Estado"
+        value={partes.uf}
+        onChange={(e) => mudar({ ...partes, uf: e.target.value })}
+        opcoes={[{ valor: '', rotulo: '—' }, ...UFS.map((u) => ({ valor: u, rotulo: u }))]}
+      />
+    </div>
+  );
+}
+
 /** Um campo do cadastro, do jeito certo para cada tipo. */
 export function CampoCadastro({
   k,
@@ -187,13 +238,17 @@ export function CampoCadastro({
 }) {
   const mudar = (e: { target: { value: string } }) =>
     setC((atual) => ({ ...atual, [k]: e.target.value }));
+  /** Formatos fixos (01/11): o que não cabe no formato some enquanto se digita. */
+  const filtrado = (f: (t: string) => string) => (e: { target: { value: string } }) =>
+    mudar({ target: { value: f(e.target.value) } });
   switch (k) {
     case 'nome':
       return (
         <CampoTexto
           rotulo="Nome completo"
           value={c.nome}
-          onChange={mudar}
+          onChange={filtrado((t) => filtrarNome(t))}
+          maxLength={LIMITES.nome}
           erro={erros.nome}
           autoComplete="off"
           required
@@ -234,9 +289,17 @@ export function CampoCadastro({
         />
       );
     case 'nacionalidade':
-      return <CampoTexto rotulo="Nacionalidade" value={c.nacionalidade} onChange={mudar} />;
+      return (
+        <CampoEscolha
+          rotulo="Nacionalidade"
+          value={c.nacionalidade}
+          onChange={mudar}
+          opcoes={opcoes([...NACIONALIDADES], c.nacionalidade)}
+          erro={erros.nacionalidade}
+        />
+      );
     case 'naturalidade':
-      return <CampoTexto rotulo="Naturalidade" value={c.naturalidade} onChange={mudar} />;
+      return <CampoNaturalidade valor={c.naturalidade} aoMudar={mudar} erro={erros.naturalidade} />;
     case 'escolaridade':
       return (
         <CampoEscolha
@@ -247,9 +310,25 @@ export function CampoCadastro({
         />
       );
     case 'formacao':
-      return <CampoTexto rotulo="Formação" value={c.formacao} onChange={mudar} />;
+      return (
+        <CampoTexto
+          rotulo="Formação"
+          value={c.formacao}
+          onChange={filtrado((t) => filtrarTexto(t))}
+          maxLength={LIMITES.texto}
+          erro={erros.formacao}
+        />
+      );
     case 'profissao':
-      return <CampoTexto rotulo="Profissão" value={c.profissao} onChange={mudar} />;
+      return (
+        <CampoTexto
+          rotulo="Profissão"
+          value={c.profissao}
+          onChange={filtrado((t) => filtrarTexto(t))}
+          maxLength={LIMITES.texto}
+          erro={erros.profissao}
+        />
+      );
     case 'celular':
       return (
         <CampoTexto
@@ -257,7 +336,8 @@ export function CampoCadastro({
           type="tel"
           inputMode="tel"
           value={c.celular}
-          onChange={mudar}
+          onChange={filtrado(mascararTelefone)}
+          maxLength={LIMITES.telefone}
           erro={erros.celular}
           placeholder="(11) 98888-7777"
         />
@@ -268,7 +348,8 @@ export function CampoCadastro({
           rotulo="E-mail"
           type="email"
           value={c.email}
-          onChange={mudar}
+          onChange={filtrado(filtrarEmail)}
+          maxLength={LIMITES.email}
           erro={erros.email}
         />
       );
@@ -277,7 +358,9 @@ export function CampoCadastro({
         <CampoTexto
           rotulo="Contato de emergência"
           value={c.contato_nome}
-          onChange={mudar}
+          onChange={filtrado((t) => filtrarNome(t))}
+          maxLength={LIMITES.nome}
+          erro={erros.contato_nome}
           placeholder="Nome"
         />
       );
@@ -288,7 +371,10 @@ export function CampoCadastro({
           type="tel"
           inputMode="tel"
           value={c.contato_telefone}
-          onChange={mudar}
+          onChange={filtrado(mascararTelefone)}
+          maxLength={LIMITES.telefone}
+          erro={erros.contato_telefone}
+          placeholder="(11) 98888-7777"
         />
       );
     case 'valor':

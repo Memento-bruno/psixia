@@ -1,6 +1,6 @@
 # 0021. IA da sessão em qualquer navegador: modelo aberto que roda no aparelho
 
-- Situação: aceita
+- Situação: substituída em 2026-11-01 (voltou a valer só a [0017](0017-ia-do-chrome.md))
 - Data: 2026-10-30
 - Revê: [0017](0017-ia-do-chrome.md) (a IA do Chrome continua; esta decisão acrescenta os outros
   navegadores)
@@ -54,3 +54,12 @@ nenhum. A conversa com o modelo (instrução e texto do registro) acontece toda 
   atualizarmos a biblioteca. Quem já baixou não é afetado.
 - Hospedar o modelo no nosso próprio Cloudflare não cabe no plano grátis (arquivos acima de 25 MB),
   por isso fica no Hugging Face.
+
+## Revogada em 2026-11-01
+
+No mapa de brechas de segurança (01/11), o modelo baixado apareceu como risco: a biblioteca WebLLM
+baixava um programa compilado (WebAssembly) do GitHub, pela versão mais nova do repositório, sem
+conferência, e ele rodava dentro do Psixia junto do texto clínico. O Bruno escolheu deixar só a IA
+embutida do Chrome e do Edge. Saíram `ia-local.ts`, a dependência `@mlc-ai/web-llm` e os endereços
+do Hugging Face e do GitHub na CSP. Firefox, Safari e celulares ficam sem IA e mostram a linha
+"IA: não disponível neste navegador".

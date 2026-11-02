@@ -129,6 +129,16 @@ export const cifrado = (url: string) =>
  * Fecha a aba e abre de novo (o F5 sozinho mantém o app aberto naquela aba, veja app/sessao.tsx).
  */
 export async function reabrir(page: Page) {
-  await page.evaluate(() => sessionStorage.removeItem('psixia.aba'));
+  // A chave do F5 fica na memória do service worker (app/sessao.tsx): fechar a aba = esquecê-la.
+  await page.evaluate(async () => {
+    const sw = (await navigator.serviceWorker?.ready)?.active;
+    if (!sw) return;
+    await new Promise<void>((ok) => {
+      const canal = new MessageChannel();
+      canal.port1.onmessage = () => ok();
+      sw.postMessage({ tipo: 'psixia-esquecer' }, [canal.port2]);
+      setTimeout(ok, 1_500);
+    });
+  });
   await page.reload();
 }

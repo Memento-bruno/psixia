@@ -23,7 +23,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0016](0016-agenda-google-outlook.md) | Agenda copiada para o Google Agenda e o Outlook, numa agenda só do Psixia, sem dado clínico | Aceita |
 | [0018](0018-entrar-pela-conta.md) | Entrar pela conta Google ou Microsoft: chave na pasta do app da conta, sem senha nem kit; digital no dia a dia | Aceita (escolha do Bruno em 2026-10-28) |
 | [0020](0020-sessao-online-meet-e-avisos.md) | Sessão online: link do Meet pelo evento do Google Agenda; convite por e-mail só se marcado; WhatsApp só pelo botão (wa.me), nunca automático | Aceita (pedido do Bruno em 2026-10-29) |
-| [0021](0021-ia-em-qualquer-navegador.md) | IA da sessão em qualquer navegador: a embutida do Chrome/Edge; nos outros, modelo aberto (Gemma) baixado uma vez e rodando no aparelho pela WebGPU | Aceita (pedido do Bruno em 2026-10-30) |
+| [0021](0021-ia-em-qualquer-navegador.md) | IA da sessão em qualquer navegador: a embutida do Chrome/Edge; nos outros, modelo aberto (Gemma) baixado uma vez e rodando no aparelho pela WebGPU | Substituída em 2026-11-01: só a IA do Chrome/Edge (risco do programa baixado) |
 | [0022](0022-questionarios-com-pontuacao.md) | Questionários com pontuação (escalas e inventários): tabelas próprias, foto da estrutura em cada aplicação, cálculo em `@psixia/core`; só um exemplo fictício vem no app; importar de PDF no aparelho | Aceita (pedido do Bruno em 2026-10-31) |
 
 ## Modelo
