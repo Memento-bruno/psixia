@@ -5,11 +5,12 @@
 // 30/10 (pedido do Bruno): gráficos novos (acumulado no ano, faltas em dinheiro, dia da semana e
 // tipo de paciente), "Quem está devendo" numa caixa menor e a planilha da contabilidade em cada
 // linha da tabela mês a mês.
+// 02/11 (pedido do Bruno): tocar num mês da tabela abre o detalhe dele (telas/FinanceiroMes.tsx).
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
 import { Cabecalho, estiloBotao } from '@psixia/ui';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
-import { type CSSProperties, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import {
   acumuladoNoAno,
   comparacao,
@@ -60,6 +61,7 @@ const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 
 export function TelaFinanceiro() {
   const { pacientes, atendimento } = useSessao();
+  const navegar = useNavigate();
   const convenios = atendimento.convenios;
   const temConvenios = convenios.length > 0;
   const hoje = hojeLocal();
@@ -864,7 +866,7 @@ export function TelaFinanceiro() {
           <div className="@4xl:col-span-3">
             <Cartao
               titulo="Mês a mês"
-              sub={`Sessões, presença e dinheiro de cada mês de ${ano}. "Contabilidade" (no celular, o ícone de planilha) baixa as sessões do mês para o contador: data, paciente, CPF, situação e valor, sem nada clínico.`}
+              sub={`Sessões, presença e dinheiro de cada mês de ${ano}. Toque no mês para ver as sessões dele, cobrar quem deve e marcar o que foi pago. "Contabilidade" (no celular, o ícone de planilha) baixa as sessões do mês para o contador: data, paciente, CPF, situação e valor, sem nada clínico.`}
               baixar={() =>
                 baixarTabela(
                   `mes-a-mes-${ano}`,
@@ -938,9 +940,32 @@ export function TelaFinanceiro() {
                         return (
                           <tr
                             key={m.nome}
-                            className={`border-b border-borda-suave ${m.chave === mesHoje ? 'bg-info-fundo/60 font-semibold' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
+                            // A linha toda abre o mês; o link no nome é o caminho do teclado.
+                            onClick={(e) => {
+                              if (m.futuro || (e.target as HTMLElement).closest('a,button')) return;
+                              void navegar({ to: '/financeiro/$mes', params: { mes: m.chave } });
+                            }}
+                            className={`border-b border-borda-suave ${m.futuro ? '' : 'cursor-pointer hover:bg-superficie'} ${m.chave === mesHoje ? 'bg-info-fundo/60 font-semibold' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
                           >
-                            <td className="py-2">{m.nome}</td>
+                            <td className="py-2">
+                              {m.futuro ? (
+                                m.nome
+                              ) : (
+                                <Link
+                                  to="/financeiro/$mes"
+                                  params={{ mes: m.chave }}
+                                  aria-label={`Abrir ${m.nome} de ${ano}`}
+                                  className="inline-flex items-center gap-0.5 text-inherit no-underline hover:text-primaria"
+                                >
+                                  {m.nome}
+                                  <ChevronRight
+                                    size={13}
+                                    aria-hidden
+                                    className="text-texto-fraco"
+                                  />
+                                </Link>
+                              )}
+                            </td>
                             <td className="py-2 text-right">{m.sessoes || '–'}</td>
                             <td className="py-2 text-right">{porcento(m.presenca)}</td>
                             <td className="py-2 text-right">
@@ -1024,7 +1049,11 @@ export function TelaFinanceiro() {
                         key={m.nome}
                         className={`flex items-center gap-3 border-b border-borda-suave py-2.5 text-sm ${m.chave === mesHoje ? '-mx-2 rounded-ui bg-info-fundo/60 px-2' : ''} ${m.sessoes === 0 ? 'text-texto-fraco' : ''}`}
                       >
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <ConteudoMes
+                          aberto={!m.futuro}
+                          mes={m.chave}
+                          rotulo={`Abrir ${m.nome} de ${ano}`}
+                        >
                           <span className="flex items-baseline justify-between gap-2">
                             <span className="font-semibold first-letter:uppercase">{m.nome}</span>
                             <span className="font-semibold tabular-nums">
@@ -1049,7 +1078,7 @@ export function TelaFinanceiro() {
                               )}
                             </span>
                           )}
-                        </span>
+                        </ConteudoMes>
                         {!m.futuro && m.sessoes > 0 && (
                           <button
                             type="button"
@@ -1081,5 +1110,31 @@ export function TelaFinanceiro() {
         </div>
       </div>
     </>
+  );
+}
+
+/** No celular, o mês (nome e números) vira um link para o detalhe; os meses futuros não. */
+function ConteudoMes({
+  aberto,
+  mes,
+  rotulo,
+  children,
+}: {
+  aberto: boolean;
+  mes: string;
+  rotulo: string;
+  children: ReactNode;
+}) {
+  const classe = 'flex min-w-0 flex-1 flex-col gap-0.5';
+  if (!aberto) return <span className={classe}>{children}</span>;
+  return (
+    <Link
+      to="/financeiro/$mes"
+      params={{ mes }}
+      aria-label={rotulo}
+      className={`${classe} text-inherit no-underline`}
+    >
+      {children}
+    </Link>
   );
 }

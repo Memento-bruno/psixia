@@ -53,6 +53,28 @@ test('a página inicial abre com as telas, as funções ao rolar e os botões de
   expect(erros).toEqual([]);
 });
 
+test('o manifesto abre pela página inicial, sem erro e sem rolar para o lado no celular', async ({
+  page,
+}) => {
+  const erros: string[] = [];
+  page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  page.on('pageerror', (e) => erros.push(e.message));
+  await page.setViewportSize({ width: 412, height: 839 });
+  await page.goto('/');
+  await page.locator('a.convite-manifesto').click();
+  await expect(page).toHaveURL(/manifesto\.html$/);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidar de quem cuida');
+  await expect(page.getByText('R$ 150 a cada 3 anos').first()).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 2 }).filter({ hasText: 'gratuito para todos' }),
+  ).toBeVisible();
+  expect(await page.content()).not.toMatch(/psieasy/i);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+    await page.evaluate(() => window.innerWidth),
+  );
+  expect(erros).toEqual([]);
+});
+
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
   page,
 }) => {
