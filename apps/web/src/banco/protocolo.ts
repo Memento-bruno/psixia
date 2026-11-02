@@ -8,6 +8,18 @@ import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
+
+/** O que falta ir para a nuvem antes de apagar este navegador. */
+export type ProntoParaSair = {
+  /** O aparelho sincroniza com a conta (sem isso, os dados só existem aqui). */
+  ligada: boolean;
+  /** Alterações deste aparelho que ainda não foram para a nuvem (inclui a fila não carimbada). */
+  pendentes: number;
+  /** Um retrato (cópia inteira) ou um cofre novo pedidos e ainda não enviados. */
+  retratoPendente: boolean;
+  cofrePendente: boolean;
+};
+
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
@@ -77,6 +89,13 @@ export type Pedidos = {
   /** Só aparelhos de antes de 28/10: a senha abre uma vez, e depois o app passa para a conta. */
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };
+  /** O que este aparelho ainda não mandou para a nuvem (para "Sair e limpar este navegador"). */
+  prontoParaSair: { pedido: Record<string, never>; resposta: ProntoParaSair };
+  /**
+   * Apaga o banco e o cofre DESTE navegador (o OPFS inteiro do app). Nunca toca na nuvem. Sem
+   * `mesmoComPendencias`, recusa se ainda houver algo deste aparelho sem ir para a nuvem.
+   */
+  sairLimpando: { pedido: { mesmoComPendencias: boolean }; resposta: true };
   /** A chave do banco aberto, para a aba reabrir sozinha ao recarregar (F5). */
   chaveDaAba: { pedido: Record<string, never>; resposta: ArrayBuffer };
   abrirPelaAba: { pedido: { chave: ArrayBuffer }; resposta: Situacao };
