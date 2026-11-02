@@ -183,14 +183,18 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   expect(erros).toEqual([]);
 });
 
-test('site do Psixia: início, privacidade e termos, sem erro de CSP', async ({ page }) => {
+test('site do Psixia: início, privacidade e termos, sem erro de CSP, com sumário', async ({
+  page,
+}) => {
   const erros: string[] = [];
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  // /sobre/ leva para a página inicial; a privacidade e os termos continuam em /sobre/.
   await page.goto('/sobre/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('dados só seus');
-  await page.getByRole('link', { name: 'Privacidade' }).first().click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await page.getByRole('link', { name: 'Política de privacidade' }).click();
   await expect(page.getByRole('heading', { name: 'Política de privacidade' })).toBeVisible();
   await expect(page.getByText('drive.appdata')).toBeVisible();
+  await expect(page.locator('nav.sumario li').first()).toBeAttached();
   await page.getByRole('link', { name: 'Termos de uso' }).first().click();
   await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
   expect(erros).toEqual([]);
