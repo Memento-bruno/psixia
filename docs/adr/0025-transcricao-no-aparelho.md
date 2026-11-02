@@ -1,0 +1,46 @@
+# 0025. Transcrição da sessão com o reconhecimento de voz do navegador, só no aparelho
+
+- Situação: aceita
+- Data: 2026-11-02
+- Segue: [0017](0017-ia-do-chrome.md) (só IA que já vem no navegador, desde 01/11)
+- Código: `apps/web/src/app/transcricao.ts`, `apps/web/src/telas/Transcricao.tsx`,
+  `apps/web/src/banco/transcricao.ts`, migração `0008_transcricao_sessao.sql`
+
+## Contexto
+
+O Bruno pediu (02/11) para transcrever a sessão no registro (também na janelinha destacada da
+chamada), com uma opção nas Configurações: gravar a voz do paciente e da psicóloga, ou só do
+paciente. O paciente não recebe aviso do app: o Psixia pede à psicóloga que avise.
+
+Regras de sempre: grátis, nada de áudio ou texto clínico saindo do aparelho, e (desde 01/11, ADR
+0021 revogada) nenhum programa de terceiros baixado para rodar junto dos dados clínicos.
+
+## Opções vistas
+
+1. **Reconhecimento de voz do navegador, só no aparelho** (Web Speech API com `processLocally`,
+   Chrome). Nada a baixar pelo Psixia; o Chrome baixa e guarda o pacote de português dele.
+2. **Whisper no navegador** (transformers.js + ONNX, WebGPU/WASM). Funciona em mais navegadores, mas
+   é o mesmo caminho que o Bruno tirou em 01/11: pesos de 150 MB a 1 GB baixados do Hugging Face,
+   endereços de fora na CSP. Fica como próximo passo, se ele pedir.
+3. Transcrição na nuvem (grátis ou paga). O áudio sairia do aparelho. Recusada.
+
+## Decisão
+
+Opção 1. O reconhecedor é sempre ligado com `processLocally = true` (na API antiga,
+`mode = 'ondevice-only'`). Se o navegador não tem português no aparelho, o botão não aparece e uma
+linha explica onde funciona. Nunca cai para o reconhecimento pela internet.
+
+De quem é a voz (`configuracoes` chave `transcricao.vozes`, sincroniza):
+- **as duas**: microfone; na sessão online no computador, microfone + som da chamada (aba do Meet ou
+  tela inteira com "Compartilhar áudio"), misturados num `AudioContext`;
+- **só o paciente**: na sessão online no computador, só o som da chamada. No presencial e no celular
+  não há como separar as vozes: o Psixia avisa antes de começar.
+
+O áudio não é gravado. O texto vai para a coluna nova `sessoes.transcricao` (texto clínico: conflito
+de sincronização guarda as duas versões) e o botão "Pôr na evolução" junta ao fim da evolução.
+
+## Consequências
+
+- Firefox, Safari e a maioria dos celulares não transcrevem por enquanto.
+- Precisa de teste real no Chrome do Bruno: se o Chrome dele não tiver português no aparelho, o
+  botão não aparece.

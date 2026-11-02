@@ -20,6 +20,12 @@ import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESEN
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { IANoRegistro } from './IA';
 import { CamposOnline } from './SessaoOnline';
+import {
+  evolucaoComTranscricao,
+  PainelTranscricao,
+  TranscricaoCompacta,
+  useTranscricao,
+} from './Transcricao';
 
 export type Pago = 'sim' | 'nao';
 
@@ -43,6 +49,8 @@ export type Campos = {
   online?: boolean;
   link?: string;
   convite?: boolean;
+  /** A transcrição automática (Transcricao.tsx); falta em rascunhos de antes de 02/11. */
+  transcricao?: string;
 };
 
 /** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
@@ -170,6 +178,7 @@ export function useCamposSessao(
     online: sessao?.online ?? false,
     link: sessao?.link_reuniao ?? '',
     convite: !!sessao?.convite_email,
+    transcricao: sessao?.transcricao ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -223,6 +232,7 @@ export function useCamposSessao(
       // Campo vazio numa sessão que já tem o link do Meet: fica o do Google.
       link_reuniao: link || (campos.online ? (sessao?.link_reuniao ?? null) : null),
       convite_email: campos.online && campos.convite ? ficha.email : null,
+      transcricao: campos.transcricao ?? '',
     };
     setGravando(true);
     try {
@@ -282,10 +292,16 @@ function FormSessao({
   const { destaque, abrir, fechar } = useDestaque();
   const cronometro = useCronometro(ficha.id);
   const minutos = Number(duracao) || MINUTOS_PADRAO;
+  const transcricao = useTranscricao({
+    online: !!campos.online,
+    texto: campos.transcricao ?? '',
+    aoMudar: mudar('transcricao'),
+  });
 
   async function salvar(e?: FormEvent) {
     e?.preventDefault();
     if (!(await gravar())) return;
+    transcricao.zerar();
     fechar();
     if (!sessao) cronometro.zerar();
     await voltar();
@@ -390,6 +406,14 @@ function FormSessao({
         rows={6}
       />
       <IANoRegistro texto={evolucao} aoUsar={setEvolucao} />
+      <PainelTranscricao
+        t={transcricao}
+        texto={campos.transcricao ?? ''}
+        aoMudar={mudar('transcricao')}
+        aoPorNaEvolucao={() =>
+          setEvolucao(evolucaoComTranscricao(evolucao, campos.transcricao ?? ''))
+        }
+      />
       <CampoTexto
         rotulo="Objetivo"
         value={objetivo}
@@ -430,6 +454,7 @@ function FormSessao({
         rotuloRegistrar={sessao ? 'Salvar' : 'Registrar'}
         aoRegistrar={() => void salvar()}
         aoFechar={fechar}
+        transcricao={<TranscricaoCompacta t={transcricao} tela={destaque?.tipo === 'tela'} />}
         {...(sessao
           ? {}
           : { tempo: <TempoDaSessao cronometro={cronometro} minutos={minutos} compacto /> })}

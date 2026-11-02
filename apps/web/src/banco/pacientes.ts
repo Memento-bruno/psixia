@@ -346,7 +346,8 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
   const sessoes = banco
     .all<Record<string, string | number | null>>(
       `SELECT id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos, objetivo,
-              evolucao, observacoes, tipo, convenio_id, online, link_reuniao, convite_email
+              evolucao, observacoes, tipo, convenio_id, online, link_reuniao, convite_email,
+              transcricao
          FROM sessoes WHERE paciente_id = ? AND excluido_em IS NULL
         ORDER BY data DESC, hora_inicio DESC`,
       [id],
@@ -369,6 +370,7 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
         online: Number(s.online) === 1,
         link_reuniao: (s.link_reuniao as string | null) ?? null,
         convite_email: (s.convite_email as string | null) ?? null,
+        transcricao: (s.transcricao as string | null) ?? null,
       }),
     );
   const texto = (k: string) => (p[k] === null || p[k] === undefined ? null : String(p[k]));

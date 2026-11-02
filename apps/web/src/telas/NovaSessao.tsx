@@ -14,6 +14,12 @@ import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from '
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 import { CamposOnline } from './SessaoOnline';
+import {
+  evolucaoComTranscricao,
+  PainelTranscricao,
+  TranscricaoCompacta,
+  useTranscricao,
+} from './Transcricao';
 
 const OPCOES_PRESENCA = (['presente', 'falta', 'falta_justificada'] as const).map((p) => ({
   valor: p,
@@ -39,6 +45,11 @@ export function NovaSessaoNaFicha({
   const { destaque, abrir, fechar } = useDestaque();
   const cronometro = useCronometro(ficha.id);
   const minutos = Number(campos.duracao) || MINUTOS_PADRAO;
+  const transcricao = useTranscricao({
+    online: !!campos.online,
+    texto: campos.transcricao ?? '',
+    aoMudar: mudar('transcricao'),
+  });
   const [registrada, setRegistrada] = useState(false);
   useEffect(() => {
     if (!registrada) return;
@@ -51,6 +62,7 @@ export function NovaSessaoNaFicha({
     const online = !!campos.online;
     const id = await gravar(true);
     if (!id) return;
+    transcricao.zerar();
     fechar();
     cronometro.zerar();
     // Sessão online: vai para a tela dela, onde o link do Meet aparece e dá para avisar o paciente.
@@ -140,6 +152,14 @@ export function NovaSessaoNaFicha({
           placeholder="Escreva durante ou logo após a sessão: o que a pessoa trouxe, como estava, o que foi trabalhado…"
         />
         <IANoRegistro texto={campos.evolucao} aoUsar={mudar('evolucao')} />
+        <PainelTranscricao
+          t={transcricao}
+          texto={campos.transcricao ?? ''}
+          aoMudar={mudar('transcricao')}
+          aoPorNaEvolucao={() =>
+            mudar('evolucao')(evolucaoComTranscricao(campos.evolucao, campos.transcricao ?? ''))
+          }
+        />
         <details className="rounded-ui bg-superficie px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium text-texto-suave">
             Objetivo, observações e duração
@@ -194,6 +214,7 @@ export function NovaSessaoNaFicha({
         gravando={gravando}
         aoRegistrar={() => void registrar()}
         aoFechar={fechar}
+        transcricao={<TranscricaoCompacta t={transcricao} tela={destaque?.tipo === 'tela'} />}
         tempo={<TempoDaSessao cronometro={cronometro} minutos={minutos} compacto />}
       />
     </section>

@@ -1,0 +1,297 @@
+// Transcrição da sessão (pedido do Bruno, 02/11), sempre no próprio aparelho: o reconhecimento de
+// voz que já vem no navegador, no modo "só no aparelho" (Web Speech API com `processLocally`). Grátis,
+// o áudio nunca sai do aparelho e nada de programa de terceiros baixado (a mesma regra da IA desde
+// 01/11, ADR 0017 e 0025). Onde o navegador não reconhece português no aparelho, a transcrição não
+// aparece: NUNCA cai para o reconhecimento na nuvem do navegador. O áudio não é gravado; só o texto
+// fica, no registro da sessão (banco cifrado).
+//
+// De quem é a voz (Configurações › Transcrição):
+// - as duas: o microfone; na sessão online no computador, o microfone junto com o som da chamada
+//   (a aba do Meet ou a tela inteira com o som do computador);
+// - só o paciente: na sessão online no computador, só o som da chamada (a voz da psicóloga não
+//   passa por ele). No presencial, ou no celular, o microfone ouve todo mundo: a tela avisa.
+import type { VozesTranscricao } from '../banco/transcricao';
+
+export const IDIOMA = 'pt-BR';
+
+export type SituacaoTranscricao = 'pronta' | 'baixar' | 'baixando' | 'indisponivel';
+type Disponibilidade = 'available' | 'downloadable' | 'downloading' | 'unavailable';
+type OpcoesIdioma = { langs: string[]; processLocally: boolean };
+
+type ResultadoFala = { isFinal: boolean; 0: { transcript: string } };
+export type EventoFala = Event & {
+  resultIndex: number;
+  results: ArrayLike<ResultadoFala>;
+};
+export type ErroFala = Event & { error: string };
+
+/** O reconhecedor de voz do navegador, do jeito que a página o enxerga. */
+export type Reconhecedor = {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  processLocally?: boolean;
+  mode?: string;
+  start(trilha?: MediaStreamTrack): void;
+  stop(): void;
+  abort(): void;
+  onresult: ((e: EventoFala) => void) | null;
+  onerror: ((e: ErroFala) => void) | null;
+  onend: (() => void) | null;
+};
+type ConstrutorReconhecedor = {
+  new (): Reconhecedor;
+  available?(o: OpcoesIdioma): Promise<Disponibilidade>;
+  install?(o: OpcoesIdioma): Promise<boolean>;
+  /** Nomes da primeira versão do Chrome (só no aparelho). */
+  availableOnDevice?(idioma: string): Promise<Disponibilidade>;
+  installOnDevice?(idioma: string): Promise<boolean>;
+};
+
+const construtor = (): ConstrutorReconhecedor | undefined =>
+  (globalThis as { SpeechRecognition?: ConstrutorReconhecedor }).SpeechRecognition;
+
+const NO_APARELHO: OpcoesIdioma = { langs: [IDIOMA], processLocally: true };
+
+async function disponibilidade(): Promise<Disponibilidade> {
+  const C = construtor();
+  try {
+    if (C?.available) return await C.available(NO_APARELHO);
+    if (C?.availableOnDevice) return await C.availableOnDevice(IDIOMA);
+  } catch {
+    // Navegador que conhece a API mas recusa as opções: como se não tivesse.
+  }
+  return 'unavailable';
+}
+
+/** Se dá para transcrever aqui. Em alguns navegadores a API não responde: 3 s e conta como não. */
+export function situacaoTranscricao(espera = 3_000): Promise<SituacaoTranscricao> {
+  const conferir = disponibilidade().then(
+    (d): SituacaoTranscricao =>
+      d === 'available'
+        ? 'pronta'
+        : d === 'downloading'
+          ? 'baixando'
+          : d === 'downloadable'
+            ? 'baixar'
+            : 'indisponivel',
+  );
+  return Promise.race([
+    conferir,
+    new Promise<SituacaoTranscricao>((ok) => setTimeout(() => ok('indisponivel'), espera)),
+  ]);
+}
+
+/** Pede ao navegador o pacote de voz em português (uma vez; ele baixa e guarda). */
+export async function instalarPortugues(): Promise<boolean> {
+  const C = construtor();
+  try {
+    if (C?.install) return await C.install(NO_APARELHO);
+    if (C?.installOnDevice) return await C.installOnDevice(IDIOMA);
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/** Computador com tela larga e mouse: dá para pegar o som da aba da chamada. */
+export function podeOuvirAChamada(): boolean {
+  const md = globalThis.navigator?.mediaDevices as MediaDevices | undefined;
+  return (
+    typeof md?.getDisplayMedia === 'function' &&
+    !!globalThis.matchMedia?.('(pointer: fine)').matches
+  );
+}
+
+/** De onde vem o som, conforme a configuração e o tipo de sessão. */
+export type Fontes = { microfone: boolean; chamada: boolean };
+
+export function escolherFontes(
+  vozes: VozesTranscricao,
+  online: boolean,
+  ouveChamada = podeOuvirAChamada(),
+): Fontes {
+  if (!online || !ouveChamada) return { microfone: true, chamada: false };
+  return vozes === 'paciente'
+    ? { microfone: false, chamada: true }
+    : { microfone: true, chamada: true };
+}
+
+/** O que a psicóloga precisa saber sobre de quem é a voz, nesta sessão e neste aparelho. */
+export function avisoDasVozes(vozes: VozesTranscricao, fontes: Fontes, online: boolean): string {
+  if (fontes.chamada && !fontes.microfone)
+    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
+  if (fontes.chamada)
+    return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
+  if (vozes === 'paciente')
+    return online
+      ? 'Neste aparelho o Psixia não consegue ouvir só a chamada: o microfone vai ouvir as duas vozes. Apague o que não for do paciente.'
+      : 'Na sessão presencial o microfone ouve todo mundo na sala: a sua voz também vai aparecer. Apague o que não for do paciente.';
+  return 'As duas vozes, pelo microfone deste aparelho.';
+}
+
+/** Junta um trecho reconhecido ao texto: maiúscula no começo e ponto no fim de cada frase. */
+export function juntarTrecho(texto: string, trecho: string): string {
+  let t = trecho.trim().replace(/\s+/g, ' ');
+  if (!t) return texto;
+  t = t[0]?.toLocaleUpperCase('pt-BR') + t.slice(1);
+  if (!/[.!?…]$/.test(t)) t += '.';
+  const antes = texto.trimEnd();
+  return antes ? `${antes} ${t}` : t;
+}
+
+export type Captura = { trilha: MediaStreamTrack; parar(): void };
+
+/** Abre o microfone e/ou o som da chamada e devolve uma trilha só (misturada, se forem as duas). */
+export async function capturar(fontes: Fontes): Promise<Captura> {
+  const md = navigator.mediaDevices;
+  const abertos: MediaStream[] = [];
+  const pararTudo = () => {
+    for (const s of abertos) for (const t of s.getTracks()) t.stop();
+  };
+  try {
+    if (fontes.chamada) {
+      const tela = await md.getDisplayMedia({
+        video: true,
+        audio: { suppressLocalAudioPlayback: false } as MediaTrackConstraints,
+        // Chrome: deixa escolher a tela inteira com o som do computador (Windows) e a aba do Meet.
+        ...({ systemAudio: 'include', selfBrowserSurface: 'exclude' } as object),
+      });
+      abertos.push(tela);
+      // Só o som interessa; a imagem fica desligada (parar a trilha encerraria o compartilhamento
+      // em alguns navegadores).
+      for (const v of tela.getVideoTracks()) v.enabled = false;
+      if (!tela.getAudioTracks().length)
+        throw new Error(
+          'O som da chamada não veio. Compartilhe de novo e marque "Compartilhar áudio" (na aba do Meet ou na tela inteira).',
+        );
+    }
+    if (fontes.microfone)
+      abertos.push(
+        await md.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        }),
+      );
+    const trilhas = abertos.flatMap((s) => s.getAudioTracks());
+    if (trilhas.length === 1) return { trilha: trilhas[0] as MediaStreamTrack, parar: pararTudo };
+    const ctx = new AudioContext();
+    const destino = ctx.createMediaStreamDestination();
+    for (const s of abertos)
+      if (s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(destino);
+    const trilha = destino.stream.getAudioTracks()[0] as MediaStreamTrack;
+    // Se a psicóloga parar de compartilhar a chamada, a mistura acaba junto.
+    for (const t of trilhas) t.addEventListener('ended', () => trilha.stop());
+    return {
+      trilha,
+      parar: () => {
+        pararTudo();
+        trilha.stop();
+        void ctx.close();
+      },
+    };
+  } catch (e) {
+    pararTudo();
+    throw traduzirErroCaptura(e);
+  }
+}
+
+function traduzirErroCaptura(e: unknown): Error {
+  const nome = (e as { name?: string })?.name;
+  if (nome === 'NotAllowedError')
+    return new Error(
+      'O navegador não deixou usar o som. Permita o microfone (e o compartilhamento) e tente de novo.',
+    );
+  if (nome === 'NotFoundError') return new Error('Nenhum microfone encontrado neste aparelho.');
+  return e instanceof Error ? e : new Error(String(e));
+}
+
+/** Mensagem para cada erro do reconhecedor. `null`: só recomeça (silêncio, pausa da conversa). */
+export function mensagemDoErro(erro: string): string | null {
+  switch (erro) {
+    case 'no-speech':
+    case 'aborted':
+      return null;
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'O navegador não deixou usar o microfone. Permita o microfone para o Psixia e tente de novo.';
+    case 'audio-capture':
+      return 'Não deu para ouvir o som. Confira o microfone (ou o compartilhamento da chamada).';
+    case 'language-not-supported':
+      return 'Este navegador ainda não tem o português instalado para transcrever no aparelho.';
+    case 'network':
+      return 'O navegador tentou usar a internet para transcrever e o Psixia não deixa. Transcrição parada.';
+    default:
+      return `A transcrição parou (${erro}).`;
+  }
+}
+
+export type Ouvinte = {
+  /** Trecho que acabou de ser reconhecido (já definitivo). */
+  aoTrecho(texto: string): void;
+  /** O que está sendo dito agora, ainda provisório. */
+  aoParcial(texto: string): void;
+  aoErro(mensagem: string): void;
+};
+
+/**
+ * Liga o reconhecedor do navegador, só no aparelho, ouvindo a trilha. Ele para sozinho depois de
+ * um silêncio: enquanto a transcrição estiver ligada, recomeça. Devolve a função de parar.
+ */
+export function ouvir(trilha: MediaStreamTrack, ouvinte: Ouvinte): () => void {
+  const C = construtor();
+  if (!C) throw new Error('Este navegador não transcreve no aparelho.');
+  let ligado = true;
+  let atual: Reconhecedor | null = null;
+  let falhasSeguidas = 0;
+  const comecar = () => {
+    if (!ligado || trilha.readyState === 'ended') return;
+    const r = new C();
+    atual = r;
+    r.lang = IDIOMA;
+    r.continuous = true;
+    r.interimResults = true;
+    // Só no aparelho, sempre: sem isto o Chrome mandaria o áudio para o Google.
+    r.processLocally = true;
+    if (!C.available) r.mode = 'ondevice-only';
+    r.onresult = (e) => {
+      falhasSeguidas = 0;
+      let parcial = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i] as ResultadoFala;
+        if (res.isFinal) ouvinte.aoTrecho(res[0].transcript);
+        else parcial += res[0].transcript;
+      }
+      ouvinte.aoParcial(parcial.trim());
+    };
+    r.onerror = (e) => {
+      const msg = mensagemDoErro(e.error);
+      if (msg) {
+        ligado = false;
+        ouvinte.aoErro(msg);
+      }
+    };
+    r.onend = () => {
+      ouvinte.aoParcial('');
+      // Recomeça depois de um silêncio; se acabar logo de novo várias vezes, desiste.
+      if (ligado && ++falhasSeguidas < 60) setTimeout(comecar, 150);
+      else if (ligado) {
+        ligado = false;
+        ouvinte.aoErro('A transcrição parou. Toque em Transcrever para continuar.');
+      }
+    };
+    r.start(trilha);
+  };
+  trilha.addEventListener('ended', () => {
+    if (!ligado) return;
+    ligado = false;
+    atual?.stop();
+    ouvinte.aoErro(
+      'O som parou (o compartilhamento da chamada foi encerrado). Transcrição parada.',
+    );
+  });
+  comecar();
+  return () => {
+    ligado = false;
+    atual?.stop();
+  };
+}
