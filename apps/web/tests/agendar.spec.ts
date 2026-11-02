@@ -122,7 +122,11 @@ test('arrastar a sessão agendada muda o dia e a hora, com desfazer', async ({ p
     const quartaCaixa = await page.getByRole('region', { name: /^quarta-feira/ }).boundingBox();
     if (!quartaCaixa) throw new Error('sem a quarta');
     const cdp = await page.context().newCDPSession(page);
-    const toque = (type: string, x: number, y: number) =>
+    const toque = (
+      type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel',
+      x: number,
+      y: number,
+    ) =>
       cdp.send('Input.dispatchTouchEvent', {
         type,
         touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
