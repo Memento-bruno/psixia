@@ -18,6 +18,14 @@ import {
   type SituacaoTranscricao,
   situacaoTranscricao,
 } from '../app/transcricao';
+import { TAMANHO_MB } from '../app/transcricao/modelo';
+import {
+  modeloBaixado,
+  placaParaWhisper,
+  Segmentador,
+  textoAproveitavel,
+  whisper,
+} from '../app/transcricao/whisper';
 import { pedir } from '../banco/cliente';
 import type { VozesTranscricao } from '../banco/transcricao';
 import { CabecalhoInterno, Carregando } from './comum';
@@ -49,6 +57,9 @@ export function useTranscricao({
   aoMudar: (t: string) => void;
 }) {
   const [situacao, setSituacao] = useState<SituacaoTranscricao>();
+  // O motor: o Whisper no aparelho (computador com placa de vídeo; ouve o som que o Psixia captura,
+  // inclusive o da chamada) ou o reconhecimento do navegador (só o microfone, 02/11).
+  const [motor, setMotor] = useState<{ tipo: 'whisper'; f16: boolean } | { tipo: 'navegador' }>();
   const [vozes, setVozes] = useState<VozesTranscricao>('ambas');
   const [estado, setEstado] = useState<Estado>({ tipo: 'parado' });
   const [parcial, setParcial] = useState('');
@@ -62,19 +73,29 @@ export function useTranscricao({
   // Cada vez que liga, o primeiro trecho começa um parágrafo novo depois do que já está escrito.
   const novoParagrafo = useRef(true);
   // De onde vem o som: a psicóloga escolhe ao começar (vem marcado pelo "Sessão online").
-  const [fonte, setFonte] = useState<FonteSom>(
-    online && podeOuvirAChamada() ? 'chamada' : 'microfone',
-  );
+  const ouveChamada = motor?.tipo === 'whisper' && podeOuvirAChamada();
+  const [fonte, setFonte] = useState<FonteSom>('microfone');
   // Volume do que está chegando (0 a 1): mostra que o som está entrando mesmo.
   const [nivel, setNivel] = useState(0);
   // Marcou ou desmarcou "Sessão online": a escolha do som acompanha.
   useEffect(() => {
-    setFonte(online && podeOuvirAChamada() ? 'chamada' : 'microfone');
-  }, [online]);
+    setFonte(online && ouveChamada ? 'chamada' : 'microfone');
+  }, [online, ouveChamada]);
 
   useEffect(() => {
     let vivo = true;
-    situacaoTranscricao().then((s) => vivo && setSituacao(s));
+    void (async () => {
+      const placa = await placaParaWhisper();
+      if (!vivo) return;
+      if (placa) {
+        setMotor({ tipo: 'whisper', f16: placa.f16 });
+        setSituacao(modeloBaixado() ? 'pronta' : 'baixar');
+        return;
+      }
+      setMotor({ tipo: 'navegador' });
+      const s = await situacaoTranscricao();
+      if (vivo) setSituacao(s);
+    })();
     pedir('vozesTranscricao', {})
       .then((v) => vivo && setVozes(v))
       .catch(() => {});
@@ -92,12 +113,79 @@ export function useTranscricao({
   // Saiu da tela: desliga o microfone.
   useEffect(() => encerrar, [encerrar]);
 
-  const fontes = fontesDoSom(vozes, fonte);
+  const fontes = fontesDoSom(vozes, ouveChamada ? fonte : 'microfone');
+
+  /** Um trecho de texto reconhecido entra na evolução. */
+  const acrescentar = (t: string) => {
+    atual.current = juntarTrecho(atual.current, t, novoParagrafo.current);
+    novoParagrafo.current = false;
+    mudar.current(atual.current);
+  };
+
+  async function comecarWhisper(f16: boolean) {
+    const w = whisper();
+    if (!modeloBaixado())
+      setEstado({
+        tipo: 'preparando',
+        texto: `Baixando o Whisper (uns ${TAMANHO_MB} MB, só na primeira vez)…`,
+      });
+    else setEstado({ tipo: 'preparando', texto: 'Carregando o Whisper…' });
+    w.aoBaixar = (f) =>
+      setEstado({
+        tipo: 'preparando',
+        texto: `Baixando o Whisper: ${Math.round(f * 100)}% de uns ${TAMANHO_MB} MB (só na primeira vez)…`,
+      });
+    await w.carregar(f16);
+    setSituacao('pronta');
+    setEstado({ tipo: 'preparando', texto: 'Abrindo o som…' });
+    const segmentador = new Segmentador();
+    let fila = Promise.resolve();
+    let ligado = true;
+    let esperando = 0;
+    const enviar = (trecho: Float32Array | null) => {
+      if (!trecho) return;
+      esperando++;
+      setParcial('transcrevendo o que foi dito…');
+      fila = fila
+        .then(() => w.transcrever(trecho))
+        .then((t) => {
+          const limpo = textoAproveitavel(t);
+          if (limpo) acrescentar(limpo);
+        })
+        .catch((e: Error) => {
+          if (ligado) setEstado({ tipo: 'erro', texto: `O Whisper falhou: ${e.message}` });
+        })
+        .finally(() => {
+          esperando--;
+          if (!esperando) setParcial('');
+        });
+    };
+    const captura: Captura = await capturar(fontes, setNivel, (bloco) =>
+      enviar(segmentador.acrescentar(bloco)),
+    );
+    novoParagrafo.current = true;
+    captura.trilha.addEventListener('ended', () => {
+      if (!ligado) return;
+      encerrar();
+      setEstado({
+        tipo: 'erro',
+        texto: 'O som parou (o compartilhamento da chamada foi encerrado). Transcrição parada.',
+      });
+    });
+    parar.current = () => {
+      ligado = false;
+      captura.parar();
+      // O que estava sendo dito quando parou também entra.
+      enviar(segmentador.fechar());
+    };
+    setEstado({ tipo: 'ouvindo' });
+  }
 
   async function comecar() {
     encerrar();
     setAvisado(true);
     try {
+      if (motor?.tipo === 'whisper') return await comecarWhisper(motor.f16);
       if (situacao !== 'pronta') {
         setEstado({
           tipo: 'preparando',
@@ -117,11 +205,7 @@ export function useTranscricao({
       const captura: Captura = await capturar(fontes, setNivel);
       novoParagrafo.current = true;
       const pararOuvir = ouvir(captura.trilha, {
-        aoTrecho: (t) => {
-          atual.current = juntarTrecho(atual.current, t, novoParagrafo.current);
-          novoParagrafo.current = false;
-          mudar.current(atual.current);
-        },
+        aoTrecho: acrescentar,
         aoParcial: setParcial,
         aoErro: (m) => {
           encerrar();
@@ -145,7 +229,8 @@ export function useTranscricao({
     fontes,
     fonte,
     escolherFonte: setFonte,
-    podeOuvirAChamada: podeOuvirAChamada(),
+    podeOuvirAChamada: ouveChamada,
+    motor,
     nivel,
     online,
     estado,
@@ -196,6 +281,12 @@ function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) 
       {!compacto && (
         <p className="m-0 leading-relaxed">
           Por exemplo: “{FRASE_AVISO}” O Psixia não manda nada para o paciente: o aviso é seu.
+        </p>
+      )}
+      {t.motor?.tipo === 'whisper' && t.situacao === 'baixar' && (
+        <p className="m-0 leading-relaxed">
+          Na primeira vez, o Psixia baixa o Whisper (uns {TAMANHO_MB} MB) e guarda neste aparelho.
+          Depois funciona sem internet.
         </p>
       )}
       <EscolhaDaFonte t={t} compacto={compacto} />
@@ -275,10 +366,9 @@ function SemTranscricao() {
     <details className="text-xs text-texto-fraco">
       <summary className="cursor-pointer">Transcrição: não disponível neste navegador</summary>
       <p className="m-0 mt-1 leading-relaxed">
-        O Psixia transcreve com o reconhecimento de voz que já vem no navegador, no modo que roda só
-        no aparelho: o áudio nunca vai para a internet. Hoje isso existe no Google Chrome atualizado
-        (no computador e, em alguns celulares Android). Em outros navegadores, ou se o Chrome não
-        tiver o português para uso no aparelho, a transcrição não aparece.
+        O Psixia transcreve no próprio aparelho: o áudio nunca vai para a internet. No computador
+        com placa de vídeo usa o Whisper (Chrome ou Edge atualizados); sem ela, o reconhecimento de
+        voz do navegador, que hoje só o Chrome tem. Neste navegador nenhum dos dois está disponível.
       </p>
     </details>
   );
@@ -457,15 +547,15 @@ export function TelaTranscricao() {
         <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed text-texto-suave">
           <h2 className="m-0 text-base font-bold text-texto">Privacidade e onde funciona</h2>
           <p className="m-0">
-            A transcrição usa o reconhecimento de voz do próprio navegador, no modo que roda só no
-            aparelho. O áudio não é gravado e não vai para a internet; só o texto fica, no registro
-            da sessão, cifrado como o resto. Se o navegador não consegue transcrever no aparelho, o
-            Psixia não transcreve (nunca usa o reconhecimento pela internet).
+            No computador, a transcrição usa o Whisper, um modelo aberto que roda na placa de vídeo
+            do próprio aparelho. Na primeira vez o Psixia baixa o modelo (uns 320 MB) e guarda;
+            depois funciona sem internet. O áudio não é gravado e não vai para a internet; só o
+            texto entra na evolução, cifrado como o resto.
           </p>
           <p className="m-0">
-            Funciona no Google Chrome atualizado do computador. Na primeira vez, o Chrome baixa o
-            pacote de voz em português e guarda. No celular depende do aparelho: se o Chrome dele
-            não transcrever no aparelho, o botão não aparece.
+            Sem placa de vídeo (no celular, por exemplo), o Psixia usa o reconhecimento de voz do
+            Chrome no modo só no aparelho, que ouve apenas o microfone. Se nem isso existir, o botão
+            não aparece (nunca usa reconhecimento pela internet).
           </p>
         </section>
       </div>

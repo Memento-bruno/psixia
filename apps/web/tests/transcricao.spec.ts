@@ -7,6 +7,8 @@ import { nav, usarExemplo } from './apoio';
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const w = globalThis as unknown as Record<string, unknown>;
+    // Sem placa de vídeo: o motor é o reconhecimento do navegador (o Whisper tem teste próprio).
+    Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined, configurable: true });
     const criados: Record<string, unknown>[] = [];
     w.__reconhecedores = criados;
     w.SpeechRecognition = Object.assign(
@@ -65,8 +67,8 @@ test('transcrever: pede o aviso ao paciente, ouve só no aparelho e grava com a 
   await nova.getByRole('button', { name: 'Transcrever a sessão' }).click();
   const aviso = nova.getByRole('alertdialog', { name: 'Avise o paciente' });
   await expect(aviso).toContainText('Vou transcrever a nossa sessão');
-  // Sessão presencial: começa pelo microfone; dá para trocar para o som da chamada.
-  await expect(aviso.getByRole('radio', { name: 'Só o microfone' })).toBeChecked();
+  // Sem placa de vídeo o motor é o do navegador, que só ouve o microfone: não há escolha do som.
+  await expect(aviso.getByRole('radio', { name: 'Chamada no computador' })).toHaveCount(0);
   await aviso.getByRole('button', { name: 'Já avisei, começar' }).click();
   await expect(nova.getByText('Transcrevendo direto na evolução…')).toBeVisible();
   expect(
@@ -108,10 +110,56 @@ test('Configurações › Transcrição: escolher só o paciente', async ({ page
   await expect(page.getByRole('radio', { name: 'Só o paciente' })).toBeChecked({ timeout: 20_000 });
 });
 
-test('sessão por vídeo no computador: ouve o som da chamada junto com o microfone', async ({
+test('Whisper (computador com placa de vídeo): som da chamada e microfone, texto direto na evolução', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Só o computador ouve a chamada.');
+  await page.addInitScript(() => {
+    const w = globalThis as unknown as Record<string, unknown>;
+    Object.defineProperty(Navigator.prototype, 'gpu', {
+      get: () => ({ requestAdapter: async () => ({ features: new Set(['shader-f16']) }) }),
+      configurable: true,
+    });
+    // Som de verdade (um tom): a barrinha e o corte dos trechos precisam de volume.
+    const tom = async () => {
+      const ctx = new AudioContext();
+      await ctx.resume();
+      const destino = ctx.createMediaStreamDestination();
+      const o = ctx.createOscillator();
+      o.connect(destino);
+      o.start();
+      return destino.stream;
+    };
+    navigator.mediaDevices.getUserMedia = tom;
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      w.__telas = (w.__telas as number) + 1;
+      return tom();
+    };
+    // O worker do Whisper de mentira; o do banco continua o de verdade.
+    const pedidos: unknown[] = [];
+    w.__pedidosWhisper = pedidos;
+    const Original = Worker;
+    class WorkerComWhisperFalso {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      onerror = null;
+      constructor(url: string | URL, opcoes?: WorkerOptions) {
+        // biome-ignore lint/correctness/noConstructorReturn: só o worker do Whisper é de mentira.
+        if (!String(url).includes('whisper')) return new Original(url, opcoes) as never;
+      }
+      postMessage(m: { tipo: string; id?: number; audio?: Float32Array }) {
+        pedidos.push({ tipo: m.tipo, segundos: m.audio ? m.audio.length / 16000 : undefined });
+        const r = (data: unknown) => setTimeout(() => this.onmessage?.({ data }), 10);
+        if (m.tipo === 'carregar') {
+          r({ tipo: 'baixando', fracao: 0.5 });
+          r({ tipo: 'pronto' });
+        } else r({ tipo: 'texto', id: m.id, texto: ' a semana foi difícil no trabalho' });
+      }
+      terminate() {}
+    }
+    w.Worker = WorkerComWhisperFalso;
+  });
+  page.on('pageerror', (e) => console.log('ERRO', e.message));
+  page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page
@@ -119,19 +167,32 @@ test('sessão por vídeo no computador: ouve o som da chamada junto com o microf
     .getByRole('link', { name: /Juliana Castro/ })
     .click();
   const nova = page.getByRole('region', { name: 'Nova sessão' });
+  await nova.getByLabel('Evolução').fill('Minha anotação.');
   await nova.getByRole('button', { name: 'Transcrever a sessão' }).click();
   const aviso = nova.getByRole('alertdialog', { name: 'Avise o paciente' });
+  await expect(aviso).toContainText('baixa o Whisper');
   await aviso.getByRole('radio', { name: 'Chamada no computador' }).click();
   await expect(aviso).toContainText('As duas vozes: a sua pelo microfone e a do paciente');
   await aviso.getByRole('button', { name: 'Já avisei, começar' }).click();
   await expect(nova.getByText('Transcrevendo direto na evolução…')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await nova.getByRole('button', { name: 'Parar a transcrição' }).click();
+  await expect(nova.getByLabel('Evolução')).toHaveValue(
+    'Minha anotação.\n\nA semana foi difícil no trabalho.',
+  );
   const r = await page.evaluate(() => {
     const w = globalThis as unknown as {
       __telas: number;
-      __reconhecedores: { trilha?: MediaStreamTrack }[];
+      __pedidosWhisper: { tipo: string; segundos?: number }[];
     };
-    const t = w.__reconhecedores[0]?.trilha;
-    return { telas: w.__telas, tipo: t?.kind, estado: t?.readyState };
+    return { telas: w.__telas, pedidos: w.__pedidosWhisper };
   });
-  expect(r).toEqual({ telas: 1, tipo: 'audio', estado: 'live' });
+  expect(r.telas).toBe(1);
+  expect(r.pedidos[0]?.tipo).toBe('carregar');
+  expect(r.pedidos[1]?.tipo).toBe('transcrever');
+  expect(r.pedidos[1]?.segundos).toBeGreaterThan(0.6);
+  // Já baixado: na próxima vez não fala mais do tamanho.
+  expect(await page.evaluate(() => localStorage.getItem('psixia-whisper'))).toMatch(
+    /^[0-9a-f]{40}$/,
+  );
 });

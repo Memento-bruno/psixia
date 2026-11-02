@@ -56,3 +56,25 @@ de sincronização guarda as duas versões) e o botão "Pôr na evolução" junt
   não entrava. Agora a psicóloga escolhe ao começar: "Chamada no computador" ou "Só o microfone"
   (vem marcado pelo "Sessão online"). O som sempre passa por um `AudioContext` retomado depois das
   permissões e aparece uma barrinha de volume, para ver se o som está chegando.
+
+## Revisão em 2026-11-02 (23h40): Whisper no aparelho
+
+No teste do Bruno, o som do computador não entrava nem com "Chamada no computador": o
+reconhecimento do Chrome ignora a trilha de áudio que o Psixia entrega e escuta só o microfone. O
+Bruno escolheu trocar o motor (opção 2 de antes):
+
+- **Whisper small** (`onnx-community/whisper-small`, commit fixo `36050c4…`), rodando pela placa de
+  vídeo (WebGPU) num worker (`app/transcricao/whisper.worker.ts`). Codificador em 16 bits (32 sem
+  `shader-f16`) e decodificador em 4 bits: uns 320 MB, baixados uma vez e guardados no Cache.
+- **O programa vai no app.** `@huggingface/transformers` com versão fixa no package.json, e o motor
+  ONNX (`ort-wasm-simd-threaded.asyncify.mjs` + `.wasm`, este compactado porque passa de 25 MB)
+  servido pelo próprio Psixia em `assets/transcricao/`. Do Hugging Face vêm só os pesos (dados).
+  A CSP do app volta a aceitar `huggingface.co`, `*.huggingface.co` e `*.hf.co` (só conexão).
+- **CSP do worker.** O motor ONNX cria funções a partir de texto (embind, `new Function`). Só a
+  pasta `assets/transcricao/` recebe `'unsafe-eval'` (`scripts/montar-site-provas.mjs`); o worker não
+  vê o banco nem a chave, só recebe áudio e devolve texto.
+- **O som.** O que a psicóloga escolhe (chamada e/ou microfone) é misturado, reduzido para 16 kHz e
+  cortado nas pausas (`Segmentador`, trechos de 3 a 20 s). Trecho quase sem fala é descartado e
+  frases que o Whisper inventa no silêncio ("Obrigado.", "Amara.org") são filtradas.
+- **Sem placa de vídeo** (celular, navegador sem WebGPU) continua o reconhecimento do navegador, só
+  com o microfone; a opção "Chamada no computador" não aparece.

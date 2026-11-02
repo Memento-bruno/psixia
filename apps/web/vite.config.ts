@@ -1,6 +1,8 @@
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -13,7 +15,8 @@ import conexoes from './conexoes.json' with { type: 'json' };
 // - nuvem: a API do Google Drive, a do OneDrive, o login da Microsoft (troca do código pelo
 //   acesso) e os endereços de download do OneDrive (sincronização, tudo já sai cifrado); a Gmail
 //   API (e-mail das campanhas) e a API oficial da Meta (WhatsApp automático, opcional);
-// A IA baixada do Hugging Face e do GitHub (ADR 0021) saiu em 01/11: só a IA embutida do navegador.
+// - os pesos do Whisper (transcrição da sessão, ADR 0025): Hugging Face (huggingface.co e os
+//   servidores de arquivos dele em *.hf.co), só dados, numa versão fixa. O programa vai no app.
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
 export const CONEXOES_NUVEM: readonly string[] = conexoes.nuvem;
 const CSP = [
@@ -54,6 +57,52 @@ const wasmCompactado: Plugin = {
       });
       delete bundle[chave];
     }
+  },
+};
+
+// O motor ONNX do Whisper (transcrição da sessão, ADR 0025) vai dentro do app, com a versão fixa da
+// biblioteca: o worker o carrega daqui, nunca do CDN que a biblioteca usaria por padrão. O .wasm tem
+// 27 MB (acima dos 25 MB do Cloudflare) e vai compactado, como o do Typst. Os arquivos ficam em
+// assets/transcricao/, a pasta que recebe a CSP do worker (scripts/montar-site-provas.mjs).
+const pastaOrt = dirname(
+  createRequire(createRequire(import.meta.url).resolve('@huggingface/transformers')).resolve(
+    'onnxruntime-web',
+  ),
+);
+const versaoOrt = JSON.parse(readFileSync(join(pastaOrt, '..', 'package.json'), 'utf8')).version;
+const ORT_ARQUIVOS = {
+  mjs: `assets/transcricao/ort-${versaoOrt}.asyncify.mjs`,
+  wasmGz: `assets/transcricao/ort-${versaoOrt}.asyncify.wasm.gz`,
+};
+const motorOrt: Plugin = {
+  name: 'psixia-ort',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: ORT_ARQUIVOS.mjs,
+      source: readFileSync(join(pastaOrt, 'ort-wasm-simd-threaded.asyncify.mjs')),
+    });
+    this.emitFile({
+      type: 'asset',
+      fileName: ORT_ARQUIVOS.wasmGz,
+      source: gzipSync(readFileSync(join(pastaOrt, 'ort-wasm-simd-threaded.asyncify.wasm')), {
+        level: 9,
+      }),
+    });
+  },
+};
+
+// A biblioteca também aponta para o .wasm do motor (new URL(..., import.meta.url)), e o build do
+// worker o copiaria inteiro (27 MB, acima do limite do Cloudflare). Ele nunca é pedido: o worker
+// entrega o binário já descompactado (wasmBinary). Sai do build.
+const semWasmOrtSolto: Plugin = {
+  name: 'psixia-sem-wasm-ort-solto',
+  apply: 'build',
+  generateBundle(_opcoes, bundle) {
+    for (const [chave, item] of Object.entries(bundle))
+      if (item.type === 'asset' && /^assets\/ort-wasm-[^/]*\.wasm$/.test(item.fileName))
+        delete bundle[chave];
   },
 };
 
@@ -118,7 +167,12 @@ const serviceWorker: Plugin = {
     const arquivos = [
       './',
       ...Object.keys(bundle)
-        .filter((f) => !f.startsWith('assets/typst_ts_web_compiler') && !f.endsWith('.map'))
+        .filter(
+          (f) =>
+            !f.startsWith('assets/typst_ts_web_compiler') &&
+            !f.startsWith('assets/transcricao/') &&
+            !f.endsWith('.map'),
+        )
         .sort(),
     ];
     const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);
@@ -149,11 +203,35 @@ export default defineConfig({
     // Só no build dos testes de tela (playwright.config.ts): o atalho para montar um aparelho de
     // antes de 28/10, com senha, e testar a passagem para a conta.
     __TESTE__: JSON.stringify(process.env.PSIXIA_TESTE === '1'),
+    // Onde está o motor do Whisper no build (no servidor de desenvolvimento, não há).
+    __ORT_ARQUIVOS__: process.argv.includes('build') ? JSON.stringify(ORT_ARQUIVOS) : 'null',
   },
-  plugins: [react(), tailwindcss(), cspNoBuild, wasmCompactado, icones, serviceWorker],
+  plugins: [
+    react(),
+    tailwindcss(),
+    cspNoBuild,
+    wasmCompactado,
+    motorOrt,
+    semWasmOrtSolto,
+    icones,
+    serviceWorker,
+  ],
   optimizeDeps: { exclude: ['@psixia/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    plugins: () => [semWasmOrtSolto],
+    // O worker do Whisper (e o que ele carrega) em assets/transcricao/: a pasta com a CSP dele.
+    rollupOptions: {
+      output: {
+        entryFileNames: (c) =>
+          c.name.includes('whisper')
+            ? 'assets/transcricao/[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+        chunkFileNames: 'assets/transcricao/[name]-[hash].js',
+      },
+    },
+  },
   build: {
     rollupOptions: {
       // A página /entrar/ recebe a volta do login do Google e da Microsoft (nuvem/conta.ts).
