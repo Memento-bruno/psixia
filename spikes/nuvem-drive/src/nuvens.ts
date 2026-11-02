@@ -46,7 +46,7 @@ export class GoogleDrive implements PastaRemota {
   }
 
   async gravar(caminho: string, dados: Uint8Array) {
-    const limite = `psieasy${crypto.randomUUID()}`;
+    const limite = `psixia${crypto.randomUUID()}`;
     const metadados = JSON.stringify({ name: caminho, parents: ['appDataFolder'] });
     const corpo = new Blob([
       `--${limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadados}\r\n`,

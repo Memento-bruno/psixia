@@ -83,8 +83,8 @@ export function ImportarDados({
         disabled={ocupado}
       />
       <p className="m-0 text-xs text-texto-suave">
-        Escolha o <code>minhaclinica.db</code>. No Windows ele fica em{' '}
-        <code>Documentos\PsiEasy\data</code>. O arquivo antigo não é alterado.
+        Escolha o <code>minhaclinica.db</code>. No Windows ele fica na pasta <code>data</code> do
+        app antigo, dentro de <code>Documentos</code>. O arquivo antigo não é alterado.
       </p>
       {mostrarExemplo && (
         <Botao variante="secundaria" onClick={exemplo} disabled={ocupado}>

@@ -74,7 +74,7 @@ export class GoogleDrive implements PastaRemota {
     // O envio "multipart" do Drive aceita até 5 MB; acima disso (o retrato do banco), o envio
     // "retomável": primeiro pede um endereço, depois manda os bytes.
     if (dados.byteLength > 4 * 1024 * 1024) return this.gravarGrande(caminho, dados);
-    const limite = `psieasy${crypto.randomUUID()}`;
+    const limite = `psixia${crypto.randomUUID()}`;
     const metadados = JSON.stringify({ name: caminho, parents: ['appDataFolder'] });
     const corpo = new Blob([
       `--${limite}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadados}\r\n`,

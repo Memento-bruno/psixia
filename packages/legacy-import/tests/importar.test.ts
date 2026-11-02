@@ -363,7 +363,7 @@ describe('arquivos que não são banco da versão antiga', () => {
     const { mkdtempSync, readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     const { tmpdir } = await import('node:os');
-    const caminho = join(mkdtempSync(join(tmpdir(), 'psieasy-teste-')), 'legado.db');
+    const caminho = join(mkdtempSync(join(tmpdir(), 'psixia-teste-')), 'legado.db');
     const b = abrirBancoNode(caminho);
     escreverBancoLegado(b, bancoLegadoPadrao(), 'v1.0.6.0');
     b.close();
@@ -386,7 +386,7 @@ describe('verificador (sem gravar nada)', () => {
     const { mkdtempSync, readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     const { tmpdir } = await import('node:os');
-    const caminho = join(mkdtempSync(join(tmpdir(), 'psieasy-teste-')), 'minhaclinica.db');
+    const caminho = join(mkdtempSync(join(tmpdir(), 'psixia-teste-')), 'minhaclinica.db');
     const b = abrirBancoNode(caminho);
     escreverBancoLegado(b, bancoLegadoPadrao(), 'v1.0.6.0');
     b.close();
