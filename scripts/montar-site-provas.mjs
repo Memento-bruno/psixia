@@ -108,6 +108,13 @@ ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
 ${regra('/sobre/*', csp(''))}
-${regra('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}`,
+${regra('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}
+${regra(
+  '/app/assets/transcricao/*',
+  // O worker do Whisper (ADR 0025): o motor ONNX monta funções a partir de texto (embind), então
+  // só esta pasta recebe 'unsafe-eval'. O worker só recebe áudio e devolve texto (não vê o banco).
+  // "! Content-Security-Policy" tira a política de /app/*, senão o navegador aplicaria as duas.
+  csp(" 'unsafe-eval'", ` ${conexoes.nuvem.join(' ')}`),
+).replace('\n', '\n  ! Content-Security-Policy\n')}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);

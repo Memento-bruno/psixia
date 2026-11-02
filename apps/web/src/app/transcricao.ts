@@ -1,4 +1,6 @@
-// Transcrição da sessão (pedido do Bruno, 02/11), sempre no próprio aparelho: o reconhecimento de
+// Transcrição da sessão (pedido do Bruno, 02/11), sempre no próprio aparelho. Com placa de vídeo
+// (WebGPU), o Whisper (transcricao/whisper.ts), que ouve o som que o Psixia captura, inclusive o da
+// chamada (ADR 0025, revisão das 23h40). Sem placa, o reconhecimento de
 // voz que já vem no navegador, no modo "só no aparelho" (Web Speech API com `processLocally`). Grátis,
 // o áudio nunca sai do aparelho e nada de programa de terceiros baixado (a mesma regra da IA desde
 // 01/11, ADR 0017 e 0025). Onde o navegador não reconhece português no aparelho, a transcrição não
@@ -11,6 +13,7 @@
 // - só o paciente: na sessão online no computador, só o som da chamada (a voz da psicóloga não
 //   passa por ele). No presencial, ou no celular, o microfone ouve todo mundo: a tela avisa.
 import type { VozesTranscricao } from '../banco/transcricao';
+import { para16k } from './transcricao/whisper';
 
 export const IDIOMA = 'pt-BR';
 
@@ -158,6 +161,8 @@ export type Captura = { trilha: MediaStreamTrack; parar(): void };
 export async function capturar(
   fontes: Fontes,
   aoNivel?: (nivel: number) => void,
+  /** Recebe o som em blocos de 16 kHz, mono (para o Whisper). */
+  aoSom?: (bloco: Float32Array) => void,
 ): Promise<Captura> {
   const md = navigator.mediaDevices;
   const abertos: MediaStream[] = [];
@@ -194,12 +199,24 @@ export async function capturar(
     const destino = ctx.createMediaStreamDestination();
     const medidor = ctx.createAnalyser();
     medidor.fftSize = 512;
+    const mistura = ctx.createGain();
+    mistura.connect(destino);
+    mistura.connect(medidor);
     for (const s of abertos)
-      if (s.getAudioTracks().length) {
-        const fonte = ctx.createMediaStreamSource(s);
-        fonte.connect(destino);
-        fonte.connect(medidor);
-      }
+      if (s.getAudioTracks().length) ctx.createMediaStreamSource(s).connect(mistura);
+    // O som em blocos para o Whisper. ScriptProcessor (antigo, mas funciona em todo navegador e não
+    // precisa de arquivo à parte); a saída vai muda para o alto-falante só para ele rodar.
+    let processador: ScriptProcessorNode | null = null;
+    if (aoSom) {
+      processador = ctx.createScriptProcessor(4096, 1, 1);
+      const mudo = ctx.createGain();
+      mudo.gain.value = 0;
+      mistura.connect(processador);
+      processador.connect(mudo);
+      mudo.connect(ctx.destination);
+      processador.onaudioprocess = (e) =>
+        aoSom(para16k(e.inputBuffer.getChannelData(0), ctx.sampleRate));
+    }
     const trilha = destino.stream.getAudioTracks()[0] as MediaStreamTrack;
     // Se a psicóloga parar de compartilhar a chamada, a transcrição acaba junto.
     for (const t of trilhas) t.addEventListener('ended', () => trilha.stop());
@@ -216,6 +233,7 @@ export async function capturar(
       trilha,
       parar: () => {
         clearInterval(relogio);
+        if (processador) processador.onaudioprocess = null;
         pararTudo();
         trilha.stop();
         void ctx.close();
