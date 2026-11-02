@@ -16,7 +16,7 @@ import {
 } from '../src';
 
 export const ARGON2_RAPIDO = { ops: 1, mem: 8 * 1024 * 1024 };
-const pasta = mkdtempSync(join(tmpdir(), 'psieasy-sync-'));
+const pasta = mkdtempSync(join(tmpdir(), 'psixia-sync-'));
 let n = 0;
 
 export function exportar(banco: Banco): Uint8Array {

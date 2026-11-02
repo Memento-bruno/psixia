@@ -44,7 +44,7 @@ const cspNoBuild: Plugin = {
 // O compilador do Typst (PDFs) tem ~28 MB e o Cloudflare não aceita arquivos acima de 25 MB.
 // No build, o .wasm vira .wasm.gz (~11 MB), que o app descompacta no navegador (documentos/pdf.ts).
 const wasmCompactado: Plugin = {
-  name: 'psieasy-wasm-gz',
+  name: 'psixia-wasm-gz',
   apply: 'build',
   generateBundle(_opcoes, bundle) {
     for (const [chave, item] of Object.entries(bundle)) {
@@ -115,7 +115,7 @@ const icones: Plugin = {
 // internet. O compilador de PDF (11 MB) e a biblioteca da IA baixada (6 MB) ficam de fora da lista:
 // são guardados no primeiro uso.
 const serviceWorker: Plugin = {
-  name: 'psieasy-sw',
+  name: 'psixia-sw',
   apply: 'build',
   generateBundle(_opcoes, bundle) {
     const arquivos = [

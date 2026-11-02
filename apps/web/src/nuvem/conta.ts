@@ -82,23 +82,23 @@ export function pontePronta(): Promise<boolean> {
     .catch(() => false);
   return ponte;
 }
-const CANAL = 'psieasy-entrar';
+const CANAL = 'psixia-entrar';
 const RECADO = '/api/recado';
 /** Logins "nesta janela" ainda sem resposta: o recado pode chegar pela ponte. */
-const CHAVE_PENDENTES = 'psieasy.entrar.pendentes';
+const CHAVE_PENDENTES = 'psixia.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
 /**
  * O acesso da aba: um para a nuvem e, de cada conta (Google e Outlook juntos), um para a agenda e
  * um para o e-mail das campanhas.
  */
 const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
-  finalidade === 'nuvem' ? 'psieasy.nuvem.acesso' : `psieasy.${finalidade}.acesso.${provedor}`;
+  finalidade === 'nuvem' ? 'psixia.nuvem.acesso' : `psixia.${finalidade}.acesso.${provedor}`;
 const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
-const CHAVE_PROVEDOR = 'psieasy.nuvem.provedor';
-const CHAVE_VOLTA = 'psieasy.nuvem.volta';
+const CHAVE_PROVEDOR = 'psixia.nuvem.provedor';
+const CHAVE_VOLTA = 'psixia.nuvem.volta';
 /** O login "nesta janela" acabou de voltar com acesso (a tela que pediu continua sozinha). */
-const CHAVE_VOLTOU = 'psieasy.entrar.voltou';
-const pedidoGuardado = (estado: string) => `psieasy.entrar.${estado}`;
+const CHAVE_VOLTOU = 'psixia.entrar.voltou';
+const pedidoGuardado = (estado: string) => `psixia.entrar.${estado}`;
 
 export const NOME_PROVEDOR: Record<Provedor, string> = {
   google: 'Google Drive',
@@ -253,7 +253,7 @@ export async function entrarNaNuvem(
 ): Promise<Acesso> {
   // A janela abre já, ainda dentro do toque, e só depois recebe o endereço do login: o Safari do
   // iPhone bloqueia a janela aberta depois de qualquer espera (Bruno, 28/10).
-  const janela = window.open('', 'psieasy-entrar', 'popup,width=480,height=680');
+  const janela = window.open('', 'psixia-entrar', 'popup,width=480,height=680');
   if (!janela) throw new Error('janela_bloqueada');
   let url: URL;
   let estado: string;
