@@ -323,9 +323,7 @@ test('categorias em cartões: abre embaixo, cria, muda a campanha de categoria (
   await expect(page.getByRole('list', { name: /^Campanhas: / })).toHaveCount(0);
   const lembretes = cartoes.getByRole('button', { name: /^Lembretes/ });
   await lembretes.click();
-  await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toContainText(
-    'Campanha',
-  );
+  await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toContainText('Campanha');
   await lembretes.click();
   await expect(lembretes).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('list', { name: /^Campanhas: / })).toHaveCount(0);
