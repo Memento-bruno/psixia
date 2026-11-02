@@ -29,9 +29,12 @@ test('a página inicial abre com as telas, o tour e os botões de entrar, sem er
     page.getByRole('heading', { name: 'Financeiro e análises de receita' }),
   ).toBeVisible();
   await expect(page.locator('#tour-imagem')).toHaveAttribute('src', './telas/pc-financeiro.webp');
-  // Cada imagem da página carrega (nada bloqueado pelo isolamento do site).
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await page.waitForLoadState('networkidle');
+  // Cada imagem da página carrega (nada bloqueado pelo isolamento do site). As de baixo são
+  // preguiçosas (loading="lazy"): cada uma é trazida para a vista antes de conferir.
+  for (const img of await page.locator('img').all()) {
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete)).toBe(true);
+  }
   const quebradas = await page.$$eval('img', (imgs) =>
     imgs
       .filter((i) => !(i as HTMLImageElement).naturalWidth)
