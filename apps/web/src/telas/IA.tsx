@@ -4,7 +4,7 @@
 import { Botao, estiloBotao } from '@psixia/ui';
 import { Check, Copy, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { type MotorIA, pedirIA, type TarefaIA, textoDosRegistros, useSituacaoIA } from '../app/ia';
+import { pedirIA, type TarefaIA, textoDosRegistros, useSituacaoIA } from '../app/ia';
 
 type Estado =
   | { tipo: 'parado' }
@@ -41,34 +41,13 @@ const PENSANDO: Record<TarefaIA, string> = {
   plano: 'Revendo o plano com os registros…',
 };
 
-const nomeDaIA = (motor: MotorIA | null | undefined) =>
-  motor?.tipo === 'local' ? `a IA ${motor.modelo.nome}` : 'a IA do navegador';
-
-function Andamento({
-  estado,
-  motor,
-}: {
-  estado: Extract<Estado, { tipo: 'pensando' }>;
-  motor: MotorIA | null | undefined;
-}) {
+function Andamento({ estado }: { estado: Extract<Estado, { tipo: 'pensando' }> }) {
   return (
     <p className="m-0 flex items-center gap-2 text-xs text-texto-suave" role="status">
       <Sparkles size={14} aria-hidden className="animate-pulse text-primaria" />
       {estado.baixado !== null && estado.baixado < 1
-        ? `Baixando ${nomeDaIA(motor)} (${Math.round(estado.baixado * 100)}%). Só na primeira vez; pode levar alguns minutos.`
+        ? `Baixando a IA do navegador (${Math.round(estado.baixado * 100)}%). Só na primeira vez; pode levar alguns minutos.`
         : PENSANDO[estado.tarefa]}
-    </p>
-  );
-}
-
-/** Antes do primeiro uso da IA que o Psixia baixa: quanto vai baixar, para escolher o Wi-Fi. */
-function AvisoDeDownload({ motor }: { motor: MotorIA | null | undefined }) {
-  if (motor?.tipo !== 'local') return null;
-  return (
-    <p className="m-0 text-xs text-texto-fraco">
-      No primeiro uso, o Psixia baixa a IA {motor.modelo.nome}, de uns {motor.modelo.tamanho}, para
-      este aparelho, de preferência pelo Wi-Fi. Ela fica guardada e roda aqui: o texto não vai para
-      a internet.
     </p>
   );
 }
@@ -79,9 +58,9 @@ function SemIA() {
     <details className="text-xs text-texto-fraco">
       <summary className="cursor-pointer">IA: não disponível neste navegador</summary>
       <p className="m-0 mt-1 leading-relaxed">
-        A IA do Psixia roda no próprio aparelho, sem mandar o texto para a internet, e precisa de um
-        navegador que use a placa de vídeo (WebGPU): Chrome, Edge, Safari 26 (Mac, iPhone e iPad) ou
-        Firefox atualizado no Windows ou no Mac. Atualize o navegador ou abra o Psixia em um deles.
+        A IA do Psixia é a que já vem no navegador e roda no próprio aparelho, sem mandar o texto
+        para a internet. Ela existe no Google Chrome e no Microsoft Edge do computador, atualizados.
+        Abra o Psixia em um deles para usar a IA.
       </p>
     </details>
   );
@@ -89,7 +68,7 @@ function SemIA() {
 
 /** No registro da sessão: organizar as anotações e corrigir o português. */
 export function IANoRegistro({ texto, aoUsar }: { texto: string; aoUsar: (t: string) => void }) {
-  const { situacao, motor, estado, rodar, limpar } = useTarefaIA();
+  const { situacao, estado, rodar, limpar } = useTarefaIA();
   const [antes, setAntes] = useState<string>();
   if (situacao === undefined) return null;
   if (situacao === 'indisponivel') return <SemIA />;
@@ -131,8 +110,7 @@ export function IANoRegistro({ texto, aoUsar }: { texto: string; aoUsar: (t: str
           <span className="text-xs text-texto-fraco">Escreva suas anotações e a IA organiza.</span>
         )}
       </div>
-      {situacao === 'baixar' && estado.tipo === 'parado' && <AvisoDeDownload motor={motor} />}
-      {estado.tipo === 'pensando' && <Andamento estado={estado} motor={motor} />}
+      {estado.tipo === 'pensando' && <Andamento estado={estado} />}
       {estado.tipo === 'erro' && (
         <p className="m-0 text-xs text-perigo" role="alert">
           {estado.texto}
@@ -182,7 +160,7 @@ export function IANaFicha({
   rotulo: string;
   entrada: string;
 }) {
-  const { situacao, motor, estado, rodar, limpar } = useTarefaIA();
+  const { situacao, estado, rodar, limpar } = useTarefaIA();
   const [copiado, setCopiado] = useState(false);
   if (situacao === undefined || situacao === 'indisponivel' || !entrada.trim()) return null;
   return (
@@ -198,7 +176,7 @@ export function IANaFicha({
           {rotulo}
         </button>
       )}
-      {estado.tipo === 'pensando' && <Andamento estado={estado} motor={motor} />}
+      {estado.tipo === 'pensando' && <Andamento estado={estado} />}
       {estado.tipo === 'erro' && (
         <p className="m-0 text-xs text-perigo" role="alert">
           {estado.texto}
@@ -255,7 +233,7 @@ export function ResumoIA({
 }: {
   sessoes: readonly { data: string | null; evolucao: string | null }[];
 }) {
-  const { situacao, motor, estado, rodar, limpar } = useTarefaIA();
+  const { situacao, estado, rodar, limpar } = useTarefaIA();
   const [quantas, setQuantas] = useState<number>();
   const [copiado, setCopiado] = useState(false);
   const escritas = sessoes.filter((s) => s.evolucao?.trim()).length;
@@ -319,7 +297,7 @@ export function ResumoIA({
           <X size={15} aria-hidden />
         </button>
       </header>
-      {estado.tipo === 'pensando' && <Andamento estado={estado} motor={motor} />}
+      {estado.tipo === 'pensando' && <Andamento estado={estado} />}
       {estado.tipo === 'erro' && (
         <p className="m-0 text-xs text-perigo" role="alert">
           {estado.texto}

@@ -104,6 +104,6 @@ ${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${regra('/prova-4/*', csp(''))}
 ${regra('/verificador/*', csp(''))}
 ${regra('/sobre/*', csp(''))}
-${regra('/app/*', csp('', ` ${[...conexoes.nuvem, ...conexoes.ia].join(' ')}`))}`,
+${regra('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);

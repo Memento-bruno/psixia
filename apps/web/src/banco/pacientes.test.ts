@@ -87,6 +87,68 @@ describe('cadastro de pacientes', () => {
     expect(listarPacientes(b)).toEqual([]);
   });
 
+  it('formatos fixos: recusa símbolos, quebras de linha e valores fora da lista', () => {
+    const b = novo();
+    const erros = (d: Partial<DadosPaciente>) => {
+      try {
+        criarPaciente(b, { ...DADOS, ...d });
+        return [];
+      } catch (e) {
+        return Object.keys((e as ErroValidacao).erros).sort();
+      }
+    };
+    expect(
+      erros({
+        nome: "Ana'; DROP TABLE pacientes;--",
+        email: 'ana@ex.com\r\nBcc: x@y.com',
+        profissao: 'Arquiteta <script>',
+        nacionalidade: 'Marciana',
+        naturalidade: 'Campinas - XX; 1=1',
+        contato_telefone: '119',
+        contato_nome: 'Paulo 2',
+      }),
+    ).toEqual([
+      'contato_nome',
+      'contato_telefone',
+      'email',
+      'nacionalidade',
+      'naturalidade',
+      'nome',
+      'profissao',
+    ]);
+    expect(listarPacientes(b)).toEqual([]);
+    const id = criarPaciente(b, {
+      ...DADOS,
+      nome: "Maria-José D'Ávila",
+      nacionalidade: 'Brasileira',
+      naturalidade: 'São José dos Campos - SP',
+      contato_telefone: '+351 912345678',
+    });
+    expect(obterPaciente(b, id)?.naturalidade).toBe('São José dos Campos - SP');
+  });
+
+  it('o que veio do app antigo continua editável sem passar pela regra nova', () => {
+    const b = novo();
+    const id = criarPaciente(b, DADOS);
+    // Simula um cadastro antigo fora do formato (gravado direto, como faz o migrador).
+    b.run('UPDATE pacientes SET profissao = ?, nacionalidade = ? WHERE id = ?', [
+      'Engenheiro; civil',
+      'brasileiro',
+      id,
+    ]);
+    b.run('UPDATE contatos_emergencia SET telefone = ? WHERE paciente_id = ?', ['() -', id]);
+    const ficha = obterPaciente(b, id);
+    expect(() =>
+      editarPaciente(b, id, { ...(ficha as DadosPaciente), status: 'alta' }),
+    ).not.toThrow();
+    // O "() -" do app antigo vira vazio.
+    expect(obterPaciente(b, id)?.contato_telefone).toBeNull();
+    // Mexeu no campo: aí vale a regra.
+    expect(() =>
+      editarPaciente(b, id, { ...(ficha as DadosPaciente), profissao: 'Engenheiro; naval' }),
+    ).toThrow(ErroValidacao);
+  });
+
   it('não deixa dois pacientes com o mesmo CPF, nem com quem está na lixeira', () => {
     const b = novo();
     const id = criarPaciente(b, DADOS);

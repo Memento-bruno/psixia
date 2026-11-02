@@ -78,3 +78,49 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/')) return;
   e.respondWith(pedido.mode === 'navigate' ? pagina(pedido) : arquivo(pedido));
 });
+
+// Chave do banco para o F5 não pedir a conta (app/sessao.tsx): fica só na memória deste service
+// worker, nunca no disco, com o prazo do bloqueio por inatividade, e sai na primeira leitura. Se o
+// navegador encerrar o service worker, ela some junto (e o F5 pede a digital ou a conta).
+let chaveDaAba = null;
+let prazoDaChave = 0;
+
+const esquecerChave = () => {
+  if (chaveDaAba) new Uint8Array(chaveDaAba).fill(0);
+  chaveDaAba = null;
+  prazoDaChave = 0;
+};
+
+self.addEventListener('message', (e) => {
+  // Só as páginas do próprio Psixia (o navegador já não entrega mensagem de outra origem).
+  if (e.origin !== self.location.origin) return;
+  // E só as páginas do app (/app/...): as provas e o site, no mesmo endereço, não falam com a chave.
+  const de = e.source && 'url' in e.source ? new URL(e.source.url).pathname : '';
+  if (!de.startsWith(new URL(self.registration.scope).pathname)) return;
+  const r = e.data ?? {};
+  const responder = (chave) => e.ports[0]?.postMessage({ chave }, chave ? [chave] : []);
+  switch (r.tipo) {
+    case 'psixia-chave':
+      esquecerChave();
+      if (r.chave instanceof ArrayBuffer && typeof r.ate === 'number') {
+        chaveDaAba = r.chave;
+        prazoDaChave = r.ate;
+      }
+      break;
+    case 'psixia-toque':
+      if (chaveDaAba && typeof r.ate === 'number') prazoDaChave = r.ate;
+      break;
+    case 'psixia-ler-chave': {
+      const valida = chaveDaAba && Date.now() < prazoDaChave ? chaveDaAba : null;
+      chaveDaAba = null;
+      prazoDaChave = 0;
+      responder(valida);
+      break;
+    }
+    case 'psixia-esquecer':
+      esquecerChave();
+      responder(null);
+      break;
+    // 'psixia-vivo' só mantém o service worker acordado enquanto o app está aberto.
+  }
+});

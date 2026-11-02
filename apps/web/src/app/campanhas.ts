@@ -9,6 +9,7 @@
 // - Os textos não levam nada clínico (o WhatsApp e o e-mail podem ser vistos por outra pessoa) nem
 //   preço ou desconto (Código de Ética do psicólogo, art. 20).
 // - Depois de um contato, o paciente sai da lista por um tempo, para não insistir.
+import { linkHttps } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   dataDeSaida,
@@ -492,7 +493,7 @@ export function sessaoDeAmanha(p: PacienteLista, hoje: string): DadosSessao | nu
   return {
     data: `${amanha.slice(8, 10)}/${amanha.slice(5, 7)}`,
     horario: s.hora_inicio?.slice(0, 5) || 'o horário combinado',
-    link: (s.online && s.link_reuniao) || '',
+    link: (s.online && linkHttps(s.link_reuniao)) || '',
   };
 }
 
