@@ -1680,14 +1680,27 @@ details p {
 .chamada .lead {
   margin: 18px auto 0;
 }
-.bolha-chamada {
-  right: auto;
-  left: 50%;
-  top: 40%;
-  width: 70%;
-  transform: translateX(-50%);
-  opacity: 0.4;
-  filter: blur(30px);
+/* Fundo da chamada final: vídeo de uma sessão online (feito com IA pelo Bruno, sem som). Só carrega
+   e toca quando a seção aparece na tela. */
+.video-chamada {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 40% 45%;
+}
+.veu-chamada {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(7 11 26 / 0.62), rgb(7 11 26 / 0.3) 70%),
+    linear-gradient(180deg, rgb(7 11 26 / 0.1), rgb(7 11 26 / 0.45));
+}
+.chamada {
+  min-height: 520px;
+  display: grid;
+  align-content: center;
 }
 
 /* Rodapé */
@@ -1873,4 +1886,50 @@ details p {
 .historia-pontos li.ativo {
   width: 28px;
   background: var(--primaria);
+}
+
+/* Desempenho ao rolar no celular e no tablet (Bruno, 02/11: rolando rápido o site travava e as
+   figuras saíam do lugar). Nas telas de toque tiramos o que obriga o navegador a redesenhar a cada
+   quadro: desfoque do fundo por trás dos cartões (o vídeo muda o tempo todo), o granulado misturado
+   por cima do vídeo, as luzes desfocadas, as linhas animadas e a cor girando da bolha. A bolha, o
+   logo 3D e o vídeo continuam. As seções entram só com um esmaecer curto, sem deslizar. */
+@media (max-width: 999px), (pointer: coarse) {
+  .pilula-contorno,
+  .pilula-vidro,
+  .vidro,
+  .fluxo-no,
+  .vidro-escuro,
+  .vidro-claro,
+  .cartao-preco {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .vidro {
+    background: rgb(22 30 58 / 0.86);
+  }
+  .pilula-contorno,
+  .pilula-vidro {
+    background: rgb(22 30 58 / 0.7);
+  }
+  .atmosfera::after,
+  .luz,
+  .fios,
+  .bolha::after {
+    display: none;
+  }
+  .bolha,
+  .flutua,
+  .flutua-2 {
+    animation: none;
+  }
+  .js .revelar {
+    transform: none;
+    transition: opacity 0.4s ease-out;
+  }
+}
+/* Fora da tela, nada da abertura se mexe (vídeo pausado, animações paradas). */
+.palco.parado *,
+.palco.parado *::before,
+.palco.parado *::after {
+  animation-play-state: paused;
 }
