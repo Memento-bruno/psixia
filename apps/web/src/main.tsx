@@ -1,3 +1,4 @@
+import './chavesAntigas';
 import { aplicarCorClinica, aplicarTema, lerCorClinicaGuardada, lerTema } from '@psixia/ui';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';

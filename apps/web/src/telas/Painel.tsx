@@ -96,7 +96,7 @@ import {
 } from './GraficosPainel';
 import { usePlanilha } from './Planilhas';
 
-const CHAVE_FILTRO = 'psieasy.painel.filtro';
+const CHAVE_FILTRO = 'psixia.painel.filtro';
 
 /** O filtro fica lembrado neste aparelho (só a escolha, nenhum dado). */
 function filtroInicial(hoje: string): FiltroPainel {

@@ -25,7 +25,7 @@ let compilador: Promise<TypstCompiler> | undefined;
  */
 function permitirSoOsCasosConhecidos(): void {
   const original = globalThis.Function;
-  if ((original as { psieasy?: true }).psieasy) return;
+  if ((original as { psixia?: true }).psixia) return;
   // Chave: os argumentos de `Function(...)` em JSON.
   const conhecidos: Record<string, (...a: unknown[]) => unknown> = {
     '["return 0"]': () => 0,
@@ -48,7 +48,7 @@ function permitirSoOsCasosConhecidos(): void {
       return pronta ?? Reflect.apply(alvo, este, args);
     },
     get(alvo, chave, receptor) {
-      return chave === 'psieasy' ? true : Reflect.get(alvo, chave, receptor);
+      return chave === 'psixia' ? true : Reflect.get(alvo, chave, receptor);
     },
   });
 }

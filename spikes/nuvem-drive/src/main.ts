@@ -49,7 +49,7 @@ campos.microsoft.value =
   ler('prova2-id-microsoft') ||
   (import.meta.env.VITE_MS_CLIENT_ID as string | undefined) ||
   ID_MICROSOFT;
-campos.frase.value = ler('prova2-frase') ?? 'psieasy-teste';
+campos.frase.value = ler('prova2-frase') ?? 'psixia-teste';
 for (const [k, el] of Object.entries(campos)) {
   el.addEventListener('change', () =>
     guardar(`prova2-${k === 'frase' ? 'frase' : `id-${k}`}`, el.value.trim()),

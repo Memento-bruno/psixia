@@ -57,7 +57,7 @@ cada push.
 ```bash
 pnpm install
 pnpm test                                   # inclui os 2.000 bancos aleatórios
-PSIEASY_RODADAS=20000 pnpm --filter @psixia/legacy-import test   # mais rodadas, se quiser
+PSIXIA_RODADAS=20000 pnpm --filter @psixia/legacy-import test   # mais rodadas, se quiser
 pnpm --filter @psixia/verificador test:e2e # página do verificador no Chromium
 pnpm --filter @psixia/verificador dev      # abrir a página para testar à mão
 pnpm --filter @psixia/legacy-import verificar caminho/minhaclinica.db

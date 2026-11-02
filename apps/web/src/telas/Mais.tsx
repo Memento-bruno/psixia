@@ -114,6 +114,9 @@ export function TelaMais() {
           Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
           {BLOQUEIO_MINUTOS} minutos sem uso.
         </ItemConfig>
+        <ItemConfig to="/configuracoes/sair" icone={LogOut} titulo="Sair e limpar este navegador">
+          Para computador emprestado: apaga o Psixia daqui, sem tocar no banco da sua conta
+        </ItemConfig>
         <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
           Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
         </ItemConfig>

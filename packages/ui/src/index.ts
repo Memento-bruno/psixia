@@ -1,3 +1,4 @@
+export * from './chavesLocais';
 export * from './componentes/Botao';
 export * from './componentes/CampoBusca';
 export * from './componentes/CampoTexto';

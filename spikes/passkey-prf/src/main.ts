@@ -3,8 +3,8 @@
 // dono, o autenticador não devolve os bytes, e a chave dos dados não sai do embrulho.
 // Onde o aparelho não suporta PRF, o app usa só a senha (que é obrigatória de qualquer jeito).
 
-const LS = 'psieasy-prova4';
-const SAL = new TextEncoder().encode('psieasy/prova4/prf-sal/v1');
+const LS = 'psixia-prova4';
+const SAL = new TextEncoder().encode('psixia/prova4/prf-sal/v1');
 
 interface Guardado {
   credencial: string; // base64url
@@ -44,7 +44,7 @@ async function chaveDoPrf(segredo: ArrayBuffer): Promise<CryptoKey> {
       name: 'HKDF',
       hash: 'SHA-256',
       salt: new Uint8Array(),
-      info: new TextEncoder().encode('psieasy-kek'),
+      info: new TextEncoder().encode('psixia-kek'),
     },
     base,
     { name: 'AES-GCM', length: 256 },
@@ -78,7 +78,7 @@ async function criar(): Promise<ResultadoCriar> {
       rp: { name: 'Psixia (teste)' },
       user: {
         id: crypto.getRandomValues(new Uint8Array(16)),
-        name: 'teste@psieasy',
+        name: 'teste@psixia',
         displayName: 'Teste Psixia',
       },
       pubKeyCredParams: [

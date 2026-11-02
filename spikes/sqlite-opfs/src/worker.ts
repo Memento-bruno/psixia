@@ -6,7 +6,7 @@ import sqlite3InitModule, {
 } from '@aztec/sqlite3mc-wasm';
 import { gerarPacientes, MARCADOR_TEXTO_CLINICO } from './synthetic';
 
-const ARQUIVO = '/psieasy-prova1.db';
+const ARQUIVO = '/psixia-prova1.db';
 const POOL = 'opfs-sahpool';
 // O SQLite3 Multiple Ciphers cifra embrulhando outro VFS: "multipleciphers-" + nome do VFS de baixo.
 const VFS_CIFRADO = `multipleciphers-${POOL}`;

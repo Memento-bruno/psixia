@@ -82,23 +82,23 @@ export function pontePronta(): Promise<boolean> {
     .catch(() => false);
   return ponte;
 }
-const CANAL = 'psieasy-entrar';
+const CANAL = 'psixia-entrar';
 const RECADO = '/api/recado';
 /** Logins "nesta janela" ainda sem resposta: o recado pode chegar pela ponte. */
-const CHAVE_PENDENTES = 'psieasy.entrar.pendentes';
+const CHAVE_PENDENTES = 'psixia.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
 /**
  * O acesso da aba: um para a nuvem e, de cada conta (Google e Outlook juntos), um para a agenda e
  * um para o e-mail das campanhas.
  */
 const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
-  finalidade === 'nuvem' ? 'psieasy.nuvem.acesso' : `psieasy.${finalidade}.acesso.${provedor}`;
+  finalidade === 'nuvem' ? 'psixia.nuvem.acesso' : `psixia.${finalidade}.acesso.${provedor}`;
 const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
-const CHAVE_PROVEDOR = 'psieasy.nuvem.provedor';
-const CHAVE_VOLTA = 'psieasy.nuvem.volta';
+const CHAVE_PROVEDOR = 'psixia.nuvem.provedor';
+const CHAVE_VOLTA = 'psixia.nuvem.volta';
 /** O login "nesta janela" acabou de voltar com acesso (a tela que pediu continua sozinha). */
-const CHAVE_VOLTOU = 'psieasy.entrar.voltou';
-const pedidoGuardado = (estado: string) => `psieasy.entrar.${estado}`;
+const CHAVE_VOLTOU = 'psixia.entrar.voltou';
+const pedidoGuardado = (estado: string) => `psixia.entrar.${estado}`;
 
 export const NOME_PROVEDOR: Record<Provedor, string> = {
   google: 'Google Drive',
@@ -253,7 +253,7 @@ export async function entrarNaNuvem(
 ): Promise<Acesso> {
   // A janela abre já, ainda dentro do toque, e só depois recebe o endereço do login: o Safari do
   // iPhone bloqueia a janela aberta depois de qualquer espera (Bruno, 28/10).
-  const janela = window.open('', 'psieasy-entrar', 'popup,width=480,height=680');
+  const janela = window.open('', 'psixia-entrar', 'popup,width=480,height=680');
   if (!janela) throw new Error('janela_bloqueada');
   let url: URL;
   let estado: string;
@@ -339,11 +339,12 @@ async function lerRecado(estado: string): Promise<{
 }
 
 /**
- * Espera o recado do login `estado` na ponte (só olha com o app na tela, a cada 2 segundos), e o
+ * Espera o recado do login `estado` na ponte (só olha com o app na tela, a cada 2 a 5 segundos), e o
  * transforma em acesso com o verificador guardado aqui. `null` se desistiu ou se o pedido sumiu.
  */
 async function esperarRecado(estado: string, sinal: AbortSignal): Promise<Resposta | null> {
   if (!(await recadoDisponivel())) return null;
+  const inicio = Date.now();
   while (!sinal.aborted) {
     if (document.visibilityState === 'visible') {
       const r = await lerRecado(estado);
@@ -354,7 +355,8 @@ async function esperarRecado(estado: string, sinal: AbortSignal): Promise<Respos
         return responder(pedido, estado, new URLSearchParams(semVazios(r)));
       }
     }
-    await dormir(2000, sinal);
+    // No primeiro meio minuto (quando o login costuma voltar), a cada 2 s; depois, a cada 5 s.
+    await dormir(Date.now() - inicio < 30_000 ? 2000 : 5000, sinal);
   }
   return null;
 }
@@ -494,7 +496,19 @@ function lerTokenGoogle(j: RespostaToken, renovacao?: string): Acesso | null {
 export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
   const j = await pedirPonte({ tipo: 'renovar', renovacao });
   if (j.status >= 500 && j.status !== 503) throw new Error('A ponte do Google falhou.');
+  // Pedidos demais em pouco tempo (limite da ponte): não é recusa do Google, tenta de novo depois
+  // sem esquecer a renovação.
+  if (j.status === 429) throw new Error('A ponte do Google pediu para esperar um pouco.');
   return lerTokenGoogle(j, renovacao);
+}
+
+/** O acesso guardado nesta aba, se ainda vale por mais 2 minutos (sem renovar, sem internet). */
+export function acessoGuardado(
+  finalidade: Exclude<Finalidade, 'conta'>,
+  provedor: Provedor = 'google',
+): Acesso | null {
+  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
+  return a && a.expiraEm - 120_000 > Date.now() ? a : null;
 }
 
 /** Acesso ainda válido (renovado se der), ou null: aí é preciso entrar de novo. */

@@ -100,7 +100,7 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
   // Já com a permissão de enviar e-mail dada nesta aba (o login em si é testado na Agenda).
   await page.evaluate(() =>
     sessionStorage.setItem(
-      'psieasy.email.acesso.google',
+      'psixia.email.acesso.google',
       JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
     ),
   );
@@ -199,7 +199,7 @@ test('e-mail com visual: imagem com link, botão, prévia e envio com a imagem d
   await usarExemplo(page);
   await page.evaluate(() =>
     sessionStorage.setItem(
-      'psieasy.email.acesso.google',
+      'psixia.email.acesso.google',
       JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
     ),
   );

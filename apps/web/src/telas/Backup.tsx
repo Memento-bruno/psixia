@@ -172,7 +172,7 @@ export function RestaurarBackup({
         Escolher o arquivo do backup
         <input
           type="file"
-          // Aceita também os backups de antes do nome Psixia (.psieasy).
+          // Aceita também os backups de antes de 01/11 (.psieasy, nome antigo).
           accept=".psixia,.psieasy"
           className="sr-only"
           aria-label="Escolher o arquivo do backup"

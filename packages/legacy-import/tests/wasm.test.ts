@@ -11,7 +11,7 @@ import { iniciarSqlite3mcNode } from '@psixia/sqlite3mc/node';
 import { describe, expect, it } from 'vitest';
 import { verificarBytes } from '../src';
 
-const pasta = mkdtempSync(join(tmpdir(), 'psieasy-wasm-'));
+const pasta = mkdtempSync(join(tmpdir(), 'psixia-wasm-'));
 
 function bytesDe(variante: (typeof VARIANTES)[number]) {
   const caminho = join(pasta, `${variante}.db`);

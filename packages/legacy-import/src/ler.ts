@@ -6,7 +6,7 @@ import { MAPA_COLUNAS, TABELAS_LEGADAS, type TabelaLegada } from './legado';
 export type CodigoErro =
   | 'nao_e_sqlite'
   | 'banco_corrompido'
-  | 'nao_e_psieasy'
+  | 'nao_e_banco_antigo'
   | 'ja_importado_outro';
 
 export class ErroImportacao extends Error {
@@ -83,7 +83,7 @@ export function inspecionar(banco: Banco): Inspecao {
   };
   if (!nomes.includes('pacientes')) {
     throw new ErroImportacao(
-      'nao_e_psieasy',
+      'nao_e_banco_antigo',
       'Este banco não tem a tabela de pacientes da versão antiga. Confira se escolheu o minhaclinica.db.',
     );
   }
