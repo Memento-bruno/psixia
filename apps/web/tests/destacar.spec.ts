@@ -37,9 +37,17 @@ test('computador sem a janelinha do Chrome: abre uma janela pequena que escreve 
   });
   await abrirJuliana(page);
   const nova = page.getByRole('region', { name: 'Nova sessão' });
+  // Publicação nova enquanto a aba estava aberta: os .css antigos não existem mais no servidor.
+  await page.context().route('**/*.css', (r) => r.abort());
   const abriu = page.waitForEvent('popup');
   await nova.getByRole('button', { name: 'Destacar' }).click();
   const janela = await abriu;
+  // A janela tem o visual do app mesmo assim (02/11: abria sem estilo nenhum).
+  const fundo = (l: import('@playwright/test').Locator) =>
+    l.evaluate((b) => getComputedStyle(b).backgroundColor);
+  expect(await fundo(janela.getByRole('button', { name: 'Registrar' }))).toBe(
+    await fundo(nova.getByRole('button', { name: 'Registrar sessão' })),
+  );
   await janela.getByLabel('Anotações da sessão').fill('Escrito na janela ao lado.');
   await expect(nova.getByLabel('Evolução')).toHaveValue('Escrito na janela ao lado.');
   await expect(nova.getByText(/janelinha da chamada/)).toBeVisible();
