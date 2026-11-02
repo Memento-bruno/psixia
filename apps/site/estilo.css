@@ -768,98 +768,213 @@ svg {
   }
 }
 
-/* Cartões flutuantes */
+/* Cartões embaixo da bolha: "Seus dados" (cor) e a receita do ano (vidro, com gráfico de verdade). */
+.palco-arte {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  width: 100%;
+  max-width: 500px;
+  justify-self: center;
+}
 .cartao-cor,
 .vidro {
   position: relative;
   z-index: 4;
   min-width: 0;
-}
-.cartao-cor {
   padding: 18px;
   border-radius: 22px;
-  background: linear-gradient(160deg, #3b63d6, #6d4cf0 70%, #7c5cff);
+}
+.cartao-cor {
+  background:
+    radial-gradient(circle at 85% 0%, rgb(255 255 255 / 0.28), transparent 45%),
+    linear-gradient(160deg, #3b63d6, #6d4cf0 70%, #7c5cff);
   color: #fff;
-  box-shadow: 0 30px 60px -24px rgb(61 76 220 / 0.7);
+  box-shadow:
+    0 30px 60px -24px rgb(61 76 220 / 0.7),
+    inset 0 1px 0 rgb(255 255 255 / 0.25);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+.cartao-cor-icone {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(255 255 255 / 0.3);
+}
+.cartao-cor-icone svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
 .cartao-cor-titulo {
-  font-size: 1.15rem;
+  margin-top: 4px;
+  font-size: 1.2rem;
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.12;
   letter-spacing: -0.02em;
 }
-.cartao-cor-icone {
-  width: 54px;
-  height: 54px;
-  stroke-width: 1.2;
-  margin: 8px 0 0;
-  opacity: 0.95;
-}
-.etiqueta {
-  align-self: flex-start;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: #0e1320;
-  color: #fff;
-  font-size: 0.78rem;
-}
 .cartao-cor-pe {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
   opacity: 0.85;
 }
+.etiqueta {
+  margin-top: auto;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgb(14 19 32 / 0.55);
+  color: #fff;
+  font-size: 0.72rem;
+}
+.etiqueta svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: #86efac;
+  stroke-width: 2.6;
+}
 .vidro {
-  padding: 18px;
-  border-radius: 20px;
-  background: var(--vidro);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05));
   border: 1px solid var(--vidro-borda);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: var(--sombra);
+  box-shadow:
+    var(--sombra),
+    inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+.vidro-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
 }
 .vidro-titulo {
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: 0.8rem;
+  color: var(--texto-fraco);
+  white-space: nowrap;
 }
-.faisca {
-  width: 100%;
-  height: 48px;
-  margin: 8px 0 4px;
-  stroke: var(--primaria);
-  stroke-width: 2.2;
+.selo-alta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(34 197 94 / 0.16);
+  color: #86efac;
+  font-size: 0.72rem;
+  font-weight: 600;
 }
-.faisca-area {
-  fill: color-mix(in srgb, var(--primaria) 16%, transparent);
-  stroke: none;
+.selo-alta svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
 }
-.vidro-numero {
-  font-size: 1.9rem;
+.vidro-valor {
+  font-size: 1.55rem;
   font-weight: 500;
   letter-spacing: -0.03em;
-  line-height: 1;
+  line-height: 1.05;
 }
-.vidro-numero span {
-  font-size: 1rem;
-  vertical-align: top;
-}
-.vidro-numero small {
+.vidro-valor small {
   display: block;
-  margin-top: 6px;
-  font-size: 0.78rem;
-  color: var(--texto-fraco);
-  letter-spacing: 0;
+  margin-top: 4px;
+  font-size: 0.72rem;
   font-weight: 400;
+  letter-spacing: 0;
+  color: var(--texto-fraco);
+}
+.grafico-receita {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.grafico-receita {
+  stroke: none;
+  fill: none;
+}
+.grafico-receita .barra {
+  fill: url(#g-barra);
+  stroke: none;
+}
+.grafico-receita .barra-prev {
+  fill: rgb(196 211 255 / 0.08);
+  stroke: rgb(196 211 255 / 0.55);
+  stroke-dasharray: 2.5 2.5;
+  stroke-width: 1;
+}
+.grafico-base {
+  stroke: rgb(255 255 255 / 0.15);
+}
+.linha-real,
+.linha-prev {
+  fill: none;
+  stroke: #e0e7ff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.linha-prev {
+  stroke: #86efac;
+  stroke-dasharray: 4 4;
+}
+.ponto-fim {
+  fill: #86efac;
+  stroke: none;
+}
+.ponto-fim-halo {
+  fill: rgb(134 239 172 / 0.25);
+  stroke: none;
+}
+.grafico-receita text {
+  fill: var(--texto-fraco);
+  stroke: none;
+  font-size: 8px;
+  font-weight: 400;
+}
+.vidro-legenda {
+  display: flex;
+  gap: 12px;
+  font-size: 0.7rem;
+  color: var(--texto-fraco);
+}
+.vidro-legenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.vidro-legenda i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(#c4d3ff, #7c5cff);
+}
+.vidro-legenda .cor-prev {
+  background: none;
+  border: 1px dashed rgb(196 211 255 / 0.8);
 }
 @media (max-width: 999px) {
   .cartao-cor,
   .vidro {
     padding: 14px;
   }
-  .cartao-cor-icone {
-    width: 36px;
-    height: 36px;
+}
+@media (max-width: 380px) {
+  .palco-arte {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
