@@ -13,13 +13,14 @@ import {
 import type { PacienteLista, SessaoResumo, StatusPaciente } from '../banco/consultas';
 import { ErroValidacao } from '../banco/pacientes';
 import { mensagemMime } from '../nuvem/email';
-import { somarDias } from './analises';
+import { devedoresDoMes, somarDias } from './analises';
 import {
   agruparPorCategoria,
   alertaEtico,
   CAMPANHAS_PADRAO,
   CATEGORIAS_PADRAO,
   type Campanha,
+  campanhaDeCobranca,
   FILTRO_VAZIO,
   filtrarPublico,
   listaDaCampanha,
@@ -516,6 +517,56 @@ describe('categorias das campanhas (31/10)', () => {
         { id: '', nome: 'Grupo' },
         { id: '', nome: 'grupo' },
       ]),
+    ).toThrow(ErroValidacao);
+  });
+});
+
+describe('cobrança de um mês (detalhe do mês no Financeiro, 02/11)', () => {
+  const s = (data: string, extra: Partial<SessaoResumo> = {}): SessaoResumo => ({
+    id: `c${n++}`,
+    data,
+    hora_inicio: '10:00',
+    presenca: 'presente',
+    paga: false,
+    valor_centavos: 20000,
+    ...extra,
+  });
+  const lista = [
+    paciente('Deve', 'ativo', [s('2026-09-03'), s('2026-09-10'), s('2026-10-01')]),
+    paciente('Pagou', 'ativo', [s('2026-09-03', { paga: true })]),
+    paciente('Justificou', 'inativo', [s('2026-09-17', { presenca: 'falta_justificada' })]),
+    paciente('Faltou', 'inativo', [s('2026-09-24', { presenca: 'falta', valor_centavos: 15000 })]),
+    paciente('Alta', 'alta', [s('2026-09-05')]),
+    paciente('Outubro', 'ativo', [s('2026-10-02')]),
+  ];
+
+  it('devedoresDoMes: só as sessões a receber do mês, do maior valor para o menor', () => {
+    const d = devedoresDoMes(lista, '2026-09');
+    expect(d.map((x) => [x.paciente.id, x.sessoes.length, x.centavos])).toEqual([
+      ['Deve', 2, 40000],
+      ['Alta', 1, 20000],
+      ['Faltou', 1, 15000],
+    ]);
+  });
+
+  it('a campanha do mês alcança ativos e inativos que devem, nunca a alta', () => {
+    const c = campanhaDeCobranca('2026-09');
+    expect(c.nome).toBe('Cobrança de setembro de 2026');
+    expect(alertaEtico(`${c.assunto} ${c.texto}`)).toBeNull();
+    const r = filtrarPublico(c.filtro ?? FILTRO_VAZIO, lista, HOJE);
+    expect(r.map((x) => x.paciente.id)).toEqual(['Deve', 'Faltou']);
+    expect(r[0]?.motivo).toContain('deve R$ 400,00 de setembro de 2026');
+  });
+
+  it('grava a campanha com o mês e recusa um mês inválido', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    const id = salvarCampanha(b, campanhaDeCobranca('2026-09'));
+    const gravada = obterCampanhas(b).campanhas.find((x) => x.id === id);
+    expect(gravada?.filtro?.devendoMes).toBe('2026-09');
+    const ruim = campanhaDeCobranca('2026-09');
+    expect(() =>
+      salvarCampanha(b, { ...ruim, filtro: { ...FILTRO_VAZIO, devendoMes: '2026-13' } }),
     ).toThrow(ErroValidacao);
   });
 });

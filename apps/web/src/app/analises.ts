@@ -843,3 +843,34 @@ export function faturadoPorTipo(
     }
   return [...m.values()].sort((a, b) => b.centavos - a.centavos);
 }
+
+/** Quem ficou devendo sessões de um mês (`2026-10`), com as sessões em aberto dele. */
+export type DevedorDoMes = {
+  paciente: PacienteLista;
+  /** As sessões do mês ainda a receber, por data. */
+  sessoes: SessaoResumo[];
+  centavos: number;
+};
+
+/**
+ * Os devedores de um mês (pedido do Bruno, 02/11): só as sessões daquele mês que estão a receber,
+ * do maior valor para o menor. Pacientes de alta entram (a dívida continua), ao contrário das
+ * campanhas.
+ */
+export function devedoresDoMes(pacientes: readonly PacienteLista[], mes: string): DevedorDoMes[] {
+  const r: DevedorDoMes[] = [];
+  for (const p of pacientes) {
+    const sessoes = p.sessoes
+      .filter((s) => !!s.data?.startsWith(mes) && situacaoFinanceira(s) === 'a_receber')
+      .sort((a, b) => (a.data ?? '').localeCompare(b.data ?? ''));
+    if (sessoes.length)
+      r.push({
+        paciente: p,
+        sessoes,
+        centavos: sessoes.reduce((t, s) => t + (s.valor_centavos ?? 0), 0),
+      });
+  }
+  return r.sort(
+    (a, b) => b.centavos - a.centavos || a.paciente.nome.localeCompare(b.paciente.nome, 'pt-BR'),
+  );
+}
