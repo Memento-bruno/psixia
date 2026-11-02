@@ -8,7 +8,7 @@ import {
   tocarEntrarComGoogle,
 } from '../apps/web/tests/apoio';
 
-test('a página inicial abre com as telas, o tour e os botões de entrar, sem erro de CSP', async ({
+test('a página inicial abre com as telas, as funções ao rolar e os botões de entrar, sem erro de CSP', async ({
   page,
 }) => {
   const erros: string[] = [];
@@ -24,20 +24,25 @@ test('a página inicial abre com as telas, o tour e os botões de entrar, sem er
     'href',
     './app/?conta=microsoft',
   );
-  await page.getByRole('tab', { name: 'Financeiro' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Financeiro e análises de receita' }),
-  ).toBeVisible();
-  await expect(page.locator('#tour-imagem')).toHaveAttribute('src', './telas/pc-financeiro.webp');
+  // Descendo até o Financeiro, a tela parada ao lado troca para a do Financeiro.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page
+    .getByRole('heading', { name: 'Financeiro e análises de receita' })
+    .evaluate((h) => h.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(page.locator('#historia-imagem')).toHaveAttribute(
+    'src',
+    './telas/pc-financeiro.webp',
+  );
+  await page.setViewportSize({ width: 412, height: 839 });
   // Cada imagem da página carrega (nada bloqueado pelo isolamento do site). As de baixo são
   // preguiçosas (loading="lazy"): cada uma é trazida para a vista antes de conferir.
-  for (const img of await page.locator('img').all()) {
+  for (const img of await page.locator('img:not(.atmosfera img)').filter({ visible: true }).all()) {
     await img.scrollIntoViewIfNeeded();
     await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).complete)).toBe(true);
   }
   const quebradas = await page.$$eval('img', (imgs) =>
     imgs
-      .filter((i) => !(i as HTMLImageElement).naturalWidth)
+      .filter((i) => (i as HTMLElement).offsetParent && !(i as HTMLImageElement).naturalWidth)
       .map((i) => (i as HTMLImageElement).src),
   );
   expect(quebradas).toEqual([]);
