@@ -149,6 +149,20 @@ describe('cadastro de pacientes', () => {
     ).toThrow(ErroValidacao);
   });
 
+  it('recusa nascimento no futuro, mas não trava o que já veio gravado assim', () => {
+    const b = novo();
+    expect(() => criarPaciente(b, { ...DADOS, nascimento: '2999-01-01' })).toThrow(ErroValidacao);
+    const id = criarPaciente(b, DADOS);
+    b.run('UPDATE pacientes SET nascimento = ? WHERE id = ?', ['2999-01-01', id]);
+    const ficha = obterPaciente(b, id) as DadosPaciente;
+    expect(() =>
+      editarPaciente(b, id, { ...ficha, profissao: 'Arquiteta e urbanista' }),
+    ).not.toThrow();
+    expect(() => editarPaciente(b, id, { ...ficha, nascimento: '2998-01-01' })).toThrow(
+      ErroValidacao,
+    );
+  });
+
   it('não deixa dois pacientes com o mesmo CPF, nem com quem está na lixeira', () => {
     const b = novo();
     const id = criarPaciente(b, DADOS);

@@ -444,9 +444,22 @@ const rotas = [
   }),
 ];
 
+/** Endereço que não existe (link antigo, digitado errado): em português e com caminho de volta. */
+function TelaNaoExiste() {
+  return (
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <p className="m-0 text-sm text-texto-suave">Essa tela não existe no Psixia.</p>
+      <Link to="/painel" className="text-sm text-primaria">
+        Voltar para o Início
+      </Link>
+    </div>
+  );
+}
+
 export const roteador = createRouter({
   routeTree: raiz.addChildren(rotas),
   history: createHashHistory(),
+  defaultNotFoundComponent: TelaNaoExiste,
 });
 
 declare module '@tanstack/react-router' {

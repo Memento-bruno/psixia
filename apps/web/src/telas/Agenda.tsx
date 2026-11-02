@@ -401,6 +401,8 @@ function LinhaSessao({
   }
   // Agendada para hoje ou depois: dá para cancelar daqui (pedido do Bruno, 31/10).
   const cancelavel = s.presenca === null && !!s.data && s.data >= hojeLocal();
+  // Veio/Faltou só a partir do dia da sessão: num dia que ainda não chegou, marcaria sem ter havido.
+  const marcavel = s.presenca === null && !(s.data && s.data > hojeLocal());
 
   return (
     <li
@@ -470,7 +472,7 @@ function LinhaSessao({
               Entrar
             </a>
           )}
-          {s.presenca === null && (
+          {marcavel && (
             <>
               <Botao
                 variante="sucesso"

@@ -58,7 +58,8 @@ export function Atalhos() {
       {agendar && (
         <AgendarSessao
           data={hojeLocal()}
-          pacienteId={id}
+          // Só na ficha o $id é de paciente (em Configurações é de formulário, documento...).
+          pacienteId={pathname.startsWith('/pacientes/') ? id : undefined}
           naAgenda={pathname.endsWith('/agenda')}
           aoFechar={() => setAgendar(false)}
         />
