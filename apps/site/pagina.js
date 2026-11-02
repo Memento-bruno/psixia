@@ -17,6 +17,12 @@ document.addEventListener('DOMContentLoaded', () => {
       arte.style.transform = `translate3d(${x * -18}px, ${y * -14}px, 0)`;
     });
   }
+  // Com pedido de menos movimento, o vídeo do fundo fica parado no primeiro quadro.
+  const video = document.querySelector('.video-fundo');
+  if (video && calmo) {
+    video.removeAttribute('autoplay');
+    video.pause();
+  }
   // Funções em sequência: no computador, a tela parada troca quando cada texto chega ao meio da tela.
   const passos = [...document.querySelectorAll('.passo-historia')];
   const imagem = document.getElementById('historia-imagem');
