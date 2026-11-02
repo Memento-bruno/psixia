@@ -27,7 +27,7 @@ test('a página inicial abre com as telas, as funções ao rolar e os botões de
   // Descendo até o Financeiro, a tela parada ao lado troca para a do Financeiro.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page
-    .getByRole('heading', { name: 'Financeiro e análises de receita' })
+    .getByRole('heading', { name: 'Financeiro completo do consultório' })
     .evaluate((h) => h.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await expect(page.locator('#historia-imagem')).toHaveAttribute(
     'src',

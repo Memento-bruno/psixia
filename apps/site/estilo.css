@@ -1736,6 +1736,48 @@ details p {
   color: var(--texto-suave);
   max-width: 34rem;
 }
+.passo-lista {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  max-width: 36rem;
+  display: grid;
+  gap: 10px;
+}
+.passo-lista li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--texto-suave);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.passo-lista svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  padding: 2px;
+  border-radius: 50%;
+  background: var(--primaria-clara);
+  fill: none;
+  stroke: var(--primaria);
+  stroke-width: 2.4;
+}
+.passo-lista strong {
+  color: var(--texto);
+  font-weight: 600;
+}
+.passo-nota {
+  margin-top: 14px;
+  max-width: 36rem;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--primaria-clara);
+  color: var(--texto);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
 .passo-imagem {
   margin-top: 20px;
 }
@@ -2418,5 +2460,93 @@ details p {
   margin-top: 2px;
   fill: none;
   stroke: #a9c1ff;
+  stroke-width: 1.8;
+}
+
+/* Por que custa pouco: sem servidor nosso (pedido do Bruno, 02/11). */
+.economia {
+  margin-top: 72px;
+  padding: 32px 22px;
+  border-radius: 32px;
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  box-shadow: var(--sombra);
+}
+@media (min-width: 720px) {
+  .economia {
+    padding: 48px;
+  }
+}
+.economia-cabeca {
+  max-width: 46rem;
+}
+.economia-cabeca h3 {
+  font-size: clamp(1.6rem, 3vw, 2.3rem);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.economia-cabeca p {
+  margin-top: 14px;
+  color: var(--texto-suave);
+  font-size: 1.05rem;
+}
+.economia-lista {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+@media (min-width: 860px) {
+  .economia-lista {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+}
+.economia-lista li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 22px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--primaria) 6%, transparent);
+  color: var(--texto-suave);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.economia-lista svg {
+  width: 26px;
+  height: 26px;
+  margin-bottom: 6px;
+  fill: none;
+  stroke: var(--primaria);
+  stroke-width: 1.7;
+}
+.economia-lista strong {
+  color: var(--texto);
+  font-weight: 600;
+  font-size: 1.02rem;
+}
+.economia-aviso {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, #f59e0b 12%, transparent);
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent);
+  color: var(--texto);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.economia-aviso svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  fill: none;
+  stroke: #d97706;
   stroke-width: 1.8;
 }
