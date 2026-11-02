@@ -38,7 +38,7 @@ export function abrirBancoNode(caminho = ':memory:', opcoes: OpcoesNode = {}): B
  * temporária e é apagada ao fechar. O arquivo original nunca é aberto pelo SQLite.
  */
 export function abrirCopiaNode(bytes: Uint8Array): Banco {
-  const pasta = mkdtempSync(join(tmpdir(), 'psieasy-copia-'));
+  const pasta = mkdtempSync(join(tmpdir(), 'psixia-copia-'));
   const caminho = join(pasta, 'copia.db');
   writeFileSync(caminho, bytes);
   const banco = abrirBancoNode(caminho, { somenteLeitura: true });

@@ -56,7 +56,7 @@ const NAVEGACAO = [
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
-const CHAVE_GAVETA = 'psieasy.gaveta';
+const CHAVE_GAVETA = 'psixia.gaveta';
 
 /** A gaveta de pacientes: aberta ou fechada, lembrada neste aparelho; Ctrl+K abre e vai à busca. */
 function useGaveta() {

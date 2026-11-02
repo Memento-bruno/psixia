@@ -4,7 +4,7 @@
 // - As páginas (index.html, entrar/) vêm da rede quando há internet, para pegar a versão nova,
 //   e do cache quando não há.
 // Os dados dos pacientes não passam por aqui: ficam no banco cifrado do navegador.
-const CACHE = 'psieasy-__VERSAO__';
+const CACHE = 'psixia-__VERSAO__';
 const ARQUIVOS = __ARQUIVOS__;
 
 self.addEventListener('install', (e) => {
@@ -22,7 +22,10 @@ self.addEventListener('activate', (e) => {
       .keys()
       .then((nomes) =>
         Promise.all(
-          nomes.filter((n) => n.startsWith('psieasy-') && n !== CACHE).map((n) => caches.delete(n)),
+          nomes
+            // psieasy-: caches de antes do nome novo (ADR 0023).
+            .filter((n) => (n.startsWith('psixia-') || n.startsWith('psieasy-')) && n !== CACHE)
+            .map((n) => caches.delete(n)),
         ),
       )
       .then(() => self.clients.claim()),
