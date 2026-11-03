@@ -513,6 +513,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
                     lista.contatar[0]?.vars ?? EXEMPLO_SESSAO,
                   )}
                 </blockquote>
+                <AvisoSemNome texto={atual.texto} profissional={profissional} />
                 {/DD\/MM/.test(atual.texto) && (
                   <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
                     Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
@@ -949,6 +950,7 @@ function EditorCampanha({
         <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
           {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO, EXEMPLO_SESSAO)}
         </blockquote>
+        <AvisoSemNome texto={c.texto} profissional={profissional} />
       </div>
       {metaLigada && (
         <CampoModeloMeta
@@ -1447,5 +1449,19 @@ function FilaWhatsApp({
         </div>
       )}
     </section>
+  );
+}
+
+/** {profissional} sem o nome preenchido sairia "Aqui é ." (teste geral, 02/11): avisa onde preencher. */
+function AvisoSemNome({ texto, profissional }: { texto: string; profissional: string }) {
+  if (!texto.includes('{profissional}') || profissional.trim()) return null;
+  return (
+    <p className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
+      {'{profissional}'} vai sair em branco: o seu nome ainda não está em{' '}
+      <Link to="/configuracoes/profissional" className="underline">
+        Dados profissionais
+      </Link>
+      .
+    </p>
   );
 }

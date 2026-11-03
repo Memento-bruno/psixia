@@ -136,7 +136,7 @@ export function TelaPlanilhas() {
     setErro(undefined);
     setResultado(undefined);
     try {
-      setResultado(await pedir('importarPlanilhaPacientes', { texto: await f.text() }));
+      setResultado(await pedir('importarPlanilhaPacientes', { texto: await lerTextoPlanilha(f) }));
       await recarregar();
     } catch (e) {
       setErro((e as Error).message);
@@ -277,4 +277,17 @@ export function TelaPlanilhas() {
       </section>
     </>
   );
+}
+
+/**
+ * O Excel em português salva o CSV em Windows-1252, não em UTF-8: lido como UTF-8, "João" vira
+ * "Jo�o" e a linha é recusada (teste geral, 03/11). Se não for UTF-8 válido, lê como Windows-1252.
+ */
+export async function lerTextoPlanilha(f: Blob): Promise<string> {
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }

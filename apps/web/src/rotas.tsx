@@ -158,7 +158,10 @@ function Perfil({ caminho }: { caminho: string }) {
   useEffect(() => {
     void pedir('obterProfissional', {}).then((p) => setNome(p?.nome.trim() ?? ''));
   }, [caminho]);
-  const partes = nome.split(/\s+/).filter(Boolean);
+  // "Dra. Ana Teste" vira AT: o título não entra nas iniciais.
+  const partes = nome
+    .split(/\s+/)
+    .filter((p, i) => p && !(i === 0 && /^(dra?|psic[oó]?|prof[ae]?|sra?)\.?$/i.test(p)));
   const iniciais = `${partes[0]?.[0] ?? ''}${partes.length > 1 ? (partes.at(-1)?.[0] ?? '') : ''}`;
   const ativo = caminho.startsWith('/configuracoes/profissional');
   return (
