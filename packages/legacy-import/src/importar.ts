@@ -117,7 +117,7 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
       if (anteriores.length > 0) {
         throw new ErroImportacao(
           'ja_importado_outro',
-          'Já existe uma importação de outro arquivo da versão antiga. Use "refazer importação" para trocar por este arquivo.',
+          'Já existe uma importação de outro arquivo da versão antiga (ou do banco de exemplo). Para trocar por este arquivo, faça um backup e use "Apagar o banco atual" em Configurações › Banco de dados; depois importe de novo.',
         );
       }
     } else {

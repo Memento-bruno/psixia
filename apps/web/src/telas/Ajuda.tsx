@@ -90,10 +90,10 @@ export function TelaAjuda() {
         <p>
           No computador onde está a versão antiga, abra o Psixia, entre com a sua conta e, na lista
           de pacientes vazia (ou em{' '}
-          <Link to="/configuracoes" className={linkInterno}>
-            Mais
+          <Link to="/configuracoes/banco" className={linkInterno}>
+            Configurações › Banco de dados
           </Link>
-          , no fim), toque em <strong>Importar da versão antiga</strong>.
+          ), toque em <strong>Importar da versão antiga</strong>.
         </p>
         <p>
           Escolha o arquivo <code>minhaclinica.db</code>, que fica na pasta <code>data</code> do app
@@ -139,8 +139,8 @@ export function TelaAjuda() {
       <Pergunta titulo="Como faço backup?">
         <p>
           Em{' '}
-          <Link to="/configuracoes" className={linkInterno}>
-            Configurações › Backup
+          <Link to="/configuracoes/banco" className={linkInterno}>
+            Configurações › Banco de dados
           </Link>
           , toque em fazer backup e guarde o arquivo <code>.psixia</code> num pen drive ou na nuvem.
           Ele só abre entrando na mesma conta Google ou Microsoft.

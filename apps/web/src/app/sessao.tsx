@@ -135,6 +135,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setAtendimento(tipos);
     setCarregado(true);
     aplicarCorClinica(identidade.cor ? paletaClinica(identidade.cor) : null);
+    // O logo e a foto também podem ter chegado pela sincronização (teste geral, 03/11).
+    window.dispatchEvent(new Event('psixia:imagem'));
   }, []);
 
   const bloquear = useCallback(async () => {
