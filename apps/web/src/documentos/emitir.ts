@@ -1,7 +1,7 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { hojeLocal, paletaClinica } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
-import { valoresDeSessao } from '../app/variaveisSessao';
+import { valoresDeSessao, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -15,6 +15,20 @@ import {
   resultadoQuestionario,
   type TipoDocumento,
 } from './textos';
+
+const valoresFicha = (ficha: FichaPaciente, hoje: string) => ({
+  ...valoresDeSessao(ficha.sessoes, hoje),
+  ...valoresDoPaciente(
+    {
+      nome: ficha.nome,
+      codigo: ficha.codigo,
+      nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
+      celular: ficha.celular_e164,
+      email: ficha.email,
+    },
+    hoje,
+  ),
+});
 
 export class FaltaProfissional extends Error {
   constructor() {
@@ -43,7 +57,7 @@ export async function emitirDocumento(
   const paciente = {
     nome: ficha.nome,
     cpf: ficha.cpf,
-    variaveisSessao: valoresDeSessao(ficha.sessoes, hoje),
+    variaveisSessao: valoresFicha(ficha, hoje),
   };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
@@ -94,7 +108,7 @@ export async function emitirDoModelo(
         nome: ficha.nome,
         cpf: ficha.cpf,
         nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
-        variaveisSessao: valoresDeSessao(ficha.sessoes, hojeLocal()),
+        variaveisSessao: valoresFicha(ficha, hojeLocal()),
       },
       [],
       hojeLocal(),

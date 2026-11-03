@@ -21,7 +21,12 @@ import {
   veio,
 } from './analises';
 import type { EmailVisual } from './emailVisual';
-import { aplicarVariaveisSessao, VARIAVEIS_SESSAO, valoresDeSessao } from './variaveisSessao';
+import {
+  aplicarVariaveisSessao,
+  VARIAVEIS_SESSAO,
+  valoresDeSessao,
+  valoresDoPaciente,
+} from './variaveisSessao';
 import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
 
 export type Publico =
@@ -834,7 +839,10 @@ export function listaDaCampanha(
     const outra = outras.get(p.id);
     return {
       ...(sessao ? { sessao } : {}),
-      vars: valoresDeSessao(p.sessoes, hoje),
+      vars: {
+        ...valoresDeSessao(p.sessoes, hoje),
+        ...valoresDoPaciente(p, hoje),
+      },
       id: p.id,
       nome: p.nome,
       codigo: p.codigo,
