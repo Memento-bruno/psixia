@@ -231,7 +231,7 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
 }
 
 /** O que está gravado agora, para a regra dos formatos só valer para o que mudou. */
-function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
+export function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
   const [p] = banco.all<CadastroAnterior>(
     `SELECT p.nome, p.nascimento, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.email, p.celular,
             c.nome AS contato_nome, c.telefone AS contato_telefone

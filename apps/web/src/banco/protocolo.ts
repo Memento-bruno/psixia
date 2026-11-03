@@ -144,8 +144,14 @@ export type Pedidos = {
     resposta: Situacao;
   };
   obterPaciente: { pedido: { id: string }; resposta: FichaPaciente | null };
-  criarPaciente: { pedido: { dados: DadosPaciente }; resposta: string };
-  editarPaciente: { pedido: { id: string; dados: DadosPaciente }; resposta: true };
+  criarPaciente: {
+    pedido: { dados: DadosPaciente; errosExtras?: Record<string, string> | undefined };
+    resposta: string;
+  };
+  editarPaciente: {
+    pedido: { id: string; dados: DadosPaciente; errosExtras?: Record<string, string> | undefined };
+    resposta: true;
+  };
   arquivarPaciente: { pedido: { id: string }; resposta: true };
   criarSessao: { pedido: { pacienteId: string; dados: DadosSessao }; resposta: string };
   editarSessao: { pedido: { id: string; dados: DadosSessao }; resposta: true };

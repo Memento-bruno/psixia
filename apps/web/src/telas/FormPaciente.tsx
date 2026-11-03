@@ -450,15 +450,16 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
   async function salvar(e: FormEvent) {
     e.preventDefault();
     const dados = dadosDe(c);
-    if (!dados) {
-      setErros({ valor_sessao_centavos: 'Valor inválido. Ex.: 150,00' });
-      return;
-    }
+    const errosExtras = dados
+      ? undefined
+      : { valor_sessao_centavos: 'Valor inválido. Ex.: 150,00' };
+    const paraGravar = dados ?? dadosDe({ ...c, valor: '' });
+    if (!paraGravar) return;
     setGravando(true);
     try {
       let id = ficha?.id;
-      if (id) await pedir('editarPaciente', { id, dados });
-      else id = await pedir('criarPaciente', { dados });
+      if (id) await pedir('editarPaciente', { id, dados: paraGravar, errosExtras });
+      else id = await pedir('criarPaciente', { dados: paraGravar, errosExtras });
       await sessao.recarregar();
       await navegar({ to: '/pacientes/$id', params: { id } });
     } catch (erro) {

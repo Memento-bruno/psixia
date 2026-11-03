@@ -85,11 +85,13 @@ import {
 } from './modelosDocumento';
 import {
   arquivarPaciente,
+  cadastroGravado,
   criarPaciente,
   ErroValidacao,
   editarPaciente,
   exigirCpf,
   obterPaciente,
+  validarPaciente,
 } from './pacientes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
@@ -549,6 +551,37 @@ function aberto(): Banco {
   return banco;
 }
 
+/**
+ * Roda as conferências do formulário do paciente e, se mais de uma falhar, devolve todos os erros
+ * de uma vez (cada um no seu campo), em vez de um por tentativa. Só grava se nenhuma falhar.
+ */
+function comTodosOsErros<T>(
+  extras: Record<string, string> | undefined,
+  conferencias: Array<() => void>,
+  gravar: () => T,
+): T {
+  const erros: Record<string, string> = { ...extras };
+  const juntar = (erro: unknown) => {
+    if (!(erro instanceof ErroValidacao)) throw erro;
+    for (const [k, v] of Object.entries(erro.erros)) erros[k] ??= v;
+  };
+  for (const conferir of conferencias) {
+    try {
+      conferir();
+    } catch (erro) {
+      juntar(erro);
+    }
+  }
+  if (Object.keys(erros).length === 0) {
+    try {
+      return gravar();
+    } catch (erro) {
+      juntar(erro);
+    }
+  }
+  throw new ErroValidacao(erros);
+}
+
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
@@ -963,13 +996,19 @@ const tratadores: {
     }
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
-  criarPaciente: async ({ dados }) => {
-    exigirCpf(dados);
-    return criarPaciente(aberto(), dados);
-  },
-  editarPaciente: async ({ id, dados }) => {
-    exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null);
-    editarPaciente(aberto(), id, dados);
+  criarPaciente: async ({ dados, errosExtras }) =>
+    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
+      criarPaciente(aberto(), dados),
+    ),
+  editarPaciente: async ({ id, dados, errosExtras }) => {
+    comTodosOsErros(
+      errosExtras,
+      [
+        () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => validarPaciente(dados, cadastroGravado(aberto(), id)),
+      ],
+      () => editarPaciente(aberto(), id, dados),
+    );
     return true;
   },
   arquivarPaciente: async ({ id }) => {
