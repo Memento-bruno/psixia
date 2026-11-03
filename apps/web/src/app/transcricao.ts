@@ -125,9 +125,9 @@ export function fontesDoSom(vozes: VozesTranscricao, fonte: FonteSom): Fontes {
 /** O que a psicóloga precisa saber sobre de quem é a voz, nesta sessão e neste aparelho. */
 export function avisoDasVozes(vozes: VozesTranscricao, fontes: Fontes, online: boolean): string {
   if (fontes.chamada && !fontes.microfone)
-    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar áudio do sistema" ligado.';
+    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar com áudio do sistema" ligado.';
   if (fontes.chamada)
-    return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar áudio do sistema" ligado.';
+    return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar com áudio do sistema" ligado.';
   const fone =
     ' Com fone de ouvido, a voz do paciente não chega ao microfone: no computador, escolha "Chamada no computador".';
   if (vozes === 'paciente')
@@ -191,7 +191,7 @@ export async function capturar(
       for (const v of tela.getVideoTracks()) v.enabled = false;
       if (!tela.getAudioTracks().length)
         throw new Error(
-          'O som do computador não veio. Compartilhe de novo a tela inteira com "Compartilhar áudio do sistema" ligado: sem o som a transcrição não começa.',
+          'O som do computador não veio. Compartilhe de novo a tela inteira com "Compartilhar com áudio do sistema" ligado: sem o som a transcrição não começa.',
         );
     }
     if (fontes.microfone)
