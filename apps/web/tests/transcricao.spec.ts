@@ -172,7 +172,8 @@ test('Whisper (computador com placa de vídeo): som da chamada e microfone, text
   await nova.getByRole('button', { name: 'Transcrever a sessão' }).click();
   const aviso = nova.getByRole('alertdialog', { name: 'Avise o paciente' });
   await expect(aviso).toContainText('baixa o Whisper');
-  await aviso.getByRole('radio', { name: 'Chamada no computador' }).click();
+  // No computador já vem marcado "Chamada no computador", mesmo sem "Sessão online".
+  await expect(aviso.getByRole('radio', { name: 'Chamada no computador' })).toBeChecked();
   await expect(aviso).toContainText('As duas vozes: a sua pelo microfone e a do paciente');
   await aviso.getByRole('button', { name: 'Já avisei, começar' }).click();
   await expect(nova.getByText('Transcrevendo direto na evolução…')).toBeVisible();

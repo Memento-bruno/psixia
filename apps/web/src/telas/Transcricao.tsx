@@ -72,15 +72,15 @@ export function useTranscricao({
   const parar = useRef<(() => void) | null>(null);
   // Cada vez que liga, o primeiro trecho começa um parágrafo novo depois do que já está escrito.
   const novoParagrafo = useRef(true);
-  // De onde vem o som: a psicóloga escolhe ao começar (vem marcado pelo "Sessão online").
+  // De onde vem o som: a psicóloga escolhe ao começar. No computador já vem "Chamada no
+  // computador" (pedido do Bruno, 03/11); "Só o microfone" fica para a sessão presencial.
   const ouveChamada = motor?.tipo === 'whisper' && podeOuvirAChamada();
   const [fonte, setFonte] = useState<FonteSom>('microfone');
   // Volume do que está chegando (0 a 1): mostra que o som está entrando mesmo.
   const [nivel, setNivel] = useState(0);
-  // Marcou ou desmarcou "Sessão online": a escolha do som acompanha.
   useEffect(() => {
-    setFonte(online && ouveChamada ? 'chamada' : 'microfone');
-  }, [online, ouveChamada]);
+    setFonte(ouveChamada ? 'chamada' : 'microfone');
+  }, [ouveChamada]);
 
   useEffect(() => {
     let vivo = true;
