@@ -290,8 +290,8 @@ function marcarTutorialVisto() {
 const PASSOS_CHAMADA = [
   'Abra a chamada (Meet, Zoom, WhatsApp…) neste computador.',
   'Clique em “Já avisei, começar”. O Chrome abre a janela de compartilhar, já na tela inteira.',
-  'Clique na imagem da sua tela e deixe ligado “Compartilhar áudio do sistema”.',
-  'Clique em “Compartilhar”. Na faixa “Você está compartilhando a tela”, clique em “Ocultar” (não em “Parar”: isso para a transcrição).',
+  'Clique na imagem da sua tela e ligue “Compartilhar com áudio do sistema” (o Chrome não deixa o site ligar por você).',
+  'Clique em “Compartilhar com áudio”. Na faixa “Você está compartilhando a tela”, clique em “Ocultar” (não em “Parar”: isso para a transcrição).',
   'A barrinha verde mexe quando alguém fala. O texto entra na evolução a cada pausa, alguns segundos depois.',
   'No fim, clique em “Parar a transcrição” e confira a evolução antes de registrar.',
 ];
@@ -583,9 +583,10 @@ export function TelaTranscricao() {
             </li>
             <li>
               <strong className="text-texto">Só o paciente:</strong> funciona na sessão online, no
-              computador: o Psixia ouve só o som da chamada (a tela inteira, com “Compartilhar áudio
-              do sistema” ligado), onde a sua voz não passa. Na sessão presencial, e no celular, o
-              microfone ouve todo mundo: a sua voz também aparece e o Psixia avisa antes de começar.
+              computador: o Psixia ouve só o som da chamada (a tela inteira, com “Compartilhar com
+              áudio do sistema” ligado), onde a sua voz não passa. Na sessão presencial, e no
+              celular, o microfone ouve todo mundo: a sua voz também aparece e o Psixia avisa antes
+              de começar.
             </li>
           </ul>
         </section>
