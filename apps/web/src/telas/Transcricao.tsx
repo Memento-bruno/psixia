@@ -530,8 +530,8 @@ export function TelaTranscricao() {
             </li>
             <li>
               <strong className="text-texto">Só o paciente:</strong> funciona na sessão online, no
-              computador: o Psixia ouve só o som da chamada (a aba do Meet ou a tela inteira, com
-              “Compartilhar áudio”), onde a sua voz não passa. Na sessão presencial, e no celular, o
+              computador: o Psixia ouve só o som da chamada (a tela inteira, com “Compartilhar áudio
+              do sistema” ligado), onde a sua voz não passa. Na sessão presencial, e no celular, o
               microfone ouve todo mundo: a sua voz também aparece e o Psixia avisa antes de começar.
             </li>
           </ul>

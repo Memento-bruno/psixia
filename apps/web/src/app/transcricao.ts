@@ -9,7 +9,7 @@
 //
 // De quem é a voz (Configurações › Transcrição):
 // - as duas: o microfone; na sessão online no computador, o microfone junto com o som da chamada
-//   (a aba do Meet ou a tela inteira com o som do computador);
+//   (a tela inteira com o som do computador, já pré-escolhida);
 // - só o paciente: na sessão online no computador, só o som da chamada (a voz da psicóloga não
 //   passa por ele). No presencial, ou no celular, o microfone ouve todo mundo: a tela avisa.
 import type { VozesTranscricao } from '../banco/transcricao';
@@ -110,7 +110,7 @@ export function podeOuvirAChamada(): boolean {
 export type Fontes = { microfone: boolean; chamada: boolean };
 
 /**
- * O que a psicóloga escolhe ao começar: o som da chamada no computador (aba do Meet ou tela
+ * O que a psicóloga escolhe ao começar: o som da chamada no computador (a tela
  * inteira) ou só o microfone (presencial, celular).
  */
 export type FonteSom = 'chamada' | 'microfone';
@@ -125,9 +125,9 @@ export function fontesDoSom(vozes: VozesTranscricao, fonte: FonteSom): Fontes {
 /** O que a psicóloga precisa saber sobre de quem é a voz, nesta sessão e neste aparelho. */
 export function avisoDasVozes(vozes: VozesTranscricao, fontes: Fontes, online: boolean): string {
   if (fontes.chamada && !fontes.microfone)
-    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
+    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar áudio do sistema" ligado.';
   if (fontes.chamada)
-    return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Escolha a aba do Meet (ou a tela inteira) e marque "Compartilhar áudio".';
+    return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar áudio do sistema" ligado.';
   const fone =
     ' Com fone de ouvido, a voz do paciente não chega ao microfone: no computador, escolha "Chamada no computador".';
   if (vozes === 'paciente')
@@ -172,10 +172,18 @@ export async function capturar(
   try {
     if (fontes.chamada) {
       const tela = await md.getDisplayMedia({
-        video: true,
+        // Já abre na tela inteira (pedido do Bruno, 03/11): pega o som de qualquer programa da
+        // chamada (Meet, Zoom, WhatsApp) sem escolher aplicativo. O navegador sempre mostra a
+        // janela de escolha; isto só deixa a tela inteira pré-selecionada.
+        video: { displaySurface: 'monitor' } as MediaTrackConstraints,
         audio: { suppressLocalAudioPlayback: false } as MediaTrackConstraints,
-        // Chrome: deixa escolher a tela inteira com o som do computador (Windows) e a aba do Meet.
-        ...({ systemAudio: 'include', selfBrowserSurface: 'exclude' } as object),
+        ...({
+          systemAudio: 'include',
+          windowAudio: 'system',
+          monitorTypeSurfaces: 'include',
+          selfBrowserSurface: 'exclude',
+          surfaceSwitching: 'exclude',
+        } as object),
       });
       abertos.push(tela);
       // Só o som interessa; a imagem fica desligada (parar a trilha encerraria o compartilhamento
@@ -183,7 +191,7 @@ export async function capturar(
       for (const v of tela.getVideoTracks()) v.enabled = false;
       if (!tela.getAudioTracks().length)
         throw new Error(
-          'O som da chamada não veio. Compartilhe de novo e marque "Compartilhar áudio" (na aba do Meet ou na tela inteira).',
+          'O som do computador não veio. Compartilhe de novo a tela inteira com "Compartilhar áudio do sistema" ligado: sem o som a transcrição não começa.',
         );
     }
     if (fontes.microfone)
