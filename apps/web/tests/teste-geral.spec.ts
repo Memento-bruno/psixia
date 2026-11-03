@@ -36,3 +36,24 @@ test('campanha com {profissional} sem o nome preenchido: avisa onde preencher', 
     .fill('Olá, {nome}! Aqui é {profissional}.');
   await expect(page.getByText('{profissional} vai sair em branco').first()).toBeVisible();
 });
+
+test('CPF obrigatório no cadastro, menos para estrangeiros', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: 'Novo', exact: true }).click();
+  await page.getByLabel('Nome completo').fill('Lucía Inventada Pérez');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByText(/Digite o CPF/)).toBeVisible();
+  await page.getByLabel('Nacionalidade').selectOption('Argentina');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByRole('heading', { name: 'Lucía Inventada Pérez' })).toBeVisible();
+});
+
+test('login: Cancelar solta os botões quando a janela foi fechada sem entrar', async ({ page }) => {
+  await page.goto('/');
+  const janela = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: 'Entrar com Google' }).click();
+  await (await janela).close();
+  await expect(page.getByRole('button', { name: /Esperando o login/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('button', { name: 'Entrar com Google' })).toBeEnabled();
+});

@@ -234,6 +234,7 @@ test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsA
   await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('E-mail').fill('teresa@exemplo.com');
+  await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
 

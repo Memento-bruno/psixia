@@ -250,6 +250,7 @@ export async function entrarNaNuvem(
   provedor: Provedor,
   reconectar = false,
   finalidade: Finalidade = 'nuvem',
+  cancelar?: AbortSignal,
 ): Promise<Acesso> {
   // A janela abre já, ainda dentro do toque, e só depois recebe o endereço do login: o Safari do
   // iPhone bloqueia a janela aberta depois de qualquer espera (Bruno, 28/10).
@@ -273,9 +274,22 @@ export async function entrarNaNuvem(
     }, VALIDADE_PEDIDO_MS);
     function terminar() {
       window.clearTimeout(desistir);
+      cancelar?.removeEventListener('abort', aoCancelar);
       canal.close();
       parar.abort();
     }
+    // Fechou a janela sem entrar (teste geral, 03/11): o "Cancelar" da tela solta os botões. O
+    // navegador nem sempre conta que a janela fechou (COOP do Google), por isso o botão.
+    function aoCancelar() {
+      terminar();
+      try {
+        janela?.close();
+      } catch {
+        // Janela de outro site: fechar pode ser recusado; já não importa.
+      }
+      falhar(new Error('cancelado'));
+    }
+    cancelar?.addEventListener('abort', aoCancelar);
     function receber(r: Resposta) {
       terminar();
       if (r.acesso) {

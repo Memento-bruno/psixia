@@ -95,7 +95,10 @@ function faixasValidas(fs: FaixaResultado[]): FaixaResultado[] {
  * Monta um questionário a partir do texto (uma linha por linha do PDF). Nunca lança: o que não
  * deu para ler vira aviso, e o editor mostra o resto para revisar.
  */
-export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
+export function lerQuestionarioDoTexto(
+  texto: string,
+  origem: 'pdf' | 'texto' = 'pdf',
+): QuestionarioLido {
   const linhas = texto
     .split(/\r?\n/)
     .map(limpar)
@@ -108,6 +111,8 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
   const blocos: Bloco[] = [];
   const antes: string[] = [];
   const depois: string[] = [];
+  /** "0 = Nada" depois das perguntas: as respostas do questionário vindo no fim (teste geral, 03/11). */
+  const opcoesDepois: OpcaoResposta[] = [];
   let atual: Bloco | undefined;
   for (const [i, linha] of linhas.entries()) {
     const m = ITEM.exec(linha);
@@ -123,6 +128,11 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
     }
     if (!atual) {
       antes.push(linha);
+      continue;
+    }
+    const comSinal = OPCAO_ANTES.exec(linha);
+    if (comSinal?.[1] && comSinal[2] && !lerFaixa(linha)) {
+      opcoesDepois.push({ pontos: Number(comSinal[1]), rotulo: semReguaNoFim(comSinal[2]) });
       continue;
     }
     const solta = OPCAO_SOLTA.exec(linha);
@@ -144,7 +154,10 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
   }
 
   // Respostas do questionário: as linhas de antes da primeira pergunta.
-  const gerais = opcoesValidas(antes.map(lerOpcao).filter((o): o is OpcaoResposta => o !== null));
+  // Sem nada antes, valem as com sinal ("0 = Nada") que vieram depois das perguntas.
+  const gerais =
+    opcoesValidas(antes.map(lerOpcao).filter((o): o is OpcaoResposta => o !== null)) ??
+    opcoesValidas(opcoesDepois);
   const faixas = faixasValidas(
     [...antes, ...depois].map(lerFaixa).filter((f): f is FaixaResultado => f !== null),
   );
@@ -206,7 +219,7 @@ export function lerQuestionarioDoTexto(texto: string): QuestionarioLido {
       itens: itens.length ? itens : [{ id: 'p1', texto: 'Pergunta 1' }],
       calculo: 'soma',
       faixas,
-      referencia: 'Importado de um PDF. Confira as perguntas, os pontos e as faixas com o manual.',
+      referencia: `${origem === 'pdf' ? 'Importado de um PDF' : 'Montado a partir do texto colado'}. Confira as perguntas, os pontos e as faixas com o manual.`,
     },
     avisos,
   };

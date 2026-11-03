@@ -52,6 +52,21 @@ describe('ler questionário de um PDF', () => {
     expect(calcularResultado(e, { p1: 3, p2: 3, p3: 2, p4: 0 }).faixa?.rotulo).toBe('Alto');
   });
 
+  it('respostas com pontos depois das perguntas valem para todas (texto colado)', () => {
+    const r = lerQuestionarioDoTexto(
+      '1. Dormiu bem\n2. Comeu bem\n0 = Nada\n1 = Pouco\n2 = Muito\n0 a 1 Baixo\n2 a 4 Alto',
+      'texto',
+    );
+    expect(r.estrutura.itens.map((i) => [i.texto, i.opcoes])).toEqual([
+      ['Dormiu bem', undefined],
+      ['Comeu bem', undefined],
+    ]);
+    expect(r.estrutura.opcoes.map((o) => o.rotulo)).toEqual(['Nada', 'Pouco', 'Muito']);
+    expect(r.estrutura.faixas.map((f) => f.rotulo)).toEqual(['Baixo', 'Alto']);
+    expect(r.avisos).toEqual([]);
+    expect(r.estrutura.referencia).toMatch(/texto colado/);
+  });
+
   it('respostas próprias embaixo de cada pergunta (formato do BDI)', () => {
     const r = lerQuestionarioDoTexto(`Inventário Inventado de Ânimo
 1.

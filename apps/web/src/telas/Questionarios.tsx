@@ -796,7 +796,11 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       );
       return;
     }
-    setLido({ q: lerQuestionarioDoTexto(texto), texto, arquivo });
+    setLido({
+      q: lerQuestionarioDoTexto(texto, arquivo === 'texto colado' ? 'texto' : 'pdf'),
+      texto,
+      arquivo,
+    });
   }
 
   async function escolherArquivo(arquivo: File | undefined) {
