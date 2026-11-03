@@ -158,7 +158,11 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByText('CPF inválido')).toBeVisible();
 
+  // Sem CPF também não passa (obrigatório, menos para estrangeiros).
   await page.getByLabel('CPF').fill('');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await expect(page.getByText(/Digite o CPF/)).toBeVisible();
+  await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
   // Próximo código depois do maior dos exemplos.
@@ -381,6 +385,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Feito Depois Do Backup');
+  await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
 

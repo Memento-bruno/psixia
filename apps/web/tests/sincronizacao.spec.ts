@@ -238,6 +238,7 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
   await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
   await cel.page.getByRole('link', { name: 'Novo', exact: true }).click();
   await cel.page.getByLabel('Nome completo').fill('Cadastrada No Celular');
+  await cel.page.getByLabel('CPF').fill('529.982.247-25');
   await cel.page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(cel.page.getByRole('heading', { name: 'Cadastrada No Celular' })).toBeVisible();
   await sincronizarAgora(cel.page);

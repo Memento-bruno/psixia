@@ -81,6 +81,7 @@ export function BotoesConta({
   const [bloqueada, setBloqueada] = useState<Provedor>();
   const [erro, setErro] = useState<string>();
   const avisar = useRef(aoAcesso);
+  const cancelarLogin = useRef<AbortController | undefined>(undefined);
   avisar.current = aoAcesso;
 
   // Voltando do login "nesta janela" (a página recarregou), ou com o login terminado pela ponte.
@@ -101,11 +102,14 @@ export function BotoesConta({
     setErro(undefined);
     setBloqueada(undefined);
     setAbrindo(p);
+    const cancelar = new AbortController();
+    cancelarLogin.current = cancelar;
     try {
-      avisar.current(await entrarNaNuvem(p, reconectar, 'conta'));
+      avisar.current(await entrarNaNuvem(p, reconectar, 'conta', cancelar.signal));
     } catch (e) {
-      if ((e as Error).message === 'janela_bloqueada') setBloqueada(p);
-      else setErro((e as Error).message);
+      const m = (e as Error).message;
+      if (m === 'janela_bloqueada') setBloqueada(p);
+      else if (m !== 'cancelado') setErro(m);
     } finally {
       setAbrindo(undefined);
     }
@@ -129,6 +133,15 @@ export function BotoesConta({
         <p className="m-0 text-center text-xs text-texto-suave">
           O login abriu numa janela. Entre na conta e autorize; depois volte aqui.
         </p>
+      )}
+      {abrindo && (
+        <Botao
+          variante="secundaria"
+          className="justify-center"
+          onClick={() => cancelarLogin.current?.abort()}
+        >
+          Cancelar
+        </Botao>
       )}
       {bloqueada && (
         <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">

@@ -96,6 +96,19 @@ export type CadastroAnterior = Partial<
  * telefones só com os caracteres e o tamanho de cada formato. Um valor que já estava gravado
  * igual (do app antigo) não é recusado: só o que a psicóloga digita agora passa pela regra.
  */
+/**
+ * CPF obrigatório no cadastro feito na tela (Bruno, 03/11), menos para estrangeiros (nacionalidade
+ * escolhida e diferente de Brasileira). Paciente já gravado sem CPF (app antigo) continua podendo ser
+ * editado sem ele. Fica fora de validarPaciente para não valer na planilha nem no app antigo.
+ */
+export function exigirCpf(d: DadosPaciente, cpfAnterior?: string | null): void {
+  if (limpo(d.cpf)) return;
+  const nacionalidade = limpo(d.nacionalidade);
+  if (nacionalidade && nacionalidade !== 'Brasileira') return;
+  if (cpfAnterior === null) return;
+  throw new ErroValidacao({ cpf: 'Digite o CPF (só estrangeiros podem ficar sem).' });
+}
+
 export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {}): DadosPaciente {
   const erros: Record<string, string> = {};
   const novo = (k: keyof CadastroAnterior, v: string | null) =>

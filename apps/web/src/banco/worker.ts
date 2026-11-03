@@ -88,6 +88,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirCpf,
   obterPaciente,
 } from './pacientes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
@@ -962,8 +963,12 @@ const tratadores: {
     }
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
-  criarPaciente: async ({ dados }) => criarPaciente(aberto(), dados),
+  criarPaciente: async ({ dados }) => {
+    exigirCpf(dados);
+    return criarPaciente(aberto(), dados);
+  },
   editarPaciente: async ({ id, dados }) => {
+    exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null);
     editarPaciente(aberto(), id, dados);
     return true;
   },

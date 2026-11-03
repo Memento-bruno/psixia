@@ -286,6 +286,7 @@ export function CampoCadastro({
           onChange={(e) => mudar({ target: { value: mascararCpf(e.target.value) } })}
           erro={erros.cpf}
           placeholder="000.000.000-00"
+          ajuda="Obrigatório, menos para estrangeiros (escolha a nacionalidade)."
         />
       );
     case 'nacionalidade':
