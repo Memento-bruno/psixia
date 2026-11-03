@@ -95,9 +95,10 @@ test('transcrever: pede o aviso ao paciente, ouve só no aparelho e grava com a 
   await nova.getByRole('radio', { name: 'Presente' }).click();
   await nova.getByRole('button', { name: 'Registrar sessão' }).click();
   await expect(nova.getByText('Sessão registrada.')).toBeVisible();
-  // Na próxima sessão volta a pedir o aviso.
+  // Na próxima sessão volta a pedir o aviso; o passo a passo já vem fechado.
   await nova.getByRole('button', { name: 'Transcrever a sessão' }).click();
   await expect(nova.getByRole('alertdialog', { name: 'Avise o paciente' })).toBeVisible();
+  await expect(nova.getByText(/Deixe o aparelho perto/)).toBeHidden();
 });
 
 test('Configurações › Transcrição: escolher só o paciente', async ({ page }, info) => {
@@ -106,6 +107,7 @@ test('Configurações › Transcrição: escolher só o paciente', async ({ page
   await page.goto(`${page.url().replace(/#.*/, '')}#/configuracoes/transcricao`);
   await page.getByRole('radio', { name: 'Só o paciente' }).click();
   await expect(page.getByText('Salvo. Vale para todos os seus aparelhos.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Passo a passo' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('radio', { name: 'Só o paciente' })).toBeChecked({ timeout: 20_000 });
 });
@@ -174,6 +176,8 @@ test('Whisper (computador com placa de vídeo): som da chamada e microfone, text
   await expect(aviso).toContainText('baixa o Whisper');
   // No computador já vem marcado "Chamada no computador", mesmo sem "Sessão online".
   await expect(aviso.getByRole('radio', { name: 'Chamada no computador' })).toBeChecked();
+  // Mini tutorial: na primeira vez vem aberto, com os passos da chamada.
+  await expect(aviso.getByText(/Clique na imagem da sua tela/)).toBeVisible();
   await expect(aviso).toContainText('As duas vozes: a sua pelo microfone e a do paciente');
   await aviso.getByRole('button', { name: 'Já avisei, começar' }).click();
   await expect(nova.getByText('Transcrevendo direto na evolução…')).toBeVisible();

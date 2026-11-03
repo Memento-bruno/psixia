@@ -270,6 +270,55 @@ function EscolhaDaFonte({ t, compacto }: { t: Transcricao; compacto?: boolean | 
 }
 
 /** O pedido para avisar o paciente, antes da primeira vez em cada sessão. */
+/** Guarda neste aparelho que a psicóloga já começou uma vez (o passo a passo vem fechado depois). */
+const CHAVE_TUTORIAL = 'psixia-transcricao-tutorial';
+function tutorialVisto(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_TUTORIAL) === '1';
+  } catch {
+    return false;
+  }
+}
+function marcarTutorialVisto() {
+  try {
+    localStorage.setItem(CHAVE_TUTORIAL, '1');
+  } catch {
+    // Sem localStorage: o passo a passo só vem aberto de novo.
+  }
+}
+
+const PASSOS_CHAMADA = [
+  'Abra a chamada (Meet, Zoom, WhatsApp…) neste computador.',
+  'Clique em “Já avisei, começar”. O Chrome abre a janela de compartilhar, já na tela inteira.',
+  'Clique na imagem da sua tela e deixe ligado “Compartilhar áudio do sistema”.',
+  'Clique em “Compartilhar”. Na faixa “Você está compartilhando a tela”, clique em “Ocultar” (não em “Parar”: isso para a transcrição).',
+  'A barrinha verde mexe quando alguém fala. O texto entra na evolução a cada pausa, alguns segundos depois.',
+  'No fim, clique em “Parar a transcrição” e confira a evolução antes de registrar.',
+];
+const PASSOS_MICROFONE = [
+  'Deixe o aparelho perto de quem fala.',
+  'Clique em “Já avisei, começar” e permita o microfone, se o navegador pedir.',
+  'A barrinha verde mexe quando alguém fala. O texto entra na evolução a cada pausa.',
+  'No fim, clique em “Parar a transcrição” e confira a evolução antes de registrar.',
+];
+
+/** O mini tutorial: aberto até a primeira vez que a psicóloga começa neste aparelho. */
+function PassoAPasso({ fonte, compacto }: { fonte: FonteSom; compacto?: boolean | undefined }) {
+  // Na janelinha destacada vem fechado: não cabe.
+  const [aberto] = useState(() => !compacto && !tutorialVisto());
+  const passos = fonte === 'chamada' ? PASSOS_CHAMADA : PASSOS_MICROFONE;
+  return (
+    <details open={aberto} className="rounded-ui bg-superficie/60 px-3 py-2 text-texto">
+      <summary className="cursor-pointer font-semibold">Como funciona (passo a passo)</summary>
+      <ol className="m-0 mt-2 flex flex-col gap-1 pl-5 leading-relaxed">
+        {passos.map((p) => (
+          <li key={p}>{p}</li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) {
   return (
     <div
@@ -291,12 +340,16 @@ function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) 
       )}
       <EscolhaDaFonte t={t} compacto={compacto} />
       <p className="m-0 leading-relaxed">{avisoDasVozes(t.vozes, t.fontes, t.online)}</p>
+      <PassoAPasso fonte={t.podeOuvirAChamada ? t.fonte : 'microfone'} compacto={compacto} />
       <div className="flex flex-wrap gap-2">
         <Botao
           type="button"
           variante="primaria"
           tamanho={compacto ? 'pequeno' : 'medio'}
-          onClick={t.confirmarAviso}
+          onClick={() => {
+            marcarTutorialVisto();
+            t.confirmarAviso();
+          }}
         >
           <Mic size={14} aria-hidden />
           Já avisei, começar
@@ -535,6 +588,21 @@ export function TelaTranscricao() {
               microfone ouve todo mundo: a sua voz também aparece e o Psixia avisa antes de começar.
             </li>
           </ul>
+        </section>
+        <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
+          <h2 className="m-0 text-base font-bold">Passo a passo</h2>
+          <h3 className="m-0 text-sm font-semibold">Sessão online, no computador</h3>
+          <ol className="m-0 flex flex-col gap-1 pl-5 text-texto-suave">
+            {PASSOS_CHAMADA.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ol>
+          <h3 className="m-0 text-sm font-semibold">Sessão presencial ou no celular</h3>
+          <ol className="m-0 flex flex-col gap-1 pl-5 text-texto-suave">
+            {PASSOS_MICROFONE.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ol>
         </section>
         <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
           <h2 className="m-0 text-base font-bold">Avisar o paciente</h2>
