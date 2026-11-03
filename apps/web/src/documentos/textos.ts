@@ -14,6 +14,7 @@ import {
   type RespostasQuestionario,
   reaisPorExtenso,
 } from '@psixia/core';
+import { VARIAVEIS_SESSAO, valoresDeSessao } from '../app/variaveisSessao';
 
 export type Profissional = {
   nome: string;
@@ -143,6 +144,9 @@ export const CAMPOS: readonly { campo: string; rotulo: string; sessao?: true }[]
   { campo: 'duracao', rotulo: 'Duração da sessão', sessao: true },
   { campo: 'valor', rotulo: 'Valor', sessao: true },
   { campo: 'valor_extenso', rotulo: 'Valor por extenso', sessao: true },
+  // As mesmas variáveis de sessão das campanhas e mensagens (app/variaveisSessao.ts): valem em
+  // qualquer modelo, pois vêm do histórico do paciente e não das sessões escolhidas.
+  ...VARIAVEIS_SESSAO.map((v) => ({ campo: v.chave, rotulo: v.rotulo })),
 ];
 
 /** O texto que o Psixia usa quando a psicóloga não personalizou o modelo. */
@@ -159,7 +163,11 @@ export const MODELOS_PADRAO: Record<TipoDocumento, { titulo: string; texto: stri
   },
 };
 
-export type PacienteCampos = PacienteDocumento & { nascimento?: string | null };
+export type PacienteCampos = PacienteDocumento & {
+  nascimento?: string | null;
+  /** Valores prontos de valoresDeSessao (próxima sessão, dias desde a última…); sem eles, vazios. */
+  variaveisSessao?: Record<string, string>;
+};
 
 export function valoresCampos(
   p: Profissional,
@@ -182,6 +190,7 @@ export function valoresCampos(
   }
   const b = base(p);
   return {
+    ...(paciente.variaveisSessao ?? valoresDeSessao([], emissao)),
     profissional: p.nome,
     crp: p.crp,
     cpf_profissional: b.cpf ?? '',

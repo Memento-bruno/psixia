@@ -4,6 +4,8 @@
 // imagens DENTRO do e-mail (anexos em linha, `cid:`): nada fica hospedado em servidor nenhum.
 // Tudo puro: o mesmo HTML serve para a prévia (imagens em `data:`) e para o envio.
 
+import { aplicarVariaveisSessao } from './variaveisSessao';
+
 export type Bloco =
   | { tipo: 'titulo'; texto: string }
   | { tipo: 'texto'; texto: string }
@@ -94,6 +96,8 @@ export type DadosEnvio = {
   nome: string;
   profissional: string;
   crp: string;
+  /** Variáveis de sessão do paciente ({proxima_sessao}…), ver app/variaveisSessao.ts. */
+  vars?: Record<string, string>;
   /** A cor da clínica, quando o e-mail não escolheu outra. */
   corClinica: string;
   /** O logo da clínica, se houver. */
@@ -115,10 +119,12 @@ export function montarHtml(v: EmailVisual, d: DadosEnvio, previa = false): HtmlP
     return `cid:${cid}`;
   };
   const trocar = (t: string) =>
-    esc(t.replaceAll('{nome}', d.nome).replaceAll('{profissional}', d.profissional)).replace(
-      /\n/g,
-      '<br>',
-    );
+    esc(
+      aplicarVariaveisSessao(
+        t.replaceAll('{nome}', d.nome).replaceAll('{profissional}', d.profissional),
+        d.vars ?? {},
+      ),
+    ).replace(/\n/g, '<br>');
   const linhas: string[] = [];
   if (v.logo && d.logo)
     linhas.push(

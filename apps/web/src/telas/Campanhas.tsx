@@ -74,6 +74,7 @@ import {
 } from '../app/emailVisual';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
+import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
@@ -509,6 +510,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
                     lista.contatar[0]?.nome ?? 'Maria',
                     profissional,
                     lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
+                    lista.contatar[0]?.vars ?? EXEMPLO_SESSAO,
                   )}
                 </blockquote>
                 {/DD\/MM/.test(atual.texto) && (
@@ -721,7 +723,7 @@ function LinhaAlvo({
   /** Com visual, o e-mail sai pela conta (o `mailto:` só leva texto). */
   aoEmailVisual: () => void;
 }) {
-  const texto = preencher(campanha.texto, a.nome, profissional, a.sessao);
+  const texto = preencher(campanha.texto, a.nome, profissional, a.sessao, a.vars);
   const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
   return (
     <li className="flex flex-col gap-2 border-t border-borda-suave py-2.5 sm:flex-row sm:items-center">
@@ -945,7 +947,7 @@ function EditorCampanha({
       <div className="flex flex-col gap-1">
         <span className="text-xs font-semibold text-texto-suave">Como fica</span>
         <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-          {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO)}
+          {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO, EXEMPLO_SESSAO)}
         </blockquote>
       </div>
       {metaLigada && (
@@ -1179,7 +1181,7 @@ function EnvioEmail({
   const visual = campanha.visual;
   const html = (alvo: Alvo) => {
     if (!visual) return undefined;
-    const r = montarHtml(visual, { ...marca, nome: primeiroNome(alvo.nome) });
+    const r = montarHtml(visual, { ...marca, nome: primeiroNome(alvo.nome), vars: alvo.vars });
     // No lembrete de sessão, o dia, o horário e o link também valem no e-mail com visual.
     const s = alvo.sessao;
     if (!s) return r;
@@ -1222,7 +1224,7 @@ function EnvioEmail({
             a,
             alvo.email ?? '',
             campanha.assunto,
-            preencher(campanha.texto, alvo.nome, profissional, alvo.sessao),
+            preencher(campanha.texto, alvo.nome, profissional, alvo.sessao, alvo.vars),
             html(alvo),
           );
           setSituacao((s) => ({ ...s, [alvo.id]: 'enviado' }));
@@ -1280,7 +1282,13 @@ function EnvioEmail({
           <iframe
             title="E-mail que será enviado"
             sandbox=""
-            srcDoc={montarHtml(visual, { ...marca, nome: primeiroNome(fixos[0].nome) }, true).html}
+            srcDoc={
+              montarHtml(
+                visual,
+                { ...marca, nome: primeiroNome(fixos[0].nome), vars: fixos[0].vars },
+                true,
+              ).html
+            }
             className="mt-2 h-[480px] w-full rounded-ui border border-borda bg-white"
           />
         </details>
@@ -1396,7 +1404,7 @@ function FilaWhatsApp({
             <a
               href={linkWhatsApp(
                 atual.celular ?? '',
-                preencher(campanha.texto, atual.nome, profissional, atual.sessao),
+                preencher(campanha.texto, atual.nome, profissional, atual.sessao, atual.vars),
               )}
               target="_blank"
               rel="noopener noreferrer"
