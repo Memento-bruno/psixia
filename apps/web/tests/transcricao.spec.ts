@@ -131,8 +131,9 @@ test('Whisper (computador com placa de vídeo): som da chamada e microfone, text
       return destino.stream;
     };
     navigator.mediaDevices.getUserMedia = tom;
-    navigator.mediaDevices.getDisplayMedia = async () => {
+    navigator.mediaDevices.getDisplayMedia = async (opcoes) => {
       w.__telas = (w.__telas as number) + 1;
+      w.__opcoesTela = opcoes;
       return tom();
     };
     // O worker do Whisper de mentira; o do banco continua o de verdade.
@@ -183,11 +184,17 @@ test('Whisper (computador com placa de vídeo): som da chamada e microfone, text
   const r = await page.evaluate(() => {
     const w = globalThis as unknown as {
       __telas: number;
+      __opcoesTela: Record<string, unknown>;
       __pedidosWhisper: { tipo: string; segundos?: number }[];
     };
-    return { telas: w.__telas, pedidos: w.__pedidosWhisper };
+    return { telas: w.__telas, opcoes: w.__opcoesTela, pedidos: w.__pedidosWhisper };
   });
   expect(r.telas).toBe(1);
+  // A tela inteira já vem pré-escolhida, com o som do computador.
+  expect(r.opcoes).toMatchObject({
+    video: { displaySurface: 'monitor' },
+    systemAudio: 'include',
+  });
   expect(r.pedidos[0]?.tipo).toBe('carregar');
   expect(r.pedidos[1]?.tipo).toBe('transcrever');
   expect(r.pedidos[1]?.segundos).toBeGreaterThan(0.6);

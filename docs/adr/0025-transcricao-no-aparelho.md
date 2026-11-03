@@ -78,3 +78,12 @@ Bruno escolheu trocar o motor (opção 2 de antes):
   frases que o Whisper inventa no silêncio ("Obrigado.", "Amara.org") são filtradas.
 - **Sem placa de vídeo** (celular, navegador sem WebGPU) continua o reconhecimento do navegador, só
   com o microfone; a opção "Chamada no computador" não aparece.
+
+## Revisão 3 (03/11): tela inteira por padrão
+
+A pedido do Bruno, o pedido de compartilhamento já abre com a tela inteira pré-escolhida
+(`displaySurface: 'monitor'`, `systemAudio: 'include'`, `windowAudio: 'system'`), para pegar o som de
+qualquer programa da chamada sem escolher aplicativo. O navegador não deixa pular a janela de
+escolha nem marcar o áudio por conta própria: isso fica com a psicóloga. O áudio é obrigatório: sem
+trilha de som a transcrição não começa e o Psixia pede para compartilhar de novo com "Compartilhar
+áudio do sistema" ligado.
