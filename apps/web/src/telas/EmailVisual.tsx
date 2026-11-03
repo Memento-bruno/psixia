@@ -1,5 +1,6 @@
 // Editor do e-mail com visual das campanhas (pedido do Bruno, 30/10): blocos que se empilham
 // (título, texto, imagem com link, botão, divisor, espaço), cor, logo da clínica e a prévia ao lado.
+
 import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import {
   ArrowDown,
@@ -24,6 +25,7 @@ import {
   montarHtml,
   problemasDoVisual,
 } from '../app/emailVisual';
+import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { BotaoVariaveis } from './BotaoVariaveis';
 
 const NOME_BLOCO: Record<Bloco['tipo'], string> = {
@@ -181,7 +183,9 @@ export function EditorVisual({
   }
 
   const previa = useMemo(
-    () => montarHtml(v, { ...marca, nome: exemplo.split(/\s+/)[0] ?? '' }, true).html,
+    () =>
+      montarHtml(v, { ...marca, nome: exemplo.split(/\s+/)[0] ?? '', vars: EXEMPLO_SESSAO }, true)
+        .html,
     [v, marca, exemplo],
   );
   const problemas = problemasDoVisual(v);

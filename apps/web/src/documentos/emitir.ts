@@ -1,6 +1,7 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { hojeLocal, paletaClinica } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
+import { valoresDeSessao } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -38,8 +39,12 @@ export async function emitirDocumento(
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const comData = sessoes.filter((s): s is SessaoCompleta & { data: string } => s.data !== null);
   if (comData.length === 0) throw new Error('A sessão precisa ter data.');
-  const paciente = { nome: ficha.nome, cpf: ficha.cpf };
   const hoje = hojeLocal();
+  const paciente = {
+    nome: ficha.nome,
+    cpf: ficha.cpf,
+    variaveisSessao: valoresDeSessao(ficha.sessoes, hoje),
+  };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
   const texto = modelo ? { titulo: modelo.titulo, texto: modelo.texto } : undefined;
@@ -89,6 +94,7 @@ export async function emitirDoModelo(
         nome: ficha.nome,
         cpf: ficha.cpf,
         nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
+        variaveisSessao: valoresDeSessao(ficha.sessoes, hojeLocal()),
       },
       [],
       hojeLocal(),

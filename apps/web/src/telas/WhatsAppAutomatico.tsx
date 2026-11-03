@@ -259,7 +259,7 @@ export function EnvioWhatsAppApi({
             config,
             alvo.celular ?? '',
             campanha.modeloMeta,
-            valoresDasLacunas(variaveis, alvo.nome, profissional, alvo.sessao),
+            valoresDasLacunas(variaveis, alvo.nome, profissional, alvo.sessao, alvo.vars),
           );
           setSituacao((s) => ({ ...s, [alvo.id]: 'enviado' }));
           await pedir('registrarContatos', {

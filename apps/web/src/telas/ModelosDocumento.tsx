@@ -7,6 +7,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { carregarModulo } from '../app/carregarModulo';
+import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModeloDocumento } from '../banco/modelosDocumento';
 import type { DadosProfissional } from '../banco/profissional';
@@ -101,7 +102,12 @@ const paraProfissional = (p: DadosProfissional | null): Profissional => ({
 });
 
 // Paciente e sessões INVENTADOS, só para a prévia.
-const PACIENTE_EXEMPLO = { nome: 'Paciente de Exemplo', cpf: null, nascimento: '1990-05-12' };
+const PACIENTE_EXEMPLO = {
+  nome: 'Paciente de Exemplo',
+  cpf: null,
+  nascimento: '1990-05-12',
+  variaveisSessao: EXEMPLO_SESSAO,
+};
 const SESSOES_EXEMPLO = [
   { data: '2026-10-07', hora_inicio: '14:00', duracao_min: 50, valor_centavos: 15000 },
   { data: '2026-10-14', hora_inicio: '14:00', duracao_min: 50, valor_centavos: 15000 },

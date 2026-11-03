@@ -21,6 +21,7 @@ import {
   veio,
 } from './analises';
 import type { EmailVisual } from './emailVisual';
+import { aplicarVariaveisSessao, VARIAVEIS_SESSAO, valoresDeSessao } from './variaveisSessao';
 import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
 
 export type Publico =
@@ -386,6 +387,8 @@ export const VARIAVEIS: readonly Variavel[] = [
   { chave: '{data}', rotulo: 'Dia da sessão de amanhã', soLembrete: true },
   { chave: '{horario}', rotulo: 'Horário da sessão de amanhã', soLembrete: true },
   { chave: '{link}', rotulo: 'Link da chamada (só na sessão online)', soLembrete: true },
+  // As mesmas variáveis de sessão que os modelos de documento usam (app/variaveisSessao.ts).
+  ...VARIAVEIS_SESSAO.map((v) => ({ chave: `{${v.chave}}`, rotulo: v.rotulo })),
 ];
 
 /** Os dados da sessão que o lembrete usa: {data}, {horario} e {link}. */
@@ -411,6 +414,8 @@ export function preencher(
   paciente: string,
   profissional: string,
   sessao?: DadosSessao,
+  /** Variáveis de sessão do paciente ({proxima_sessao}, {dias_desde_ultima}…); ver valoresDeSessao. */
+  vars?: Record<string, string>,
 ): string {
   const primeiro = paciente.trim().split(/\s+/)[0] ?? '';
   let t = texto.replaceAll('{nome}', primeiro).replaceAll('{profissional}', profissional.trim());
@@ -422,6 +427,7 @@ export function preencher(
       .replace(/^[ \t]*\{link\}[ \t]*\n/gm, link ? `${link}\n` : '')
       .replaceAll('{link}', link);
   }
+  if (vars) t = aplicarVariaveisSessao(t, vars);
   return t.replace(/[ \t]+$/gm, '').trim();
 }
 
@@ -453,6 +459,8 @@ export type Alvo = {
   voltou: boolean;
   /** Só no lembrete de sessão. */
   sessao?: DadosSessao;
+  /** As variáveis de sessão do paciente (próxima sessão, dias desde a última…). */
+  vars: Record<string, string>;
 };
 
 export type Lista = {
@@ -826,6 +834,7 @@ export function listaDaCampanha(
     const outra = outras.get(p.id);
     return {
       ...(sessao ? { sessao } : {}),
+      vars: valoresDeSessao(p.sessoes, hoje),
       id: p.id,
       nome: p.nome,
       codigo: p.codigo,

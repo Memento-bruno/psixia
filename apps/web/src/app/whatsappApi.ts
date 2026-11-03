@@ -6,6 +6,7 @@
 // por ela: um texto fixo com lacunas {{1}}, {{2}}... Cada campanha aponta para o modelo que a
 // psicóloga cadastrou; o app dá o texto pronto para cadastrar e preenche as lacunas no envio.
 import type { DadosSessao, Publico } from './campanhas';
+import { CHAVES_SESSAO } from './variaveisSessao';
 
 export type ConfigWhatsApp = {
   /** "Identificação do número de telefone" no painel da Meta (só dígitos). */
@@ -28,8 +29,15 @@ export type ModeloMeta = {
   idioma: string;
 };
 
-export type Variavel = 'nome' | 'profissional' | 'data' | 'horario' | 'link';
-const VARIAVEIS: readonly Variavel[] = ['nome', 'profissional', 'data', 'horario', 'link'];
+export type Variavel = string;
+const VARIAVEIS: readonly Variavel[] = [
+  'nome',
+  'profissional',
+  'data',
+  'horario',
+  'link',
+  ...CHAVES_SESSAO,
+];
 
 /**
  * O texto para cadastrar na Meta: cada {nome}, {profissional}... vira {{1}}, {{2}}..., na ordem em
@@ -52,15 +60,17 @@ export function valoresDasLacunas(
   paciente: string,
   profissional: string,
   sessao?: DadosSessao,
+  vars: Record<string, string> = {},
 ): string[] {
   const v: Record<Variavel, string> = {
+    ...vars,
     nome: paciente.trim().split(/\s+/)[0] ?? '',
     profissional: profissional.trim(),
     data: sessao?.data ?? '',
     horario: sessao?.horario ?? '',
     link: sessao?.link ? `O link da chamada: ${sessao.link}` : 'Sessão presencial.',
   };
-  return variaveis.map((x) => v[x].replace(/\s+/g, ' ').trim() || '-');
+  return variaveis.map((x) => (v[x] ?? '').replace(/\s+/g, ' ').trim() || '-');
 }
 
 export const nomeDeModeloValido = (nome: string) => /^[a-z0-9_]{1,512}$/.test(nome.trim());

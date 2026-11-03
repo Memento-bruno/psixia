@@ -68,7 +68,7 @@ export function BotaoVariaveis({
           id={lista}
           role="menu"
           aria-label="Variáveis"
-          className="absolute left-0 z-20 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col rounded-ui border border-borda bg-superficie-elevada p-1 shadow-lg"
+          className="absolute left-0 z-20 mt-1 flex max-h-72 w-72 overflow-y-auto max-w-[calc(100vw-2rem)] flex-col rounded-ui border border-borda bg-superficie-elevada p-1 shadow-lg"
         >
           {VARIAVEIS.map((v) => {
             const desligada = !!v.soLembrete && !lembrete;
