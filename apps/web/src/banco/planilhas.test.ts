@@ -113,6 +113,23 @@ describe('planilhas', () => {
     expect(listarPacientes(b).some((p) => p.nome === 'Pessoa Inventada Um')).toBe(true);
   });
 
+  it('reimportar a planilha não duplica pacientes sem CPF', () => {
+    const b = comExemplo();
+    const csv = [
+      'Nome;Data de nascimento;CPF;E-mail;Celular;Valor',
+      'Sem Cpf Inventado;10/05/1985;;;(11) 97777-6666;',
+      'Sem Cpf Inventado;11/05/1985;;;(11) 97777-6666;',
+      'Sem Cpf Inventado;10/05/1985;;;(11) 97777-6666;',
+    ].join('\n');
+    const antes = listarPacientes(b).length;
+    const um = importarPlanilhaPacientes(b, csv);
+    expect(um.importados).toBe(2);
+    expect(um.recusados.map((x) => x.linha)).toEqual([4]);
+    const dois = importarPlanilhaPacientes(b, csv);
+    expect(dois.importados).toBe(0);
+    expect(listarPacientes(b).length).toBe(antes + 2);
+  });
+
   it('a planilha de cada card tem as mesmas linhas que o número do card', () => {
     const b = comExemplo();
     const ps = listarPacientes(b);

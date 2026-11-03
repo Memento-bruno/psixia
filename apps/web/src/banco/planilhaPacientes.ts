@@ -93,6 +93,17 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
       )
       .map((p) => digitos(p.cpf)),
   );
+  // Sem CPF não há como saber se é o mesmo paciente; a chave é nome + nascimento + celular
+  // (iguais, ou ambos vazios). Assim reimportar a própria planilha não duplica ninguém.
+  const chave = (nome: string, nasc: string | null, cel: string | null) =>
+    [normalizar(nome).replace(/_/g, ' '), nasc ?? '', digitos(cel ?? '')].join('|');
+  const chaves = new Set(
+    banco
+      .all<{ nome: string; nascimento: string | null; celular: string | null }>(
+        'SELECT nome, nascimento, celular FROM pacientes WHERE excluido_em IS NULL',
+      )
+      .map((p) => chave(p.nome, p.nascimento, p.celular)),
+  );
   const r: ResultadoPlanilha = { importados: 0, recusados: [] };
   for (const [i, l] of linhas.entries()) {
     if (l.every((c) => c.trim() === '')) continue;
@@ -122,6 +133,12 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
       recusar('Valor inválido. Ex.: 150,00');
       continue;
     }
+    const celular = ler(l, 'celular');
+    const chaveLinha = chave(nome, nascimento, celular);
+    if (!cpf && nome && chaves.has(chaveLinha)) {
+      recusar('Paciente já cadastrado (mesmo nome, nascimento e celular).');
+      continue;
+    }
     const dados: DadosPaciente = {
       nome,
       nascimento,
@@ -133,7 +150,7 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
       naturalidade: null,
       cpf,
       email: ler(l, 'email'),
-      celular: ler(l, 'celular'),
+      celular,
       valor_sessao_centavos: valor,
       status: 'ativo',
       contato_nome: null,
@@ -142,6 +159,7 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
     try {
       criarPaciente(banco, dados);
       if (cpf) cpfs.add(digitos(cpf));
+      chaves.add(chaveLinha);
       r.importados++;
     } catch (e) {
       if (e instanceof ErroValidacao) recusar(Object.values(e.erros).join(' '));
