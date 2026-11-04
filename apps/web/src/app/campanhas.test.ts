@@ -115,6 +115,18 @@ describe('quem cada campanha alcança', () => {
     expect(nomes(r)).toEqual(['Aniversario']);
     expect(r[0]?.motivo).toBe(`faz aniversário em ${somarDias(HOJE, 3).slice(8, 10)}/11`);
   });
+
+  it('aniversário de inativos: só inativos, sem alta, e fora dos aniversariantes ativos', () => {
+    const nasc = { nascimento: `1980-${somarDias(HOJE, 2).slice(5)}` };
+    const l = [
+      paciente('Parou', 'inativo', [sessao(300)], nasc),
+      paciente('Ativa', 'ativo', [sessao(7), sessao(-7)], nasc),
+      paciente('Alta', 'alta', [sessao(300)], nasc),
+      paciente('SemData', 'inativo', [sessao(300)]),
+    ];
+    expect(nomes(publicoDe('aniversario_inativos', l, HOJE))).toEqual(['Parou']);
+    expect(nomes(publicoDe('aniversariantes', l, HOJE))).toEqual(['Ativa']);
+  });
 });
 
 describe('lista, pausa depois do contato e resultado', () => {

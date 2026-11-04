@@ -267,17 +267,19 @@ describe('risco de abandono', () => {
 });
 
 describe('aniversários, perfil, horários', () => {
-  it('próximos 15 dias, virando o ano, só ativos com nascimento', () => {
+  it('próximos 15 dias, virando o ano, ativos e inativos com nascimento (alta fica de fora)', () => {
     const ps = [
       paciente('1', [], { nascimento: '1990-12-30' }),
       paciente('2', [], { nascimento: '1985-01-05' }),
       paciente('3', [], { nascimento: '1985-02-05' }),
       paciente('4', [], { nascimento: '1985-12-25', status: 'inativo' }),
+      paciente('5', [], { nascimento: '1985-12-26', status: 'alta' }),
     ];
     const a = aniversariosProximos(ps, '2026-12-24');
-    expect(a.map((x) => [x.id, x.emDias, x.idade])).toEqual([
-      ['1', 6, 36],
-      ['2', 12, 42],
+    expect(a.map((x) => [x.id, x.emDias, x.idade, x.inativo])).toEqual([
+      ['4', 1, 41, true],
+      ['1', 6, 36, false],
+      ['2', 12, 42, false],
     ]);
   });
 

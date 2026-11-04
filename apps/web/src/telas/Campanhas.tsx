@@ -617,6 +617,7 @@ function vazioDe(p: Publico): string {
   if (p === 'tempo_medio')
     return 'Ninguém está perto do tempo médio em terapia agora (ou ainda não há pacientes que saíram para calcular a média).';
   if (p === 'aniversariantes') return 'Ninguém faz aniversário nos próximos 7 dias.';
+  if (p === 'aniversario_inativos') return 'Nenhum inativo faz aniversário nos próximos 7 dias.';
   if (p === 'faltou_sem_remarcar') return 'Ninguém faltou sem remarcar nos últimos 30 dias.';
   if (p === 'nao_voltou_inicio') return 'Todos que começaram nos últimos meses continuaram.';
   if (p === 'inativos_antigos') return 'Nenhum inativo de 2 a 5 anos atrás para contatar agora.';

@@ -789,7 +789,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     aniversarios: () => (
       <Cartao
         titulo="Aniversários"
-        sub="Pacientes ativos que fazem aniversário nos próximos 15 dias."
+        sub="Pacientes (ativos e inativos) que fazem aniversário nos próximos 15 dias."
       >
         {aniversarios.length === 0 ? (
           <p className="m-0 text-sm text-texto-suave">Nenhum nos próximos 15 dias.</p>
@@ -805,7 +805,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   >
                     <span className="min-w-0 flex-1 truncate">
                       {a.nome}
-                      <span className="block text-xs text-texto-suave">faz {a.idade} anos</span>
+                      <span className="block text-xs text-texto-suave">
+                        faz {a.idade} anos{a.inativo ? ' · inativo' : ''}
+                      </span>
                     </span>
                     <span className="rounded-full bg-info-fundo px-2 py-0.5 text-xs font-semibold text-info">
                       {a.emDias === 0

@@ -582,9 +582,20 @@ export function tempoMedioEmTerapia(
 
 // ─── Aniversários ──────────────────────────────────────────────────────────────────────────
 
-export type Aniversario = { id: string; nome: string; data: string; idade: number; emDias: number };
+export type Aniversario = {
+  id: string;
+  nome: string;
+  data: string;
+  idade: number;
+  emDias: number;
+  /** Paciente inativo (04/11): aparece na lista, marcado, para ela lembrar de quem parou de vir. */
+  inativo: boolean;
+};
 
-/** Pacientes ativos que fazem aniversário nos próximos `dias` dias (hoje incluído). */
+/**
+ * Pacientes que fazem aniversário nos próximos `dias` dias (hoje incluído): ativos e, desde 04/11
+ * (pedido do Bruno), inativos também, marcados. Os de alta ficam de fora.
+ */
 export function aniversariosProximos(
   pacientes: readonly PacienteLista[],
   hoje: string,
@@ -593,7 +604,7 @@ export function aniversariosProximos(
   const r: Aniversario[] = [];
   const ano = Number(hoje.slice(0, 4));
   for (const p of pacientes) {
-    if (p.status !== 'ativo' || !p.nascimento) continue;
+    if ((p.status !== 'ativo' && p.status !== 'inativo') || !p.nascimento) continue;
     const mmdd = p.nascimento.slice(5, 10);
     // 29/02 em ano comum: comemora em 28/02.
     const noAno = (a: number) =>
@@ -608,6 +619,7 @@ export function aniversariosProximos(
       data,
       idade: Number(data.slice(0, 4)) - Number(p.nascimento.slice(0, 4)),
       emDias,
+      inativo: p.status === 'inativo',
     });
   }
   return r.sort((a, b) => a.emDias - b.emDias || a.nome.localeCompare(b.nome, 'pt-BR'));
