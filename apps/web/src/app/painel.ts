@@ -314,7 +314,7 @@ export const WIDGETS = {
   aniversarios: {
     nome: 'Aniversários',
     tamanho: 'pequeno',
-    descricao: 'Pacientes ativos que fazem aniversário nos próximos 15 dias.',
+    descricao: 'Pacientes, ativos e inativos, que fazem aniversário nos próximos 15 dias.',
   },
   devendo: {
     nome: 'Devendo',

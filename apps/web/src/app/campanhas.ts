@@ -39,6 +39,7 @@ export type Publico =
   | 'inativos'
   | 'inativos_antigos'
   | 'aniversariantes'
+  | 'aniversario_inativos'
   | 'aniversario_terapia'
   | 'ativos'
   | 'personalizado';
@@ -236,6 +237,13 @@ export const PUBLICOS: Record<
     objetivo: 'relacionamento',
     pausa: 300,
   },
+  aniversario_inativos: {
+    nome: 'Aniversário de inativos',
+    descricao:
+      'Inativos que fazem aniversário hoje ou nos próximos 7 dias (os de alta não entram). Uma lembrança discreta para o paciente que parou de vir saber que você pensa nele.',
+    objetivo: 'recuperar',
+    pausa: 300,
+  },
   aniversario_terapia: {
     nome: 'Aniversário de terapia',
     descricao:
@@ -351,6 +359,14 @@ export const CAMPANHAS_PADRAO: readonly Campanha[] = [
     publico: 'aniversariantes',
     assunto: 'Feliz aniversário!',
     texto: `Olá, {nome}! Feliz aniversário! Desejo um novo ano cheio de coisas boas.${ASSINATURA}`,
+  },
+  {
+    id: 'aniversario_inativos',
+    nome: 'Feliz aniversário (inativos)',
+    publico: 'aniversario_inativos',
+    assunto: 'Feliz aniversário!',
+    // Sem pedido de volta nem promoção (CFP): só a lembrança e a porta aberta.
+    texto: `Olá, {nome}! Feliz aniversário! Passei para te desejar um novo ano cheio de coisas boas. Se em algum momento quiser conversar, a porta está aberta. Se preferir não receber mensagens como esta, é só me avisar.${ASSINATURA}`,
   },
   {
     id: 'aniversario_terapia',
@@ -670,9 +686,11 @@ export function publicoDe(
         return { paciente, motivo: `parou de vir em ${mesAno(ultima)} (há ${ha})` };
       });
   }
-  if (publico === 'aniversariantes') {
+  if (publico === 'aniversariantes' || publico === 'aniversario_inativos') {
     const ate = somarDias(hoje, 7);
-    return ativos
+    const status = publico === 'aniversariantes' ? 'ativo' : 'inativo';
+    return pacientes
+      .filter((p) => p.status === status)
       .flatMap((p) => {
         if (!p.nascimento) return [];
         const dia = proximoAniversario(p.nascimento, hoje);
