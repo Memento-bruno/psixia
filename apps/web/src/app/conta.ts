@@ -58,3 +58,32 @@ export async function acessoDaConta(): Promise<Acesso | null> {
   }
   return novo;
 }
+
+/** Quanto a abertura pela digital (ou pela senha) espera a conta responder, no máximo. */
+export const ESPERA_DESLIGADO_MS = 3_000;
+
+/**
+ * Logo depois de abrir pela digital ou pela senha, que abrem sem a conta: com internet e acesso à
+ * conta, confere se este aparelho foi desligado em outro (perdido ou roubado). Se foi, o worker
+ * apaga os dados daqui e banco/cliente.ts volta à primeira tela, mesmo que a resposta chegue
+ * depois da espera. Sem internet, com a conta demorando ou sem acesso guardado, o app abre como
+ * sempre: offline não há como saber, e esse caso NÃO tem como ser fechado (quem está com o
+ * aparelho em modo avião abre pela digital). A sincronização confere de novo quando a internet
+ * volta (worker.ts, `apagarSeDesligado`).
+ */
+export async function conferirSeFoiDesligado(espera = ESPERA_DESLIGADO_MS): Promise<void> {
+  if (!navigator.onLine) return;
+  const conferir = (async () => {
+    const acesso = await acessoDaConta();
+    if (!acesso) return;
+    await pedir('conferirDesligado', { provedor: acesso.provedor, token: acesso.token });
+  })().catch(() => undefined);
+  let relogio = 0;
+  await Promise.race([
+    conferir,
+    new Promise<void>((ok) => {
+      relogio = window.setTimeout(ok, espera);
+    }),
+  ]);
+  window.clearTimeout(relogio);
+}

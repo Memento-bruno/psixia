@@ -95,9 +95,45 @@ describe('consultório pela conta', () => {
       false,
     );
     const depois = criarPaciente(celular, 'Escrito Depois');
-    await celular.sync.sincronizar().catch(() => undefined);
+    // O celular fica sabendo pelo pacote do PC (cifrado com a chave do consultório): a rodada
+    // em que ele chega termina, e a seguinte avisa `desligado` (o app então apaga o aparelho).
+    await celular.sync.sincronizar();
+    expect(
+      celular.banco.all('SELECT 1 FROM dispositivos WHERE id = ? AND revogado_em IS NOT NULL', [
+        idCel,
+      ]),
+    ).toHaveLength(1);
+    await expect(celular.sync.sincronizar()).rejects.toMatchObject({ codigo: 'desligado' });
     await pc.sync.sincronizar();
     expect(ler(pc, 'pacientes', depois)).toBeUndefined();
+    // O PC, que desligou, não está desligado.
+    await expect(pc.sync.sincronizar()).resolves.toBeTruthy();
+  });
+
+  it('só o aviso de outro aparelho conta como desligado (nada se apaga por engano)', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    await pc.sync.criarConsultorio(CONTA, 'PC');
+    const idPc = identidadeDoAparelho(pc.banco)?.id as string;
+    const aviso = (conteudo: string) =>
+      nuvem.gravar(`${PASTA.desligados}${idPc}.json`, new TextEncoder().encode(conteudo));
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(false);
+    await aviso('não é json');
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(false);
+    await aviso('null');
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(false);
+    await aviso(JSON.stringify({ em: new Date().toISOString() }));
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(false);
+    // Quem desliga nunca é o próprio aparelho (`desligarAparelho` recusa).
+    await aviso(JSON.stringify({ em: new Date().toISOString(), por: idPc }));
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(false);
+    await aviso(JSON.stringify({ em: new Date().toISOString(), por: 'outro' }));
+    expect(await aparelhoDesligado(nuvem, idPc)).toBe(true);
+    // A conexão cai: lança, e quem chama não apaga nada.
+    nuvem.falhar = (op) => op === 'ler';
+    await expect(aparelhoDesligado(nuvem, idPc)).rejects.toThrow(/Falha simulada/);
+    nuvem.falhar = (op) => op === 'listar';
+    await expect(aparelhoDesligado(nuvem, idPc)).rejects.toThrow(/Falha simulada/);
   });
 
   it('backup restaurado no PC: chave nova, e o celular é avisado para trocar os dados', async () => {

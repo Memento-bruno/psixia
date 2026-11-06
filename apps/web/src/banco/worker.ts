@@ -516,6 +516,46 @@ function erroDaConta(erro: unknown): never {
   throw erro;
 }
 
+const MENSAGEM_DESLIGADO =
+  'Este aparelho foi desligado pelo consultório. Os dados foram apagados deste aparelho.';
+
+/**
+ * Desligado em outro aparelho (perdido ou roubado, ADR 0018): os dados daqui se apagam (banco,
+ * cofre e digital) e a tela volta à primeira página com o erro `apagado`. Só se chega aqui depois
+ * de `aparelhoDesligado` dizer "sim" na conta.
+ */
+async function apagarDesligado(): Promise<never> {
+  fecharBanco();
+  await pool.wipeFiles();
+  throw new ErroApp('apagado', MENSAGEM_DESLIGADO);
+}
+
+/**
+ * Depois de uma rodada (ou do aviso `desligado` dela): este aparelho foi desligado em outro? Só
+ * apaga com as duas provas: a marca `revogado_em` dele, que chegou num pacote cifrado com a chave
+ * do consultório, e o aviso de outro aparelho na mesma conta (`aparelhoDesligado`). Falta uma
+ * delas, a conta é outra, a internet caiu ou a nuvem deu erro: nada se apaga (a próxima rodada
+ * confere de novo).
+ */
+async function apagarSeDesligado(pasta: PastaRemota, provedor: Provedor): Promise<void> {
+  const b = aberto();
+  const cofre = lerCofre();
+  const eu = identidadeDoAparelho(b);
+  if (!eu || !pelaConta(cofre) || cofre.conta.provedor !== provedor) return;
+  if (cofre.conta.aparelho !== eu.id) return;
+  const marcado = valor(b, 'SELECT 1 FROM dispositivos WHERE id = ? AND revogado_em IS NOT NULL', [
+    eu.id,
+  ]);
+  if (!marcado) return;
+  let desligado: boolean;
+  try {
+    desligado = await aparelhoDesligado(pasta, eu.id);
+  } catch {
+    return;
+  }
+  if (desligado) await apagarDesligado();
+}
+
 /** Importa um banco do app antigo (arquivo escolhido ou o banco de exemplo). */
 function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
   const destino = aberto();
@@ -608,15 +648,7 @@ const tratadores: {
           `Este aparelho entra pela conta ${NOME_CONTA[cofre.conta.provedor]}.`,
         );
       }
-      if (await aparelhoDesligado(pasta, cofre.conta.aparelho)) {
-        // Desligado em outro aparelho (perdido ou roubado): os dados daqui se apagam.
-        fecharBanco();
-        await pool.wipeFiles();
-        throw new ErroApp(
-          'desligado',
-          'Este aparelho foi desligado do consultório em outro aparelho, e os dados dele foram apagados. Para usar de novo, entre como aparelho novo.',
-        );
-      }
+      if (await aparelhoDesligado(pasta, cofre.conta.aparelho)) await apagarDesligado();
       try {
         const { chave } = await chaveDaConta(pasta, cofre.conta.chave);
         try {
@@ -667,6 +699,9 @@ const tratadores: {
     if (!cofre) throw new ErroApp('sem_banco', 'Ainda não há banco neste aparelho.');
     if (pelaConta(cofre)) return true;
     const pasta = pastaDaNuvem(provedor, token);
+    // Abriu com a senha, sem a conta: se foi desligado em outro aparelho, apaga aqui.
+    const eu = identidadeDoAparelho(b);
+    if (eu && (await aparelhoDesligado(pasta, eu.id))) await apagarDesligado();
     if (chaveAtual(b)) {
       // Já sincroniza: precisa ser a mesma conta, e o consultório inteiro passa a entrar por ela.
       try {
@@ -1221,9 +1256,14 @@ const tratadores: {
       const pasta = pastaDaNuvem(provedor, token);
       try {
         const r = await sincronizador(pasta).sincronizar();
+        // O pacote que desliga este aparelho pode ter chegado nesta rodada.
+        await apagarSeDesligado(pasta, provedor);
         await alinharCofreComConta(provedor);
         return r;
       } catch (erro) {
+        if (erro instanceof ErroSync && erro.codigo === 'desligado') {
+          await apagarSeDesligado(pasta, provedor);
+        }
         if (!(erro instanceof ErroSync && erro.codigo === 'restaurado') || !chaveAberta) {
           throw erro;
         }
@@ -1259,6 +1299,22 @@ const tratadores: {
       conta: true,
     });
     return situacaoSync(b);
+  },
+  conferirDesligado: async ({ provedor, token }) => {
+    const b = aberto();
+    const cofre = lerCofre();
+    // Aparelho de antes de 28/10 (abre com a senha): o id dele está no banco.
+    const aparelho = pelaConta(cofre)
+      ? cofre.conta.provedor === provedor
+        ? cofre.conta.aparelho
+        : null
+      : identidadeDoAparelho(b)?.id;
+    if (!aparelho || !(await aparelhoDesligado(pastaDaNuvem(provedor, token), aparelho))) {
+      return false;
+    }
+    // Uma rodada no meio terminaria escrevendo no banco que está sendo apagado.
+    await rodadaEmAndamento?.catch(() => undefined);
+    return apagarDesligado();
   },
   conflitos: async () => conflitosComContexto(aberto()),
   resolverConflito: async ({ tabela, registro, campo, texto }) => {

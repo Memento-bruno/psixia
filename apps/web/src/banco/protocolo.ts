@@ -291,6 +291,11 @@ export type Pedidos = {
     pedido: Nuvem & { aparelho: string };
     resposta: SituacaoSync;
   };
+  /**
+   * Logo depois de abrir pela digital ou pela senha (que abrem sem a conta): se este aparelho foi
+   * desligado em outro, apaga os dados daqui e responde o erro `apagado`. Senão, `false`.
+   */
+  conferirDesligado: { pedido: Nuvem; resposta: false };
   conflitos: { pedido: Record<string, never>; resposta: ConflitoTela[] };
   resolverConflito: {
     pedido: { tabela: string; registro: string; campo: string; texto: string | null };
