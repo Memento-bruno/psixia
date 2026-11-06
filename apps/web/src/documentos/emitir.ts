@@ -10,6 +10,7 @@ import type { SessaoCompleta } from '../banco/sessoes';
 import {
   declaracao,
   documentoDoModelo,
+  pacoteSupervisao,
   recibo,
   relatorio,
   resultadoQuestionario,
@@ -180,6 +181,23 @@ export async function emitirQuestionario(
   const numero = await pedir('registrarDocumento', { pacienteId: paciente.id, dados });
   const nome = nomeArquivo(`${a.sigla || a.nome} ${paciente.codigo} ${a.aplicadoEm} ${numero}.pdf`);
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/**
+ * O pacote para supervisão em PDF (06/11). Não é registrado nos documentos do paciente: o conteúdo
+ * já vem pseudonimizado e revisado pela psicóloga.
+ */
+export async function pdfSupervisao(p: Parameters<typeof pacoteSupervisao>[1]): Promise<File> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const hoje = hojeLocal();
+  const dados = { ...pacoteSupervisao(profissional, p, hoje), ...(await corDocumento()) };
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
+  const pdf = await gerarPdf(dados, imagens);
+  return new File([pdf as BlobPart], `Supervisao ${hoje}.pdf`, { type: 'application/pdf' });
 }
 
 /** O mesmo documento de antes, com o texto guardado na hora da emissão (logo e assinatura de hoje). */

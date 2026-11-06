@@ -68,6 +68,7 @@ import {
   salvarCategorias,
   salvarWhatsAppApi,
 } from './campanhas';
+import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import { exportarPlanilha } from './exportar';
@@ -1122,6 +1123,32 @@ const tratadores: {
   salvarAplicacao: async (pedido) => questionarios.salvarAplicacao(aberto(), pedido),
   excluirAplicacao: async ({ id }) => {
     questionarios.excluirAplicacao(aberto(), id);
+    return true;
+  },
+  listarMetas: async ({ pacienteId }) => clinico.listarMetas(aberto(), pacienteId),
+  salvarMeta: async (pedido) => clinico.salvarMeta(aberto(), pedido),
+  criarMetas: async ({ pacienteId, metas, origem }) =>
+    clinico.criarMetas(aberto(), pacienteId, metas, origem),
+  excluirMeta: async ({ id }) => {
+    clinico.excluirMeta(aberto(), id);
+    return true;
+  },
+  acompanhamentoDaSessao: async ({ sessaoId }) =>
+    clinico.acompanhamentoDaSessao(aberto(), sessaoId),
+  salvarAcompanhamento: async (pedido) => {
+    clinico.salvarAcompanhamento(aberto(), pedido);
+    return true;
+  },
+  listarAliancas: async ({ pacienteId }) => clinico.listarAliancas(aberto(), pacienteId),
+  listarHorasSupervisao: async () => clinico.listarHorasSupervisao(aberto()),
+  salvarHoraSupervisao: async ({ id, dados }) => clinico.salvarHoraSupervisao(aberto(), id, dados),
+  excluirHoraSupervisao: async ({ id }) => {
+    clinico.excluirHoraSupervisao(aberto(), id);
+    return true;
+  },
+  preferenciasEvolucao: async () => clinico.preferenciasEvolucao(aberto()),
+  salvarPreferenciasEvolucao: async ({ preferencias }) => {
+    clinico.salvarPreferenciasEvolucao(aberto(), preferencias);
     return true;
   },
   salvarPalavrasIgnoradas: async ({ palavras }) => {

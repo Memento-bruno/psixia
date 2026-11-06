@@ -10,6 +10,7 @@ import {
   Download,
   FilePlus2,
   FileText,
+  GraduationCap,
   type LucideIcon,
   Receipt,
 } from 'lucide-react';
@@ -153,6 +154,24 @@ export function AbaDocumentos({ ficha }: { ficha: FichaPaciente }) {
             <span className="flex min-w-0 flex-col">
               <span className="text-sm font-semibold">Novo modelo</span>
               <span className="text-xs text-texto-suave">Atestado, encaminhamento…</span>
+            </span>
+          </Link>
+          <Link
+            to="/pacientes/supervisao"
+            search={{ paciente: ficha.id }}
+            className="flex items-center gap-3 rounded-xl border border-borda p-3 text-texto no-underline hover:bg-superficie"
+          >
+            <span
+              aria-hidden
+              className="flex size-9 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+            >
+              <GraduationCap size={18} />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-sm font-semibold">Pacote para supervisão</span>
+              <span className="text-xs text-texto-suave">
+                Sem nomes nem datas, em PDF ou cifrado
+              </span>
             </span>
           </Link>
         </div>
