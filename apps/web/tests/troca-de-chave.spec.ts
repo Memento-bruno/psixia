@@ -2,7 +2,14 @@
 // antes troca a chave do banco uma vez, ao abrir, sem perder nada e sem a pessoa notar. A digital,
 // a conta, o F5 e os backups antigos continuam abrindo; a chave antiga não abre mais nada daqui.
 import { expect, type Page, test } from '@playwright/test';
-import { ligarAutenticador, nav, reabrir, simularGoogle, tocarEntrarComGoogle } from './apoio';
+import {
+  entrarNoApp,
+  ligarAutenticador,
+  nav,
+  reabrir,
+  simularGoogle,
+  tocarEntrarComGoogle,
+} from './apoio';
 
 type Banco = { pedirAoBanco: (t: string, d: unknown) => Promise<unknown> };
 
@@ -118,6 +125,29 @@ test('aparelho de antes troca a chave do banco uma vez, sem perder nada', async 
   expect(await arquivos(page)).toEqual(['/psixia.db']);
   await reabrir(page);
   await abrirComDigital(page);
+});
+
+test('sem digital, a troca acontece ao entrar pela conta', async ({ page }) => {
+  test.setTimeout(90_000);
+  page.on('dialog', (d) => void d.accept());
+  await entrarNoApp(page);
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Carlos');
+  expect(await arquivos(page, { antigo: true })).toEqual(['/psieasy.db']);
+  const antes = await contar(page);
+  const chaveAntiga = await chaveAtual(page);
+  await reabrir(page);
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await tocarEntrarComGoogle(page);
+  await expect(nav(page)).toBeVisible({ timeout: 20_000 });
+  expect(await arquivos(page)).toEqual(['/psixia.db']);
+  expect(await contar(page)).toEqual(antes);
+  expect(await chaveAtual(page)).not.toBe(chaveAntiga);
+  expect(await abreCom(page, chaveAntiga)).toBe(false);
+  await reabrir(page);
+  await tocarEntrarComGoogle(page);
+  await expect(nav(page)).toBeVisible({ timeout: 20_000 });
+  expect(await contar(page)).toEqual(antes);
 });
 
 for (const queda of ['copia', 'cofre'] as const) {
