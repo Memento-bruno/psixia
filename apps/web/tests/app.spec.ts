@@ -779,6 +779,10 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   await apagar.getByText(/Entendi: os pacientes somem/).click();
   await expect(definitivo).toBeDisabled();
   await apagar.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
+  // Os pacientes de exemplo têm sessões recentes: estão no prazo de guarda de 5 anos (CFP) e a
+  // tela pede para confirmar também isso.
+  await expect(definitivo).toBeDisabled();
+  await apagar.getByText(/Sei do prazo de guarda/).click();
   await definitivo.click();
   // Segundo passo: a última pergunta, com o número de pacientes; "Não, voltar" não apaga nada.
   const ultima = apagar.getByRole('alertdialog', { name: 'Última confirmação' });

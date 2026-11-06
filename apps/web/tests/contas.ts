@@ -107,6 +107,9 @@ export async function cadastrar(page: Page, nome: string, cpf: string) {
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill(nome);
+  // E-mail e celular são obrigatórios no cadastro novo.
+  await page.getByLabel('E-mail').fill('paciente@exemplo.com');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('CPF').fill(cpf);
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: nome })).toBeVisible();

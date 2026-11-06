@@ -40,7 +40,7 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
 
   // "Sair e limpar" com a conta errada: recusa e não apaga nada.
   await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
-  await pc.page.getByRole('link', { name: /Sair e limpar este navegador/ }).click();
+  await pc.page.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }).click();
   await pc.page.getByRole('button', { name: 'Sincronizar, sair e limpar' }).click();
   await expect(pc.page.getByRole('alert')).toContainText('Entre de novo', { timeout: 20_000 });
   await tocarEntrarComGoogle(pc.page, pc.page.getByRole('alert'));

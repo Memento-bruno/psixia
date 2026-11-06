@@ -317,6 +317,8 @@ test('gravou durante uma rodada e saiu do app: a gravação vai numa rodada logo
     await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
     await cel.page.getByRole('link', { name: 'Novo', exact: true }).click();
     await cel.page.getByLabel('Nome completo').fill(nome);
+    await cel.page.getByLabel('E-mail').fill('paciente@exemplo.com');
+    await cel.page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
     await cel.page.getByLabel('CPF').fill(cpf);
     await cel.page.getByRole('button', { name: 'Cadastrar paciente' }).click();
     await expect(cel.page.getByRole('heading', { name: nome })).toBeVisible();
