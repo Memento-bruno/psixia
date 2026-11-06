@@ -99,6 +99,12 @@ export const pacientes = sqliteTable(
     tipo: text(),
     /** O convênio ou a plataforma por onde o paciente chegou, quando o tipo tem cadastro. */
     convenio_id: text(),
+    /**
+     * Quem paga as sessões, quando não é o próprio paciente (o responsável de uma criança, por
+     * exemplo): vai no recibo do Receita Saúde como pagador (grupo fiscal, 06/11). CPF só dígitos.
+     */
+    pagador_nome: text(),
+    pagador_cpf: text(),
   },
   (t) => [
     index('pacientes_codigo').on(t.codigo),
@@ -156,6 +162,12 @@ export const profissionais = sqliteTable('profissionais', {
   endereco_cidade: text(),
   endereco_uf: text(),
   endereco_cep: text(),
+  /** Pix (grupo fiscal, 06/11): a chave, o nome e a cidade do recebedor que vão no BR Code. */
+  pix_chave: text(),
+  pix_nome: text(),
+  pix_cidade: text(),
+  /** 1 = o recibo em PDF leva o QR do Pix (sem valor) para os próximos pagamentos. */
+  pix_no_recibo: booleano('pix_no_recibo'),
 });
 
 // ─── Atendimento ─────────────────────────────────────────────────────────────────────────────
@@ -219,12 +231,76 @@ export const sessoes = sqliteTable(
      */
     tipo: text(),
     convenio_id: text(),
+    /**
+     * Grupo fiscal (06/11). `pago_em`: o dia em que o dinheiro entrou (`AAAA-MM-DD`), preenchido ao
+     * marcar paga e editável; vazio nas sessões antigas, que usam a data da sessão.
+     * `receita_saude_em`: quando o recibo deste pagamento foi lançado no Receita Saúde.
+     * `pacote_id`: a sessão consome um pacote; o dinheiro dela está nas parcelas do pacote.
+     */
+    pago_em: text(),
+    receita_saude_em: text(),
+    pacote_id: text(),
   },
   (t) => [
     index('sessoes_paciente_data').on(t.paciente_id, t.data),
     index('sessoes_data').on(t.data),
     checarBooleano('sessoes', 'paga'),
     checarLista('sessoes', 'presenca', PRESENCA),
+  ],
+);
+
+// ─── Pacotes e mensalidades (grupo fiscal, 06/11) ────────────────────────────────────────────
+
+export const TIPOS_PACOTE = ['sessoes', 'mensal'] as const;
+
+/**
+ * Um pacote do paciente: N sessões por um valor fechado, ou uma mensalidade por alguns meses. O
+ * dinheiro fica nas parcelas; as sessões que consomem o pacote (`sessoes.pacote_id`) não somam o
+ * próprio valor, para a receita não contar duas vezes.
+ */
+export const pacotes = sqliteTable(
+  'pacotes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    tipo: text({ enum: TIPOS_PACOTE }).notNull(),
+    descricao: text(),
+    /** Quantas sessões o pacote cobre (tipo `sessoes`). */
+    sessoes_total: integer(),
+    /** `AAAA-MM-DD`: a partir de quando as sessões consomem o pacote. */
+    inicio: text().notNull(),
+    /** `AAAA-MM-DD`: até quando (tipo `mensal`, o fim do último mês). */
+    fim: text(),
+    valor_total_centavos: integer().notNull(),
+    encerrado_em: text(),
+  },
+  (t) => [
+    index('pacotes_paciente').on(t.paciente_id, t.inicio),
+    checarLista('pacotes', 'tipo', TIPOS_PACOTE),
+  ],
+);
+
+/** As parcelas de um pacote: cada uma é um pagamento (e um recibo). */
+export const parcelas_pacote = sqliteTable(
+  'parcelas_pacote',
+  {
+    ...controle,
+    pacote_id: text()
+      .notNull()
+      .references(() => pacotes.id, { onDelete: 'cascade' }),
+    numero: integer().notNull(),
+    /** `AAAA-MM-DD`. */
+    vencimento: text().notNull(),
+    valor_centavos: integer().notNull(),
+    paga: booleano('paga').notNull().default(false),
+    pago_em: text(),
+    receita_saude_em: text(),
+  },
+  (t) => [
+    index('parcelas_pacote_pacote').on(t.pacote_id, t.numero),
+    checarBooleano('parcelas_pacote', 'paga', false),
   ],
 );
 
@@ -400,6 +476,105 @@ export const aplicacoes_questionario = sqliteTable(
     observacoes: text(),
   },
   (t) => [index('aplicacoes_questionario_paciente').on(t.paciente_id, t.aplicado_em)],
+);
+
+// ─── Clínico: metas do plano, aliança terapêutica e horas de supervisão (06/11) ──────────────
+
+export const STATUS_META = ['ativa', 'alcancada', 'pausada', 'encerrada'] as const;
+export const QUEM_RESPONDEU_ALIANCA = ['psicologa', 'paciente'] as const;
+
+/**
+ * Uma meta do plano terapêutico: o que se busca, até quando e como saber se avançou. O texto do
+ * plano que já existia (campo da anamnese) continua onde está; as metas se somam a ele.
+ */
+export const metas_terapeuticas = sqliteTable(
+  'metas_terapeuticas',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    texto: text().notNull(),
+    /** `AAAA-MM-DD`, opcional. */
+    prazo: text(),
+    /** Como saber que avançou ("dormir 7 h na maioria das noites"). */
+    indicador: text(),
+    status: text({ enum: STATUS_META }).notNull().default('ativa'),
+    /** Ordem na lista (fractional-indexing, como as seções dos formulários). */
+    ordem: text().notNull(),
+    /** De onde veio: `manual`, `ia` (sugestão aceita) ou `plano` (linha do plano em texto). */
+    origem: text(),
+  },
+  (t) => [
+    index('metas_terapeuticas_paciente').on(t.paciente_id),
+    checarLista('metas_terapeuticas', 'status', STATUS_META),
+  ],
+);
+
+/** A nota de progresso (0 a 10) de uma meta numa sessão. Uma por meta e sessão. */
+export const progresso_metas = sqliteTable(
+  'progresso_metas',
+  {
+    ...controle,
+    meta_id: text()
+      .notNull()
+      .references(() => metas_terapeuticas.id, { onDelete: 'cascade' }),
+    sessao_id: text()
+      .notNull()
+      .references(() => sessoes.id, { onDelete: 'cascade' }),
+    /** A data da sessão (para o gráfico não depender de juntar com `sessoes`). */
+    data: text().notNull(),
+    nota: integer().notNull(),
+  },
+  (t) => [
+    uniqueIndex('progresso_metas_meta_sessao').on(t.meta_id, t.sessao_id),
+    check('progresso_metas_nota_valida', sql`nota BETWEEN 0 AND 10`),
+  ],
+);
+
+/**
+ * A medida curta de aliança no fim da sessão, com o instrumento próprio do Psixia (4 itens de 0 a
+ * 10, ver `app/alianca.ts`). Registrada pela psicóloga ou respondida pelo paciente no aparelho dela.
+ */
+export const aliancas_sessao = sqliteTable(
+  'aliancas_sessao',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    sessao_id: text()
+      .notNull()
+      .references(() => sessoes.id, { onDelete: 'cascade' }),
+    data: text().notNull(),
+    /** Versão do instrumento (os itens podem mudar um dia; o gráfico mostra a média). */
+    versao: integer().notNull().default(1),
+    /** JSON: as notas de 0 a 10, na ordem dos itens. */
+    respostas: text().notNull(),
+    media: real().notNull(),
+    respondido_por: text({ enum: QUEM_RESPONDEU_ALIANCA }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('aliancas_sessao_sessao').on(t.sessao_id),
+    index('aliancas_sessao_paciente').on(t.paciente_id, t.data),
+    checarLista('aliancas_sessao', 'respondido_por', QUEM_RESPONDEU_ALIANCA),
+  ],
+);
+
+/** Horas de supervisão clínica recebida (só o lado clínico; sem dado de paciente). */
+export const horas_supervisao = sqliteTable(
+  'horas_supervisao',
+  {
+    ...controle,
+    data: text().notNull(),
+    duracao_min: integer().notNull(),
+    supervisora: text(),
+    /** `individual` ou `grupo`. */
+    modalidade: text(),
+    /** Temas tratados, sem nome de paciente. */
+    temas: text(),
+  },
+  (t) => [index('horas_supervisao_data').on(t.data)],
 );
 
 // ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ─────────────────────────────────

@@ -8,10 +8,13 @@ import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useFicha } from '../app/ficha';
 import type { FichaPaciente } from '../banco/pacientes';
+import { AcompanhamentoSessao, useAcompanhamento } from './Acompanhamento';
+import { AntesDaSessao } from './AntesDaSessao';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { DeCasaNaSessao } from './EnvelopePaciente';
+import { EvolucaoEstruturada } from './EvolucaoEstruturada';
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 import { CamposOnline } from './SessaoOnline';
@@ -46,6 +49,7 @@ export function NovaSessaoNaFicha({
     texto: campos.evolucao,
     aoMudar: mudar('evolucao'),
   });
+  const acompanhamento = useAcompanhamento(ficha.id);
   const [registrada, setRegistrada] = useState(false);
   useEffect(() => {
     if (!registrada) return;
@@ -58,6 +62,8 @@ export function NovaSessaoNaFicha({
     const online = !!campos.online;
     const id = await gravar(true);
     if (!id) return;
+    await acompanhamento.gravar(id);
+    acompanhamento.zerar();
     transcricao.zerar();
     fechar();
     cronometro.zerar();
@@ -150,6 +156,12 @@ export function NovaSessaoNaFicha({
         />
         <PainelTranscricao t={transcricao} />
         <IANoRegistro texto={campos.evolucao} aoUsar={mudar('evolucao')} />
+        <EvolucaoEstruturada
+          texto={campos.evolucao}
+          objetivo={campos.objetivo}
+          observacoes={campos.observacoes}
+          aoUsar={mudar('evolucao')}
+        />
         <details className="rounded-ui bg-superficie px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium text-texto-suave">
             Objetivo, observações e duração
@@ -176,6 +188,7 @@ export function NovaSessaoNaFicha({
             />
           </div>
         </details>
+        <AcompanhamentoSessao a={acompanhamento} />
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex-1 text-xs text-texto-fraco" role="status">
             {registrada ? (
@@ -234,7 +247,8 @@ export function TelaNovaSessao({
         titulo="Nova sessão"
         subtitulo={ficha.codigo}
       />
-      <div className="px-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
+        <AntesDaSessao pacienteId={ficha.id} ficha={ficha} />
         <NovaSessaoNaFicha
           ficha={ficha}
           inicial={inicial}

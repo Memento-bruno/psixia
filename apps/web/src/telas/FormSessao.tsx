@@ -15,9 +15,12 @@ import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
+import { AcompanhamentoSessao, useAcompanhamento } from './Acompanhamento';
+import { AntesDaSessao } from './AntesDaSessao';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
+import { EvolucaoEstruturada } from './EvolucaoEstruturada';
 import { IANoRegistro } from './IA';
 import { CamposOnline } from './SessaoOnline';
 import {
@@ -49,6 +52,8 @@ export type Campos = {
   online?: boolean;
   link?: string;
   convite?: boolean;
+  /** O dia em que o dinheiro entrou (`AAAA-MM-DD`); vazio = hoje, ao marcar paga (grupo fiscal). */
+  pagoEm?: string;
 };
 
 /** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
@@ -129,6 +134,12 @@ export function TelaSessao({
         titulo={sessao ? 'Sessão' : 'Nova sessão'}
         subtitulo={ficha.codigo}
       />
+      {/* Sessão ainda por acontecer: o que relembrar antes de atender (06/11). */}
+      {sessao && sessao.presenca === null && (
+        <div className="px-4 pt-4">
+          <AntesDaSessao pacienteId={ficha.id} ficha={ficha} />
+        </div>
+      )}
       <FormSessao ficha={ficha} {...(sessao ? { sessao } : { inicial })} />
       {sessao && <DocumentosSessao ficha={ficha} sessao={sessao} />}
     </>
@@ -176,6 +187,7 @@ export function useCamposSessao(
     online: sessao?.online ?? false,
     link: sessao?.link_reuniao ?? '',
     convite: !!sessao?.convite_email,
+    pagoEm: sessao?.pago_em ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -219,6 +231,8 @@ export function useCamposSessao(
       duracao_min: min,
       presenca,
       paga: paga === null ? null : paga === 'sim',
+      // Vazio: mantém a data que já tinha, ou hoje ao marcar paga agora.
+      ...(paga === 'sim' && campos.pagoEm ? { pago_em: campos.pagoEm } : {}),
       valor_centavos: centavos,
       objetivo,
       evolucao,
@@ -293,10 +307,13 @@ function FormSessao({
     texto: evolucao,
     aoMudar: setEvolucao,
   });
+  const acompanhamento = useAcompanhamento(ficha.id, sessao?.id);
 
   async function salvar(e?: FormEvent) {
     e?.preventDefault();
-    if (!(await gravar())) return;
+    const id = await gravar();
+    if (!id) return;
+    await acompanhamento.gravar(id);
     transcricao.zerar();
     fechar();
     if (!sessao) cronometro.zerar();
@@ -391,6 +408,17 @@ function FormSessao({
           />
         </div>
       </div>
+      {paga === 'sim' && (
+        <CampoTexto
+          rotulo="Pago em"
+          type="date"
+          max={hojeLocal()}
+          value={campos.pagoEm ?? ''}
+          onChange={(e) => mudar('pagoEm')(e.target.value)}
+          ajuda="O dia em que o dinheiro entrou: é a data do recibo no Receita Saúde. Vazio = hoje."
+          className="sm:max-w-56"
+        />
+      )}
       <CampoOrigemSessao
         valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
         aoMudar={mudar('origem')}
@@ -403,6 +431,12 @@ function FormSessao({
       />
       <PainelTranscricao t={transcricao} />
       <IANoRegistro texto={evolucao} aoUsar={setEvolucao} />
+      <EvolucaoEstruturada
+        texto={evolucao}
+        objetivo={objetivo}
+        observacoes={observacoes}
+        aoUsar={setEvolucao}
+      />
       <TranscricaoAntiga
         sessao={sessao}
         aoUsar={(t) => setEvolucao(`${evolucao.trimEnd()}${evolucao.trim() ? '\n\n' : ''}${t}`)}
@@ -418,6 +452,7 @@ function FormSessao({
         onChange={(e) => setObservacoes(e.target.value)}
         rows={2}
       />
+      <AcompanhamentoSessao a={acompanhamento} />
       <div className="mt-2 flex flex-wrap gap-2">
         <Botao type="submit" variante="primaria" disabled={gravando} className="flex-1">
           {sessao ? 'Salvar sessão' : 'Registrar sessão'}

@@ -68,8 +68,22 @@
     {
       "idx": 9,
       "version": "6",
-      "when": 1793933394944,
-      "tag": "0009_envelope_paciente",
+      "when": 1793933164207,
+      "tag": "0009_clinico_metas_alianca",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793949936379,
+      "tag": "0010_fiscal_pix_pacotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793950610862,
+      "tag": "0011_envelope_paciente",
       "breakpoints": true
     }
   ]

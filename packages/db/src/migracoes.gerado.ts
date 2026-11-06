@@ -118,7 +118,41 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
   },
   {
     "versao": 10,
-    "nome": "0009_envelope_paciente",
+    "nome": "0009_clinico_metas_alianca",
+    "comandos": [
+      "CREATE TABLE `aliancas_sessao` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`sessao_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`versao` integer DEFAULT 1 NOT NULL,\n\t`respostas` text NOT NULL,\n\t`media` real NOT NULL,\n\t`respondido_por` text NOT NULL,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`sessao_id`) REFERENCES `sessoes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"aliancas_sessao_respondido_por_valido\" CHECK(\"respondido_por\" IS NULL OR \"respondido_por\" IN ('psicologa', 'paciente'))\n);",
+      "CREATE UNIQUE INDEX `aliancas_sessao_sessao` ON `aliancas_sessao` (`sessao_id`);",
+      "CREATE INDEX `aliancas_sessao_paciente` ON `aliancas_sessao` (`paciente_id`,`data`);",
+      "CREATE TABLE `horas_supervisao` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`duracao_min` integer NOT NULL,\n\t`supervisora` text,\n\t`modalidade` text,\n\t`temas` text\n);",
+      "CREATE INDEX `horas_supervisao_data` ON `horas_supervisao` (`data`);",
+      "CREATE TABLE `metas_terapeuticas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`texto` text NOT NULL,\n\t`prazo` text,\n\t`indicador` text,\n\t`status` text DEFAULT 'ativa' NOT NULL,\n\t`ordem` text NOT NULL,\n\t`origem` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"metas_terapeuticas_status_valido\" CHECK(\"status\" IS NULL OR \"status\" IN ('ativa', 'alcancada', 'pausada', 'encerrada'))\n);",
+      "CREATE INDEX `metas_terapeuticas_paciente` ON `metas_terapeuticas` (`paciente_id`);",
+      "CREATE TABLE `progresso_metas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`meta_id` text NOT NULL,\n\t`sessao_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`nota` integer NOT NULL,\n\tFOREIGN KEY (`meta_id`) REFERENCES `metas_terapeuticas`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`sessao_id`) REFERENCES `sessoes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"progresso_metas_nota_valida\" CHECK(nota BETWEEN 0 AND 10)\n);",
+      "CREATE UNIQUE INDEX `progresso_metas_meta_sessao` ON `progresso_metas` (`meta_id`,`sessao_id`);"
+    ]
+  },
+  {
+    "versao": 11,
+    "nome": "0010_fiscal_pix_pacotes",
+    "comandos": [
+      "CREATE TABLE `pacotes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`descricao` text,\n\t`sessoes_total` integer,\n\t`inicio` text NOT NULL,\n\t`fim` text,\n\t`valor_total_centavos` integer NOT NULL,\n\t`encerrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"pacotes_tipo_valido\" CHECK(\"tipo\" IS NULL OR \"tipo\" IN ('sessoes', 'mensal'))\n);",
+      "CREATE INDEX `pacotes_paciente` ON `pacotes` (`paciente_id`,`inicio`);",
+      "CREATE TABLE `parcelas_pacote` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`pacote_id` text NOT NULL,\n\t`numero` integer NOT NULL,\n\t`vencimento` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`paga` integer DEFAULT false NOT NULL,\n\t`pago_em` text,\n\t`receita_saude_em` text,\n\tFOREIGN KEY (`pacote_id`) REFERENCES `pacotes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"parcelas_pacote_paga_booleano\" CHECK(\"paga\" IN (0, 1))\n);",
+      "CREATE INDEX `parcelas_pacote_pacote` ON `parcelas_pacote` (`pacote_id`,`numero`);",
+      "ALTER TABLE `pacientes` ADD `pagador_nome` text;",
+      "ALTER TABLE `pacientes` ADD `pagador_cpf` text;",
+      "ALTER TABLE `profissionais` ADD `pix_chave` text;",
+      "ALTER TABLE `profissionais` ADD `pix_nome` text;",
+      "ALTER TABLE `profissionais` ADD `pix_cidade` text;",
+      "ALTER TABLE `profissionais` ADD `pix_no_recibo` integer;",
+      "ALTER TABLE `sessoes` ADD `pago_em` text;",
+      "ALTER TABLE `sessoes` ADD `receita_saude_em` text;",
+      "ALTER TABLE `sessoes` ADD `pacote_id` text;"
+    ]
+  },
+  {
+    "versao": 12,
+    "nome": "0011_envelope_paciente",
     "comandos": [
       "CREATE TABLE `diario_humor` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`humor` integer NOT NULL,\n\t`sono` real,\n\t`nota` text,\n\t`pedido_id` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
       "CREATE UNIQUE INDEX `diario_humor_dia` ON `diario_humor` (`paciente_id`,`data`);",
