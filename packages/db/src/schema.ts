@@ -607,6 +607,23 @@ export const documentos_emitidos = sqliteTable(
     emitido_em: text(),
     /** JSON: foto do conteúdo na hora da emissão, para reimprimir igual. */
     dados: text().notNull(),
+    // Registro no prontuário (Res. CFP 06/2019, art. 16 e 18; grupo C, 06/11/2026).
+    /** Para que serve o documento (ex.: "Apresentar à escola"). */
+    finalidade: text(),
+    /** Para quem vai (ex.: "Escola Estadual Inventada", "o próprio paciente"). */
+    destinatario: text(),
+    /** `AAAA-MM-DD`: quando foi entregue. */
+    entregue_em: text(),
+    /** A quem foi entregue (paciente, responsável legal, solicitante…). */
+    entregue_a: text(),
+    /** Como foi entregue: `maos`, `email`, `whatsapp`, `correio`, `outro`. */
+    entrega_forma: text(),
+    /** `AAAA-MM-DD`: entrevista devolutiva (obrigatória no relatório e no laudo). */
+    devolutiva_em: text(),
+    /** O que se conversou na devolutiva, ou por que não houve. */
+    devolutiva_obs: text(),
+    /** O PDF assinado (gov.br) que a psicóloga anexou de volta, em `arquivos`. */
+    assinado_arquivo_id: text().references(() => arquivos.id),
   },
   (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
 );
@@ -619,6 +636,92 @@ export const arquivos = sqliteTable('arquivos', {
   conteudo: blob({ mode: 'buffer' }).notNull(),
   /** SHA-256 em hexadecimal. */
   hash: text().notNull(),
+});
+
+// ─── Conformidade: prontuário (CFP 01/2009, 11/2018) e LGPD (grupo G, 06/11) ─────────────────
+
+/**
+ * Pasta restrita da ficha: resultados de testes psicológicos e anexos que só a psicóloga vê. Não sai
+ * na exportação do prontuário para o paciente, a não ser que ela escolha incluir.
+ */
+export const anexos_restritos = sqliteTable(
+  'anexos_restritos',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    /** `AAAA-MM-DD`: quando o teste foi aplicado ou o anexo recebido. */
+    data: text(),
+    observacoes: text(),
+    /** O arquivo (PDF, imagem), quando há. */
+    nome_arquivo: text(),
+    mime: text(),
+    conteudo: blob({ mode: 'buffer' }),
+  },
+  (t) => [index('anexos_restritos_paciente').on(t.paciente_id, t.data)],
+);
+
+/**
+ * O que a guarda e a LGPD pedem por paciente: o pedido de exclusão (com a data a partir da qual
+ * pode apagar) e o registro do atendimento online (justificativa e consentimento do responsável).
+ */
+export const conformidade_pacientes = sqliteTable(
+  'conformidade_pacientes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`: quando o paciente pediu para apagar os dados. */
+    exclusao_pedida_em: text(),
+    /** `AAAA-MM-DD`: fim da guarda de 5 anos; a partir daí pode apagar. */
+    exclusao_a_partir_de: text(),
+    /** Por que a tecnologia (vídeo) serve a este paciente (Res. CFP 11/2018). */
+    online_justificativa: text(),
+    /** Menor de idade: o responsável consentiu com o atendimento online. */
+    online_responsavel: booleano('online_responsavel'),
+    online_registrado_em: text(),
+  },
+  (t) => [
+    uniqueIndex('conformidade_pacientes_paciente').on(t.paciente_id),
+    checarBooleano('conformidade_pacientes', 'online_responsavel'),
+  ],
+);
+
+/**
+ * Itens da lixeira apagados de vez: o texto foi limpo (em todos os aparelhos, pela sincronização)
+ * e a linha some da lixeira. A linha fica só como lápide.
+ */
+export const registros_apagados = sqliteTable(
+  'registros_apagados',
+  {
+    ...controle,
+    tabela: text().notNull(),
+    registro_id: text().notNull(),
+    apagado_em: text().notNull(),
+  },
+  (t) => [uniqueIndex('registros_apagados_registro').on(t.tabela, t.registro_id)],
+);
+
+// ─── Documentos no padrão do CFP: rede de encaminhamento (grupo C, 06/11/2026) ──────────────
+
+/** Contatos profissionais para onde a psicóloga encaminha (psiquiatra, CAPS…). Sem paciente. */
+export const rede_contatos = sqliteTable('rede_contatos', {
+  ...controle,
+  nome: text().notNull(),
+  /** `psiquiatra`, `caps`, `neurologista`, `psicologo`, `nutricionista`, `clinico`, `outro`… */
+  categoria: text().notNull(),
+  /** Registro profissional (CRM, CRP…), quando houver. */
+  registro: text(),
+  /** Clínica, serviço ou instituição. */
+  servico: text(),
+  telefone: text(),
+  email: text(),
+  endereco: text(),
+  observacoes: text(),
+  arquivado_em: text(),
 });
 
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────

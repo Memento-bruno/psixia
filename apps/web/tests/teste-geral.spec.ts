@@ -41,8 +41,11 @@ test('CPF obrigatório no cadastro, menos para estrangeiros', async ({ page }) =
   await usarExemplo(page);
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Lucía Inventada Pérez');
+  await page.getByLabel('E-mail').fill('lucia@exemplo.com');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByText(/Digite o CPF/)).toBeVisible();
+  await page.getByRole('button', { name: /Mais dados/ }).click();
   await page.getByLabel('Nacionalidade').selectOption('Argentina');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Lucía Inventada Pérez' })).toBeVisible();
@@ -52,9 +55,11 @@ test('formulário do paciente mostra todos os erros de uma vez', async ({ page }
   await usarExemplo(page);
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Celular (WhatsApp)').fill('123');
+  await page.getByRole('button', { name: /Mais dados/ }).click();
   await page.getByLabel('Valor da sessão').fill('abc');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByText('Digite o nome.')).toBeVisible();
+  await expect(page.getByText('Digite o e-mail.')).toBeVisible();
   await expect(page.getByText(/Digite o CPF/)).toBeVisible();
   await expect(page.getByText(/Celular inválido/)).toBeVisible();
   await expect(page.getByText('Valor inválido. Ex.: 150,00')).toBeVisible();

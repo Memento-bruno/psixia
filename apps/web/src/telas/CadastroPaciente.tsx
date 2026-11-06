@@ -18,6 +18,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { StatusPaciente } from '../banco/consultas';
@@ -149,7 +150,8 @@ export function AbaCadastro({
   }
 
   async function mandarParaLixeira() {
-    if (!window.confirm(`Mandar ${ficha.nome} para a lixeira? Nada é apagado de verdade.`)) return;
+    const pergunta = `Mandar ${ficha.nome} para a lixeira? Nada é apagado de verdade.`;
+    if (!(await confirmarApagar(pergunta, { pacienteId: ficha.id }))) return;
     await pedir('arquivarPaciente', { id: ficha.id });
     await sessao.recarregar();
     await navegar({ to: '/pacientes' });

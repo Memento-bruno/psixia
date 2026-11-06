@@ -6,6 +6,7 @@ import { type Presenca, situacaoFinanceira } from '@psixia/core';
 import { Botao, CampoArea, CampoTexto, estiloBotao, Segmentado } from '@psixia/ui';
 import { CalendarDays, ChevronLeft, ChevronRight, Search, Trash2 } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -422,7 +423,10 @@ function SessaoAberta({
   }
 
   async function mandarParaLixeira() {
-    if (!window.confirm('Mandar esta sessão para a lixeira?')) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await aoApagar();

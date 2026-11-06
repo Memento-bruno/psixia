@@ -94,6 +94,7 @@ import {
   NuvemBonita,
   type PontoMensal,
 } from './GraficosPainel';
+import { LembretesConformidade } from './LembretesConformidade';
 import { usePlanilha } from './Planilhas';
 
 const CHAVE_FILTRO = 'psixia.painel.filtro';
@@ -1461,6 +1462,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       </Cabecalho>
 
       {planilha.aviso}
+      <LembretesConformidade />
 
       {adicionando && (
         <section
