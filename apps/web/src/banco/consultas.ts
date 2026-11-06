@@ -1,6 +1,6 @@
 // Consultas do app ao banco local. Recebem o `Banco` (contrato mínimo de packages/db), então rodam
 // iguais no Web Worker do navegador e nos testes em Node.
-import type { Presenca } from '@psixia/core';
+import { hojeLocal, type Presenca } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
 
 export type StatusPaciente = 'ativo' | 'inativo' | 'alta';
@@ -184,7 +184,8 @@ export type PacienteExemplo = {
 
 /** Grava pacientes INVENTADOS, para experimentar o app sem dado real. */
 export function gravarExemplo(banco: Banco, pacientes: readonly PacienteExemplo[]): void {
-  const agora = new Date().toISOString();
+  const data = new Date();
+  const agora = data.toISOString();
   const controle = () => ({ id: uuidv7(), criado_em: agora, atualizado_em: agora });
   emTransacao(banco, () => {
     for (const p of pacientes) {
@@ -196,7 +197,7 @@ export function gravarExemplo(banco: Banco, pacientes: readonly PacienteExemplo[
         status: p.status,
         nascimento: p.nascimento,
         nascimento_confirmado: p.nascimento !== null,
-        cadastrado_em: agora.slice(0, 10),
+        cadastrado_em: hojeLocal(data),
         celular: p.celular ?? null,
         celular_e164: p.celular ?? null,
         email: p.email ?? null,

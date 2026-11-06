@@ -104,6 +104,25 @@ function linhas(b: Bloco, f: FichaPaciente, a: Atendimento): [string, string | n
   }
 }
 
+/** O erro vem com o nome do dado gravado; o campo "valor" da tela grava `valor_sessao_centavos`. */
+const campoDoErro = (k: string) => (k === 'valor_sessao_centavos' ? 'valor' : k);
+
+/**
+ * Os erros de campos que não estão abertos na tela, num texto só, com o bloco de cada um (o CPF
+ * errado de um cadastro antigo travava o Salvar de outro bloco sem dizer nada).
+ */
+function errosDeFora(erros: Record<string, string>, abertos: readonly string[]): string | null {
+  const fora = Object.entries(erros)
+    .filter(([k]) => !abertos.includes(campoDoErro(k)))
+    .map(([k, msg]) => {
+      const b = BLOCOS_CADASTRO.find((x) =>
+        (x.campos as readonly string[]).includes(campoDoErro(k)),
+      );
+      return b ? `${msg} (em ${b.titulo})` : msg;
+    });
+  return fora.length ? `Não deu para salvar: ${fora.join(' ')}` : null;
+}
+
 /** "Plataforma · Zenklub", ou só o tipo quando não há convênio. */
 function nomeDoTipo(f: FichaPaciente, a: Atendimento): string {
   const tipo = a.tipos.find((t) => t.id === (f.tipo ?? TIPO_PADRAO))?.nome ?? 'Particular';
@@ -122,6 +141,7 @@ export function AbaCadastro({
   const navegar = useNavigate();
   const planilha = usePlanilha();
   const [aberto, setAberto] = useState<Bloco['id']>();
+  const [erroSituacao, setErroSituacao] = useState<string | null>(null);
 
   /** Grava o cadastro inteiro com as mudanças; devolve os erros por campo, se houver. */
   async function gravar(c: Campos): Promise<Record<string, string> | null> {
@@ -138,7 +158,8 @@ export function AbaCadastro({
   }
 
   async function mudarSituacao(status: StatusPaciente) {
-    await gravar({ ...camposDe(ficha), status });
+    const erros = await gravar({ ...camposDe(ficha), status });
+    setErroSituacao(erros && errosDeFora(erros, []));
   }
 
   async function mandarParaLixeira() {
@@ -178,6 +199,14 @@ export function AbaCadastro({
           Mudar a situação muda onde ele aparece nas listas e no Painel.
         </span>
         {planilha.aviso}
+        {erroSituacao && (
+          <p
+            role="alert"
+            className="m-0 basis-full rounded-ui bg-perigo-fundo px-3 py-2 text-sm text-perigo"
+          >
+            {erroSituacao}
+          </p>
+        )}
         {ficha.status !== 'alta' && (
           <Botao onClick={() => void mudarSituacao('alta')}>Dar alta</Botao>
         )}
@@ -222,6 +251,8 @@ function BlocoCadastro({
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
   const Icone = ICONE[bloco.id];
+  const visiveis = bloco.campos.filter((k) => campoVisivel(k, c, atendimento.tipos));
+  const deFora = errosDeFora(erros, visiveis);
 
   function editar() {
     setC(camposDe(ficha));
@@ -281,11 +312,17 @@ function BlocoCadastro({
           }}
           className="flex flex-col gap-3"
         >
-          {bloco.campos
-            .filter((k) => campoVisivel(k, c, atendimento.tipos))
-            .map((k) => (
-              <CampoCadastro key={k} k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
-            ))}
+          {visiveis.map((k) => (
+            <CampoCadastro key={k} k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+          ))}
+          {deFora && (
+            <p
+              role="alert"
+              className="m-0 rounded-ui bg-perigo-fundo px-3 py-2 text-sm text-perigo"
+            >
+              {deFora}
+            </p>
+          )}
           <div className="flex justify-end gap-2">
             <Botao type="button" onClick={fechar} disabled={gravando}>
               Cancelar

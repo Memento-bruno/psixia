@@ -1,7 +1,7 @@
 // Cadastrar vários pacientes de uma planilha (CSV), como o "Importar Pacientes" do app antigo
 // (§6.11): mesmo cabeçalho, mas com as validações do cadastro, CPF comparado só pelos números e o
 // CPF opcional (o antigo exigia e quebrava com CPF só de números).
-import { digitos, lerDataBr, lerReais } from '@psixia/core';
+import { completarZerosCpf, digitos, lerDataBr, lerReais } from '@psixia/core';
 import type { Banco } from '@psixia/db';
 import { criarPaciente, type DadosPaciente, ErroValidacao } from './pacientes';
 
@@ -112,7 +112,8 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
     const recusar = (motivo: string) => {
       r.recusados.push({ linha: numero, nome, motivo });
     };
-    const cpf = ler(l, 'cpf');
+    const lido = ler(l, 'cpf');
+    const cpf = lido && completarZerosCpf(lido);
     if (cpf && cpfs.has(digitos(cpf))) {
       recusar('CPF já cadastrado.');
       continue;
