@@ -40,6 +40,7 @@ import {
   chaveDaConta,
   cofreConhecido,
   configurarAparelhoNovo,
+  contaTemConsultorio,
   ErroSync,
   esquecerSincronizacao,
   GoogleDrive,
@@ -516,6 +517,104 @@ function erroDaConta(erro: unknown): never {
   throw erro;
 }
 
+const OUTRA_CONTA =
+  'Esta conta não é a do seu consultório: ela não tem os dados deste aparelho, e nada foi enviado para ela. Entre com a conta onde o Psixia guarda os seus dados.';
+
+/** Acessos já conferidos (`token:chave`): a conta deles tem o consultório deste aparelho. */
+const contasConferidas = new Set<string>();
+
+/** A chave do consultório deste aparelho: a da sincronização ou, sem ela, a do cofre pela conta. */
+function consultorioDesteAparelho(): string | null {
+  const atual = banco ? chaveAtual(banco) : null;
+  if (atual) {
+    esquecer(atual.chave);
+    return atual.id;
+  }
+  const cofre = lerCofre();
+  return pelaConta(cofre) ? cofre.conta.chave : null;
+}
+
+/**
+ * Antes de mandar, apagar ou trocar qualquer coisa na nuvem: a conta do acesso tem de ser a do
+ * consultório deste aparelho (a pasta tem o cofre da chave daqui). Na tela do Google dá para
+ * escolher outra conta por engano; sem esta conferência, os dados iam para ela, e "Sair e limpar"
+ * achava que já estavam na nuvem. Aparelho ainda sem consultório (primeiro login): qualquer conta.
+ */
+async function conferirConta(pasta: PastaRemota, token: string): Promise<void> {
+  const id = consultorioDesteAparelho();
+  if (!id || contasConferidas.has(`${token}:${id}`)) return;
+  if (!(await contaTemConsultorio(pasta, id))) throw new ErroApp('outra_conta', OUTRA_CONTA);
+  contasConferidas.add(`${token}:${id}`);
+}
+
+/** Um consultório sendo criado agora (a rodada não tenta religar ao mesmo tempo). */
+let criandoConsultorio = false;
+
+/**
+ * Cria (ou, com `substituir`, recomeça) o consultório na conta a partir do banco aberto. O cofre
+ * deste aparelho é guardado assim que o da nuvem existe, antes do retrato: se a internet cair no
+ * envio do retrato (megabytes, depois de um backup), o aparelho já abre pela conta e a próxima
+ * rodada manda o retrato que falta, em vez de a conta ficar travada sem ele.
+ */
+async function criarConsultorioPelaConta(
+  pasta: PastaRemota,
+  provedor: Provedor,
+  nome: string,
+  { substituir = false, passkeys }: { substituir?: boolean; passkeys?: Cofre['passkeys'] } = {},
+): Promise<void> {
+  const b = aberto();
+  let guardado = false;
+  criandoConsultorio = true;
+  try {
+    await sincronizador(pasta).criarConsultorio({ conta: true }, nome, {
+      substituir,
+      depoisDoCofre: async () => {
+        const atual = chaveAtual(b);
+        if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+        try {
+          gravarCofre(await cofrePelaConta(provedor, atual, passkeys));
+        } finally {
+          esquecer(atual.chave);
+        }
+        guardado = true;
+      },
+    });
+  } catch (erro) {
+    // Só o retrato não foi: vai na próxima rodada.
+    if (!guardado) throw erro;
+  } finally {
+    criandoConsultorio = false;
+  }
+  b.run("DELETE FROM sync_local WHERE chave = 'religar.nome'");
+}
+
+/**
+ * Restaurar um backup (ou apagar os dados) parou no meio, sem internet, depois de trocar o banco
+ * daqui e antes de o consultório novo chegar à nuvem: o aparelho entra pela conta, mas não tem mais
+ * a identidade da sincronização, e nada a religava.
+ */
+const precisaReligar = () =>
+  !criandoConsultorio && !!banco && !identidadeDoAparelho(banco) && pelaConta(lerCofre());
+
+/** Termina o que parou no meio: o consultório recomeça na conta a partir do banco daqui. */
+async function religar(pasta: PastaRemota, provedor: Provedor): Promise<void> {
+  if (!precisaReligar()) return;
+  const nome = valor<string>(aberto(), "SELECT valor FROM sync_local WHERE chave = 'religar.nome'");
+  await criarConsultorioPelaConta(pasta, provedor, nome ?? 'Este aparelho', {
+    substituir: true,
+    passkeys: lerCofre()?.passkeys,
+  });
+}
+
+/** Guarda o nome deste aparelho para `religar`, se a nuvem falhar logo depois. */
+function lembrarNome(b: Banco, nome: string): void {
+  b.run("INSERT OR REPLACE INTO sync_local (chave, valor) VALUES ('religar.nome', ?)", [nome]);
+}
+
+/** O `fetch` não chegou à nuvem (sem internet, ou a conexão caiu no meio). */
+const semInternet = (erro: unknown) =>
+  erro instanceof TypeError && /Failed to fetch|NetworkError|Load failed/i.test(erro.message);
+
 /** Importa um banco do app antigo (arquivo escolhido ou o banco de exemplo). */
 function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
   const destino = aberto();
@@ -594,7 +693,7 @@ const tratadores: {
         ? { modo: 'conta', provedor: c.conta.provedor }
         : { modo: 'senha' };
   },
-  entrarComConta: async ({ provedor, token, nome, senha, substituir }) => {
+  entrarComConta: async ({ provedor, token, nome, senha, substituir, recomecar }) => {
     await prontoCaixa();
     const pasta = pastaDaNuvem(provedor, token);
     const cofre = lerCofre();
@@ -633,31 +732,43 @@ const tratadores: {
     }
     // Aparelho novo, ou trocando os dados daqui pelos que estão na conta.
     const nomeAparelho = nome.trim() || 'Este aparelho';
-    if ((await pasta.listar(PASTA.cofres)).length > 0) {
-      await trocarPeloConsultorio(
-        pasta,
-        provedor,
-        senha ? { senha } : { conta: true },
-        nomeAparelho,
-        aleatorio(32),
-      );
+    const temConsultorio = (await pasta.listar(PASTA.cofres)).length > 0;
+    if (temConsultorio) {
       try {
-        await sincronizador(pasta).sincronizar();
-      } catch {
-        // Já entrou; a próxima rodada tenta de novo.
+        await trocarPeloConsultorio(
+          pasta,
+          provedor,
+          senha ? { senha } : { conta: true },
+          nomeAparelho,
+          aleatorio(32),
+        );
+      } catch (erro) {
+        if (!(erro instanceof ErroSync && erro.codigo === 'sem_retrato')) throw erro;
+        // O consultório da conta não terminou de ser criado (a internet caiu antes do retrato, num
+        // aparelho que pode ainda ter os dados). Começar de novo só se ela escolher, e só num
+        // aparelho sem dados (os daqui não se apagam).
+        if (!recomecar || cofre) {
+          throw new ErroApp(
+            'consultorio_incompleto',
+            'Esta conta tem um consultório do Psixia que não terminou de ser criado: falta a cópia do banco. Se ele foi começado em outro aparelho que ainda tem os dados, abra o Psixia nele com internet e depois entre aqui de novo. Se não, comece de novo nesta conta.',
+          );
+        }
       }
-      return 'aberto';
+      if (!recomecar) {
+        try {
+          await sincronizador(pasta).sincronizar();
+        } catch {
+          // Já entrou; a próxima rodada tenta de novo.
+        }
+        return 'aberto';
+      }
     }
-    // A conta ainda não tem consultório: começa um aqui, vazio.
+    // A conta ainda não tem consultório (ou recomeça): começa um aqui, vazio.
     fecharBanco();
     await pool.wipeFiles();
     banco = abrirBancoCifrado(aleatorio(32));
     garantirFormulariosPadrao(banco);
-    await sincronizador(pasta).criarConsultorio({ conta: true }, nomeAparelho);
-    const atual = chaveAtual(banco);
-    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-    gravarCofre(await cofrePelaConta(provedor, atual));
-    esquecer(atual.chave);
+    await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, { substituir: temConsultorio });
     return 'aberto';
   },
   passarParaConta: async ({ provedor, token, nome }) => {
@@ -669,6 +780,7 @@ const tratadores: {
     const pasta = pastaDaNuvem(provedor, token);
     if (chaveAtual(b)) {
       // Já sincroniza: precisa ser a mesma conta, e o consultório inteiro passa a entrar por ela.
+      await conferirConta(pasta, token);
       try {
         await sincronizador(pasta).sincronizar();
       } catch (erro) {
@@ -851,19 +963,25 @@ const tratadores: {
     await rodadaEmAndamento?.catch(() => undefined);
     await prontoCaixa();
     const pasta = pastaDaNuvem(provedor, token);
-    // Antes de apagar, confere que a nuvem responde: sem ela, nada é apagado.
+    // Antes de apagar, confere que a nuvem responde e é a conta deste consultório: sem ela, nada é
+    // apagado.
+    await conferirConta(pasta, token);
     const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
     const apagado = semCaptura(b, () => apagarDadosDePacientes(b));
     // Como ao restaurar um backup: o consultório recomeça (vazio) numa chave nova, a cópia da nuvem
     // é trocada por ele e os outros aparelhos baixam o consultório vazio na próxima sincronização.
+    const nomeAparelho = nome.trim() || 'Este aparelho';
     esquecerSincronizacao(b);
-    await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
-      substituir,
-    });
-    const atual = chaveAtual(b);
-    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-    gravarCofre(await cofrePelaConta(provedor, atual, antes?.passkeys));
-    esquecer(atual.chave);
+    lembrarNome(b, nomeAparelho);
+    try {
+      await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, {
+        substituir,
+        passkeys: antes?.passkeys,
+      });
+    } catch (erro) {
+      // Já apagou aqui: a próxima rodada termina na nuvem (`religar`).
+      if (!precisaReligar()) throw erro;
+    }
     return apagado;
   },
   gravarExemplo: async ({ pacientes }) => {
@@ -962,6 +1080,10 @@ const tratadores: {
     }
     try {
       conferirBancoDoBackup(bytesBanco);
+      // A parte que depende da nuvem vem antes de trocar o banco daqui: com a internet caindo aqui,
+      // o aparelho continua como estava.
+      await conferirConta(pasta, token);
+      const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
       const antes = lerCofre();
       // Mesmo aparelho: a mesma chave dos dados (a digital continua valendo). Aparelho novo: outra.
       const chave = chaveAberta ? chaveAberta.slice() : aleatorio(32);
@@ -975,21 +1097,23 @@ const tratadores: {
         pool.unlink(ARQUIVO_ENSAIO);
       }
       const passkeys = chaveAberta ? antes?.passkeys : undefined;
+      // Uma rodada no meio terminaria escrevendo no banco que está sendo trocado.
+      await rodadaEmAndamento?.catch(() => undefined);
       fecharBanco();
       if (!antes) await pool.wipeFiles();
       if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
       banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, bytesBanco));
       // O backup é uma foto antiga: o consultório recomeça a partir dela, numa chave nova, e os
       // outros aparelhos trocam os dados deles por estes na próxima sincronização.
+      const nomeAparelho = nome.trim() || 'Este aparelho';
       esquecerSincronizacao(banco);
-      const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
-      await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
-        substituir,
-      });
-      const atual = chaveAtual(banco);
-      if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-      gravarCofre(await cofrePelaConta(provedor, atual, passkeys));
-      esquecer(atual.chave);
+      lembrarNome(banco, nomeAparelho);
+      try {
+        await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, { substituir, passkeys });
+      } catch (erro) {
+        // Já restaurou aqui e abre pela conta: a próxima rodada termina na nuvem (`religar`).
+        if (!precisaReligar()) throw erro;
+      }
       return 'aberto';
     } finally {
       bytesBanco.fill(0);
@@ -1213,12 +1337,22 @@ const tratadores: {
   listarDocumentosEmitidos: async ({ pacienteId }) =>
     listarDocumentosEmitidos(aberto(), pacienteId),
   obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
-  syncSituacao: async () => situacaoSync(aberto()),
+  syncSituacao: async () => {
+    const s = situacaoSync(aberto());
+    // Uma restauração parou no meio: a sincronização volta na próxima rodada (`religar`).
+    return !s.ligada && precisaReligar() ? { ...s, ligada: true } : s;
+  },
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,
+  syncConferirConta: async ({ provedor, token }) => {
+    await conferirConta(pastaDaNuvem(provedor, token), token);
+    return true;
+  },
   syncRodar: async ({ provedor, token }) => {
     rodadaEmAndamento ??= (async (): Promise<Resumo> => {
       const pasta = pastaDaNuvem(provedor, token);
+      await conferirConta(pasta, token);
+      await religar(pasta, provedor);
       try {
         const r = await sincronizador(pasta).sincronizar();
         await alinharCofreComConta(provedor);
@@ -1255,7 +1389,9 @@ const tratadores: {
   },
   syncDesligarAparelho: async ({ provedor, token, aparelho }) => {
     const b = aberto();
-    await sincronizador(pastaDaNuvem(provedor, token)).desligarAparelho(aparelho, {
+    const pasta = pastaDaNuvem(provedor, token);
+    await conferirConta(pasta, token);
+    await sincronizador(pasta).desligarAparelho(aparelho, {
       conta: true,
     });
     return situacaoSync(b);
@@ -1284,6 +1420,13 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     const mensagem = String((erro as Error)?.message ?? erro);
     if (erro instanceof BackupInvalido) {
       retorno = { id, ok: false, codigo: 'backup_invalido', mensagem };
+    } else if (semInternet(erro)) {
+      retorno = {
+        id,
+        ok: false,
+        codigo: 'sem_internet',
+        mensagem: 'Sem conexão com a conta. Confira a internet e tente de novo.',
+      };
     } else if (erro instanceof ErroValidacao) {
       retorno = { id, ok: false, codigo: 'invalido', mensagem, campos: erro.erros };
     } else {

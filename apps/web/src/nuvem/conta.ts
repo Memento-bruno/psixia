@@ -146,6 +146,14 @@ export function esquecerAcesso(
     gravar(sessionStorage, chaveAcesso(finalidade, p), null);
 }
 
+/** Esquece desta aba todo acesso com este token (de uma conta que não é a do consultório). */
+export function esquecerToken(token: string) {
+  for (const f of ['nuvem', 'agenda', 'email'] as const)
+    for (const p of PROVEDORES)
+      if (lerJson<Acesso>(sessionStorage, chaveAcesso(f, p))?.token === token)
+        gravar(sessionStorage, chaveAcesso(f, p), null);
+}
+
 type Pedido = {
   provedor: Provedor;
   verificador?: string;
