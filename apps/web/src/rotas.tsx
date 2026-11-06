@@ -37,7 +37,9 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaKitWhatsApp } from './telas/KitWhatsApp';
 import { TelaLgpd } from './telas/Lgpd';
+import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -266,7 +268,19 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/novo',
-    component: TelaNovoPaciente,
+    // Grupo F (06/11): vindo da lista de espera (`espera`) ou de um compromisso de fora (nome e
+    // e-mail de quem marcou), o cadastro já vem preenchido.
+    validateSearch: (
+      s: Record<string, unknown>,
+    ): { espera?: string; nome?: string; email?: string } => ({
+      ...(typeof s.espera === 'string' ? { espera: s.espera } : {}),
+      ...(typeof s.nome === 'string' ? { nome: s.nome } : {}),
+      ...(typeof s.email === 'string' ? { email: s.email } : {}),
+    }),
+    component: function NovoPaciente() {
+      const busca = useSearch({ from: '/pacientes/novo' });
+      return <TelaNovoPaciente {...busca} />;
+    },
   }),
   createRoute({
     getParentRoute: () => raiz,
@@ -516,6 +530,17 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/conflitos',
     component: TelaConflitos,
+  }),
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/espera',
+    component: TelaListaEspera,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas/whatsapp-business',
+    component: TelaKitWhatsApp,
   }),
 ];
 

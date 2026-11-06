@@ -8,7 +8,7 @@ import {
 } from '@psixia/core';
 import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, GraduationCap, LayoutGrid, List, Plus } from 'lucide-react';
+import { ChevronRight, GraduationCap, Hourglass, LayoutGrid, List, Plus } from 'lucide-react';
 import { memo, type ReactNode, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
@@ -249,6 +249,16 @@ export function ListaPacientes({
         acao={
           <div className="flex items-center gap-2">
             {seletor}
+            {/* Grupo F (06/11): a lista de espera fica junto dos pacientes. */}
+            <Link
+              to="/pacientes/espera"
+              aria-label="Lista de espera"
+              title="Lista de espera"
+              className={estiloBotao({})}
+            >
+              <Hourglass size={16} aria-hidden />
+              <span className="max-sm:sr-only">Lista de espera</span>
+            </Link>
             <Link
               to="/pacientes/supervisao"
               className={estiloBotao({})}

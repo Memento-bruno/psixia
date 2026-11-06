@@ -60,6 +60,9 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   importacoes_legado: {},
   legado_linhas: {},
   dispositivos: {},
+  // Grupo F (06/11): lista de espera e autorizações dos convênios.
+  lista_espera: {},
+  autorizacoes_convenio: {},
 };
 
 export const ehClinica = (tabela: string, campo: string) =>

@@ -249,6 +249,28 @@ export function marcarPresenca(
 }
 
 /**
+ * Grupo F (06/11): o paciente confirmou (ou desfez a confirmação de) uma sessão a marcar. Só vale
+ * para sessão sem presença: depois do dia, o que conta é se veio.
+ */
+export function marcarConfirmada(
+  banco: Banco,
+  ids: readonly string[],
+  confirmada: boolean,
+  agora = new Date(),
+) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        `UPDATE sessoes SET confirmada_em = ?, atualizado_em = ?
+          WHERE id = ? AND excluido_em IS NULL AND presenca IS NULL`,
+        [confirmada ? iso : null, iso, id],
+      );
+    }
+  });
+}
+
+/**
  * Muda o dia e a hora de uma sessão arrastada na Agenda (pedido do Bruno, 02/11). Só o horário:
  * o resto da sessão fica como está. A cópia automática leva o novo horário ao Google e ao Outlook.
  */

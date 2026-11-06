@@ -94,8 +94,8 @@ import {
   NuvemBonita,
   type PontoMensal,
 } from './GraficosPainel';
-import { LembretesInicio } from './LembretesFiscais';
 import { LembretesConformidade } from './LembretesConformidade';
+import { LembretesInicio } from './LembretesFiscais';
 import { usePlanilha } from './Planilhas';
 
 const CHAVE_FILTRO = 'psixia.painel.filtro';

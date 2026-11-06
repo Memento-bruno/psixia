@@ -58,6 +58,8 @@ import {
 } from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+// Grupo F (06/11).
+import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
   apagarCampanha,
   definirNaoContatar,
@@ -77,6 +79,13 @@ import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
+import {
+  excluirEspera,
+  listarEspera,
+  marcarAvisado,
+  resolverEspera,
+  salvarEspera,
+} from './listaEspera';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -109,6 +118,7 @@ import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
+import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
   anexarAssinado,
   listarDocumentosEmitidos,
@@ -146,6 +156,7 @@ import {
   definirValor,
   editarSessao,
   guardarLinksReuniao,
+  marcarConfirmada,
   marcarPagas,
   marcarPresenca,
   moverSessao,
@@ -1402,6 +1413,33 @@ const tratadores: {
     resolverConflito(b, eu.id, { tabela, registro, campo }, texto);
     return true;
   },
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  marcarConfirmada: async ({ ids, confirmada }) => {
+    marcarConfirmada(aberto(), ids, confirmada);
+    return true;
+  },
+  listarEspera: async () => listarEspera(aberto()),
+  salvarEspera: async ({ id, dados }) => salvarEspera(aberto(), id, dados),
+  resolverEspera: async ({ id, dia, pacienteId }) => {
+    resolverEspera(aberto(), id, dia, pacienteId);
+    return true;
+  },
+  marcarAvisadoEspera: async ({ id, dia }) => {
+    marcarAvisado(aberto(), id, dia);
+    return true;
+  },
+  excluirEspera: async ({ id }) => {
+    excluirEspera(aberto(), id);
+    return true;
+  },
+  listarAutorizacoes: async ({ pacienteId }) => listarAutorizacoes(aberto(), pacienteId),
+  salvarAutorizacao: async ({ id, dados }) => salvarAutorizacao(aberto(), id, dados),
+  excluirAutorizacao: async ({ id }) => {
+    excluirAutorizacao(aberto(), id);
+    return true;
+  },
+  obterPreferencias: async () => obterPreferencias(aberto()),
+  salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {

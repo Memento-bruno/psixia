@@ -132,6 +132,10 @@ export const convenios = sqliteTable('convenios', {
   inicio: text().notNull(),
   /** `AAAA-MM-DD`: até quando valeram (saiu do convênio); vazio = continua. */
   fim: text(),
+  /** Grupo F (06/11): registro da operadora na ANS (6 números), para a guia TISS. */
+  registro_ans: text(),
+  /** Grupo F (06/11): o código da psicóloga na operadora (o "código do prestador"). */
+  codigo_prestador: text(),
 });
 
 export const contatos_emergencia = sqliteTable(
@@ -231,6 +235,11 @@ export const sessoes = sqliteTable(
      */
     tipo: text(),
     convenio_id: text(),
+    /**
+     * Grupo F (06/11): quando o paciente confirmou a sessão a marcar (carimbo ISO). Vazio = ainda
+     * não confirmou.
+     */
+    confirmada_em: text(),
     /**
      * Grupo fiscal (06/11). `pago_em`: o dia em que o dinheiro entrou (`AAAA-MM-DD`), preenchido ao
      * marcar paga e editável; vazio nas sessões antigas, que usam a data da sessão.
@@ -803,6 +812,67 @@ export const paineis = sqliteTable('paineis', {
   layout: text().notNull(),
   ordem: text().notNull(),
 });
+
+// ─── Grupo F: agenda, WhatsApp e convênios (pedido do Bruno, 06/11) ─────────────────────────
+
+/**
+ * Lista de espera: quem quer um horário e ainda não tem (paciente novo ou que já é do consultório).
+ * Quando um horário fica livre, a Agenda sugere quem combina.
+ */
+export const lista_espera = sqliteTable(
+  'lista_espera',
+  {
+    ...controle,
+    /** Paciente que já é do consultório; vazio = pessoa nova (só nome e contato). */
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+    nome: text().notNull(),
+    /** Como foi digitado. */
+    celular: text(),
+    email: text(),
+    /** JSON: dias da semana que servem (0 = domingo); vazio = qualquer dia. */
+    dias: text(),
+    /** JSON: turnos que servem (`manha`, `tarde`, `noite`); vazio = qualquer horário. */
+    turnos: text(),
+    /** `alta`, `normal` ou `baixa`. */
+    prioridade: text().notNull().default('normal'),
+    observacao: text(),
+    /** `AAAA-MM-DD`: quando entrou na lista. */
+    entrada: text().notNull(),
+    /** `AAAA-MM-DD`: o último aviso de horário livre mandado. */
+    avisado_em: text(),
+    /** `AAAA-MM-DD`: quando saiu da lista (agendou ou desistiu). */
+    resolvido_em: text(),
+  },
+  (t) => [index('lista_espera_entrada').on(t.entrada)],
+);
+
+/** Autorização do convênio (guia/senha): quantas sessões e até quando. */
+export const autorizacoes_convenio = sqliteTable(
+  'autorizacoes_convenio',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    convenio_id: text().notNull(),
+    /** Número da guia na operadora. */
+    numero_guia: text(),
+    senha: text(),
+    /** Número da carteirinha do paciente no convênio. */
+    carteira: text(),
+    sessoes_autorizadas: integer().notNull(),
+    /** `AAAA-MM-DD`: desde quando vale. */
+    inicio: text().notNull(),
+    /** `AAAA-MM-DD`: até quando vale. */
+    validade: text(),
+    /** Código do procedimento na tabela TUSS (ex.: sessão de psicoterapia). */
+    codigo_procedimento: text(),
+    /** Valor de cada sessão pago pelo convênio, em centavos. */
+    valor_centavos: integer(),
+    observacao: text(),
+  },
+  (t) => [index('autorizacoes_convenio_paciente').on(t.paciente_id, t.inicio)],
+);
 
 // ─── Importação do app antigo (plano §9) ─────────────────────────────────────────────────────
 

@@ -1,7 +1,7 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { codigoPix, hojeLocal, paletaClinica, type RecebedorPix, recebedorPix } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
-import { valoresDeSessao, valoresDoPaciente } from '../app/variaveisSessao';
+import { valoresDeSessao, valoresDoConsultorio, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -21,8 +21,13 @@ import {
   type TipoDocumento,
 } from './textos';
 
-const valoresFicha = (ficha: FichaPaciente, hoje: string, pix: RecebedorPix | null = null) => ({
+const valoresFicha = async (
+  ficha: FichaPaciente,
+  hoje: string,
+  pix: RecebedorPix | null = null,
+) => ({
   ...valoresDeSessao(ficha.sessoes, hoje, pix),
+  ...valoresDoConsultorio(await pedir('obterPreferencias', {})),
   ...valoresDoPaciente(
     {
       nome: ficha.nome,
@@ -81,7 +86,7 @@ export async function emitirDocumento(
   const paciente = {
     nome: ficha.nome,
     cpf: ficha.cpf,
-    variaveisSessao: valoresFicha(ficha, hoje, pix.recebedor),
+    variaveisSessao: await valoresFicha(ficha, hoje, pix.recebedor),
   };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
@@ -165,6 +170,7 @@ export async function emitirDoModelo(
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const modelo = await pedir('obterModeloDocumento', { id: modeloId });
   if (!modelo) throw new Error('Modelo não encontrado.');
+  const variaveisSessao = await valoresFicha(ficha, hojeLocal());
   const dados = {
     ...documentoDoModelo(
       'documento',
@@ -174,7 +180,7 @@ export async function emitirDoModelo(
         nome: ficha.nome,
         cpf: ficha.cpf,
         nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
-        variaveisSessao: valoresFicha(ficha, hojeLocal()),
+        variaveisSessao,
       },
       [],
       hojeLocal(),
@@ -196,13 +202,13 @@ export async function emitirDoModelo(
 }
 
 /** Os dados do paciente que os modelos usam (nome, CPF, nascimento, valor, contato). */
-const pacienteCampos = (ficha: FichaPaciente) => ({
+const pacienteCampos = async (ficha: FichaPaciente) => ({
   nome: ficha.nome,
   cpf: ficha.cpf,
   nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
   valor_sessao_centavos: ficha.valor_sessao_centavos,
   contato: [ficha.contato_nome, ficha.contato_telefone].filter(Boolean).join(', ') || null,
-  variaveisSessao: valoresFicha(ficha, hojeLocal()),
+  variaveisSessao: await valoresFicha(ficha, hojeLocal()),
 });
 
 /**
@@ -228,7 +234,7 @@ export async function emitirPronto(
       tipo,
       modelo,
       profissional,
-      pacienteCampos(ficha),
+      await pacienteCampos(ficha),
       [],
       hojeLocal(),
       extras,
@@ -273,7 +279,7 @@ export async function emitirCfp(
     'documento',
     { titulo: '', texto: '' },
     profissional,
-    pacienteCampos(ficha),
+    await pacienteCampos(ficha),
     [],
     hojeLocal(),
   );
