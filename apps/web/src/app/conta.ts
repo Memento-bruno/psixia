@@ -1,8 +1,10 @@
 // O acesso à conta Google ou Microsoft por onde o Psixia entra (ADR 0018). O acesso dura 1 hora e
 // fica só na aba; a renovação fica no banco cifrado, para o app (aberto pela digital, por exemplo)
 // sincronizar sem pedir o login de novo.
+import { useEffect, useState } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
+import type { Provedor } from '../banco/protocolo';
 import {
   type Acesso,
   acessoValido,
@@ -12,7 +14,54 @@ import {
   renovarMicrosoft,
 } from '../nuvem/conta';
 
-/** Depois de entrar pela conta: guarda a renovação e liga a agenda, se ainda não estava ligada. */
+/**
+ * Aviso de uma vez só (06/11): a agenda ligou sozinha no login, com o título "Sessão". Fica neste
+ * aparelho (só o nome da conta, nenhum dado do consultório) até ela fechar o aviso.
+ */
+const CHAVE_AVISO_AGENDA = 'psixia.avisoAgendaLigada';
+const EVENTO_AVISO_AGENDA = 'psixia-aviso-agenda';
+
+export function avisoAgendaLigada(): Provedor | null {
+  try {
+    const v = localStorage.getItem(CHAVE_AVISO_AGENDA);
+    return v === 'google' || v === 'microsoft' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function marcarAvisoAgenda(provedor: Provedor | null) {
+  try {
+    if (provedor) localStorage.setItem(CHAVE_AVISO_AGENDA, provedor);
+    else localStorage.removeItem(CHAVE_AVISO_AGENDA);
+  } catch {
+    // Sem armazenamento: o aviso não aparece (a agenda funciona igual).
+  }
+  window.dispatchEvent(new Event(EVENTO_AVISO_AGENDA));
+}
+
+export const dispensarAvisoAgenda = () => marcarAvisoAgenda(null);
+
+/** O aviso pendente, atualizado quando o login (de qualquer tela) liga a agenda. */
+export function useAvisoAgendaLigada(): Provedor | null {
+  const [provedor, setProvedor] = useState(avisoAgendaLigada);
+  useEffect(() => {
+    const atualizar = () => setProvedor(avisoAgendaLigada());
+    window.addEventListener(EVENTO_AVISO_AGENDA, atualizar);
+    window.addEventListener('storage', atualizar);
+    return () => {
+      window.removeEventListener(EVENTO_AVISO_AGENDA, atualizar);
+      window.removeEventListener('storage', atualizar);
+    };
+  }, []);
+  return provedor;
+}
+
+/**
+ * Depois de entrar pela conta: guarda a renovação e liga a agenda, se ainda não estava ligada. A
+ * agenda de fora não é cifrada: na primeira vez sai só "Sessão", sem as iniciais (06/11); quem já
+ * escolheu as iniciais na outra conta continua com elas.
+ */
 export async function depoisDeEntrar(acesso: Acesso): Promise<void> {
   if (acesso.renovacao) {
     await pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
@@ -23,11 +72,12 @@ export async function depoisDeEntrar(acesso: Acesso): Promise<void> {
   const nova: AgendaExterna = {
     provedor: acesso.provedor,
     calendarioId: null,
-    titulo: ligadas[0]?.titulo ?? 'iniciais',
+    titulo: ligadas[0]?.titulo ?? 'sessao',
     sessoes: true,
     compromissos: true,
   };
   await pedir('salvarAgendaExterna', { agenda: nova });
+  if (!ligadas.length) marcarAvisoAgenda(acesso.provedor);
 }
 
 /** O acesso à conta: o desta aba ou, sem ele, um novo pela renovação guardada no banco. */

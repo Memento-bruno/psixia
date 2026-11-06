@@ -21,7 +21,7 @@ import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useSessao } from './app/sessao';
 import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
-import { TelaAgendaExterna } from './telas/AgendaExterna';
+import { AvisoAgendaLigada, TelaAgendaExterna } from './telas/AgendaExterna';
 import { TelaAjuda } from './telas/Ajuda';
 import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
@@ -228,6 +228,7 @@ function AppAberto() {
       <div key={caminho} className="anim-tela">
         <Outlet />
       </div>
+      <AvisoAgendaLigada />
     </Shell>
   );
 }
