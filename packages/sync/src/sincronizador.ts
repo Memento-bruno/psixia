@@ -303,10 +303,29 @@ export async function contaTemConsultorio(pasta: PastaRemota, idChave: string): 
   );
 }
 
-/** Este aparelho foi desligado (perdido ou roubado) em outro aparelho? */
+/**
+ * Este aparelho foi desligado (perdido ou roubado) em outro aparelho? Quem diz "sim" apaga os dados
+ * do aparelho, então só vale o aviso que `desligarAparelho` grava (`{ em, por }`), feito por OUTRO
+ * aparelho: arquivo que falta, estranho ou que diga que o aparelho desligou a si mesmo não apaga
+ * nada. Sem internet ou erro da nuvem: lança, e quem chama não apaga nada.
+ */
 export async function aparelhoDesligado(pasta: PastaRemota, aparelho: string): Promise<boolean> {
   const caminho = caminhoDesligado(aparelho);
-  return (await pasta.listar(caminho)).some((a) => a.caminho === caminho);
+  const arquivo = (await pasta.listar(caminho)).find((a) => a.caminho === caminho);
+  if (!arquivo) return false;
+  let aviso: { em?: unknown; por?: unknown } | null;
+  try {
+    aviso = JSON.parse(new TextDecoder().decode(await pasta.ler(arquivo)));
+  } catch (erro) {
+    if (erro instanceof SyntaxError) return false;
+    throw erro;
+  }
+  return (
+    typeof aviso?.em === 'string' &&
+    typeof aviso.por === 'string' &&
+    aviso.por !== '' &&
+    aviso.por !== aparelho
+  );
 }
 
 /** O cofre mais recente da nuvem (o da chave em uso), ou null se a nuvem não tem consultório. */

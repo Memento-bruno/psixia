@@ -32,7 +32,21 @@ worker.onmessage = (ev: MessageEvent<Retorno>) => {
   pendentes.delete(r.id);
   if (r.ok) p.ok(r.resultado);
   else p.erro(new ErroBanco(r.codigo, r.mensagem, r.campos));
+  if (!r.ok && r.codigo === 'apagado') voltarAoComeco(r.mensagem);
 };
+
+let voltando = false;
+/**
+ * O worker apagou os dados deste aparelho (desligado em outro, ADR 0018), não importa por qual
+ * caminho isso foi descoberto (entrar, digital, senha, sincronização): avisa e volta à primeira
+ * tela, que agora é a de entrar.
+ */
+function voltarAoComeco(mensagem: string): void {
+  if (voltando) return;
+  voltando = true;
+  window.alert(mensagem);
+  window.location.reload();
+}
 
 export function pedir<T extends TipoPedido>(
   tipo: T,

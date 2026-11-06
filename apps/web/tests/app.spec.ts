@@ -215,7 +215,8 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   await expect(nova).toContainText('Paga');
 
   await nova.click();
-  page.once('dialog', (d) => void d.accept());
+  // A sessão some logo depois do OK, e o teste pode acabar antes de o accept responder.
+  page.once('dialog', (d) => void d.accept().catch(() => undefined));
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
   await expect(nova).toHaveCount(0);
 });

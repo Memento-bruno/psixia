@@ -4,7 +4,7 @@
 import { Botao, CampoTexto, Info, SeloPsixia } from '@psixia/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
+import { conferirSeFoiDesligado, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModoDeEntrada, Provedor } from '../banco/protocolo';
@@ -297,12 +297,9 @@ function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
         void pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
       }
     } catch (e) {
-      // Desligado em outro aparelho: os dados daqui foram apagados, e o app volta ao começo.
-      if (e instanceof ErroBanco && e.codigo === 'desligado') {
-        window.alert(e.message);
-        window.location.reload();
-        return;
-      }
+      // Desligado em outro aparelho: os dados daqui foram apagados, e o app volta ao começo
+      // (o aviso e a volta ficam em banco/cliente.ts).
+      if (e instanceof ErroBanco && e.codigo === 'apagado') return;
       // Outra conta: o acesso dela não fica na aba (senão a rodada, depois da digital, usaria ela).
       if (contaRecusada(e)) await recusarAcesso(acesso);
       setErro(mensagem(e));
@@ -341,6 +338,8 @@ function DesbloquearComSenha({ aoAbrir }: { aoAbrir: () => void }) {
     setErro(undefined);
     try {
       await pedir('desbloquear', { senha });
+      // A senha abre sem a conta: com internet, confere antes se o aparelho foi desligado.
+      await conferirSeFoiDesligado();
       aoAbrir();
     } catch (falha) {
       setErro(

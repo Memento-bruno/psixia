@@ -3,6 +3,7 @@
 import { Botao } from '@psixia/ui';
 import { Fingerprint } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { conferirSeFoiDesligado } from '../app/conta';
 import { aparelhoTemBiometria, cancelou, criarPasskey, lerSegredo } from '../app/passkey';
 import { pedir } from '../banco/cliente';
 import type { Situacao } from '../banco/protocolo';
@@ -30,7 +31,10 @@ export function EntrarComBiometria({ aoAbrir }: { aoAbrir: (s: Situacao) => void
     setErro(undefined);
     try {
       const prf = await lerSegredo(ligada.id, ligada.sal);
-      aoAbrir(await pedir('desbloquearComPasskey', { id: ligada.id, prf }));
+      const s = await pedir('desbloquearComPasskey', { id: ligada.id, prf });
+      // A digital abre sem a conta: com internet, confere antes se o aparelho foi desligado.
+      await conferirSeFoiDesligado();
+      aoAbrir(s);
     } catch (e) {
       if (!cancelou(e)) setErro((e as Error).message);
       setAbrindo(false);

@@ -2,7 +2,14 @@
 // (a mesma nuvem falsa da prova 2); o resto é o app de verdade, em navegadores separados. Desde
 // 28/10 (ADR 0018) o consultório entra pela conta, sem senha nem kit.
 import { type Browser, devices, expect, type Page, test } from '@playwright/test';
-import { nav, pularDigital, reabrir, simularGoogle, tocarEntrarComGoogle } from './apoio';
+import {
+  ligarAutenticador,
+  nav,
+  pularDigital,
+  reabrir,
+  simularGoogle,
+  tocarEntrarComGoogle,
+} from './apoio';
 import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
 const SENHA_ANTIGA = 'uma senha de teste';
@@ -12,6 +19,7 @@ async function aparelho(
   nuvem: NuvemFalsa,
   baseURL: string,
   tipo: 'Desktop Chrome' | 'Pixel 7',
+  { ponte = false }: { ponte?: boolean } = {},
 ) {
   const contexto = await browser.newContext({
     ...devices[tipo],
@@ -19,7 +27,7 @@ async function aparelho(
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
-  await simularGoogle(contexto, nuvem);
+  await simularGoogle(contexto, nuvem, undefined, { ponte });
   const page = await contexto.newPage();
   page.on('dialog', (d) => void d.accept());
   return { contexto, page };
@@ -282,6 +290,86 @@ async function editarEvolucaoConferir(page: Page) {
     .click();
   await expect(page.getByLabel('Evolução')).toHaveValue('Versão final juntando as duas.');
 }
+
+test('aparelho desligado que abre pela digital se apaga: ao abrir com internet e quando a internet volta', async ({
+  browser,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'O teste já usa três aparelhos.');
+  test.setTimeout(240_000);
+  const nuvem = new NuvemFalsa();
+  const baseURL = info.project.use.baseURL as string;
+  const AVISO =
+    'Este aparelho foi desligado pelo consultório. Os dados foram apagados deste aparelho.';
+
+  // Com a ponte, como em produção: o acesso fica só na memória da aba, e depois de reabrir volta
+  // pela renovação guardada no banco cifrado (é com ele que o aparelho confere a conta).
+  const ponte = { ponte: true };
+  const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome', ponte);
+  await pc.page.goto('/');
+  await tocarEntrarComGoogle(pc.page);
+  await pularDigital(pc.page, 'Pacientes');
+  await pc.page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(pc.page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
+  await sincronizarAgora(pc.page);
+
+  // Celular e notebook entram pela conta e ligam a digital.
+  const comDigital = async (tipo: 'Desktop Chrome' | 'Pixel 7') => {
+    const a = await aparelho(browser, nuvem, baseURL, tipo, ponte);
+    const avisos: string[] = [];
+    a.page.on('dialog', (d) => avisos.push(d.message()));
+    await ligarAutenticador(a.page);
+    await a.page.goto('/');
+    await tocarEntrarComGoogle(a.page);
+    await a.page.getByRole('button', { name: 'Abrir com a digital ou o rosto' }).click();
+    await expect(nav(a.page)).toBeVisible({ timeout: 30_000 });
+    await a.page.evaluate(() => navigator.serviceWorker.ready);
+    await expect.poll(() => a.page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    await sincronizarAgora(a.page);
+    return { ...a, avisos };
+  };
+  const cel = await comDigital('Pixel 7');
+  const note = await comDigital('Desktop Chrome');
+  await sincronizarAgora(pc.page);
+  await expect(pc.page.getByText('Celular Android', { exact: true })).toBeVisible();
+
+  // 1) O notebook está bloqueado quando o PC o desliga. Aberto pela digital, com internet, ele
+  // confere a conta antes de mostrar os dados e se apaga.
+  await reabrir(note.page);
+  await expect(note.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await pc.page.getByRole('button', { name: /Desligar Computador/ }).click();
+  await pc.page.getByRole('button', { name: /Desligar Computador/ }).click();
+  await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
+  await note.page.getByRole('button', { name: /Entrar com digital/ }).click();
+  await expect(note.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(note.avisos).toContain(AVISO);
+
+  // 2) O celular está em modo avião quando o PC o desliga: sem internet, abre pela digital como
+  // sempre (não há como saber). Quando a internet volta, a sincronização descobre e ele se apaga.
+  await reabrir(cel.page);
+  await cel.contexto.setOffline(true);
+  await sincronizarAgora(pc.page);
+  await pc.page.getByRole('button', { name: /Desligar Celular Android/ }).click();
+  await pc.page.getByRole('button', { name: 'Desligar Celular Android' }).click();
+  await expect(pc.page.getByText(/Desligado em/)).toHaveCount(2, { timeout: 30_000 });
+  await cel.page.getByRole('button', { name: /Entrar com digital/ }).click();
+  await expect(nav(cel.page)).toBeVisible({ timeout: 20_000 });
+  expect(cel.avisos).toEqual([]);
+  await cel.contexto.setOffline(false);
+  await expect(cel.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
+    timeout: 60_000,
+  });
+  expect(cel.avisos).toContain(AVISO);
+
+  // O PC, que desligou os dois, continua com tudo.
+  await sincronizarAgora(pc.page);
+  await nav(pc.page).getByRole('link', { name: 'Pacientes' }).click();
+  await expect(pc.page.getByRole('list', { name: 'Lista de pacientes' })).toContainText(
+    'Juliana Castro',
+  );
+  for (const a of [pc, cel, note]) await a.contexto.close();
+});
 
 test('gravou durante uma rodada e saiu do app: a gravação vai numa rodada logo depois', async ({
   browser,
