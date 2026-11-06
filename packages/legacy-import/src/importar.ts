@@ -695,7 +695,7 @@ function importarExtras(
       .split(/\r?\n/)
       .map((p) => p.trim())
       .filter(Boolean);
-    configurar('nuvem.palavras_ignoradas', palavras);
+    configurar('palavras.ignoradas', palavras);
   }
   for (const [tipo, bytes] of [
     ['logo', extras.logo],

@@ -342,7 +342,7 @@ describe('regras da importação', () => {
       '"escuro"',
     );
     expect(
-      valor(destino, "SELECT valor FROM configuracoes WHERE chave = 'nuvem.palavras_ignoradas'"),
+      valor(destino, "SELECT valor FROM configuracoes WHERE chave = 'palavras.ignoradas'"),
     ).toBe('["paciente","sessão"]');
     expect(valor(destino, 'SELECT count(*) FROM arquivos')).toBe(2);
     const salvo = valor<Uint8Array>(destino, "SELECT conteudo FROM arquivos WHERE tipo = 'logo'");

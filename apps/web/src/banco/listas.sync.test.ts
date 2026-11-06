@@ -178,3 +178,23 @@ describe('listas guardadas inteiras pela versão anterior', () => {
     expect(foto(cel)).toEqual(foto(pc));
   });
 });
+
+describe('palavras ignoradas que vieram do app antigo', () => {
+  it('a chave antiga da importação vira a lista do app, igual nos dois aparelhos', async () => {
+    const { pc, cel } = await doisAparelhos((pc) =>
+      configurar(pc, 'nuvem.palavras_ignoradas', ['paciente', 'sessão']),
+    );
+    for (const a of [pc, cel]) {
+      expect(palavrasIgnoradas(a.banco)).toEqual([]);
+      migrarListasPorItem(a.banco);
+      expect(palavrasIgnoradas(a.banco)).toEqual(['paciente', 'sessão']);
+    }
+    await sincronizarTodos([pc, cel]);
+    // Tirar uma delas fica tirado (a migração não traz de volta).
+    salvarPalavrasIgnoradas(pc.banco, ['paciente']);
+    migrarListasPorItem(pc.banco);
+    await sincronizarTodos([pc, cel]);
+    for (const a of [pc, cel]) expect(palavrasIgnoradas(a.banco)).toEqual(['paciente']);
+    expect(foto(cel)).toEqual(foto(pc));
+  });
+});
