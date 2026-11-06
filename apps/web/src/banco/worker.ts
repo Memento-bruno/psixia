@@ -1219,6 +1219,14 @@ const tratadores: {
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,
   syncRodar: async ({ provedor, token }) => {
+    const atual = rodadaEmAndamento;
+    if (atual) {
+      // Pedido no meio de uma rodada (o "manda ao sair", logo depois de gravar): o que ficou por
+      // enviar (gravado depois da fase de envio dela) vai numa rodada logo em seguida.
+      const r = await atual;
+      if (!banco || prontoParaSair(banco).pendentes === 0) return r;
+      return tratadores.syncRodar({ provedor, token });
+    }
     rodadaEmAndamento ??= (async (): Promise<Resumo> => {
       const pasta = pastaDaNuvem(provedor, token);
       try {

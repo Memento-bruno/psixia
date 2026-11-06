@@ -250,6 +250,39 @@ describe('conexão que cai no meio', () => {
     expect(foto(pc)).toEqual(foto(celular));
   });
 
+  it('gravação no meio de uma rodada: pedir de novo faz mais uma rodada, e ela vai', async () => {
+    const { nuvem, pc, celular } = await consultorioComDois();
+    // A rodada do PC para na leitura da nuvem (internet lenta), já depois da fase de envio.
+    let soltar = () => {};
+    let parou = () => {};
+    const parada = new Promise<void>((ok) => {
+      parou = ok;
+    });
+    const listar = nuvem.listar.bind(nuvem);
+    let segurar = true;
+    nuvem.listar = async (prefixo) => {
+      if (segurar && prefixo === 'v1/alteracoes/') {
+        segurar = false;
+        parou();
+        await new Promise<void>((ok) => {
+          soltar = ok;
+        });
+      }
+      return listar(prefixo);
+    };
+    const primeira = pc.sync.sincronizar();
+    await parada;
+    const nova = criarPaciente(pc, 'Gravada No Meio');
+    // O "manda ao sair" do app pede uma rodada enquanto a outra não terminou.
+    const aoSair = pc.sync.sincronizar();
+    soltar();
+    await primeira;
+    await aoSair;
+    expect(pc.sync.pendentes()).toBe(0);
+    await celular.sync.sincronizar();
+    expect(ler(celular, 'pacientes', nova)?.nome).toBe('Gravada No Meio');
+  });
+
   it('aparelho sem sincronização ligada recebe um erro claro', async () => {
     const a = aparelhoVazio('PC', novaNuvem());
     await expect(a.sync.sincronizar()).rejects.toBeInstanceOf(ErroSync);

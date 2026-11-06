@@ -417,9 +417,14 @@ export class Sincronizador {
     return idChave;
   }
 
-  /** Uma rodada completa. Chamadas ao mesmo tempo esperam a mesma rodada. */
+  /**
+   * Uma rodada completa. Chamadas ao mesmo tempo esperam a mesma rodada; se no fim dela ficou algo
+   * por enviar (gravado depois da fase de envio), quem pediu no meio ganha mais uma rodada.
+   */
   sincronizar(): Promise<Resumo> {
-    this.emAndamento ??= this.rodada().finally(() => {
+    const atual = this.emAndamento;
+    if (atual) return atual.then((r) => (this.pendentes() > 0 ? this.sincronizar() : r));
+    this.emAndamento = this.rodada().finally(() => {
       this.emAndamento = null;
     });
     return this.emAndamento;
