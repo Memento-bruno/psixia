@@ -9,7 +9,11 @@ import { aparelho, Contas, cadastrar, pedirAoBanco, sincronizarAgora } from './c
 function restaurar(page: Page, b64: string) {
   return page.evaluate(async (b) => {
     const bytes = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer;
-    const acesso = JSON.parse(sessionStorage.getItem('psixia.nuvem.acesso') ?? '{}');
+    // O acesso fica só na memória da aba (06/11): main.tsx o mostra aos testes.
+    const acesso =
+      (
+        window as unknown as { acessoParaTeste: { nuvem: () => { token?: string } | null } }
+      ).acessoParaTeste.nuvem() ?? {};
     try {
       await (
         window as unknown as { pedirAoBanco: (t: string, d: unknown) => Promise<unknown> }
