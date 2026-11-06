@@ -369,7 +369,7 @@ export function FinanceiroPaciente({
       </section>
 
       {(selecionadas.length > 0 || documento) && (
-        <div className="sticky bottom-3 z-10 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui">
+        <div className="sticky bottom-[calc(var(--barra-baixo)+0.75rem)] z-10 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui">
           {selecionadas.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto text-sm font-semibold tabular-nums">

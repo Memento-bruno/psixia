@@ -191,7 +191,7 @@ export function TelaFicha({
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
       <Link
         to="/pacientes"
-        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria no-underline hover:bg-superficie"
+        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
       >
         <ChevronRight size={18} aria-hidden className="rotate-180" />
         Pacientes
@@ -384,7 +384,7 @@ function CabecalhoFicha({
         <button
           type="button"
           onClick={abrirCadastro}
-          className="col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
+          className="alvo-toque col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
         >
           Ver cadastro completo
         </button>
@@ -596,7 +596,7 @@ function Plano({
         <button
           type="button"
           onClick={() => abrir('anamnese')}
-          className="text-sm font-semibold text-primaria"
+          className="alvo-toque text-sm font-semibold text-primaria"
         >
           {ficha.planoTerapeutico ? 'Editar' : 'Escrever'}
         </button>
@@ -785,7 +785,7 @@ function LinhaDoTempo({
         <button
           type="button"
           onClick={() => abrir('sessoes')}
-          className="ml-auto text-sm font-semibold text-primaria"
+          className="alvo-toque ml-auto text-sm font-semibold text-primaria"
         >
           Ver todas
         </button>

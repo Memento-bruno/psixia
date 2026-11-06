@@ -489,7 +489,7 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
           <div
             role="toolbar"
             aria-label="Sessões escolhidas"
-            className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui"
+            className="sticky bottom-[calc(var(--barra-baixo)+0.75rem)] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui"
           >
             <span className="mr-auto text-sm font-semibold tabular-nums">
               {selecionadas.length}{' '}

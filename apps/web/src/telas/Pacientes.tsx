@@ -23,7 +23,7 @@ import { useSessao } from '../app/sessao';
 import type { PacienteLista, StatusPaciente } from '../banco/consultas';
 import { CartoesPacientes } from './CartoesPacientes';
 import { IconeAlerta } from './comum';
-import { ImportarDados, ResultadoImportacao } from './Importar';
+import { PrimeirosPassos, ResultadoImportacao } from './Importar';
 import { NumerosPacientes } from './NumerosPacientes';
 
 type Filtro = StatusPaciente | 'todos';
@@ -294,11 +294,12 @@ export function ListaPacientes({
       >
         {busca}
       </Cabecalho>
-      <NumerosPacientes linhas={linhas} />
+      {/* Sem nenhum paciente, os cartões só mostrariam zeros. */}
+      {carregado && pacientes.length === 0 ? null : <NumerosPacientes linhas={linhas} />}
       <AvisoImportacao />
       <AvisoInativados aoVer={() => setFiltro('inativo')} />
       {/* Antes da lista chegar, não oferecer a importação para quem já tem pacientes. */}
-      {!carregado ? null : pacientes.length === 0 ? <ImportarDados /> : lista}
+      {!carregado ? null : pacientes.length === 0 ? <PrimeirosPassos /> : lista}
     </>
   );
 }
