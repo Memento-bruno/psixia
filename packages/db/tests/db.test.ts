@@ -17,11 +17,14 @@ const novoPaciente = (codigo: string) => ({
   nome: 'Paciente Sintético',
 });
 
+/** As migrações de `n` até a última (cada grupo que acrescenta uma não precisa mexer aqui). */
+const desde = (n: number) => Array.from({ length: VERSAO_ATUAL - n + 1 }, (_, i) => n + i);
+
 describe('migrações', () => {
   it('cria o schema completo num banco vazio e grava a versão', () => {
     const banco = abrirBancoNode();
     const r = aplicarMigracoes(banco);
-    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
+    expect(r).toEqual({ de: 0, para: VERSAO_ATUAL, aplicadas: desde(1) });
     expect(versaoDoBanco(banco)).toBe(VERSAO_ATUAL);
     const tabelas = banco
       .all<{ name: string }>("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name")
@@ -38,6 +41,18 @@ describe('migrações', () => {
         'convenios',
         'questionarios',
         'aplicacoes_questionario',
+        'pedidos_paciente',
+        'diario_humor',
+        'anexos_restritos',
+        'conformidade_pacientes',
+        'registros_apagados',
+        'metas_terapeuticas',
+        'progresso_metas',
+        'aliancas_sessao',
+        'horas_supervisao',
+        'rede_contatos',
+        'despesas',
+        'formacoes',
       ]),
     );
     expect(valor(banco, 'PRAGMA integrity_check')).toBe('ok');
@@ -65,7 +80,7 @@ describe('migrações', () => {
         [uuidv7(), agora, agora, nome, 'anamnese'],
       );
     }
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([8, 9]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual(desde(8));
     expect(
       banco
         .all<{ nome: string }>('SELECT nome FROM modelos_formulario ORDER BY rowid')
@@ -85,7 +100,7 @@ describe('migrações', () => {
       'INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome) VALUES (?, ?, ?, ?, ?)',
       [uuidv7(), agora, agora, 'P000001', 'Paciente Sintético'],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([4, 5, 6, 7, 8, 9]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual(desde(4));
     expect(banco.all('SELECT nome, tipo, convenio_id FROM pacientes')).toEqual([
       { nome: 'Paciente Sintético', tipo: null, convenio_id: null },
     ]);
@@ -104,7 +119,7 @@ describe('migrações', () => {
       "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data) VALUES (?, ?, ?, ?, '2026-10-29')",
       [uuidv7(), agora, agora, p],
     );
-    expect(aplicarMigracoes(banco).aplicadas).toEqual([6, 7, 8, 9]);
+    expect(aplicarMigracoes(banco).aplicadas).toEqual(desde(6));
     expect(banco.all('SELECT data, online, link_reuniao, convite_email FROM sessoes')).toEqual([
       { data: '2026-10-29', online: null, link_reuniao: null, convite_email: null },
     ]);
@@ -208,5 +223,34 @@ describe('UUIDv7', () => {
     const ms = Date.UTC(2030, 0, 1);
     const id = uuidv7(ms);
     expect(Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)).toBeGreaterThanOrEqual(ms);
+  });
+});
+
+describe('transação dentro de transação', () => {
+  it('a de dentro vira savepoint: falhou, só ela volta; a de fora decide o resto', () => {
+    const banco = abrirBancoNode();
+    aplicarMigracoes(banco);
+    emTransacao(banco, () => {
+      inserir(banco, pacientes, novoPaciente('P1'));
+      expect(() =>
+        emTransacao(banco, () => {
+          inserir(banco, pacientes, novoPaciente('P2'));
+          throw new Error('falhou');
+        }),
+      ).toThrow('falhou');
+      emTransacao(banco, () => inserir(banco, pacientes, novoPaciente('P3')));
+    });
+    expect(
+      banco
+        .all<{ codigo: string }>('SELECT codigo FROM pacientes ORDER BY codigo')
+        .map((p) => p.codigo),
+    ).toEqual(['P1', 'P3']);
+    expect(() =>
+      emTransacao(banco, () => {
+        emTransacao(banco, () => inserir(banco, pacientes, novoPaciente('P4')));
+        throw new Error('fora');
+      }),
+    ).toThrow('fora');
+    expect(valor(banco, 'SELECT count(*) FROM pacientes')).toBe(2);
   });
 });

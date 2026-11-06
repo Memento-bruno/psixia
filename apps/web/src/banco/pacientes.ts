@@ -43,6 +43,12 @@ export type DadosPaciente = {
    */
   tipo?: string | null;
   convenio_id?: string | null;
+  /**
+   * Quem paga as sessões quando não é o próprio paciente (o responsável, por exemplo): sai no
+   * recibo do Receita Saúde como pagador. `undefined` = não mexer.
+   */
+  pagador_nome?: string | null;
+  pagador_cpf?: string | null;
 };
 
 export type FichaPaciente = DadosPaciente & {
@@ -109,6 +115,23 @@ export function exigirCpf(d: DadosPaciente, cpfAnterior?: string | null): void {
   throw new ErroValidacao({ cpf: 'Digite o CPF (só estrangeiros podem ficar sem).' });
 }
 
+/**
+ * E-mail e celular obrigatórios no cadastro feito na tela (cadastro rápido, Bruno 06/11). Como o
+ * CPF, fica fora de validarPaciente: a planilha e o app antigo continuam entrando sem eles, e quem
+ * já está gravado sem e-mail ou sem celular continua podendo ser editado assim. Quem tinha e apagou
+ * precisa preencher de novo.
+ */
+export function exigirContato(
+  d: DadosPaciente,
+  anterior?: { email: string | null; celular: string | null },
+): void {
+  const erros: Record<string, string> = {};
+  if (!limpo(d.email) && (!anterior || limpo(anterior.email))) erros.email = 'Digite o e-mail.';
+  if (!limpo(d.celular) && (!anterior || limpo(anterior.celular)))
+    erros.celular = 'Digite o celular. Ex.: (11) 98888-7777';
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
+}
+
 export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {}): DadosPaciente {
   const erros: Record<string, string> = {};
   const novo = (k: keyof CadastroAnterior, v: string | null) =>
@@ -158,6 +181,13 @@ export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {
   }
   if (d.valor_sessao_centavos !== null && d.valor_sessao_centavos < 0)
     erros.valor_sessao_centavos = 'Valor inválido.';
+  const pagadorCpf = limpo(d.pagador_cpf);
+  if (pagadorCpf && !cpfValido(pagadorCpf)) erros.pagador_cpf = 'CPF inválido: confira os números.';
+  else if (pagadorCpf && cpf && digitos(pagadorCpf) === digitos(cpf))
+    erros.pagador_cpf = 'É o CPF do próprio paciente: deixe em branco.';
+  const pagadorNome = limpo(d.pagador_nome);
+  if (pagadorNome && !nomeValido(pagadorNome))
+    erros.pagador_nome = 'Use só letras, espaços, ponto, hífen e apóstrofo.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   return {
     ...d,
@@ -175,6 +205,10 @@ export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {
     contato_telefone: contatoTelefone,
     ...(d.tipo === undefined ? {} : { tipo: limpo(d.tipo) }),
     ...(d.convenio_id === undefined ? {} : { convenio_id: limpo(d.convenio_id) }),
+    ...(d.pagador_nome === undefined ? {} : { pagador_nome: pagadorNome }),
+    ...(d.pagador_cpf === undefined
+      ? {}
+      : { pagador_cpf: pagadorCpf ? digitos(pagadorCpf) : null }),
   };
 }
 
@@ -223,6 +257,8 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
       codigo: proximoCodigo(banco),
       ...colunasPaciente(d),
       ...tipo,
+      pagador_nome: d.pagador_nome ?? null,
+      pagador_cpf: d.pagador_cpf ?? null,
       cadastrado_em: iso.slice(0, 10),
     });
     gravarContato(banco, id, d, iso);
@@ -289,6 +325,12 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
         id,
       ]);
     }
+    if (d.pagador_nome !== undefined || d.pagador_cpf !== undefined)
+      banco.run('UPDATE pacientes SET pagador_nome = ?, pagador_cpf = ? WHERE id = ?', [
+        d.pagador_nome ?? null,
+        d.pagador_cpf ?? null,
+        id,
+      ]);
     gravarContato(banco, id, d, iso);
   });
 }
@@ -347,7 +389,8 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
   const p = banco.all<Record<string, string | number | null>>(
     `SELECT id, codigo, nome, nascimento, nascimento_confirmado, sexo, escolaridade, formacao,
             profissao, nacionalidade, naturalidade, cpf, email, celular, celular_e164,
-            valor_sessao_centavos, status, cadastrado_em, tipo, convenio_id
+            valor_sessao_centavos, status, cadastrado_em, tipo, convenio_id, pagador_nome,
+            pagador_cpf
        FROM pacientes WHERE id = ? AND excluido_em IS NULL`,
     [id],
   )[0];
@@ -360,7 +403,7 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
     .all<Record<string, string | number | null>>(
       `SELECT id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos, objetivo,
               evolucao, observacoes, tipo, convenio_id, online, link_reuniao, convite_email,
-              transcricao
+              transcricao, pago_em, receita_saude_em, pacote_id
          FROM sessoes WHERE paciente_id = ? AND excluido_em IS NULL
         ORDER BY data DESC, hora_inicio DESC`,
       [id],
@@ -384,6 +427,9 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
         link_reuniao: (s.link_reuniao as string | null) ?? null,
         convite_email: (s.convite_email as string | null) ?? null,
         transcricao: (s.transcricao as string | null) ?? null,
+        pago_em: (s.pago_em as string | null) ?? null,
+        receita_saude_em: (s.receita_saude_em as string | null) ?? null,
+        pacote_id: (s.pacote_id as string | null) ?? null,
       }),
     );
   const texto = (k: string) => (p[k] === null || p[k] === undefined ? null : String(p[k]));
@@ -411,6 +457,8 @@ export function obterPaciente(banco: Banco, id: string): FichaPaciente | null {
     contato_telefone: contato?.telefone ?? null,
     tipo: texto('tipo'),
     convenio_id: texto('convenio_id'),
+    pagador_nome: texto('pagador_nome'),
+    pagador_cpf: texto('pagador_cpf'),
     sessoes,
     planoTerapeutico: planoTerapeutico(banco, id),
   };

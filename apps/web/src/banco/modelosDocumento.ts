@@ -3,6 +3,7 @@
 // texto sobe a versão; o documento emitido guarda a versão e a "foto" do texto, então reimprimir um
 // documento antigo sai como foi. Sem modelo personalizado, vale o texto padrão do Psixia.
 import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
+import { ehPronto, MODELOS_PRONTOS, type TipoPronto } from '../documentos/prontos';
 import {
   CAMPOS,
   camposDesconhecidos,
@@ -75,8 +76,14 @@ export function obterModeloDocumento(banco: Banco, id: string): ModeloDocumento 
   return l ? ler(l) : null;
 }
 
-/** O recibo ou a declaração da psicóloga, se ela personalizou (o mais recente, se houver dois). */
-export function modeloAtivo(banco: Banco, tipo: TipoDocumento): ModeloDocumento | null {
+/**
+ * O recibo, a declaração ou um modelo pronto (contrato, termos…) da psicóloga, se ela personalizou
+ * (o mais recente, se houver dois). Sem personalizar, vale o texto padrão do Psixia.
+ */
+export function modeloAtivo(
+  banco: Banco,
+  tipo: TipoDocumento | TipoPronto,
+): ModeloDocumento | null {
   const l = banco.all<Linha>(
     `SELECT ${COLUNAS} FROM modelos_documento
       WHERE tipo = ? AND excluido_em IS NULL AND arquivado_em IS NULL
@@ -88,25 +95,34 @@ export function modeloAtivo(banco: Banco, tipo: TipoDocumento): ModeloDocumento 
 
 function validar(d: DadosModeloDocumento): DadosModeloDocumento {
   const erros: Record<string, string> = {};
-  const nome = d.tipo === 'documento' ? d.nome.trim() : (MODELOS_PADRAO[d.tipo]?.titulo ?? '');
+  const nome =
+    d.tipo === 'documento'
+      ? d.nome.trim()
+      : ehPronto(d.tipo)
+        ? MODELOS_PRONTOS[d.tipo].nome
+        : (MODELOS_PADRAO[d.tipo]?.titulo ?? '');
   if (!nome) erros.nome = 'Dê um nome ao modelo (ex.: Atestado).';
   if (!d.titulo.trim()) erros.titulo = 'Escreva o título que sai no papel.';
   if (!d.texto.trim()) erros.texto = 'Escreva o texto do documento.';
-  const errados = camposDesconhecidos(`${d.titulo} ${d.texto}`);
+  const errados = camposDesconhecidos(`${d.titulo} ${d.texto}`, d.tipo);
   const deSessao = CAMPOS.filter((c) => c.sessao).map((c) => c.campo);
   const usados = [...`${d.titulo} ${d.texto}`.matchAll(/\{([^{}]*)\}/g)].map((m) =>
     (m[1] ?? '').trim(),
   );
   if (errados.length)
     erros.texto = `Campo que não existe: ${errados.map((c) => `{${c}}`).join(', ')}. Use os botões de campo.`;
-  else if (d.tipo === 'documento' && usados.some((c) => deSessao.includes(c)))
+  else if (
+    d.tipo !== 'recibo' &&
+    d.tipo !== 'declaracao' &&
+    usados.some((c) => deSessao.includes(c))
+  )
     erros.texto =
       'Campos de sessão (datas, valor, hora…) só valem no recibo e na declaração, que saem de sessões escolhidas.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   return { tipo: d.tipo, nome, titulo: d.titulo.trim(), texto: d.texto.trim() };
 }
 
-/** Cria ou altera. Recibo e declaração têm um modelo só cada: salvar de novo altera o mesmo. */
+/** Cria ou altera. Recibo, declaração e cada pronto têm um modelo só: salvar de novo altera o mesmo. */
 export function salvarModeloDocumento(
   banco: Banco,
   dados: DadosModeloDocumento,

@@ -9,7 +9,10 @@ import {
 } from '@myriaddreamin/typst.ts/compiler';
 import type { BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
+import { svgQr } from '../app/qr';
 import type { Imagem, TipoImagem } from '../banco/profissional';
+import type { DadosCfp } from './cfp';
+import moldeCfp from './cfp.typ?raw';
 import molde from './molde.typ?raw';
 import moldeRelatorio from './relatorio.typ?raw';
 import type { DadosDocumento, DadosRelatorio } from './textos';
@@ -99,6 +102,7 @@ function preparar(): Promise<TypstCompiler> {
     });
     c.addSource('/main.typ', molde);
     c.addSource('/relatorio.typ', moldeRelatorio);
+    c.addSource('/cfp.typ', moldeCfp);
     return c;
   })();
   return compilador;
@@ -107,7 +111,7 @@ function preparar(): Promise<TypstCompiler> {
 const EXTENSAO: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg' };
 
 export async function gerarPdf(
-  dados: DadosDocumento | DadosRelatorio,
+  dados: DadosDocumento | DadosRelatorio | DadosCfp,
   imagens: Partial<Record<TipoImagem, Imagem>>,
 ): Promise<Uint8Array> {
   const c = await preparar();
@@ -120,8 +124,18 @@ export async function gerarPdf(
     c.mapShadow(caminho, img.bytes);
     inputs[tipo] = caminho;
   }
+  // O QR do Pix (grupo fiscal, 06/11), desenhado aqui mesmo em SVG.
+  if ('pix' in dados && dados.pix) {
+    c.mapShadow('/pix.svg', new TextEncoder().encode(svgQr(dados.pix.codigo)));
+    inputs.pix = '/pix.svg';
+  }
   const r = await c.compile({
-    mainFilePath: dados.tipo === 'relatorio' ? '/relatorio.typ' : '/main.typ',
+    mainFilePath:
+      dados.tipo === 'relatorio'
+        ? '/relatorio.typ'
+        : dados.tipo === 'cfp'
+          ? '/cfp.typ'
+          : '/main.typ',
     format: CompileFormatEnum.pdf,
     inputs,
     diagnostics: 'unix',

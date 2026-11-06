@@ -23,7 +23,7 @@ test('primeira abertura: entra pela conta e cai na lista vazia, com a importaç�
     'aria-current',
     'page',
   );
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
 });
 
 test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar', async ({
@@ -150,6 +150,9 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
   await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+  await page.getByLabel('E-mail').fill('teresa@exemplo.com');
+  // O valor da sessão fica em "Mais dados", fechado no cadastro rápido.
+  await page.getByRole('button', { name: /Mais dados/ }).click();
   // O campo só aceita números e monta a máscara sozinho.
   await page.getByLabel('CPF').pressSequentially('5a2-9982247259');
   await expect(page.getByLabel('CPF')).toHaveValue('529.982.247-25');
@@ -167,9 +170,14 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
   // Próximo código depois do maior dos exemplos.
   await expect(page.getByText(/^P000152 · Ativo/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute(
     'href',
     'https://wa.me/5511988887777',
+  );
+  // Botão verde da ficha (relatório de usabilidade, item 6): sem sessão marcada, convida para a próxima.
+  await expect(page.getByRole('link', { name: 'Convidar no WhatsApp' })).toHaveAttribute(
+    'href',
+    /^https:\/\/wa\.me\/5511988887777\?text=Ol%C3%A1%2C%20Teresa!/,
   );
 
   await page.getByRole('link', { name: 'Pacientes' }).first().click();
@@ -210,6 +218,22 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
   await expect(nova).toHaveCount(0);
+});
+
+test('não registra sessão vazia; escrevendo, o aviso some', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  const abaSessoes = page.getByRole('tab', { name: /Sessões/ });
+  const antes = await abaSessoes.textContent();
+  // Formulário intocado: avisa e não grava (relatório de usabilidade, item 5).
+  await nova.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(nova.getByText(/Nada preenchido ainda/)).toBeVisible();
+  await expect(nova.getByText('Sessão registrada.')).toHaveCount(0);
+  await expect(abaSessoes).toHaveText(antes ?? '');
+  // Escreveu algo: o aviso some e o rascunho continua sendo guardado sozinho.
+  await nova.getByLabel('Evolução').fill('Texto inventado.');
+  await expect(nova.getByText(/Nada preenchido ainda/)).toHaveCount(0);
 });
 
 test('financeiro do paciente: marcar paga ou não paga não mexe no layout', async ({ page }) => {
@@ -309,11 +333,12 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
 
 test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera', async ({
   page,
+  baseURL,
 }) => {
   const deFora: string[] = [];
   page.on('request', (r) => {
     if (
-      !r.url().startsWith('http://localhost:4177') &&
+      !r.url().startsWith(baseURL ?? 'http://localhost:4177') &&
       !r.url().startsWith('blob:') &&
       !cifrado(r.url())
     )
@@ -362,6 +387,7 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
 test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', async ({
   page,
   browser,
+  baseURL,
 }, info) => {
   test.setTimeout(120_000);
   const nuvem = await entrarNoApp(page);
@@ -385,6 +411,8 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Feito Depois Do Backup');
+  await page.getByLabel('E-mail').fill('backup@exemplo.com');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
@@ -408,11 +436,14 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await expect(lista).not.toContainText('Feito Depois Do Backup');
 
   // Aparelho novo (outro navegador, sem nada salvo), na mesma conta: restaura na primeira tela.
-  const outro = await browser.newContext({ baseURL: 'http://localhost:4177', locale: 'pt-BR' });
+  const outro = await browser.newContext({
+    baseURL: baseURL ?? 'http://localhost:4177',
+    locale: 'pt-BR',
+  });
   await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
-  await novo.getByText('Começar a partir de um backup').click();
+  await novo.getByText('Já tenho uma cópia de segurança do Psixia').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByText(/Entendi: os dados de todos/).click();
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
@@ -728,12 +759,28 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   test.setTimeout(120_000);
   const nuvem = await entrarNoApp(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Banco de dados/ }).click();
+  // Configurações em grupos, cada card no seu.
+  const grupos = ['Meus dados', 'Documentos', 'Cópia de segurança e conta', 'Avançado'];
+  for (const g of grupos) await expect(page.getByRole('region', { name: g })).toBeVisible();
+  const conta = page.getByRole('region', { name: 'Cópia de segurança e conta' });
+  await expect(
+    conta.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Avançado' }).getByRole('link', { name: /Lixeira/ }),
+  ).toBeVisible();
+  await conta.getByRole('link', { name: /Banco de dados/ }).click();
   await expect(page.getByRole('heading', { name: 'Banco de dados', level: 1 })).toBeVisible();
   // Tudo do banco num lugar: backup, importar do antigo, exemplo, planilhas e apagar.
   for (const nome of ['Backup', 'Importar da versão antiga', 'Banco de exemplo']) {
     await expect(page.getByRole('region', { name: nome })).toBeVisible();
   }
+  // "Apagar o banco atual" fica sozinho, no fim, na zona de perigo.
+  await expect(
+    page.getByRole('region', { name: 'Zona de perigo' }).getByRole('region', {
+      name: 'Apagar o banco atual',
+    }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
   await expect(page.getByText(/Importado: 100 pacientes .* Conferência OK/)).toBeVisible({
     timeout: 60_000,
@@ -753,7 +800,22 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   await apagar.getByText(/Entendi: os pacientes somem/).click();
   await expect(definitivo).toBeDisabled();
   await apagar.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
+  // O exemplo tem sessões recentes: a trava dos 5 anos pede a caixa do prazo de guarda.
+  await expect(apagar).toContainText('Prazo de guarda do prontuário');
+  await expect(definitivo).toBeDisabled();
+  await apagar.getByText(/Sei do prazo de guarda/).click();
   await definitivo.click();
+  // Segundo passo: a última pergunta, com o número de pacientes; "Não, voltar" não apaga nada.
+  const ultima = apagar.getByRole('alertdialog', { name: 'Última confirmação' });
+  await expect(ultima).toContainText('apagar agora 100 pacientes');
+  await ultima.getByRole('button', { name: 'Não, voltar' }).click();
+  await expect(ultima).toBeHidden();
+  await expect(page.getByText(/^100 pacientes e \d+ sessões neste consultório/)).toBeVisible();
+  await definitivo.click();
+  await apagar
+    .getByRole('alertdialog', { name: 'Última confirmação' })
+    .getByRole('button', { name: 'Sim, apagar tudo' })
+    .click();
   await expect(
     apagar.getByText(/Banco apagado: 100 pacientes e \d+ sessões removidos/),
   ).toBeVisible({
@@ -766,8 +828,10 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   ).toBeGreaterThan(cofresAntes);
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
   // Depois de recarregar, continua aberto e vazio.
   await page.reload();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible({
+    timeout: 20_000,
+  });
 });

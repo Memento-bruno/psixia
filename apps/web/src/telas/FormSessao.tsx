@@ -7,6 +7,7 @@ import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { cancelarSessao } from '../app/cancelarSessao';
 import { useFicha } from '../app/ficha';
+import { confirmarApagar } from '../app/guarda';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -15,10 +16,14 @@ import type { FichaPaciente } from '../banco/pacientes';
 import type { DadosSessao, SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
+import { AcompanhamentoSessao, useAcompanhamento } from './Acompanhamento';
+import { AntesDaSessao } from './AntesDaSessao';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
+import { EvolucaoEstruturada } from './EvolucaoEstruturada';
 import { IANoRegistro } from './IA';
+import { LembrarNoWhatsApp, lembravel } from './LembrarWhatsApp';
 import { CamposOnline } from './SessaoOnline';
 import {
   PainelTranscricao,
@@ -49,6 +54,8 @@ export type Campos = {
   online?: boolean;
   link?: string;
   convite?: boolean;
+  /** O dia em que o dinheiro entrou (`AAAA-MM-DD`); vazio = hoje, ao marcar paga (grupo fiscal). */
+  pagoEm?: string;
 };
 
 /** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
@@ -129,6 +136,12 @@ export function TelaSessao({
         titulo={sessao ? 'Sessão' : 'Nova sessão'}
         subtitulo={ficha.codigo}
       />
+      {/* Sessão ainda por acontecer: o que relembrar antes de atender (06/11). */}
+      {sessao && sessao.presenca === null && (
+        <div className="px-4 pt-4">
+          <AntesDaSessao pacienteId={ficha.id} ficha={ficha} />
+        </div>
+      )}
       <FormSessao ficha={ficha} {...(sessao ? { sessao } : { inicial })} />
       {sessao && <DocumentosSessao ficha={ficha} sessao={sessao} />}
     </>
@@ -139,6 +152,25 @@ export function TelaSessao({
  * Os campos de uma sessão (nova ou existente), com rascunho e validação: usado na tela da sessão
  * e no "Nova sessão" da ficha. `gravar` devolve `true` quando salvou.
  */
+/**
+ * Nada que a psicóloga preencheu: só a data, a hora, a duração e o valor que já vêm prontos. Uma
+ * sessão assim não é registrada (relatório de usabilidade, item 5: virava sessão fantasma, com
+ * "Presença não marcada", e distorcia receita e presença).
+ */
+export function sessaoVazia(c: Campos): boolean {
+  return (
+    c.presenca === null &&
+    c.paga === null &&
+    !c.online &&
+    !c.evolucao.trim() &&
+    !c.objetivo.trim() &&
+    !c.observacoes.trim()
+  );
+}
+
+export const AVISO_SESSAO_VAZIA =
+  'Nada preenchido ainda. Escreva a evolução ou marque se o paciente veio, faltou ou justificou.';
+
 /** Hora e minuto de agora, no fuso deste aparelho. */
 function horaAgora(agora = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -176,6 +208,7 @@ export function useCamposSessao(
     online: sessao?.online ?? false,
     link: sessao?.link_reuniao ?? '',
     convite: !!sessao?.convite_email,
+    pagoEm: sessao?.pago_em ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -219,6 +252,8 @@ export function useCamposSessao(
       duracao_min: min,
       presenca,
       paga: paga === null ? null : paga === 'sim',
+      // Vazio: mantém a data que já tinha, ou hoje ao marcar paga agora.
+      ...(paga === 'sim' && campos.pagoEm ? { pago_em: campos.pagoEm } : {}),
       valor_centavos: centavos,
       objetivo,
       evolucao,
@@ -293,10 +328,13 @@ function FormSessao({
     texto: evolucao,
     aoMudar: setEvolucao,
   });
+  const acompanhamento = useAcompanhamento(ficha.id, sessao?.id);
 
   async function salvar(e?: FormEvent) {
     e?.preventDefault();
-    if (!(await gravar())) return;
+    const id = await gravar();
+    if (!id) return;
+    await acompanhamento.gravar(id);
     transcricao.zerar();
     fechar();
     if (!sessao) cronometro.zerar();
@@ -310,7 +348,11 @@ function FormSessao({
   }
 
   async function mandarParaLixeira() {
-    if (!sessao || !window.confirm('Mandar esta sessão para a lixeira?')) return;
+    if (!sessao) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await voltar();
@@ -351,6 +393,17 @@ function FormSessao({
           erro={erros.duracao}
         />
       </div>
+      {sessao && !sessao.online && ficha.celular_e164 && lembravel(sessao) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-40 flex-1 text-sm text-texto-suave">
+            Sessão marcada. Quer lembrar o paciente?
+          </span>
+          <LembrarNoWhatsApp
+            paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+            sessao={sessao}
+          />
+        </div>
+      )}
       <CamposOnline ficha={ficha} campos={campos} mudar={mudar} erros={erros} sessao={sessao} />
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -391,6 +444,17 @@ function FormSessao({
           />
         </div>
       </div>
+      {paga === 'sim' && (
+        <CampoTexto
+          rotulo="Pago em"
+          type="date"
+          max={hojeLocal()}
+          value={campos.pagoEm ?? ''}
+          onChange={(e) => mudar('pagoEm')(e.target.value)}
+          ajuda="O dia em que o dinheiro entrou: é a data do recibo no Receita Saúde. Vazio = hoje."
+          className="sm:max-w-56"
+        />
+      )}
       <CampoOrigemSessao
         valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
         aoMudar={mudar('origem')}
@@ -403,6 +467,12 @@ function FormSessao({
       />
       <PainelTranscricao t={transcricao} />
       <IANoRegistro texto={evolucao} aoUsar={setEvolucao} />
+      <EvolucaoEstruturada
+        texto={evolucao}
+        objetivo={objetivo}
+        observacoes={observacoes}
+        aoUsar={setEvolucao}
+      />
       <TranscricaoAntiga
         sessao={sessao}
         aoUsar={(t) => setEvolucao(`${evolucao.trimEnd()}${evolucao.trim() ? '\n\n' : ''}${t}`)}
@@ -418,6 +488,7 @@ function FormSessao({
         onChange={(e) => setObservacoes(e.target.value)}
         rows={2}
       />
+      <AcompanhamentoSessao a={acompanhamento} />
       <div className="mt-2 flex flex-wrap gap-2">
         <Botao type="submit" variante="primaria" disabled={gravando} className="flex-1">
           {sessao ? 'Salvar sessão' : 'Registrar sessão'}

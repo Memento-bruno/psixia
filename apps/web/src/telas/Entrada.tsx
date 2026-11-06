@@ -54,10 +54,11 @@ function AvisoDuasEtapas() {
   return (
     <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
       <ShieldCheck size={14} aria-hidden className="shrink-0 text-primaria" />
-      Deixe ligada a verificação em duas etapas
-      <Info rotulo="Por que a verificação em duas etapas">
-        Quem entrar na sua conta consegue abrir os prontuários. Deixe ligada a verificação em duas
-        etapas da conta Google ou Microsoft.
+      Dica: ligue a confirmação por código no celular
+      <Info rotulo="Por que ligar a confirmação por código">
+        Quem entrar no seu e-mail consegue abrir os prontuários. Na sua conta Google ou Microsoft,
+        ligue a confirmação em duas etapas: ao entrar num aparelho novo, ela pede um código que
+        chega no seu celular. Se precisar, peça ajuda a alguém de confiança para ligar.
       </Info>
     </p>
   );
@@ -201,11 +202,12 @@ export function TelaEntrar() {
       ) : (
         <>
           <p className="m-0 flex items-center justify-center gap-1.5 text-center text-sm text-texto-suave">
-            Entre com a conta onde ficam os seus dados.
+            Entre com o e-mail que você usa no consultório.
             <Info rotulo="Onde ficam os dados">
-              Entre com a conta onde o Psixia guarda os seus dados: uma pasta só dele no Google
-              Drive ou no OneDrive, sempre cifrada. Assim o computador e o celular ficam com os
-              mesmos dados, sem senha para lembrar.
+              Seus pacientes ficam guardados com segurança numa pasta só sua, dentro da sua conta
+              Google ou Microsoft, que só você e o Psixia abrem. Você não precisa criar senha nova,
+              e o computador e o celular ficam com os mesmos dados. Use o e-mail do profissional
+              dono dos atendimentos, não o de quem ajuda no consultório.
             </Info>
           </p>
           <BotoesConta {...(escolhida ? { provedores: [escolhida] } : {})} aoAcesso={setAcesso} />
@@ -220,15 +222,15 @@ export function TelaEntrar() {
           )}
           <AvisoDuasEtapas />
           <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
-            Usa a versão antiga?
+            Usava o Psixia no computador antigo?
             <Info rotulo="Como trazer a versão antiga">
-              Entre e depois toque em <strong>Importar da versão antiga</strong>. O arquivo antigo
-              não é alterado.
+              Entre e, na tela de Pacientes, escolha <strong>Trazer meus pacientes de lá</strong>. O
+              arquivo antigo não é alterado.
             </Info>
           </p>
           <details className="border-t border-borda pt-4">
             <summary className="cursor-pointer text-center text-sm text-primaria">
-              Começar a partir de um backup
+              Já tenho uma cópia de segurança do Psixia
             </summary>
             <div className="pt-4">
               <RestaurarBackup substitui={false} aoRestaurar={() => setDigital(true)} />

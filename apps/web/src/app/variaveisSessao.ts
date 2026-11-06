@@ -1,7 +1,13 @@
 // As variáveis de sessão: uma lista só, usada nas campanhas, nos e-mails, no WhatsApp automático e
 // nos modelos de documento. Cada chave aparece no texto entre chaves ({proxima_sessao}) e vira um
 // dado do paciente no envio. Tudo puro (sem banco, sem tela) para testar.
-import { dataBr, formatarReais, situacaoFinanceira } from '@psixia/core';
+import {
+  codigoPix,
+  dataBr,
+  formatarReais,
+  type RecebedorPix,
+  situacaoFinanceira,
+} from '@psixia/core';
 import type { SessaoResumo } from '../banco/consultas';
 import { diasEntre, somarDias, veio } from './analises';
 
@@ -61,6 +67,20 @@ export const VARIAVEIS_SESSAO: readonly VariavelSessao[] = [
   { chave: 'email_paciente', rotulo: 'E-mail do paciente', exemplo: 'maria@exemplo.com' },
   { chave: 'celular_paciente', rotulo: 'Celular do paciente', exemplo: '(11) 99999-0000' },
   { chave: 'codigo_paciente', rotulo: 'Código do paciente', exemplo: 'P0001' },
+  // Grupo F (06/11): a página de agendamento da psicóloga (Configurações › Google Agenda e Outlook).
+  {
+    chave: 'link_agendamento',
+    rotulo: 'Link para o paciente marcar horário',
+    exemplo: 'https://calendar.app.google/exemplo',
+  },
+  {
+    // Grupo fiscal (06/11): o Pix copia e cola do valor em aberto (sem valor, se não houver).
+    // Vazio enquanto a chave Pix não estiver em Configurações › Dados profissionais.
+    chave: 'pix',
+    rotulo: 'Pix copia e cola do valor em aberto',
+    exemplo:
+      '00020126360014br.gov.bcb.pix0114+55119999900005204000053039865406300.005802BR5911Maria Souza6009Sao Paulo62070503***6304E1DF',
+  },
 ];
 
 export const CHAVES_SESSAO = VARIAVEIS_SESSAO.map((v) => v.chave);
@@ -108,6 +128,7 @@ type Datada = SessaoResumo & { data: string };
 export function valoresDeSessao(
   sessoes: readonly SessaoResumo[],
   hoje: string,
+  pix?: RecebedorPix | null,
 ): Record<string, string> {
   const comData = sessoes.filter((s): s is Datada => !!s.data);
   const proximas = comData
@@ -148,7 +169,16 @@ export function valoresDeSessao(
       : (listaDatas[0] ?? 'a combinar');
   const ate = (iso: string) => (+hoje.slice(0, 4) > +iso.slice(0, 4) ? 0 : diasEntre(hoje, iso));
   const pagas = comData.filter((x) => x.paga === true);
+  const pendente = abertas.reduce((t, x) => t + (x.valor_centavos ?? 0), 0);
+  let codigo = '';
+  if (pix)
+    try {
+      codigo = codigoPix(pix, { valorCentavos: pendente > 0 ? pendente : null });
+    } catch {
+      codigo = '';
+    }
   return {
+    pix: codigo,
     proxima_sessao: prox
       ? `${diaDaSemana(prox.data)}, ${dm(prox.data)}${hora ? ` às ${hora}` : ''}`
       : 'a combinar',
@@ -169,7 +199,7 @@ export function valoresDeSessao(
     sessoes_30_dias: String(feitas.filter((x) => x.data >= somarDias(hoje, -30)).length),
     total_faltas: String(comData.filter((x) => x.data <= hoje && x.presenca === 'falta').length),
     sessoes_pendentes: String(abertas.length),
-    valor_pendente: formatarReais(abertas.reduce((t, x) => t + (x.valor_centavos ?? 0), 0)),
+    valor_pendente: formatarReais(pendente),
     pendente_desde: antigaAberta ? dataBr(antigaAberta) : '',
     valor_ultima_sessao: ult?.valor_centavos != null ? formatarReais(ult.valor_centavos) : '',
     valor_total_pago: formatarReais(pagas.reduce((t, x) => t + (x.valor_centavos ?? 0), 0)),
@@ -211,6 +241,13 @@ export function valoresDoPaciente(
     celular_paciente: celular,
     codigo_paciente: p.codigo ?? '',
   };
+}
+
+/** Os dados do consultório que as mensagens podem citar (Grupo F, 06/11). */
+export function valoresDoConsultorio(p: {
+  linkAgendamento?: string | null;
+}): Record<string, string> {
+  return { link_agendamento: p.linkAgendamento?.trim() ?? '' };
 }
 
 /** Troca cada `{chave}` conhecida pelo valor; o que não for variável de sessão fica como está. */
