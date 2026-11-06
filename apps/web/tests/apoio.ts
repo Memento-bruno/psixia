@@ -7,6 +7,8 @@ import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 const DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
 /** O código que o Google falso devolve no login com código (com a ponte). */
 export const CODIGO_DO_GOOGLE = 'codigo-do-google-de-teste';
+/** A renovação que a ponte falsa devolve com o código e aceita depois (o F5 e o bloqueio). */
+export const RENOVACAO_DO_GOOGLE = 'renovacao-do-google-de-teste';
 
 /**
  * Simula o Google neste navegador: o login volta na hora com o acesso (só a permissão do Drive, para
@@ -30,14 +32,25 @@ export async function simularGoogle(
       route.fulfill({ contentType: 'application/json', body: '{"pronto":true}' }),
     );
     await contexto.route('**/api/google/token', (route) => {
-      const corpo = route.request().postDataJSON() as { tipo?: string; codigo?: string };
-      const certo = corpo.tipo === 'codigo' && corpo.codigo === CODIGO_DO_GOOGLE;
+      const corpo = route.request().postDataJSON() as {
+        tipo?: string;
+        codigo?: string;
+        renovacao?: string;
+      };
+      const certo =
+        (corpo.tipo === 'codigo' && corpo.codigo === CODIGO_DO_GOOGLE) ||
+        (corpo.tipo === 'renovar' && corpo.renovacao === RENOVACAO_DO_GOOGLE);
       return route.fulfill({
         status: certo ? 200 : 400,
         contentType: 'application/json',
         body: JSON.stringify(
           certo
-            ? { access_token: TOKEN_VALIDO, expires_in: 3599, scope: escopos }
+            ? {
+                access_token: TOKEN_VALIDO,
+                expires_in: 3599,
+                scope: escopos,
+                ...(corpo.tipo === 'codigo' ? { refresh_token: RENOVACAO_DO_GOOGLE } : {}),
+              }
             : { error: 'invalid_grant' },
         ),
       });

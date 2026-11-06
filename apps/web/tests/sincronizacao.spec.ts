@@ -19,6 +19,7 @@ async function aparelho(
   nuvem: NuvemFalsa,
   baseURL: string,
   tipo: 'Desktop Chrome' | 'Pixel 7',
+  { ponte = false }: { ponte?: boolean } = {},
 ) {
   const contexto = await browser.newContext({
     ...devices[tipo],
@@ -26,7 +27,7 @@ async function aparelho(
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
-  await simularGoogle(contexto, nuvem);
+  await simularGoogle(contexto, nuvem, undefined, { ponte });
   const page = await contexto.newPage();
   page.on('dialog', (d) => void d.accept());
   return { contexto, page };
@@ -300,7 +301,10 @@ test('aparelho desligado que abre pela digital se apaga: ao abrir com internet e
   const AVISO =
     'Este aparelho foi desligado pelo consultório. Os dados foram apagados deste aparelho.';
 
-  const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
+  // Com a ponte, como em produção: o acesso fica só na memória da aba, e depois de reabrir volta
+  // pela renovação guardada no banco cifrado (é com ele que o aparelho confere a conta).
+  const ponte = { ponte: true };
+  const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome', ponte);
   await pc.page.goto('/');
   await tocarEntrarComGoogle(pc.page);
   await pularDigital(pc.page, 'Pacientes');
@@ -310,7 +314,7 @@ test('aparelho desligado que abre pela digital se apaga: ao abrir com internet e
 
   // Celular e notebook entram pela conta e ligam a digital.
   const comDigital = async (tipo: 'Desktop Chrome' | 'Pixel 7') => {
-    const a = await aparelho(browser, nuvem, baseURL, tipo);
+    const a = await aparelho(browser, nuvem, baseURL, tipo, ponte);
     const avisos: string[] = [];
     a.page.on('dialog', (d) => avisos.push(d.message()));
     await ligarAutenticador(a.page);

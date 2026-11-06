@@ -49,7 +49,8 @@ const abreCom = (page: Page, hex: string) =>
 /** Aparelho com a digital ligada, os pacientes de exemplo e o banco no arquivo de antes da troca. */
 async function aparelhoDeAntes(page: Page) {
   await ligarAutenticador(page);
-  const nuvem = await simularGoogle(page.context());
+  // Com a ponte, como em produção: depois do F5 o acesso volta pela renovação guardada no banco.
+  const nuvem = await simularGoogle(page.context(), undefined, undefined, { ponte: true });
   page.on('dialog', (d) => void d.accept());
   await page.goto('/');
   await tocarEntrarComGoogle(page);
