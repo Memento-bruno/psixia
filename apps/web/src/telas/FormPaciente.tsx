@@ -556,7 +556,7 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
           <span className="flex flex-1 flex-col">
             <span className="text-base font-semibold">Mais dados</span>
             <span className="text-xs text-texto-suave">
-              Nascimento, origem, trabalho, emergência e atendimento. Pode preencher depois.
+              Nascimento, origem, trabalho, emergência, atendimento e quem paga. Pode preencher depois.
             </span>
           </span>
           <ChevronDown
