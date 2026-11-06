@@ -167,7 +167,30 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
   },
   {
     "versao": 13,
-    "nome": "0012_agenda_whatsapp_convenios",
+    "nome": "0012_conformidade",
+    "comandos": [
+      "CREATE TABLE `anexos_restritos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`data` text,\n\t`observacoes` text,\n\t`nome_arquivo` text,\n\t`mime` text,\n\t`conteudo` blob,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `anexos_restritos_paciente` ON `anexos_restritos` (`paciente_id`,`data`);",
+      "CREATE TABLE `conformidade_pacientes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`exclusao_pedida_em` text,\n\t`exclusao_a_partir_de` text,\n\t`online_justificativa` text,\n\t`online_responsavel` integer,\n\t`online_registrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"conformidade_pacientes_online_responsavel_booleano\" CHECK(\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1))\n);",
+      "CREATE UNIQUE INDEX `conformidade_pacientes_paciente` ON `conformidade_pacientes` (`paciente_id`);",
+      "CREATE TABLE `registros_apagados` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`apagado_em` text NOT NULL\n);",
+      "CREATE UNIQUE INDEX `registros_apagados_registro` ON `registros_apagados` (`tabela`,`registro_id`);"
+    ]
+  },
+  {
+    "versao": 14,
+    "nome": "0013_despesas",
+    "comandos": [
+      "CREATE TABLE `despesas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`categoria` text NOT NULL,\n\t`descricao` text,\n\t`dedutivel` integer DEFAULT false NOT NULL,\n\t`rateio` real,\n\t`recorrente` integer DEFAULT false NOT NULL,\n\t`origem_id` text,\n\t`origem` text,\n\t`comprovante_id` text,\n\tCONSTRAINT \"despesas_dedutivel_booleano\" CHECK(\"dedutivel\" IN (0, 1)),\n\tCONSTRAINT \"despesas_recorrente_booleano\" CHECK(\"recorrente\" IN (0, 1))\n);",
+      "CREATE INDEX `despesas_data` ON `despesas` (`data`);",
+      "CREATE INDEX `despesas_origem` ON `despesas` (`origem`);",
+      "CREATE TABLE `formacoes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`instituicao` text,\n\t`horas` real,\n\t`valor_centavos` integer,\n\t`despesa_id` text,\n\t`certificado_id` text\n);",
+      "CREATE INDEX `formacoes_data` ON `formacoes` (`data`);"
+    ]
+  },
+  {
+    "versao": 15,
+    "nome": "0014_agenda_whatsapp_convenios",
     "comandos": [
       "CREATE TABLE `autorizacoes_convenio` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`convenio_id` text NOT NULL,\n\t`numero_guia` text,\n\t`senha` text,\n\t`carteira` text,\n\t`sessoes_autorizadas` integer NOT NULL,\n\t`inicio` text NOT NULL,\n\t`validade` text,\n\t`codigo_procedimento` text,\n\t`valor_centavos` integer,\n\t`observacao` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
       "CREATE INDEX `autorizacoes_convenio_paciente` ON `autorizacoes_convenio` (`paciente_id`,`inicio`);",

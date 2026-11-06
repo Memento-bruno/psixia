@@ -41,11 +41,16 @@ describe('migrações', () => {
         'convenios',
         'questionarios',
         'aplicacoes_questionario',
+        'anexos_restritos',
+        'conformidade_pacientes',
+        'registros_apagados',
         'metas_terapeuticas',
         'progresso_metas',
         'aliancas_sessao',
         'horas_supervisao',
         'rede_contatos',
+        'despesas',
+        'formacoes',
       ]),
     );
     expect(valor(banco, 'PRAGMA integrity_check')).toBe('ok');

@@ -225,9 +225,21 @@ function ApagarBanco({
   const [apagando, setApagando] = useState(false);
   const [erro, setErro] = useState<string>();
   const [apagado, setApagado] = useState<ApagadoDoBanco>();
+  // Trava dos 5 anos (Res. CFP 01/2009): quantos pacientes ainda estão no prazo de guarda.
+  const [protegidos, setProtegidos] = useState<number>();
+  const [guardaOk, setGuardaOk] = useState(false);
+  useEffect(() => {
+    if (aberto) void pedir('contarProtegidos', {}).then(setProtegidos);
+    else setGuardaOk(false);
+  }, [aberto]);
+  const pronto =
+    entendi &&
+    palavra.trim().toUpperCase() === PALAVRA &&
+    !apagando &&
+    protegidos !== undefined &&
+    (protegidos === 0 || guardaOk);
   /** Segundo passo: depois da caixa e da palavra, uma última pergunta com o número de pacientes. */
   const [ultimoPasso, setUltimoPasso] = useState(false);
-  const pronto = entendi && palavra.trim().toUpperCase() === PALAVRA && !apagando;
 
   async function apagar(acesso: Acesso) {
     setApagando(true);
@@ -304,6 +316,27 @@ function ApagarBanco({
               apagados e continuam podendo ser restaurados aqui mesmo, em Backup.
             </p>
           </div>
+          {!!protegidos && (
+            <div className="flex flex-col gap-2">
+              <p className="m-0 text-sm font-semibold">3. Prazo de guarda do prontuário</p>
+              <p className="m-0 text-xs text-texto-suave">
+                {protegidos} {protegidos === 1 ? 'paciente tem' : 'pacientes têm'} registro com
+                menos de 5 anos desde o último atendimento. A Resolução CFP 01/2009 pede que o
+                prontuário fique guardado por esse prazo. Se for o banco de exemplo, pode apagar.
+              </p>
+              <label className="flex gap-2 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo">
+                <input
+                  type="checkbox"
+                  checked={guardaOk}
+                  onChange={(e) => setGuardaOk(e.target.checked)}
+                />
+                <span>
+                  Sei do prazo de guarda e tenho um backup (ou são dados de exemplo): apagar mesmo
+                  assim.
+                </span>
+              </label>
+            </div>
+          )}
           <label className="flex gap-2 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo">
             <input
               type="checkbox"

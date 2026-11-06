@@ -44,12 +44,19 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   documentos_emitidos: { clinicas: ['devolutiva_obs'] },
   rede_contatos: {},
   arquivos: {},
+  // Despesas, impostos e formação (grupo B, 06/11/2026).
+  despesas: {},
+  formacoes: {},
   configuracoes: {
     chave: ['chave'],
     // Rascunhos e a data do último backup são deste aparelho.
     local: "NEW.chave LIKE 'rascunho:%' OR NEW.chave LIKE 'backup.%' OR NEW.chave LIKE 'sync.%'",
   },
   paineis: {},
+  // ─── Conformidade (grupo G): pasta restrita, guarda/LGPD por paciente e o que foi apagado de vez.
+  anexos_restritos: { clinicas: ['observacoes'] },
+  conformidade_pacientes: { chave: ['paciente_id'], clinicas: ['online_justificativa'] },
+  registros_apagados: { chave: ['tabela', 'registro_id'] },
   importacoes_legado: {},
   legado_linhas: {},
   dispositivos: {},

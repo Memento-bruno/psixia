@@ -73,6 +73,7 @@ import {
 import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
+import * as despesas from './despesas';
 import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -100,6 +101,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   exigirCpf,
   obterPaciente,
   validarPaciente,
@@ -114,6 +116,7 @@ import {
 } from './pacotes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
@@ -614,6 +617,8 @@ function comTodosOsErros<T>(
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
+  // Prontuário e LGPD (grupo G).
+  ...tratadoresConformidade(aberto),
   situacao: async () => situacao(),
   modoDeEntrada: async () => {
     const c = lerCofre();
@@ -1026,14 +1031,17 @@ const tratadores: {
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
   criarPaciente: async ({ dados, errosExtras }) =>
-    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
-      criarPaciente(aberto(), dados),
+    comTodosOsErros(
+      errosExtras,
+      [() => exigirCpf(dados), () => exigirContato(dados), () => validarPaciente(dados)],
+      () => criarPaciente(aberto(), dados),
     ),
   editarPaciente: async ({ id, dados, errosExtras }) => {
     comTodosOsErros(
       errosExtras,
       [
         () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => exigirContato(dados, obterPaciente(aberto(), id) ?? { email: null, celular: null }),
         () => validarPaciente(dados, cadastroGravado(aberto(), id)),
       ],
       () => editarPaciente(aberto(), id, dados),
@@ -1240,7 +1248,7 @@ const tratadores: {
     marcarPresenca(aberto(), ids, presenca);
     return true;
   },
-  listarLixeira: async () => listarLixeira(aberto()),
+  listarLixeira: async () => listarLixeira(aberto(), hojeLocal()),
   restaurarDaLixeira: async (item) => {
     restaurarDaLixeira(aberto(), item);
     return true;
@@ -1282,6 +1290,31 @@ const tratadores: {
     salvarIdentidade(aberto(), id);
     return true;
   },
+  // ─── Despesas, impostos e formação (grupo B, 06/11/2026) ───
+  listarDespesas: async ({ ano }) => despesas.listarDespesas(aberto(), ano),
+  salvarDespesa: async (pedido) => despesas.salvarDespesa(aberto(), pedido),
+  excluirDespesa: async ({ id }) => {
+    despesas.excluirDespesa(aberto(), id);
+    return true;
+  },
+  lancarRecorrentes: async ({ mes }) => despesas.lancarRecorrentes(aberto(), mes),
+  obterArquivo: async ({ id }) => despesas.obterArquivo(aberto(), id),
+  listarFormacoes: async () => despesas.listarFormacoes(aberto()),
+  salvarFormacao: async (pedido) => despesas.salvarFormacao(aberto(), pedido),
+  excluirFormacao: async ({ id }) => {
+    despesas.excluirFormacao(aberto(), id);
+    return true;
+  },
+  obterFiscal: async () => despesas.obterFiscal(aberto()),
+  salvarFiscal: async ({ config }) => {
+    despesas.salvarFiscal(aberto(), config);
+    return true;
+  },
+  tiposForaDoCarneLeao: async () => {
+    const b = aberto();
+    return [...despesas.tiposForaDoCarneLeao(b, despesas.obterFiscal(b))];
+  },
+  pacoteContador: async ({ ano, mes }) => despesas.pacoteContador(aberto(), ano, mes),
   obterImagens: async () => obterImagens(aberto()),
   salvarImagem: async ({ tipo, imagem }) => {
     await salvarImagem(aberto(), tipo, imagem);

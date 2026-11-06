@@ -27,6 +27,7 @@ import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
+import { ABAS_DESPESAS, type AbaDespesas, TelaDespesas } from './telas/Despesas';
 import { TelaDocumentoCfp } from './telas/DocumentoCfp';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -37,6 +38,7 @@ import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
 import { TelaKitWhatsApp } from './telas/KitWhatsApp';
+import { TelaLgpd } from './telas/Lgpd';
 import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
@@ -366,6 +368,17 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  // Despesas e impostos (grupo B, 06/11/2026): `aba` abre numa das seções.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/despesas',
+    validateSearch: (s: Record<string, unknown>): { aba?: AbaDespesas } =>
+      ABAS_DESPESAS.includes(s.aba as AbaDespesas) ? { aba: s.aba as AbaDespesas } : {},
+    component: function Despesas() {
+      const { aba } = useSearch({ from: '/financeiro/despesas' });
+      return <TelaDespesas aba={aba} />;
+    },
+  }),
   // Grupo fiscal (06/11): Receita Saúde (arquivo em lote) e NFS-e (dados para copiar) do mês.
   createRoute({
     getParentRoute: () => raiz,
@@ -416,6 +429,8 @@ const rotas = [
       return <TelaEditarModeloDocumento key={id} id={id} />;
     },
   }),
+  // Prontuário e LGPD (grupo G).
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes/lgpd', component: TelaLgpd }),
   // Documentos no padrão do CFP (grupo C): a rede de encaminhamento.
   createRoute({
     getParentRoute: () => raiz,

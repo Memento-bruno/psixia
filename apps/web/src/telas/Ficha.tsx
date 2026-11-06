@@ -28,6 +28,7 @@ import {
   Clock,
   FileText,
   FolderOpen,
+  HeartHandshake,
   History,
   type LucideIcon,
   MessageCircle,
@@ -52,6 +53,7 @@ import type { FichaPaciente } from '../banco/pacientes';
 import { AntesDaSessao } from './AntesDaSessao';
 import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
+import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
@@ -72,6 +74,7 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'prontuario'
   | 'cadastro'
   // Grupo F (06/11): autorizações do convênio.
   | 'convenio';
@@ -154,6 +157,7 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'prontuario',
   'cadastro',
   'convenio',
 ];
@@ -214,8 +218,9 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
           ...(temSecaoConvenio(ficha)
-            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: ShieldCheck }]
+            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
             : []),
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
@@ -240,6 +245,7 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
         {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
       </div>
@@ -317,6 +323,7 @@ function CabecalhoFicha({
               Aniversário hoje
             </Etiqueta>
           )}
+          <EtiquetaExclusao pacienteId={ficha.id} />
           {daLista?.alertas.map((a) => (
             <Etiqueta key={a.campoId} tom="info">
               <IconeAlerta alerta={a.alerta} />

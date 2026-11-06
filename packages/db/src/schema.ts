@@ -647,6 +647,73 @@ export const arquivos = sqliteTable('arquivos', {
   hash: text().notNull(),
 });
 
+// ─── Conformidade: prontuário (CFP 01/2009, 11/2018) e LGPD (grupo G, 06/11) ─────────────────
+
+/**
+ * Pasta restrita da ficha: resultados de testes psicológicos e anexos que só a psicóloga vê. Não sai
+ * na exportação do prontuário para o paciente, a não ser que ela escolha incluir.
+ */
+export const anexos_restritos = sqliteTable(
+  'anexos_restritos',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    /** `AAAA-MM-DD`: quando o teste foi aplicado ou o anexo recebido. */
+    data: text(),
+    observacoes: text(),
+    /** O arquivo (PDF, imagem), quando há. */
+    nome_arquivo: text(),
+    mime: text(),
+    conteudo: blob({ mode: 'buffer' }),
+  },
+  (t) => [index('anexos_restritos_paciente').on(t.paciente_id, t.data)],
+);
+
+/**
+ * O que a guarda e a LGPD pedem por paciente: o pedido de exclusão (com a data a partir da qual
+ * pode apagar) e o registro do atendimento online (justificativa e consentimento do responsável).
+ */
+export const conformidade_pacientes = sqliteTable(
+  'conformidade_pacientes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`: quando o paciente pediu para apagar os dados. */
+    exclusao_pedida_em: text(),
+    /** `AAAA-MM-DD`: fim da guarda de 5 anos; a partir daí pode apagar. */
+    exclusao_a_partir_de: text(),
+    /** Por que a tecnologia (vídeo) serve a este paciente (Res. CFP 11/2018). */
+    online_justificativa: text(),
+    /** Menor de idade: o responsável consentiu com o atendimento online. */
+    online_responsavel: booleano('online_responsavel'),
+    online_registrado_em: text(),
+  },
+  (t) => [
+    uniqueIndex('conformidade_pacientes_paciente').on(t.paciente_id),
+    checarBooleano('conformidade_pacientes', 'online_responsavel'),
+  ],
+);
+
+/**
+ * Itens da lixeira apagados de vez: o texto foi limpo (em todos os aparelhos, pela sincronização)
+ * e a linha some da lixeira. A linha fica só como lápide.
+ */
+export const registros_apagados = sqliteTable(
+  'registros_apagados',
+  {
+    ...controle,
+    tabela: text().notNull(),
+    registro_id: text().notNull(),
+    apagado_em: text().notNull(),
+  },
+  (t) => [uniqueIndex('registros_apagados_registro').on(t.tabela, t.registro_id)],
+);
+
 // ─── Documentos no padrão do CFP: rede de encaminhamento (grupo C, 06/11/2026) ──────────────
 
 /** Contatos profissionais para onde a psicóloga encaminha (psiquiatra, CAPS…). Sem paciente. */
@@ -665,6 +732,65 @@ export const rede_contatos = sqliteTable('rede_contatos', {
   observacoes: text(),
   arquivado_em: text(),
 });
+
+// ─── Despesas, impostos e formação (grupo B, 06/11/2026) ─────────────────────────────────────
+
+/**
+ * Livro-caixa: o que a psicóloga gastou com o consultório. O valor que entra no Carnê-Leão é o
+ * `valor_centavos` × `rateio`, só quando `dedutivel`. Os comprovantes ficam em `arquivos`.
+ */
+export const despesas = sqliteTable(
+  'despesas',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`: quando foi paga (o livro-caixa é pelo pagamento). */
+    data: text().notNull(),
+    valor_centavos: integer().notNull(),
+    /** Id da categoria (app/despesas.ts): `aluguel`, `crp`, `supervisao`… */
+    categoria: text().notNull(),
+    descricao: text(),
+    /** Entra no livro-caixa do Carnê-Leão. Vem sugerido pela categoria; a psicóloga pode mudar. */
+    dedutivel: booleano('dedutivel').notNull().default(false),
+    /** Parte que é do consultório, de 0 a 1 (sala em casa: 0,2 = 1/5). Vazio = tudo. */
+    rateio: real(),
+    /** Repete todo mês: o app oferece lançar a do mês seguinte. */
+    recorrente: booleano('recorrente').notNull().default(false),
+    /** A despesa recorrente de onde esta foi copiada. */
+    origem_id: text(),
+    /** O que gerou esta despesa (`sala:AAAA-MM`, `formacao:<id>`), para não lançar duas vezes. */
+    origem: text(),
+    /** A foto ou o PDF do comprovante (`arquivos.id`). */
+    comprovante_id: text(),
+  },
+  (t) => [
+    index('despesas_data').on(t.data),
+    index('despesas_origem').on(t.origem),
+    checarBooleano('despesas', 'dedutivel', false),
+    checarBooleano('despesas', 'recorrente', false),
+  ],
+);
+
+/** Supervisão, cursos e congressos: as horas, o gasto (que vira despesa) e o certificado. */
+export const formacoes = sqliteTable(
+  'formacoes',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** `supervisao`, `curso`, `congresso` ou `outro`. */
+    tipo: text().notNull(),
+    titulo: text().notNull(),
+    /** Supervisora, instituição ou evento. */
+    instituicao: text(),
+    horas: real(),
+    valor_centavos: integer(),
+    /** A despesa lançada no livro-caixa por este gasto. */
+    despesa_id: text(),
+    /** O certificado (`arquivos.id`). */
+    certificado_id: text(),
+  },
+  (t) => [index('formacoes_data').on(t.data)],
+);
 
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
 
