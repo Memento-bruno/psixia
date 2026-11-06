@@ -167,9 +167,14 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await expect(page.getByRole('heading', { name: 'Teresa Inventada Silva' })).toBeVisible();
   // Próximo código depois do maior dos exemplos.
   await expect(page.getByText(/^P000152 · Ativo/)).toBeVisible();
-  await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute(
     'href',
     'https://wa.me/5511988887777',
+  );
+  // Botão verde da ficha (relatório de usabilidade, item 6): sem sessão marcada, convida para a próxima.
+  await expect(page.getByRole('link', { name: 'Convidar no WhatsApp' })).toHaveAttribute(
+    'href',
+    /^https:\/\/wa\.me\/5511988887777\?text=Ol%C3%A1%2C%20Teresa!/,
   );
 
   await page.getByRole('link', { name: 'Pacientes' }).first().click();
@@ -210,6 +215,22 @@ test('registra sessão sem presença marcada e depois marca presente e paga', as
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Mandar para a lixeira' }).click();
   await expect(nova).toHaveCount(0);
+});
+
+test('não registra sessão vazia; escrevendo, o aviso some', async ({ page }) => {
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  const abaSessoes = page.getByRole('tab', { name: /Sessões/ });
+  const antes = await abaSessoes.textContent();
+  // Formulário intocado: avisa e não grava (relatório de usabilidade, item 5).
+  await nova.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(nova.getByText(/Nada preenchido ainda/)).toBeVisible();
+  await expect(nova.getByText('Sessão registrada.')).toHaveCount(0);
+  await expect(abaSessoes).toHaveText(antes ?? '');
+  // Escreveu algo: o aviso some e o rascunho continua sendo guardado sozinho.
+  await nova.getByLabel('Evolução').fill('Texto inventado.');
+  await expect(nova.getByText(/Nada preenchido ainda/)).toHaveCount(0);
 });
 
 test('financeiro do paciente: marcar paga ou não paga não mexe no layout', async ({ page }) => {

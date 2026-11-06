@@ -48,6 +48,7 @@ import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { NOME_PRESENCA } from './comum';
+import { LembrarNoWhatsApp, lembravel } from './LembrarWhatsApp';
 import {
   type Arrastavel,
   type Arrasto,
@@ -471,6 +472,13 @@ function LinhaSessao({
               <Video size={16} aria-hidden />
               Entrar
             </a>
+          )}
+          {lembravel(s) && (
+            <LembrarNoWhatsApp
+              paciente={{ id: s.paciente.id, nome: s.paciente.nome, celular: s.paciente.celular }}
+              sessao={s}
+              curto={marcavel}
+            />
           )}
           {marcavel && (
             <>
