@@ -29,6 +29,7 @@ import {
   FileText,
   FolderOpen,
   History,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Minus,
@@ -50,6 +51,7 @@ import type { FichaPaciente } from '../banco/pacientes';
 import { AbaCadastro } from './CadastroPaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { NovaSessaoNaFicha } from './NovaSessao';
@@ -66,6 +68,7 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'casa'
   | 'cadastro';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
@@ -145,6 +148,7 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'casa',
   'cadastro',
 ];
 
@@ -203,6 +207,7 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -225,6 +230,7 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
       </div>
     </div>

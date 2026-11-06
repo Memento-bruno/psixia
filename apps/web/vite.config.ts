@@ -115,7 +115,8 @@ const icones: Plugin = {
   transformIndexHtml: {
     order: 'post',
     handler: (html, ctx) =>
-      ctx.path.includes('entrar')
+      // A página do paciente (responder/) não é o app: nada de instalar o Psixia da psicóloga.
+      ctx.path.includes('entrar') || ctx.path.includes('responder')
         ? html
         : html.replace(
             '<title>',
@@ -235,7 +236,8 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // A página /entrar/ recebe a volta do login do Google e da Microsoft (nuvem/conta.ts).
-      input: { app: 'index.html', entrar: 'entrar/index.html' },
+      // A página /responder/ é a do paciente (envelope cifrado, ADR 0026).
+      input: { app: 'index.html', entrar: 'entrar/index.html', responder: 'responder/index.html' },
     },
   },
   test: { include: ['src/**/*.test.ts'] },

@@ -1,13 +1,14 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
-import type { Presenca } from '@psixia/core';
+import type { DiaDiario, ModeloTarefa, Presenca } from '@psixia/core';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
+import type { Decisao, NovoPedido, PedidoPaciente, ResultadoRecebimento } from './envelope';
 
 /** O que falta ir para a nuvem antes de apagar este navegador. */
 export type ProntoParaSair = {
@@ -224,6 +225,26 @@ export type Pedidos = {
     resposta: string;
   };
   excluirAplicacao: { pedido: { id: string }; resposta: true };
+  // Envelope cifrado (ADR 0026): o paciente responde de casa pelo link.
+  criarPedidoPaciente: {
+    pedido: NovoPedido;
+    resposta: { id: string; fragmento: string; expiraEm: string; para: string; de: string };
+  };
+  linkDoPedido: {
+    pedido: { id: string };
+    resposta: { fragmento: string; para: string; de: string; expiraEm: string };
+  };
+  listarPedidosPaciente: { pedido: { pacienteId: string }; resposta: PedidoPaciente[] };
+  cancelarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  apagarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  receberRespostas: { pedido: { texto: string }; resposta: ResultadoRecebimento[] };
+  decidirCampos: {
+    pedido: { pedidoId: string; decisoes: Record<string, Decisao> };
+    resposta: true;
+  };
+  diarioDoPaciente: { pedido: { pacienteId: string }; resposta: DiaDiario[] };
+  tarefasDaBiblioteca: { pedido: Record<string, never>; resposta: ModeloTarefa[] };
+  salvarTarefas: { pedido: { tarefas: ModeloTarefa[] }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   /** Campanhas: textos, contatos feitos e quem pediu para não receber mensagens. */
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };

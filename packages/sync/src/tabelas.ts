@@ -43,6 +43,10 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   importacoes_legado: {},
   legado_linhas: {},
   dispositivos: {},
+  // Envelope cifrado (ADR 0026): o pedido leva a chave privada para qualquer aparelho do
+  // consultório poder abrir a resposta; o diário é um registro por dia do paciente.
+  pedidos_paciente: { clinicas: ['resposta'] },
+  diario_humor: { chave: ['paciente_id', 'data'], clinicas: ['nota'] },
 };
 
 export const ehClinica = (tabela: string, campo: string) =>

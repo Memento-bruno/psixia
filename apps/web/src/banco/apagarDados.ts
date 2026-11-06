@@ -7,6 +7,8 @@ import { type Banco, emTransacao, valor } from '@psixia/db';
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */
 export const TABELAS_DE_PACIENTES = [
   'aplicacoes_questionario',
+  'pedidos_paciente',
+  'diario_humor',
   'valores_resposta',
   'respostas_formulario',
   'contatos_emergencia',

@@ -45,9 +45,11 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { TelaReceber } from './telas/ReceberRespostas';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
+import { TelaTarefas } from './telas/TarefasCasa';
 import { TelaTranscricao } from './telas/Transcricao';
 
 // Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
@@ -450,6 +452,22 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/conflitos',
     component: TelaConflitos,
+  }),
+  // ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ───
+  createRoute({ getParentRoute: () => raiz, path: '/receber', component: () => <TelaReceber /> }),
+  createRoute({
+    getParentRoute: () => raiz,
+    // O link de volta que o paciente manda: a resposta (cifrada) vem no fragmento do endereço.
+    path: '/receber/$envelope',
+    component: function Receber() {
+      const { envelope } = useParams({ from: '/receber/$envelope' });
+      return <TelaReceber envelope={envelope} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/tarefas',
+    component: TelaTarefas,
   }),
 ];
 
