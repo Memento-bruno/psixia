@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { nav, usarExemplo } from './apoio';
+import { entrarNoApp, nav } from './apoio';
 
 // Item 10 da análise de usabilidade (aprovado pelo Bruno, 06/11): no celular, tudo o que se toca
 // tem pelo menos 44 × 44 px (o mínimo confortável para o dedo; Veio e Faltou, lado a lado, eram
@@ -49,13 +49,40 @@ function pequenos(page: Page) {
 test('celular: botões, abas e campos têm pelo menos 44 px para o dedo', async ({ page }, info) => {
   test.skip(info.project.name !== 'celular-chromium', 'Só no celular.');
   test.setTimeout(120_000);
-  await usarExemplo(page);
+  await entrarNoApp(page);
   const achados: Record<string, string[]> = {};
   const medir = async (onde: string) => {
     await page.waitForTimeout(1200);
+    // Nada pode passar da borda da tela: no celular isso afasta o zoom e a barra fixa de baixo
+    // deixa de receber o toque (06/11). O app corta o excesso (overflow-x: clip), então aqui se
+    // procura o elemento que passa, e não a largura da página.
+    const passam = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const fora: string[] = [];
+      for (const el of document.querySelectorAll<HTMLElement>('body *')) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.right <= vw + 1) continue;
+        // Dentro de algo que rola ou corta de propósito (exceto o corte geral do app).
+        let pai = el.parentElement;
+        let dentro = false;
+        while (pai && pai !== document.body) {
+          const x = getComputedStyle(pai).overflowX;
+          if (x !== 'visible' && !pai.classList.contains('max-md:overflow-x-clip')) dentro = true;
+          pai = pai.parentElement;
+        }
+        if (!dentro) fora.push(`${el.tagName} ${(el.textContent || '').trim().slice(0, 40)}`);
+      }
+      return fora.slice(0, 5);
+    });
+    expect(passam, `passa da borda em ${onde}`).toEqual([]);
     const lista = await pequenos(page);
     if (lista.length) achados[onde] = lista;
   };
+
+  // A primeira tela, ainda sem pacientes.
+  await medir('primeira tela');
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toBeVisible();
 
   await page.getByRole('list', { name: 'Lista de pacientes' }).getByRole('link').first().click();
   const abas = page.getByRole('tablist', { name: 'Seções da ficha' });

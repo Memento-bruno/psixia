@@ -46,7 +46,12 @@ export function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-fundo">
+    <div className="flex min-h-dvh flex-col bg-fundo max-md:overflow-x-clip">
+      {/*
+       * max-md:overflow-x-clip (06/11): no celular, nada pode deixar a página mais larga que a
+       * tela. Se deixar, o navegador afasta o zoom e a barra fixa de baixo para de receber o
+       * toque. O teste toque-celular.spec.ts acusa o que passar da borda.
+       */}
       {/*
        * Menu do alto em abas (pedido do Bruno, 31/10, a partir de uma referência): faixa branca,
        * abas em pílula cinza e a aba ativa "encaixada" no fundo da tela, como uma pasta de arquivo.
@@ -261,7 +266,9 @@ export function Cabecalho({
 }) {
   return (
     <header className="flex flex-col gap-3 px-4 pt-5 pb-3 lg:px-6">
-      <div className="flex min-h-10 items-center justify-between gap-3">
+      {/* Sem espaço para título e ações na mesma linha (celular), as ações descem: a página
+          nunca fica mais larga que a tela (06/11). */}
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-[26px] font-bold tracking-tight">{titulo}</h1>
         {acao}
       </div>
