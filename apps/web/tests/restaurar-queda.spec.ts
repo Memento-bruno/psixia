@@ -3,7 +3,14 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import { nav, pularDigital, tocarEntrarComGoogle } from './apoio';
-import { aparelho, Contas, cadastrar, pedirAoBanco, sincronizarAgora } from './contas';
+import {
+  abrirSincronizacao,
+  aparelho,
+  Contas,
+  cadastrar,
+  pedirAoBanco,
+  sincronizarAgora,
+} from './contas';
 
 /** O mesmo pedido que a tela "Restaurar este backup" faz ao worker, com o acesso desta aba. */
 function restaurar(page: Page, b64: string) {
@@ -81,6 +88,10 @@ test('a rede cai no meio da restauração: o aparelho continua sincronizando', a
   await page.reload();
   await expect(nav(page)).toBeVisible({ timeout: 30_000 });
   expect(await ligada(page), 'a sincronização continua ligada').toBe(true);
+  // O acesso fica só na memória (06/11) e, sem a ponte (como aqui), o de 1 hora não se renova pelo
+  // banco depois do F5: um toque para entrar de novo.
+  await abrirSincronizacao(page);
+  await tocarEntrarComGoogle(page);
   await cadastrar(page, 'Depois Da Restauracao', '111.444.777-35');
   await sincronizarAgora(page);
   expect(await ligada(page)).toBe(true);
