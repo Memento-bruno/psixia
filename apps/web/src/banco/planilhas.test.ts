@@ -113,6 +113,25 @@ describe('planilhas', () => {
     expect(listarPacientes(b).some((p) => p.nome === 'Pessoa Inventada Um')).toBe(true);
   });
 
+  it('CPF que perdeu o zero do começo no Excel é aceito (caça de bugs 1, nº 5)', () => {
+    const b = comExemplo();
+    const r = importarPlanilhaPacientes(
+      b,
+      [
+        'Nome;Data de nascimento;CPF;E-mail;Celular;Valor',
+        'Zero Inventado Um;;4744645712;;;',
+        'Zero Inventado Dois;;047.446.457-12;;;',
+        'Zero Inventado Tres;;1234567891;;;',
+      ].join('\n'),
+    );
+    expect(r.importados).toBe(1);
+    expect(r.recusados.map((x) => [x.linha, x.motivo])).toEqual([
+      [3, 'CPF já cadastrado.'],
+      [4, 'CPF inválido: confira os números.'],
+    ]);
+    expect(listarPacientes(b).find((p) => p.nome === 'Zero Inventado Um')?.cpf).toBe('04744645712');
+  });
+
   it('reimportar a planilha não duplica pacientes sem CPF', () => {
     const b = comExemplo();
     const csv = [

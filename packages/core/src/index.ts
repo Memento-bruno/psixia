@@ -3,6 +3,7 @@ export * from './cobranca';
 export * from './cor';
 export * from './datas';
 export * from './dinheiro';
+export * from './envelope';
 export * from './financeiro';
 export * from './importarQuestionario';
 export * from './impostos';

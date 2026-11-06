@@ -127,3 +127,34 @@ describe('respostas com hífen antes das perguntas', () => {
     expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Primeira', 'Segunda']);
   });
 });
+
+describe('perguntas "1 - texto" depois de respostas "0 - Nada"', () => {
+  it('a numeração que volta ao 1 depois de respostas 0, 1, 2 é de perguntas', () => {
+    const r = lerQuestionarioDoTexto(
+      'Escala X\n0 - Nada\n1 - Pouco\n2 - Muito\n1 - Pergunta um\n2 - Pergunta dois',
+    );
+    expect(r.estrutura.opcoes.map((o) => o.rotulo)).toEqual(['Nada', 'Pouco', 'Muito']);
+    expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Pergunta um', 'Pergunta dois']);
+    expect(r.avisos.join(' ')).not.toMatch(/Não achei perguntas/);
+  });
+});
+
+describe('faixas com prefixo e com decimais', () => {
+  const base = 'Escala W\n0 = Nada\n1 = Muito\n1. A\n2. B\n';
+
+  it('lê "Pontuação: 0 a 10 mínimo"', () => {
+    const r = lerQuestionarioDoTexto(`${base}Pontuação: 0 a 10 mínimo\nPontuação: 11 a 20 alto`);
+    expect(r.estrutura.faixas.map((f) => [f.de, f.ate, f.rotulo])).toEqual([
+      [0, 10, 'Mínimo'],
+      [11, 20, 'Alto'],
+    ]);
+  });
+
+  it('lê faixas decimais ("0,5 a 2" e "2.5-4")', () => {
+    const r = lerQuestionarioDoTexto(`${base}0,5 a 2 Baixo\n2,5-4 Alto`);
+    expect(r.estrutura.faixas.map((f) => [f.de, f.ate, f.rotulo])).toEqual([
+      [0.5, 2, 'Baixo'],
+      [2.5, 4, 'Alto'],
+    ]);
+  });
+});

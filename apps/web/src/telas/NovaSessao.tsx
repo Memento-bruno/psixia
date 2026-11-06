@@ -1,7 +1,7 @@
 // "Nova sessão" no meio da ficha (redesign da ficha, 2026-10-24): a psicóloga anota sem sair do
 // paciente. Mesmos campos, rascunho e regras da tela da sessão (useCamposSessao). "Destacar" deixa
 // só as anotações à vista durante a chamada de vídeo (Destacar.tsx).
-import type { Presenca } from '@psixia/core';
+import { hojeLocal, type Presenca } from '@psixia/core';
 import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
@@ -13,8 +13,16 @@ import { AntesDaSessao } from './AntesDaSessao';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
+import { DeCasaNaSessao } from './EnvelopePaciente';
 import { EvolucaoEstruturada } from './EvolucaoEstruturada';
-import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
+import {
+  AVISO_SESSAO_VAZIA,
+  CampoOrigemSessao,
+  codificarOrigem,
+  type Pago,
+  sessaoVazia,
+  useCamposSessao,
+} from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
 import { CamposOnline } from './SessaoOnline';
 import { PainelTranscricao, TranscricaoCompacta, useTranscricao } from './Transcricao';
@@ -56,8 +64,23 @@ export function NovaSessaoNaFicha({
     return () => clearTimeout(t);
   }, [registrada]);
 
+  // Registrar com o formulário intocado mostra o aviso em vez de gravar; some ao preencher algo.
+  const [avisoVazia, setAvisoVazia] = useState(false);
+  // Só a sessão de hoje aberta direto na ficha: vinda da Agenda (um horário escolhido) ou com outra
+  // data, é uma sessão sendo marcada ou lançada de propósito.
+  const vazia =
+    !inicial?.data && !inicial?.hora && campos.data === hojeLocal() && sessaoVazia(campos);
+  useEffect(() => {
+    if (!vazia) setAvisoVazia(false);
+  }, [vazia]);
+
   async function registrar(e?: FormEvent) {
     e?.preventDefault();
+    if (vazia) {
+      setRegistrada(false);
+      setAvisoVazia(true);
+      return;
+    }
     const online = !!campos.online;
     const id = await gravar(true);
     if (!id) return;
@@ -94,6 +117,7 @@ export function NovaSessaoNaFicha({
         <TempoDaSessao cronometro={cronometro} minutos={minutos} />
         {!destaque && <BotaoDestacar aoTocar={() => void abrir()} />}
       </header>
+      <DeCasaNaSessao ficha={ficha} />
       <form onSubmit={(e) => void registrar(e)} noValidate className="flex flex-col gap-4">
         <AvisoRascunho rascunho={rascunho} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">
@@ -189,7 +213,9 @@ export function NovaSessaoNaFicha({
         <AcompanhamentoSessao a={acompanhamento} />
         <div className="flex flex-wrap items-center gap-3">
           <span className="flex-1 text-xs text-texto-fraco" role="status">
-            {registrada ? (
+            {avisoVazia ? (
+              <span className="text-sm font-medium text-perigo">{AVISO_SESSAO_VAZIA}</span>
+            ) : registrada ? (
               <span className="inline-flex items-center gap-1 font-medium text-sucesso">
                 <Check size={14} aria-hidden />
                 Sessão registrada.

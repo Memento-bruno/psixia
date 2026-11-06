@@ -99,7 +99,17 @@ export function limitesDoTotal(e: EstruturaQuestionario): { minimo: number; maxi
 }
 
 export function faixaDe(e: EstruturaQuestionario, pontuacao: number): FaixaResultado | null {
-  return e.faixas.find((f) => pontuacao >= f.de && pontuacao <= f.ate) ?? null;
+  const exata = e.faixas.find((f) => pontuacao >= f.de && pontuacao <= f.ate);
+  if (exata || e.calculo !== 'media') return exata ?? null;
+  // Na média o resultado tem casas decimais e cai entre faixas escritas como "1 a 2" e "3 a 4"
+  // (2,5) ou "1 a 1,9" e "2 a 2,9" (1,95). Regra: cada faixa vale até o início da seguinte
+  // (de <= valor < de da próxima). Abaixo da primeira ou acima da última continua sem faixa.
+  const ordenadas = [...e.faixas].sort((a, b) => a.de - b.de);
+  for (const [i, f] of ordenadas.entries()) {
+    const proxima = ordenadas[i + 1];
+    if (proxima && pontuacao >= f.de && pontuacao < proxima.de) return f;
+  }
+  return null;
 }
 
 /** O cálculo do resultado: total (ou média), faixa e alertas. */
@@ -217,8 +227,24 @@ export function validarEstrutura(e: EstruturaQuestionario): EstruturaQuestionari
 
 /** Faixas que não cobrem algum total possível (aviso, não erro: a psicóloga pode querer assim). */
 export function buracosNasFaixas(e: EstruturaQuestionario): string | null {
-  if (e.faixas.length === 0 || e.calculo === 'media') return null;
+  if (e.faixas.length === 0) return null;
   const { minimo, maximo } = limitesDoTotal(e);
+  if (e.calculo === 'media') {
+    // Na média os totais não são inteiros: confere os vazios entre as faixas e as pontas.
+    // (O resultado que cair num vazio entre faixas é classificado pela de baixo, ver `faixaDe`.)
+    const ordenadas = [...e.faixas].sort((a, b) => a.de - b.de);
+    const vazios: string[] = [];
+    const primeira = ordenadas[0];
+    const ultima = ordenadas.at(-1);
+    if (primeira && primeira.de > minimo) vazios.push(`entre ${minimo} e ${primeira.de}`);
+    for (const [i, f] of ordenadas.entries()) {
+      const proxima = ordenadas[i + 1];
+      if (proxima && proxima.de - f.ate > 1e-9) vazios.push(`entre ${f.ate} e ${proxima.de}`);
+    }
+    if (ultima && ultima.ate < maximo) vazios.push(`entre ${ultima.ate} e ${maximo}`);
+    if (vazios.length === 0) return null;
+    return `Nenhuma faixa cobre as médias ${vazios.slice(0, 3).join(', ')}${vazios.length > 3 ? '…' : ''} (as médias vão de ${minimo} a ${maximo}).`;
+  }
   const passo = e.itens.every((i) => opcoesDoItem(e, i).every((o) => Number.isInteger(o.pontos)))
     ? 1
     : null;

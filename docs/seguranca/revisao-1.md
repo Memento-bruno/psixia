@@ -70,8 +70,8 @@ entra, e que a alteração verdadeira que estava no meio do caminho chega.
 
 ## Roteiro para a revisão independente
 
-Quem revisar de fora deve receber este arquivo, os ADRs 0002, 0004, 0005, 0008, 0009 e 0010 e o
-código acima. Perguntas que valem a revisão:
+Quem revisar de fora deve receber este arquivo, os ADRs 0002, 0004, 0005, 0008, 0009, 0010 e 0026
+(envelope cifrado, desde 06/11) e o código acima. Perguntas que valem a revisão:
 
 - O formato do cofre, do backup (`PSIEASY-BACKUP`) e dos pacotes resiste a troca, corte e
   reordenação de bytes? (Os testes cobrem os casos óbvios; falta olhar de quem ataca.)
@@ -80,6 +80,9 @@ código acima. Perguntas que valem a revisão:
 - O kit de recuperação (BIP39 em português, 256 bits, BLAKE2b com contexto) está bem derivado?
 - A regra de conflito de texto clínico nunca perde uma versão, mesmo com relógios errados?
 - O uso do SQLite3MC (cifra `chacha20`, chave por `PRAGMA hexkey`) está correto?
+- Envelope cifrado (ADR 0026, `packages/crypto/src/envelope.ts`, `apps/web/src/banco/envelope.ts`,
+  `apps/web/src/responder/`): a página do paciente no mesmo endereço do app está bem isolada? Vale
+  autenticar o pedido (hoje o link é a credencial) ou servir a página de um subdomínio próprio?
 
 Opções sem custo: abrir o código (pelo menos `packages/crypto` e `packages/sync`, decisão 5 do
 plano) e pedir revisão em comunidades de segurança; com custo, uma auditoria contratada antes da

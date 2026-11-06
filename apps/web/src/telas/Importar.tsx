@@ -1,5 +1,6 @@
 // Trazer os dados para o app: da versão antiga (minhaclinica.db) ou pacientes de exemplo.
 // O arquivo antigo é lido no próprio aparelho e não é alterado.
+import type { Previa } from '@psixia/legacy-import';
 import { Botao, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { FileSpreadsheet, FileUp, Sparkles, UserPlus } from 'lucide-react';
@@ -71,7 +72,13 @@ export function PrimeirosPassos() {
         <ImportarDados mostrarExemplo={false} className="pt-3" />
       </details>
       <div className="flex flex-col gap-1 border-t border-borda pt-3 sm:max-w-md">
-        <Botao variante="fantasma" onClick={exemplo} disabled={ocupado} className="self-start">
+        <Botao
+          variante="fantasma"
+          onClick={exemplo}
+          disabled={ocupado}
+          // No celular o texto quebra linha em vez de empurrar a tela para o lado.
+          className="h-auto! min-h-10 max-w-full self-start py-2 text-left whitespace-normal!"
+        >
           <Sparkles size={16} aria-hidden />
           {ocupado ? 'Carregando…' : 'Só para treinar: usar pacientes de exemplo (inventados)'}
         </Botao>
@@ -111,6 +118,10 @@ export function ImportarDados({
     setErro(undefined);
     setResumo(undefined);
     try {
+      // Consultório que já tem pacientes (cadastrados aqui ou os de exemplo): avisa antes.
+      const previa = await pedir('previaImportacao', { bytes: await arquivo.arrayBuffer() });
+      if (previa.pacientesNoBanco > 0 && !previa.jaImportou && !window.confirm(avisoPrevia(previa)))
+        return;
       const bytes = await arquivo.arrayBuffer();
       setResumo(await pedir('importarLegado', { bytes, nome: arquivo.name }, [bytes]));
       await recarregar();
@@ -171,6 +182,15 @@ export function ImportarDados({
   );
 }
 
+/** A pergunta antes de importar num consultório que já tem pacientes. */
+export function avisoPrevia(p: Previa): string {
+  const iguais =
+    p.codigosIguais || p.cpfsIguais
+      ? ` Do arquivo, ${p.codigosIguais} têm o mesmo código e ${p.cpfsIguais} o mesmo CPF de quem já está aqui: quem tem o código repetido ganha um código novo, e os CPFs repetidos aparecem no fim para você conferir.`
+      : ' Nenhum código nem CPF do arquivo é igual aos daqui.';
+  return `Este consultório já tem ${p.pacientesNoBanco} paciente(s), e o arquivo tem ${p.pacientesNoArquivo}. Os do arquivo se somam aos daqui.${iguais}\n\nSe os daqui são os pacientes de exemplo ou de teste, cancele e apague o banco atual antes (Configurações › Banco de dados).\n\nImportar assim mesmo?`;
+}
+
 /** Resultado da importação: fica visível até ser fechado, inclusive depois que a lista aparece. */
 export function ResultadoImportacao({
   resumo,
@@ -192,6 +212,16 @@ export function ResultadoImportacao({
             ? `Importado: ${resumo.pacientes} pacientes e ${resumo.sessoes} sessões. Conferência OK, nada se perdeu.`
             : 'A importação terminou com diferenças na conferência. Veja o relatório abaixo.'}
       </p>
+      {resumo.conferir && (
+        <div className="rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+          <p className="m-0 font-semibold">Confira estes pacientes:</p>
+          <ul className="m-0 mt-1 pl-5">
+            {resumo.conferir.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       <details>
         <summary className="cursor-pointer text-sm text-texto-suave">
           Relatório de conferência

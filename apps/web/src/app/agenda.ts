@@ -176,8 +176,9 @@ export function arrumar<T>(cs: readonly { c: T; inicio: number; fim: number }[])
 
 /**
  * "Agendar nova sessão" (pedido do Bruno, 30/10): o horário reservado fica travado. Devolve as
- * sessões daquele dia que se sobrepõem a `hora` por `duracao` minutos (a falta justificada libera
- * o horário). `ignorar`: a própria sessão, quando ela muda de horário.
+ * sessões que se sobrepõem a `hora` por `duracao` minutos naquele dia (a falta justificada libera
+ * o horário). `ignorar`: a própria sessão, quando ela muda de horário. Passar da meia-noite conta:
+ * a sessão das 23:30 da véspera segura as 00:00, e a de agora segura o começo do dia seguinte.
  */
 export function sessoesNoHorario(
   pacientes: readonly PacienteLista[],
@@ -188,9 +189,11 @@ export function sessoesNoHorario(
 ): Compromisso[] {
   const ini = minutos(hora);
   const fim = ini + duracao;
-  return compromissos(pacientes, d, d).filter((c) => {
+  const vespera = somarDias(d, -1);
+  return compromissos(pacientes, vespera, somarDias(d, 1)).filter((c) => {
     if (!c.hora_inicio || c.id === ignorar || c.presenca === 'falta_justificada') return false;
-    const i = minutos(c.hora_inicio);
+    const desloca = c.data === d ? 0 : c.data === vespera ? -24 * 60 : 24 * 60;
+    const i = desloca + minutos(c.hora_inicio);
     return i < fim && ini < i + (c.duracao_min ?? DURACAO_PADRAO);
   });
 }

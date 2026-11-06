@@ -5,7 +5,7 @@ import { Botao, CampoArea, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { acessoDaConta } from '../app/conta';
+import { acessoDaConta, contaRecusada, recusarAcesso } from '../app/conta';
 import { type EstadoRodada, useSincronia } from '../app/sincronia';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModoDeEntrada } from '../banco/protocolo';
@@ -36,6 +36,8 @@ function TextoRodada({ rodada }: { rodada: EstadoRodada }) {
       return <>Sem internet. O que mudar fica guardado e vai quando a conexão voltar.</>;
     case 'entrar_de_novo':
       return <>O acesso à conta venceu. Toque para entrar de novo.</>;
+    case 'outra_conta':
+      return <>{rodada.mensagem}</>;
     case 'erro':
       return <>A última tentativa deu erro: {rodada.mensagem}</>;
     case 'ok':
@@ -126,8 +128,24 @@ export function TelaSincronizacao() {
     void pedir('modoDeEntrada', {}).then(setModo);
   }, []);
   const provedor = modo?.modo === 'conta' ? modo.provedor : provedorLembrado();
+  const [contaErrada, setContaErrada] = useState<string>();
 
   async function reconectar(acesso: Acesso) {
+    setContaErrada(undefined);
+    // A conta escolhida na tela do Google precisa ser a do consultório: só então a renovação fica
+    // guardada e a rodada usa o acesso novo.
+    try {
+      await pedir('syncConferirConta', { provedor: acesso.provedor, token: acesso.token });
+    } catch (e) {
+      if (contaRecusada(e)) {
+        await recusarAcesso(acesso);
+        setContaErrada(e.message);
+        return;
+      }
+      // Sem internet (ou outro erro): a rodada mostra o que houve.
+      await rodar();
+      return;
+    }
     if (acesso.renovacao) await pedir('guardarRenovacaoDaConta', { renovacao: acesso.renovacao });
     await rodar();
   }
@@ -180,7 +198,13 @@ export function TelaSincronizacao() {
                 relógio dele para as edições ficarem na ordem certa.
               </p>
             )}
-            {rodada.tipo === 'entrar_de_novo' && provedor ? (
+            {contaErrada && (
+              <p className="m-0 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo" role="alert">
+                {contaErrada}
+              </p>
+            )}
+            {(rodada.tipo === 'entrar_de_novo' || rodada.tipo === 'outra_conta' || contaErrada) &&
+            provedor ? (
               <div className="w-fit">
                 <BotoesConta
                   provedores={[provedor]}

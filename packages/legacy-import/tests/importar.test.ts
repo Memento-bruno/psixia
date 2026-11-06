@@ -10,10 +10,14 @@ import { describe, expect, it } from 'vitest';
 import {
   conferirCabecalho,
   ErroImportacao,
+  formatarRelatorio,
   importarLegado,
+  inspecionar,
+  previaImportacao,
   TABELA_SEM_CADASTRO,
   verificarBytes,
 } from '../src';
+import { conferir } from '../src/conferir';
 import { hashDe, importar, legado, novo } from './ajuda';
 
 const vazio = (): BancoLegado => ({
@@ -338,11 +342,184 @@ describe('regras da importação', () => {
       '"escuro"',
     );
     expect(
-      valor(destino, "SELECT valor FROM configuracoes WHERE chave = 'nuvem.palavras_ignoradas'"),
+      valor(destino, "SELECT valor FROM configuracoes WHERE chave = 'palavras.ignoradas'"),
     ).toBe('["paciente","sessão"]');
     expect(valor(destino, 'SELECT count(*) FROM arquivos')).toBe(2);
     const salvo = valor<Uint8Array>(destino, "SELECT conteudo FROM arquivos WHERE tipo = 'logo'");
     expect(Array.from(salvo!)).toEqual(Array.from(logo));
+  });
+});
+
+describe('casos da caça de bugs 1', () => {
+  const pessoa = (id: string, extra: BancoLegado['pacientes'][number] = {}) => ({
+    id,
+    nome: `Pessoa Inventada ${id}`,
+    cpf: '529.982.247-25',
+    nacionalidade: 'Brasil',
+    status: 'Ativo',
+    ...extra,
+  });
+
+  it('nº 4: num consultório com pacientes, o código repetido ganha outro e o CPF repetido vai para o relatório', () => {
+    const destino = novo();
+    // Paciente cadastrado antes no app novo, com o mesmo código e o mesmo CPF do arquivo.
+    destino.run(
+      `INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome, cpf, status)
+       VALUES ('ja-estava', '2026-11-01', '2026-11-01', 'P000001', 'Paciente Teste', '52998224725', 'ativo')`,
+    );
+    const origem = legado({
+      ...vazio(),
+      pacientes: [pessoa('P000001'), pessoa('P000002', { cpf: '' })],
+      sessoes: [
+        { id: 1, paciente_id: 'P000001', data: '01/02/2024', valor: 100, paga: 1 },
+        { id: 2, paciente_id: 'P000002', data: '02/02/2024', valor: 50, paga: 0 },
+      ],
+    });
+    expect(previaImportacao(origem, destino)).toEqual({
+      pacientesNoBanco: 1,
+      pacientesNoArquivo: 2,
+      jaImportou: false,
+      codigosIguais: 1,
+      cpfsIguais: 1,
+    });
+    const { relatorio } = importar(origem, destino);
+    expect(relatorio.conferencia.verificacoes.filter((v) => !v.ok)).toEqual([]);
+    const codigos = destino
+      .all<{ codigo: string }>('SELECT codigo FROM pacientes ORDER BY codigo')
+      .map((p) => p.codigo);
+    expect(codigos).toEqual(['P000001', 'P000002', 'P000003']);
+    expect(relatorio.codigosNovos).toEqual([{ antigo: 'P000001', novo: 'P000003' }]);
+    expect(relatorio.cpfsJaCadastrados).toEqual([{ codigo: 'P000003', existente: 'P000001' }]);
+    // A sessão do P000001 do arquivo foi para o paciente importado (agora P000003).
+    expect(
+      valor(
+        destino,
+        'SELECT p.codigo FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id WHERE s.legado_id = 1',
+      ),
+    ).toBe('P000003');
+    expect(formatarRelatorio(relatorio)).toContain('P000001 → P000003');
+  });
+
+  it('nº 8: código com espaço no fim não separa o paciente das sessões; a conferência confere o vínculo', () => {
+    const { relatorio, destino } = importar(
+      legado({
+        ...vazio(),
+        pacientes: [pessoa('P000001 ')],
+        sessoes: [{ id: 1, paciente_id: 'P000001 ', data: '01/02/2024', valor: 100, paga: 1 }],
+      }),
+    );
+    expect(relatorio.pacientesSemCadastro).toEqual([]);
+    expect(valor(destino, 'SELECT count(*) FROM pacientes')).toBe(1);
+    const vinculo = relatorio.conferencia.verificacoes.find(
+      (v) => v.id === 'sessoes.no_paciente_certo',
+    );
+    expect(vinculo).toMatchObject({ antes: 1, depois: 1, ok: true });
+  });
+
+  it('nº 8: a conferência confere os textos das sessões (evolução em bytes UTF-8 é lida)', () => {
+    const origem = legado({
+      ...vazio(),
+      pacientes: [pessoa('P000001')],
+      sessoes: [
+        {
+          id: 1,
+          paciente_id: 'P000001',
+          data: '01/02/2024',
+          objetivo: 'Objetivo inventado',
+          descricao: new TextEncoder().encode('Evolução inventada em bytes'),
+          observacoes: 'Obs.',
+        },
+        { id: 2, paciente_id: 'P000001', data: '02/02/2024', descricao: new Uint8Array([0xff]) },
+      ],
+    });
+    const { relatorio, destino } = importar(origem);
+    expect(valor(destino, 'SELECT evolucao FROM sessoes WHERE legado_id = 1')).toBe(
+      'Evolução inventada em bytes',
+    );
+    const v = (id: string) => relatorio.conferencia.verificacoes.find((x) => x.id === id);
+    expect(v('textos.sessoes.objetivo')).toMatchObject({ antes: 1, depois: 1, ok: true });
+    expect(v('textos.sessoes.observacoes')).toMatchObject({ antes: 1, depois: 1, ok: true });
+    // Os bytes que não são texto ficam só em legado_linhas, e a conferência mostra.
+    expect(v('textos.sessoes.descricao')).toMatchObject({ antes: 2, depois: 1, ok: false });
+  });
+
+  it('nº 8: sessão no paciente errado aparece na conferência', () => {
+    const origem = legado({
+      ...vazio(),
+      pacientes: [pessoa('P000001')],
+      sessoes: [{ id: 1, paciente_id: 'P000001', data: '01/02/2024' }],
+    });
+    const { destino, importacaoId } = importar(origem);
+    // Simula a importação errando: a sessão num outro paciente, com o mesmo código.
+    destino.run(
+      `INSERT INTO pacientes (id, criado_em, atualizado_em, codigo, nome, status)
+       VALUES ('outro', '2026-11-01', '2026-11-01', 'P000001', 'Outro', 'ativo')`,
+    );
+    destino.run("UPDATE sessoes SET paciente_id = 'outro'");
+    const vinculo = conferir(origem, destino, importacaoId, inspecionar(origem)).verificacoes.find(
+      (v) => v.id === 'sessoes.no_paciente_certo',
+    );
+    expect(vinculo).toMatchObject({ antes: 1, depois: 0, ok: false });
+  });
+
+  it('nº 7 e nº 5: "Brasil" vira "Brasileira" e o CPF gravado como número ganha o zero', () => {
+    const { destino } = importar(
+      legado({
+        ...vazio(),
+        pacientes: [
+          pessoa('P000001', { cpf: 4744645712 }),
+          pessoa('P000002', { nacionalidade: 'Venezuela', cpf: '' }),
+        ],
+      }),
+    );
+    expect(destino.all('SELECT codigo, nacionalidade, cpf FROM pacientes ORDER BY codigo')).toEqual(
+      [
+        { codigo: 'P000001', nacionalidade: 'Brasileira', cpf: '04744645712' },
+        { codigo: 'P000002', nacionalidade: 'Venezuelana', cpf: null },
+      ],
+    );
+    // O original continua guardado.
+    expect(
+      valor(destino, "SELECT linha_json FROM legado_linhas WHERE chave_original = 'P000001'"),
+    ).toContain('"nacionalidade":"Brasil"');
+  });
+
+  it('nº 11: formatos raros entram e a conferência em SQL lê "r$" minúsculo e "1,500.00"', () => {
+    const { relatorio, destino } = importar(
+      legado({
+        ...vazio(),
+        pacientes: [pessoa('P000001')],
+        sessoes: [
+          {
+            id: 1,
+            paciente_id: 'P000001',
+            data: '05/03/24',
+            hora: '08:00:00',
+            valor: 'r$ 150',
+            paga: 1,
+          },
+          {
+            id: 2,
+            paciente_id: 'P000001',
+            data: '06/03/2024 10:00',
+            hora: '10h',
+            valor: '1,500.00',
+            paga: 1,
+          },
+        ],
+      }),
+    );
+    expect(relatorio.conferencia.verificacoes.filter((v) => !v.ok)).toEqual([]);
+    expect(relatorio.conferencia.totais).toMatchObject({
+      centavosAntes: 165000,
+      centavosDepois: 165000,
+    });
+    expect(
+      destino.all('SELECT data, hora_inicio, valor_centavos FROM sessoes ORDER BY legado_id'),
+    ).toEqual([
+      { data: '2024-03-05', hora_inicio: '08:00', valor_centavos: 15000 },
+      { data: '2024-03-06', hora_inicio: '10:00', valor_centavos: 150000 },
+    ]);
   });
 });
 

@@ -88,10 +88,20 @@ export function carimbar(banco: Banco, aparelho: string, agora: () => number = D
   return ultimas.size;
 }
 
-/** Alterações deste aparelho que ainda não foram para a nuvem, em ordem de carimbo. */
-export function pendentes(banco: Banco, aparelho: string, limite = 5000): Alteracao[] {
+/** Uma alteração pendente, com a posição dela no registro (para marcar o pacote como enviado). */
+export type Pendente = Alteracao & { linha: number };
+
+/**
+ * Alterações deste aparelho que ainda não foram para a nuvem, na ordem em que entraram no registro
+ * (a de carimbo, para o que este aparelho gravou). A ordem sai do índice das pendentes e as linhas
+ * vêm juntas no arquivo: depois de importar o banco antigo, o envio em pacotes não relê, reordena e
+ * regrava as ~100 mil pendentes espalhadas a cada pacote (no navegador, dezenas de segundos cada).
+ * Quem recebe aplica em qualquer ordem: vence o maior carimbo.
+ */
+export function pendentes(banco: Banco, aparelho: string, limite = 5000): Pendente[] {
   return banco
     .all<{
+      linha: number;
       hlc: string;
       tabela: string;
       registro_id: string;
@@ -99,11 +109,12 @@ export function pendentes(banco: Banco, aparelho: string, limite = 5000): Altera
       valor: string | null;
       bases: string;
     }>(
-      `SELECT hlc, tabela, registro_id, campo, valor, bases FROM alteracoes
-        WHERE dispositivo_id = ? AND enviada_em IS NULL ORDER BY hlc LIMIT ?`,
+      `SELECT rowid AS linha, hlc, tabela, registro_id, campo, valor, bases FROM alteracoes
+        WHERE dispositivo_id = ? AND enviada_em IS NULL ORDER BY rowid LIMIT ?`,
       [aparelho, limite],
     )
     .map((r) => ({
+      linha: Number(r.linha),
       hlc: r.hlc,
       tabela: r.tabela,
       registro: r.registro_id,
@@ -112,6 +123,21 @@ export function pendentes(banco: Banco, aparelho: string, limite = 5000): Altera
       bases: JSON.parse(r.bases) as string[],
       aparelho,
     }));
+}
+
+/** Marca como enviadas as pendentes até a última do pacote (as de antes dela já estão nele). */
+export function marcarPacoteEnviado(
+  banco: Banco,
+  aparelho: string,
+  pacote: readonly Pendente[],
+  quando: string,
+) {
+  const ultima = pacote.at(-1);
+  if (!ultima) return;
+  banco.run(
+    'UPDATE alteracoes SET enviada_em = ? WHERE dispositivo_id = ? AND enviada_em IS NULL AND rowid <= ?',
+    [quando, aparelho, ultima.linha],
+  );
 }
 
 export function marcarEnviadas(banco: Banco, aparelho: string, ate: Carimbo, quando: string) {

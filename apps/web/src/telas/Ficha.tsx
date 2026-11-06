@@ -30,6 +30,7 @@ import {
   FolderOpen,
   HeartHandshake,
   History,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Minus,
@@ -42,7 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type NivelRisco, riscoDeAbandono } from '../app/analises';
+import { ateHoje, type NivelRisco, riscoDeAbandono } from '../app/analises';
 import { costumaVir, engajamento } from '../app/engajamento';
 import { useFicha } from '../app/ficha';
 import { textoDosRegistros } from '../app/ia';
@@ -56,8 +57,10 @@ import { AbaCadastro } from './CadastroPaciente';
 import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
+import { LembrarNoWhatsApp, proximaMarcada } from './LembrarWhatsApp';
 import { NovaSessaoNaFicha } from './NovaSessao';
 import { AbaPlano, MetasResumidas, useMetas } from './PlanoMetas';
 import { FormularioClinico } from './Prontuario';
@@ -74,6 +77,7 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'casa'
   | 'prontuario'
   | 'cadastro'
   // Grupo F (06/11): autorizações do convênio.
@@ -141,7 +145,7 @@ function contas(ficha: FichaPaciente, hoje: string) {
     passadas,
     primeira: passadas.at(-1),
     ultimoRegistro: passadas.find((s) => s.evolucao?.trim()),
-    aReceber: resumoFinanceiro(ficha.sessoes).aReceberCentavos,
+    aReceber: resumoFinanceiro(ateHoje(ficha.sessoes, hoje)).aReceberCentavos,
   };
 }
 
@@ -157,6 +161,7 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'casa',
   'prontuario',
   'cadastro',
   'convenio',
@@ -218,6 +223,7 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
           { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
           ...(temSecaoConvenio(ficha)
             ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
@@ -245,6 +251,7 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
         {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
         {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
@@ -272,6 +279,7 @@ function CabecalhoFicha({
   const aniversario =
     ficha.nascimento_confirmado && ficha.nascimento && fazAniversario(ficha.nascimento, hoje);
   const cobranca = mensagemCobranca(ficha.nome, ficha.sessoes);
+  const proxima = proximaMarcada(ficha.sessoes, hoje);
   const dados: [string, string | null][] = [
     ['Celular', ficha.celular],
     ['E-mail', ficha.email],
@@ -340,6 +348,12 @@ function CabecalhoFicha({
               <MessageCircle size={16} aria-hidden />
               WhatsApp
             </a>
+          )}
+          {(proxima || ficha.status === 'ativo') && (
+            <LembrarNoWhatsApp
+              paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+              sessao={proxima}
+            />
           )}
           {ficha.celular_e164 && cobranca && (
             <a
