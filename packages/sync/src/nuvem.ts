@@ -46,6 +46,13 @@ async function conferir(r: Response, oQue: string): Promise<Response> {
   if (!r.ok) {
     const texto = (await r.text()).slice(0, 300);
     if (/SPO license|mysite not found/i.test(texto)) throw new NuvemSemEspaco();
+    // Ocupada (pedidos demais) ou fora do ar: passageiro, e o JSON da nuvem não diz nada à psicóloga.
+    if (r.status === 429 || r.status >= 500) {
+      const servico = oQue.startsWith('OneDrive') ? 'O OneDrive' : 'O Google Drive';
+      throw new Error(
+        `${servico} está ocupado ou fora do ar agora (código ${r.status}). Nada se perdeu: tente de novo daqui a pouco.`,
+      );
+    }
     throw new Error(
       `A nuvem recusou o pedido (${oQue}, código ${r.status}). Tente de novo daqui a pouco. Detalhe: ${texto}`,
     );

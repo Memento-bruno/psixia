@@ -6,7 +6,7 @@ import { gravarExemplo, listarPacientes } from './consultas';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import { arquivarPaciente } from './pacientes';
 import { lerRascunho, salvarRascunho } from './rascunhos';
-import { arquivarSessoes, marcarPresenca, moverSessao } from './sessoes';
+import { arquivarSessoes, criarSessao, marcarPresenca, moverSessao } from './sessoes';
 
 function comExemplo(): Banco {
   const b = abrirBancoNode();
@@ -43,6 +43,51 @@ describe('lixeira', () => {
     arquivarSessoes(b, [carlos.sessoes[0]?.id ?? '']);
     arquivarPaciente(b, carlos.id);
     expect(listarLixeira(b).map((i) => i.tipo)).toEqual(['paciente']);
+  });
+
+  it('não restaura a sessão cancelada se o horário dela já foi dado a outra (caça de bugs 1, nº 10)', () => {
+    const b = comExemplo();
+    const [ana, bia] = listarPacientes(b);
+    if (!ana || !bia) throw new Error('exemplo sem pacientes');
+    const agora = new Date('2026-11-05T12:00:00');
+    const marcar = (pacienteId: string) =>
+      criarSessao(b, pacienteId, {
+        data: '2026-11-10',
+        hora_inicio: '06:10',
+        duracao_min: 50,
+        presenca: null,
+        paga: null,
+        valor_centavos: null,
+        objetivo: null,
+        evolucao: null,
+        observacoes: null,
+      });
+    const daAna = marcar(ana.id);
+    arquivarSessoes(b, [daAna]); // cancelada
+    const daBia = marcar(bia.id);
+    expect(() => restaurarDaLixeira(b, { tipo: 'sessao', id: daAna }, agora)).toThrow(
+      /horário já está reservado/,
+    );
+    expect(listarLixeira(b).map((i) => i.id)).toContain(daAna);
+    // Horário livre de novo: aí restaura.
+    arquivarSessoes(b, [daBia]);
+    restaurarDaLixeira(b, { tipo: 'sessao', id: daAna }, agora);
+    expect(listarLixeira(b).map((i) => i.id)).not.toContain(daAna);
+  });
+
+  it('a data da lixeira é a do aparelho, não a do UTC (caça de bugs 1, nº 6)', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/Sao_Paulo';
+    try {
+      const b = comExemplo();
+      const [ana] = listarPacientes(b);
+      if (!ana) throw new Error('exemplo sem pacientes');
+      // 22h30 de 31/10 em São Paulo já é 01/11 em UTC.
+      arquivarPaciente(b, ana.id, new Date('2026-11-01T01:30:00.000Z'));
+      expect(listarLixeira(b)[0]?.diaExcluido).toBe('2026-10-31');
+    } finally {
+      process.env.TZ = tz;
+    }
   });
 });
 

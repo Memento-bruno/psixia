@@ -97,14 +97,18 @@ self.addEventListener('fetch', (e) => {
 
 // Chave do banco para o F5 não pedir a conta (app/sessao.tsx): fica só na memória deste service
 // worker, nunca no disco, com o prazo do bloqueio por inatividade, e sai na primeira leitura. Se o
-// navegador encerrar o service worker, ela some junto (e o F5 pede a digital ou a conta).
+// navegador encerrar o service worker, ela some junto (e o F5 pede a digital ou a conta). Vem com o
+// número da aba que a guardou e só volta para ela: outra aba (aberta logo depois de fechar aquela)
+// não entra sem a conta.
 let chaveDaAba = null;
 let prazoDaChave = 0;
+let abaDaChave = null;
 
 const esquecerChave = () => {
   if (chaveDaAba) new Uint8Array(chaveDaAba).fill(0);
   chaveDaAba = null;
   prazoDaChave = 0;
+  abaDaChave = null;
 };
 
 self.addEventListener('message', (e) => {
@@ -121,18 +125,29 @@ self.addEventListener('message', (e) => {
   switch (r.tipo) {
     case 'psixia-chave':
       esquecerChave();
-      if (r.chave instanceof ArrayBuffer && typeof r.ate === 'number') {
+      if (
+        r.chave instanceof ArrayBuffer &&
+        typeof r.ate === 'number' &&
+        typeof r.aba === 'string'
+      ) {
         chaveDaAba = r.chave;
         prazoDaChave = r.ate;
+        abaDaChave = r.aba;
       }
       break;
     case 'psixia-toque':
-      if (chaveDaAba && typeof r.ate === 'number') prazoDaChave = r.ate;
+      if (chaveDaAba && typeof r.ate === 'number' && r.aba === abaDaChave) prazoDaChave = r.ate;
       break;
     case 'psixia-ler-chave': {
-      const valida = chaveDaAba && Date.now() < prazoDaChave ? chaveDaAba : null;
+      // Outra aba: nada (e a chave continua com a dona, que pode estar aberta e dar F5).
+      if (!chaveDaAba || typeof r.aba !== 'string' || r.aba !== abaDaChave) {
+        responder(null);
+        break;
+      }
+      const valida = Date.now() < prazoDaChave ? chaveDaAba : null;
       chaveDaAba = null;
       prazoDaChave = 0;
+      abaDaChave = null;
       responder(valida);
       break;
     }

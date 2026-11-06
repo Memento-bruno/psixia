@@ -268,7 +268,7 @@ export function Cabecalho({
     <header className="flex flex-col gap-3 px-4 pt-5 pb-3 lg:px-6">
       {/* Sem espaço para título e ações na mesma linha (celular), as ações descem: a página
           nunca fica mais larga que a tela (06/11). */}
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-3">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="m-0 text-[26px] font-bold tracking-tight">{titulo}</h1>
         {acao}
       </div>

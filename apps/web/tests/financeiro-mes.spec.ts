@@ -18,22 +18,37 @@ const NOMES = [
   'dezembro',
 ];
 
+// O banco de exemplo põe as dívidas 4, 7 e 14 dias antes de hoje. O teste abre o mês da dívida mais
+// antiga (14 dias atrás), que sempre tem alguém devendo, em qualquer dia do mês (antes abria o mês
+// passado e falhava do dia 15 em diante). `HOJE_TESTE=2026-11-20T12:00:00-03:00` fixa o relógio do
+// navegador para provar isso em dias difíceis.
 test('mês a mês: abrir o mês, cobrar, marcar pago e criar a campanha de quem deve', async ({
   page,
 }) => {
+  const fixo = process.env.HOJE_TESTE;
+  if (fixo) await page.clock.setFixedTime(new Date(fixo));
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Financeiro' }).click();
   await expect(page.getByRole('heading', { name: 'Financeiro', level: 1 })).toBeVisible();
 
-  // O mês passado: no banco de exemplo sempre tem sessões, e algumas a receber.
-  const d = new Date();
-  d.setDate(1);
-  d.setMonth(d.getMonth() - 1);
-  const nome = NOMES[d.getMonth()] ?? '';
-  const ano = d.getFullYear();
-  // O seletor de ano fica no ano do mês passado (em janeiro, o ano anterior).
-  const seletorAno = page.getByLabel('Ano', { exact: true });
-  if ((await seletorAno.count()) > 0) await seletorAno.first().selectOption(String(ano));
+  // O mês da dívida mais antiga do exemplo (14 dias atrás), no fuso do app.
+  const base = fixo ? new Date(fixo) : new Date();
+  const [ano, mes] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .format(new Date(base.getTime() - 14 * 86_400_000))
+    .split('-')
+    .map(Number) as [number, number];
+  const nome = NOMES[mes - 1] ?? '';
+  // O seletor de ano fica no ano da dívida (nos primeiros dias de janeiro, o ano anterior).
+  const seletorAno = page.getByRole('combobox', { name: 'Ano', exact: true });
+  if (ano !== new Date(fixo ?? Date.now()).getFullYear()) {
+    await expect(seletorAno.first().locator('option', { hasText: String(ano) })).toBeAttached();
+    await seletorAno.first().selectOption(String(ano));
+    await expect(seletorAno.first()).toHaveValue(String(ano));
+  }
   await page.getByRole('link', { name: `Abrir ${nome} de ${ano}` }).click();
 
   await expect(
@@ -65,7 +80,8 @@ test('mês a mês: abrir o mês, cobrar, marcar pago e criar a campanha de quem 
   // Trocar uma sessão na lista de sessões: a receber → paga.
   const sessoes = page.getByRole('list', { name: `Sessões de ${nome}` });
   const primeira = sessoes.getByRole('button', { name: /: a receber\. Marcar como paga$/ }).first();
-  if (antes > 1) {
+  // Só com devedores de sobra: marcar a última sessão em aberto esvaziaria a lista (e a campanha).
+  if (antes > 2) {
     await primeira.click();
     await page.getByRole('radio', { name: 'Pagas' }).click();
     await expect(
@@ -75,17 +91,21 @@ test('mês a mês: abrir o mês, cobrar, marcar pago e criar a campanha de quem 
   }
 
   // Criar campanha: abre a campanha nova com quem deve aquele mês.
-  const restantes = await linhas.count();
-  if (restantes > 0) {
-    await page.getByRole('button', { name: 'Criar campanha' }).click();
-    await expect(page).toHaveURL(/\/campanhas$/);
-    const form = page.getByRole('form', { name: 'Nova campanha' });
-    await expect(form).toBeVisible();
-    await expect(form.getByLabel('Nome da campanha', { exact: true })).toHaveValue(
-      `Cobrança de ${nome} de ${ano}`,
-    );
-    await expect(form.getByLabel('Com pagamento em aberto')).toHaveValue(
-      `${ano}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-    );
+  const criar = page.getByRole('button', { name: 'Criar campanha' });
+  // Com um devedor só, "Pagou" esvaziou a lista: não há campanha a criar.
+  if (antes === 1) {
+    await expect(criar).toBeDisabled();
+    return;
   }
+  await expect(criar).toBeEnabled();
+  await criar.click();
+  await expect(page).toHaveURL(/\/campanhas$/);
+  const form = page.getByRole('form', { name: 'Nova campanha' });
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel('Nome da campanha', { exact: true })).toHaveValue(
+    `Cobrança de ${nome} de ${ano}`,
+  );
+  await expect(form.getByLabel('Com pagamento em aberto')).toHaveValue(
+    `${ano}-${String(mes).padStart(2, '0')}`,
+  );
 });

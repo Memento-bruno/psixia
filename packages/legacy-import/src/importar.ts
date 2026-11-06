@@ -66,6 +66,13 @@ export interface Relatorio {
   resumoAvisos: Record<string, number>;
   /** Pacientes criados para guardar sessões ou fichas sem cadastro (código que não existe). */
   pacientesSemCadastro: string[];
+  /**
+   * Código do arquivo que já era de um paciente do app novo: o importado ganhou um código novo.
+   * (Relatórios de antes de 05/11 não têm.)
+   */
+  codigosNovos?: { antigo: string; novo: string }[];
+  /** Paciente importado com o CPF de quem já estava no app novo (código de cada um). */
+  cpfsJaCadastrados?: { codigo: string; existente: string }[];
   conferencia: Conferencia;
   duracaoMs: number;
 }
@@ -73,6 +80,49 @@ export interface Relatorio {
 export type Resultado =
   | { situacao: 'importado'; importacaoId: string; relatorio: Relatorio }
   | { situacao: 'ja_importado'; importacaoId: string; relatorio: Relatorio };
+
+/** O que coincide entre o arquivo antigo e o consultório, para avisar antes de importar. */
+export interface Previa {
+  /** Pacientes que já estão no consultório (inclusive na lixeira). */
+  pacientesNoBanco: number;
+  pacientesNoArquivo: number;
+  /** Já houve uma importação: importar de novo é recusado ou não muda nada. */
+  jaImportou: boolean;
+  /** Pacientes do arquivo com o código de um paciente que já está aqui (vão ganhar código novo). */
+  codigosIguais: number;
+  /** Pacientes do arquivo com o CPF de um paciente que já está aqui. */
+  cpfsIguais: number;
+}
+
+/**
+ * Antes de importar num consultório que já tem pacientes (cadastrados no app novo, ou os de
+ * exemplo): quantos códigos e CPFs do arquivo coincidem com os de lá. Não grava nada.
+ */
+export function previaImportacao(origem: Banco, destino: Banco): Previa {
+  const inspecao = inspecionar(origem);
+  const existentes = destino.all<{ codigo: string; cpf: string | null }>(
+    'SELECT codigo, cpf FROM pacientes',
+  );
+  const codigos = new Set(existentes.map((p) => p.codigo));
+  const cpfs = new Set(existentes.flatMap((p) => (p.cpf ? [p.cpf] : [])));
+  const linhas = inspecao.tabelas.pacientes ? lerTabela(origem, 'pacientes') : [];
+  return {
+    pacientesNoBanco: existentes.length,
+    pacientesNoArquivo: linhas.length,
+    jaImportou:
+      Number(
+        valor(
+          destino,
+          'SELECT count(*) FROM importacoes_legado WHERE excluido_em IS NULL AND concluida_em IS NOT NULL',
+        ) ?? 0,
+      ) > 0,
+    codigosIguais: linhas.filter(({ chave }) => codigos.has(chave.trim() || chave)).length,
+    cpfsIguais: linhas.filter(({ dados }) => {
+      const cpf = cv.cpf(dados.cpf).valor;
+      return cpf !== null && cpfs.has(cpf);
+    }).length,
+  };
+}
 
 /** SHA-256 do arquivo em hexadecimal: identifica a importação. */
 export const hashArquivo = (bytes: Uint8Array) => sha256Hex(bytes);
@@ -175,14 +225,45 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
 
     // ── Pacientes ─────────────────────────────────────────────────────────────────────────────
     const pacientePorCodigo = new Map<string, string>();
-    const codigosExistentes = new Set(
-      destino
-        .all<{ codigo: string }>('SELECT codigo FROM pacientes WHERE excluido_em IS NULL')
-        .map((p) => p.codigo),
+    // Quem já está no consultório (inclusive na lixeira: restaurar depois duplicaria o código).
+    const existentes = destino.all<{ codigo: string; cpf: string | null }>(
+      'SELECT codigo, cpf FROM pacientes',
     );
+    const codigosExistentes = new Set(existentes.map((p) => p.codigo));
+    const cpfExistente = new Map<string, string>();
+    for (const p of existentes)
+      if (p.cpf && !cpfExistente.has(p.cpf)) cpfExistente.set(p.cpf, p.codigo);
+    const linhasPacientes = ler('pacientes');
+    // Sem os espaços das pontas, como o código que as sessões e as fichas citam (`pacienteDe`):
+    // "P000001 " no cadastro não pode separar o paciente das sessões dele.
+    const codigoDe = (chave: string) => chave.trim() || chave;
+    // Código que já é de um paciente daqui: o importado ganha o próximo livre (a regra dos
+    // códigos do app novo), sem pegar um código que o próprio arquivo usa.
+    const codigosNovos: { antigo: string; novo: string }[] = [];
+    const usados = new Set([
+      ...codigosExistentes,
+      ...linhasPacientes.map((l) => codigoDe(l.chave)),
+    ]);
+    const atribuidos = new Set<string>();
+    let ultimo = [...usados]
+      .map((c) => Number(/^P(\d+)$/.exec(c)?.[1] ?? 0))
+      .reduce((a, b) => Math.max(a, b), 0);
+    const codigoLivre = (codigo: string): string => {
+      if (!codigosExistentes.has(codigo) && !atribuidos.has(codigo)) {
+        atribuidos.add(codigo);
+        return codigo;
+      }
+      let novo: string;
+      do novo = `P${String(++ultimo).padStart(6, '0')}`;
+      while (usados.has(novo) || atribuidos.has(novo));
+      atribuidos.add(novo);
+      codigosNovos.push({ antigo: codigo, novo });
+      return novo;
+    };
+    const cpfsJaCadastrados: { codigo: string; existente: string }[] = [];
     const cpfs = new Map<string, string[]>();
-    for (const { chave, dados: d } of ler('pacientes')) {
-      const codigo = chave;
+    for (const { chave, dados: d } of linhasPacientes) {
+      const codigo = codigoDe(chave);
       const id = uuidv7();
       const nasc = cv.nascimento(d.data_nascimento);
       avisar(nasc.aviso, 'pacientes', codigo, 'data_nascimento');
@@ -204,11 +285,17 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
       }
       if (!/^P\d{6}$/.test(codigo)) avisar('codigo_fora_do_padrao', 'pacientes', codigo, 'id');
       if (codigosExistentes.has(codigo)) avisar('codigo_ja_existe', 'pacientes', codigo, 'id');
+      const codigoNovo = codigoLivre(codigo);
+      const jaCadastrado = cpf.valor ? cpfExistente.get(cpf.valor) : undefined;
+      if (jaCadastrado) {
+        avisar('cpf_ja_cadastrado', 'pacientes', codigo, 'cpf');
+        cpfsJaCadastrados.push({ codigo: codigoNovo, existente: jaCadastrado });
+      }
       inserir(destino, s.pacientes, {
         id,
         criado_em: agora,
         atualizado_em: agora,
-        codigo,
+        codigo: codigoNovo,
         nome,
         nascimento: nasc.valor,
         nascimento_confirmado: nasc.confirmado,
@@ -216,7 +303,7 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
         escolaridade: cv.texto(d.escolaridade),
         profissao: cv.texto(d.profissao),
         formacao: cv.texto(d.formacao),
-        nacionalidade: cv.texto(d.nacionalidade),
+        nacionalidade: cv.nacionalidade(d.nacionalidade),
         naturalidade: cv.texto(d.naturalidade),
         cpf: cpf.valor,
         email: cv.texto(d.email),
@@ -258,7 +345,7 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
         id,
         criado_em: agora,
         atualizado_em: agora,
-        codigo: codigo === '' ? '(sem código)' : codigo,
+        codigo: codigoLivre(codigo === '' ? '(sem código)' : codigo),
         nome: `Paciente sem cadastro (${rotulo})`,
         status: 'inativo',
       });
@@ -476,6 +563,8 @@ export function importarLegado(origem: Banco, destino: Banco, opcoes: OpcoesImpo
       avisos,
       resumoAvisos,
       pacientesSemCadastro,
+      codigosNovos,
+      cpfsJaCadastrados,
       conferencia,
       duracaoMs: relogio().getTime() - inicio.getTime(),
     };
@@ -606,7 +695,7 @@ function importarExtras(
       .split(/\r?\n/)
       .map((p) => p.trim())
       .filter(Boolean);
-    configurar('nuvem.palavras_ignoradas', palavras);
+    configurar('palavras.ignoradas', palavras);
   }
   for (const [tipo, bytes] of [
     ['logo', extras.logo],

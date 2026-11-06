@@ -6,7 +6,7 @@ import { Botao, Etiqueta } from '@psixia/ui';
 import { Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/sessao';
-import { pedir } from '../banco/cliente';
+import { ErroBanco, pedir } from '../banco/cliente';
 import type { ItemLixeira } from '../banco/lixeira';
 import { CabecalhoInterno, Carregando } from './comum';
 
@@ -19,6 +19,7 @@ const NOME_TIPO: Record<ItemLixeira['tipo'], (i: ItemLixeira) => string> = {
 export function TelaLixeira() {
   const app = useSessao();
   const [itens, setItens] = useState<ItemLixeira[]>();
+  const [erro, setErro] = useState<string>();
   const [ocupado, setOcupado] = useState<string>();
   const [esvaziando, setEsvaziando] = useState(false);
   const [mesmoNaGuarda, setMesmoNaGuarda] = useState(false);
@@ -31,9 +32,15 @@ export function TelaLixeira() {
 
   async function restaurar(item: ItemLixeira) {
     setOcupado(item.id);
+    setErro(undefined);
     try {
       await pedir('restaurarDaLixeira', { tipo: item.tipo, id: item.id });
       await Promise.all([carregar(), app.recarregar()]);
+    } catch (falha) {
+      // Horário já reservado para outra sessão: a sessão fica na lixeira e a tela diz por quê.
+      if (falha instanceof ErroBanco && falha.codigo === 'invalido')
+        setErro(Object.values(falha.campos).join(' '));
+      else throw falha;
     } finally {
       setOcupado(undefined);
     }
@@ -91,6 +98,11 @@ export function TelaLixeira() {
           )
         }
       />
+      {erro && (
+        <p role="alert" className="m-4 rounded-ui bg-perigo-fundo px-3 py-2 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
       {aviso && (
         <p role="status" className="m-4 mb-0 rounded-ui bg-sucesso-fundo p-3 text-sm text-sucesso">
           {aviso}
@@ -157,8 +169,7 @@ export function TelaLixeira() {
               <span className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
                 <span className="truncate text-[15px] font-semibold">{item.titulo}</span>
                 <span className="text-xs text-texto-suave tabular-nums">
-                  {NOME_TIPO[item.tipo](item)} · na lixeira desde{' '}
-                  {dataBr(item.excluidoEm.slice(0, 10))}
+                  {NOME_TIPO[item.tipo](item)} · na lixeira desde {dataBr(item.diaExcluido)}
                 </span>
                 {(item.guardaAte || item.pedidoExclusao) && (
                   <span className="flex flex-wrap gap-1.5 pt-0.5">

@@ -3,6 +3,7 @@
 // convênios, identidade, campanhas). Serve para recomeçar, ou para trocar o banco de exemplo pelo
 // real. Não passa pela lixeira: o que sai daqui só volta por um backup.
 import { type Banco, emTransacao, valor } from '@psixia/db';
+import { condicaoDaLista } from './itensConfig';
 
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */
 export const TABELAS_DE_PACIENTES = [
@@ -37,8 +38,11 @@ export const TABELAS_DE_PACIENTES = [
   'alteracoes_fila',
 ] as const;
 
-/** Configurações que citam pacientes: rascunhos de sessão e o registro de contatos das campanhas. */
-const CONFIGURACOES_DE_PACIENTES = `chave LIKE 'rascunho:%' OR chave IN ('campanhas.contatos', 'campanhas.naoContatar')`;
+/**
+ * Configurações que citam pacientes: rascunhos de sessão e o registro de contatos das campanhas
+ * (a lista inteira da versão anterior e as linhas de cada item).
+ */
+const CONFIGURACOES_DE_PACIENTES = `chave LIKE 'rascunho:%' OR ${condicaoDaLista('campanhas.contatos')} OR ${condicaoDaLista('campanhas.naoContatar')}`;
 
 export type ApagadoDoBanco = { pacientes: number; sessoes: number };
 

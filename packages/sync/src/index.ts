@@ -37,6 +37,7 @@ export {
   cofreConhecido,
   cofreDaNuvem,
   configurarAparelhoNovo,
+  contaTemConsultorio,
   type Entrada,
   ErroSync,
   esquecerSincronizacao,

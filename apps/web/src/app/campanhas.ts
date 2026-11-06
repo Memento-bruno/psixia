@@ -456,6 +456,20 @@ export function preencher(
 }
 
 /**
+ * O assunto do e-mail com as mesmas variáveis do texto ({nome}, {data}, {proxima_sessao}…).
+ * Assunto é uma linha só: quebras viram espaço.
+ */
+export function assuntoPreenchido(
+  assunto: string,
+  paciente: string,
+  profissional: string,
+  sessao?: DadosSessao,
+  vars?: Record<string, string>,
+): string {
+  return preencher(assunto, paciente, profissional, sessao, vars).replace(/\s*\n\s*/g, ' ');
+}
+
+/**
  * Aviso quando o texto fala de preço, desconto ou promessa de resultado, que o Código de Ética do
  * psicólogo (art. 20) não permite usar como propaganda. É só um aviso: quem decide é a psicóloga.
  */

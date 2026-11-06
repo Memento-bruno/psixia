@@ -157,15 +157,51 @@ export function comparacao(
   const atual = cortado ? { de: i.de, ate: hoje } : i;
   const fimAnt = somarMeses(`${i.ate.slice(0, 7)}-01`, -passo);
   const ateCheio = `${fimAnt.slice(0, 8)}${doisDigitos(ultimoDia(Number(fimAnt.slice(0, 4)), Number(fimAnt.slice(5, 7))))}`;
-  const anterior = {
-    de: somarMeses(i.de, -passo),
-    ate: cortado ? somarMeses(hoje, -passo) : ateCheio,
-  };
+  const deAnt = somarMeses(i.de, -passo);
+  // Cortado: o mesmo número de dias já passados no período atual, sem passar do fim do anterior
+  // (trimestres e semestres têm tamanhos diferentes; contar por mês perdia o último dia).
+  const ateAnt = cortado ? somarDias(deAnt, diasEntre(i.de, hoje)) : ateCheio;
+  const anterior = { de: deAnt, ate: ateAnt < ateCheio ? ateAnt : ateCheio };
   return { atual, anterior, rotulo: rotuloIntervalo(anterior, meses, cortado), cortado };
 }
 
 export const noIntervalo = (data: string | null, i: Intervalo) =>
   !!data && data >= i.de && data <= i.ate;
+
+// ─── A regra das sessões futuras (uma só, para todas as telas) ─────────────────────────────
+
+/**
+ * Sessão marcada para depois de hoje não conta como sessão, faturado, a receber, presença, custo
+ * nem atendido/novo. Sessão sem data (do app antigo) não é futura: continua contando.
+ */
+export const jaAconteceu = (data: string | null, hoje: string) => !data || data <= hoje;
+
+/** As sessões que já aconteceram (ou não têm data); a lista de entrada não muda. */
+export function ateHoje<T extends { data: string | null }>(
+  sessoes: readonly T[],
+  hoje: string,
+): T[] {
+  return sessoes.filter((s) => jaAconteceu(s.data, hoje));
+}
+
+/**
+ * Dinheiro já recebido por sessão marcada para depois de hoje (pago adiantado). Fica fora dos
+ * totais, para a soma dos meses bater com o Total, e aparece à parte como "Recebido adiantado".
+ */
+export function recebidoAdiantado(
+  sessoes: readonly SessaoResumo[],
+  hoje: string,
+  filtro: (data: string | null) => boolean = () => true,
+): { centavos: number; sessoes: number } {
+  let centavos = 0;
+  let n = 0;
+  for (const s of sessoes) {
+    if (jaAconteceu(s.data, hoje) || !filtro(s.data) || s.paga !== true) continue;
+    centavos += s.valor_centavos ?? 0;
+    n++;
+  }
+  return { centavos, sessoes: n };
+}
 
 // ─── Indicadores (os números do painel) ────────────────────────────────────────────────────
 
@@ -189,6 +225,9 @@ export type Indicadores = {
   sessoesPorPaciente: number | null;
   /** A receber ÷ faturado, de 0 a 1. */
   inadimplencia: number | null;
+  /** Pago adiantado: sessões do período marcadas para depois de hoje. Fora dos totais acima. */
+  adiantadoCentavos: number;
+  sessoesAdiantadas: number;
 };
 
 /** Os indicadores de um conjunto de sessões; `filtro` escolhe quais sessões entram. */
@@ -196,8 +235,11 @@ export function indicadores(
   pacientes: readonly PacienteLista[],
   pacienteId: string | null,
   filtro: (data: string | null) => boolean,
+  hoje: string = hojeLocal(),
 ): Indicadores {
   const ss: SessaoResumo[] = [];
+  let adiantadoCentavos = 0;
+  let sessoesAdiantadas = 0;
   const atendidos = new Set<string>();
   let novos = 0;
   let faltas = 0;
@@ -205,13 +247,20 @@ export function indicadores(
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
     if (p.parcelas?.length) {
-      const x = somaParcelas(p, filtro);
+      const x = somaParcelas(p, filtro, hoje);
       pac.recebido += x.recebido;
       pac.aReceber += x.aReceber;
       pac.nAReceber += x.nAReceber;
     }
     let primeira: string | null = null;
     for (const s of p.sessoes) {
+      if (!jaAconteceu(s.data, hoje)) {
+        if (s.paga === true && filtro(s.data)) {
+          adiantadoCentavos += s.valor_centavos ?? 0;
+          sessoesAdiantadas++;
+        }
+        continue;
+      }
       if (s.data && (!primeira || s.data < primeira)) primeira = s.data;
       if (!filtro(s.data)) continue;
       ss.push(s);
@@ -237,6 +286,8 @@ export function indicadores(
     novos,
     sessoesPorPaciente: atendidos.size ? ss.length / atendidos.size : null,
     inadimplencia: faturado ? aReceber / faturado : null,
+    adiantadoCentavos,
+    sessoesAdiantadas,
   };
 }
 
@@ -288,7 +339,7 @@ export function historicoMensal(
       parcelas.set(k, m);
     }
     for (const s of p.sessoes) {
-      if (!s.data || s.data > hoje) continue;
+      if (!s.data || !jaAconteceu(s.data, hoje)) continue;
       const k = s.data.slice(0, 7);
       if (k < primeiro) primeiro = k;
       const l = porMes.get(k);
@@ -727,12 +778,13 @@ export function concentracao(
   pacientes: readonly PacienteLista[],
   filtro: (data: string | null) => boolean,
   n = 10,
+  hoje: string = hojeLocal(),
 ): { parte: number | null; maiores: { id: string; nome: string; centavos: number }[] } {
   const porPaciente: { id: string; nome: string; centavos: number }[] = [];
   let total = 0;
   for (const p of pacientes) {
-    const f = resumoFinanceiro(p.sessoes.filter((s) => filtro(s.data)));
-    const x = p.parcelas?.length ? somaParcelas(p, filtro) : null;
+    const f = resumoFinanceiro(ateHoje(p.sessoes, hoje).filter((s) => filtro(s.data)));
+    const x = p.parcelas?.length ? somaParcelas(p, filtro, hoje) : null;
     const c = f.recebidoCentavos + f.aReceberCentavos + (x ? x.recebido + x.aReceber : 0);
     if (!c) continue;
     total += c;
@@ -775,7 +827,7 @@ export type Devedor = {
   codigo: string;
   centavos: number;
   sessoes: number;
-  /** A sessão em aberto mais antiga. */
+  /** A sessão em aberto mais antiga com data (vazio se todas estão sem data). */
   desde: string;
 };
 
@@ -787,21 +839,22 @@ export function dividas(
   pacientes: readonly PacienteLista[],
   hoje: string,
 ): { faixas: FaixaDivida[]; devedores: Devedor[] } {
-  const faixas: FaixaDivida[] = IDADES_DIVIDA.map((f) => ({
-    nome: f.nome,
-    centavos: 0,
-    sessoes: 0,
-  }));
+  const faixas: FaixaDivida[] = [
+    ...IDADES_DIVIDA.map((f) => ({ nome: f.nome, centavos: 0, sessoes: 0 })),
+    // Sessão sem data (do app antigo) também é dívida: o Painel e a ficha já a contam.
+    { nome: 'sem data', centavos: 0, sessoes: 0 },
+  ];
   const devedores: Devedor[] = [];
   for (const p of pacientes) {
     let centavos = 0;
     let sessoes = 0;
     let desde = '';
     for (const s of p.sessoes) {
-      if (!s.data || situacaoFinanceira(s) !== 'a_receber') continue;
+      if (!jaAconteceu(s.data, hoje) || situacaoFinanceira(s) !== 'a_receber') continue;
       const v = s.valor_centavos ?? 0;
-      const dias = Math.max(0, diasEntre(s.data, hoje));
-      const i = IDADES_DIVIDA.findIndex((f) => dias <= f.ate);
+      const i = s.data
+        ? IDADES_DIVIDA.findIndex((f) => Math.max(0, diasEntre(s.data as string, hoje)) <= f.ate)
+        : IDADES_DIVIDA.length;
       const f = faixas[i];
       if (f) {
         f.centavos += v;
@@ -809,7 +862,7 @@ export function dividas(
       }
       centavos += v;
       sessoes++;
-      if (!desde || s.data < desde) desde = s.data;
+      if (s.data && (!desde || s.data < desde)) desde = s.data;
     }
     // Parcelas de pacote vencidas e não pagas também são dívida (contam como uma "sessão" cada).
     for (const x of p.parcelas ?? []) {
@@ -857,7 +910,11 @@ export type FaltasMes = {
 };
 
 /** As faltas de cada mês de um ano (12 posições), cobradas e não cobradas, em dinheiro. */
-export function faltasPorMes(pacientes: readonly PacienteLista[], ano: string): FaltasMes[] {
+export function faltasPorMes(
+  pacientes: readonly PacienteLista[],
+  ano: string,
+  hoje: string = hojeLocal(),
+): FaltasMes[] {
   const r: FaltasMes[] = Array.from({ length: 12 }, () => ({
     cobradasCentavos: 0,
     naoCobradasCentavos: 0,
@@ -865,7 +922,7 @@ export function faltasPorMes(pacientes: readonly PacienteLista[], ano: string): 
   }));
   for (const p of pacientes)
     for (const s of p.sessoes) {
-      if (!s.data?.startsWith(ano)) continue;
+      if (!s.data?.startsWith(ano) || !jaAconteceu(s.data, hoje)) continue;
       if (s.presenca !== 'falta' && s.presenca !== 'falta_justificada') continue;
       if (s.pacote_id) continue;
       const m = r[Number(s.data.slice(5, 7)) - 1];
@@ -881,11 +938,12 @@ export function faltasPorMes(pacientes: readonly PacienteLista[], ano: string): 
 export function faturadoPorDiaDaSemana(
   pacientes: readonly PacienteLista[],
   filtro: (data: string | null) => boolean,
+  hoje: string = hojeLocal(),
 ): { dia: number; centavos: number; sessoes: number }[] {
   const r = DIAS_SEMANA.map((_, d) => ({ dia: d, centavos: 0, sessoes: 0 }));
   for (const p of pacientes)
     for (const s of p.sessoes) {
-      if (!s.data || !filtro(s.data) || !faturada(s)) continue;
+      if (!s.data || !jaAconteceu(s.data, hoje) || !filtro(s.data) || !faturada(s)) continue;
       const c = r[new Date(dia(s.data)).getUTCDay()];
       if (!c) continue;
       c.centavos += s.valor_centavos ?? 0;
@@ -901,11 +959,12 @@ export function faturadoPorDiaDaSemana(
 export function faturadoPorTipo(
   pacientes: readonly PacienteLista[],
   filtro: (data: string | null) => boolean,
+  hoje: string = hojeLocal(),
 ): { tipo: string; centavos: number; sessoes: number }[] {
   const m = new Map<string, { tipo: string; centavos: number; sessoes: number }>();
   for (const p of pacientes)
     for (const s of p.sessoes) {
-      if (!filtro(s.data) || !faturada(s)) continue;
+      if (!jaAconteceu(s.data, hoje) || !filtro(s.data) || !faturada(s)) continue;
       const tipo = s.tipo || p.tipo || 'particular';
       const c = m.get(tipo) ?? { tipo, centavos: 0, sessoes: 0 };
       c.centavos += s.valor_centavos ?? 0;
@@ -928,11 +987,20 @@ export type DevedorDoMes = {
  * do maior valor para o menor. Pacientes de alta entram (a dívida continua), ao contrário das
  * campanhas.
  */
-export function devedoresDoMes(pacientes: readonly PacienteLista[], mes: string): DevedorDoMes[] {
+export function devedoresDoMes(
+  pacientes: readonly PacienteLista[],
+  mes: string,
+  hoje: string = hojeLocal(),
+): DevedorDoMes[] {
   const r: DevedorDoMes[] = [];
   for (const p of pacientes) {
     const sessoes = p.sessoes
-      .filter((s) => !!s.data?.startsWith(mes) && situacaoFinanceira(s) === 'a_receber')
+      .filter(
+        (s) =>
+          !!s.data?.startsWith(mes) &&
+          jaAconteceu(s.data, hoje) &&
+          situacaoFinanceira(s) === 'a_receber',
+      )
       .sort((a, b) => (a.data ?? '').localeCompare(b.data ?? ''));
     if (sessoes.length)
       r.push({

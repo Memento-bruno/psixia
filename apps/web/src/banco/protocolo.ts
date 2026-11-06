@@ -2,6 +2,7 @@
 // worker; a tela nunca a vê.
 
 import type { DiaDiario, ModeloTarefa, Presenca } from '@psixia/core';
+import type { Previa } from '@psixia/legacy-import';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { Despesa } from '../app/despesas';
@@ -88,6 +89,11 @@ export type ResumoImportacao = {
   jaImportado: boolean;
   /** Texto do relatório de conferência (só contagens e totais). */
   texto: string;
+  /**
+   * Para conferir na tela (importar num consultório que já tinha pacientes): CPFs repetidos e
+   * códigos trocados, um por linha.
+   */
+  conferir?: string[];
 };
 
 // Prontuário e LGPD (grupo G): os pedidos ficam em pedidosConformidade.ts.
@@ -99,10 +105,11 @@ export type Pedidos = PedidosConformidade & {
    * Entra pela conta Google ou Microsoft: abre este aparelho, baixa o consultório da conta (aparelho
    * novo) ou começa um consultório vazio (conta sem dados do Psixia). `senha`: consultório antigo,
    * que ainda abre com a senha (só na primeira vez). `substituir`: troca os dados daqui pelos da
-   * conta.
+   * conta. `recomecar`: a conta tem um consultório que não terminou de ser criado (sem retrato,
+   * erro `consultorio_incompleto`) e a psicóloga escolheu começar de novo nela, a partir daqui.
    */
   entrarComConta: {
-    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean };
+    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean; recomecar?: boolean };
     resposta: Situacao;
   };
   /** Aparelho de antes de 28/10, aberto com a senha: passa a entrar pela conta. */
@@ -142,6 +149,8 @@ export type Pedidos = PedidosConformidade & {
   desbloquearComPasskey: { pedido: { id: string; prf: ArrayBuffer }; resposta: Situacao };
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
+  /** Antes de importar: o que o arquivo tem de igual ao consultório (nada é gravado). */
+  previaImportacao: { pedido: { bytes: ArrayBuffer }; resposta: Previa };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
   carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
@@ -421,6 +430,11 @@ export type Pedidos = PedidosConformidade & {
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
   syncRodar: { pedido: Nuvem; resposta: Resumo };
+  /**
+   * A conta do acesso é a do consultório deste aparelho? Erro `outra_conta` se não for (antes de
+   * guardar a renovação de um login novo).
+   */
+  syncConferirConta: { pedido: Nuvem; resposta: true };
   /** Aparelho perdido ou roubado: deixa de valer no consultório e não abre mais pela conta. */
   syncDesligarAparelho: {
     pedido: Nuvem & { aparelho: string };

@@ -16,6 +16,7 @@ import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ateHoje, recebidoAdiantado } from '../app/analises';
 import { confirmarApagar } from '../app/guarda';
 import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
@@ -97,7 +98,8 @@ export function FinanceiroPaciente({
   const planilha = usePlanilha();
   const hoje = hojeLocal();
   const anoHoje = hoje.slice(0, 4);
-  const resumo = resumoFinanceiro(ficha.sessoes);
+  // Sessão marcada para depois de hoje não conta (mesma regra do Financeiro e do Painel).
+  const resumo = resumoFinanceiro(ateHoje(ficha.sessoes, hoje));
   const [filtro, setFiltro] = useState<Filtro>(resumo.aReceberCentavos > 0 ? 'a_receber' : 'todas');
   const [ano, setAno] = useState<string>('');
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -124,9 +126,10 @@ export function FinanceiroPaciente({
   // Os números do ano corrente.
   const doAno = ficha.sessoes.filter((s) => s.data?.startsWith(anoHoje) && s.data <= hoje);
   const resumoAno = resumoFinanceiro(doAno);
+  const adiantado = recebidoAdiantado(ficha.sessoes, hoje, (d) => !!d?.startsWith(anoHoje));
   const faltas = doAno.filter((s) => s.presenca === 'falta').length;
   const justificadas = doAno.filter((s) => s.presenca === 'falta_justificada').length;
-  const devidas = ficha.sessoes.filter((s) => situacaoFinanceira(s) === 'a_receber');
+  const devidas = ateHoje(ficha.sessoes, hoje).filter((s) => situacaoFinanceira(s) === 'a_receber');
   const maisAntiga = devidas
     .map((s) => s.data)
     .filter((d): d is string => !!d)
@@ -189,6 +192,12 @@ export function FinanceiroPaciente({
             {resumoAno.sessoesRecebidas}{' '}
             {resumoAno.sessoesRecebidas === 1 ? 'sessão paga' : 'sessões pagas'}
           </span>
+          {adiantado.sessoes > 0 && (
+            <span className="text-xs text-texto-suave">
+              Recebido adiantado: {formatarReais(adiantado.centavos)} ({adiantado.sessoes}{' '}
+              {adiantado.sessoes === 1 ? 'sessão futura' : 'sessões futuras'}, fora do total)
+            </span>
+          )}
         </section>
         <section aria-label="A receber" className={cartao}>
           <span className="text-xs text-texto-suave">A receber</span>
@@ -324,12 +333,12 @@ export function FinanceiroPaciente({
           <div className="overflow-x-auto px-4 pt-3 pb-4 md:px-5">
             {/* Larguras fixas: trocar pago/não pago não mexe nas colunas (Bruno, 26/10). */}
             <table
-              className="w-full border-collapse text-sm sm:table-fixed"
+              className="w-full border-collapse text-sm max-sm:block sm:table-fixed"
               aria-label="Sessões do financeiro"
             >
-              <thead>
-                <tr className="border-b border-borda text-left text-xs text-texto-suave">
-                  <th className="w-8 py-2 font-normal">
+              <thead className="max-sm:block">
+                <tr className="border-b border-borda text-left text-xs text-texto-suave max-sm:flex">
+                  <th className="w-8 py-2 font-normal max-sm:flex max-sm:w-auto max-sm:items-center max-sm:gap-2">
                     <input
                       type="checkbox"
                       aria-label="Marcar todas"
@@ -339,17 +348,20 @@ export function FinanceiroPaciente({
                         setMarcadas(todasMarcadas ? new Set() : new Set(visiveis.map((s) => s.id)))
                       }
                     />
+                    <span aria-hidden className="sm:hidden">
+                      Marcar todas
+                    </span>
                   </th>
-                  <th className="py-2 font-normal">Data</th>
-                  <th className="w-28 py-2 font-normal">Valor</th>
-                  <th className="w-36 py-2 font-normal">Presença</th>
+                  <th className="py-2 font-normal max-sm:hidden">Data</th>
+                  <th className="w-28 py-2 font-normal max-sm:hidden">Valor</th>
+                  <th className="w-36 py-2 font-normal max-sm:hidden">Presença</th>
                   <th className="hidden w-32 py-2 font-normal sm:table-cell">Pagamento</th>
                   <th className="hidden w-24 py-2 font-normal lg:table-cell">
                     <span className="sr-only">Documento</span>
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block">
                 {visiveis.map((s) => (
                   <LinhaFinanceiro
                     key={`${s.id}:${s.valor_centavos}`}
@@ -600,8 +612,10 @@ function LinhaFinanceiro({
   );
 
   return (
-    <tr className={`border-b border-borda-suave ${marcada ? 'bg-superficie' : ''}`}>
-      <td className="py-1.5">
+    <tr
+      className={`border-b border-borda-suave max-sm:flex max-sm:flex-wrap max-sm:items-start max-sm:gap-x-2 max-sm:py-2 ${marcada ? 'bg-superficie' : ''}`}
+    >
+      <td className="py-1.5 max-sm:py-0.5">
         <input
           type="checkbox"
           className="size-4 accent-primaria"
@@ -610,7 +624,7 @@ function LinhaFinanceiro({
           onChange={alternar}
         />
       </td>
-      <td className="py-1.5 whitespace-nowrap tabular-nums">
+      <td className="py-1.5 whitespace-nowrap tabular-nums max-sm:basis-[calc(100%-1.75rem)] max-sm:py-0">
         <Link
           to="/pacientes/$id/sessoes/$sessao"
           params={{ id: pacienteId, sessao: s.id }}
@@ -623,7 +637,7 @@ function LinhaFinanceiro({
         )}
         <div className="pt-1 sm:hidden">{pagamento}</div>
       </td>
-      <td className="py-1.5 pr-2">
+      <td className="py-1.5 pr-2 max-sm:ml-6 max-sm:py-0 max-sm:pr-0">
         <input
           inputMode="decimal"
           aria-label={`Valor de ${data}`}
@@ -640,7 +654,7 @@ function LinhaFinanceiro({
           }`}
         />
       </td>
-      <td className="py-1.5 pr-2">
+      <td className="py-1.5 pr-2 max-sm:min-w-0 max-sm:py-0 max-sm:pr-0">
         <select
           aria-label={`Presença de ${data}`}
           disabled={bloqueado}

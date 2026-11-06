@@ -43,7 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type NivelRisco, riscoDeAbandono } from '../app/analises';
+import { ateHoje, type NivelRisco, riscoDeAbandono } from '../app/analises';
 import { costumaVir, engajamento } from '../app/engajamento';
 import { useFicha } from '../app/ficha';
 import { textoDosRegistros } from '../app/ia';
@@ -145,7 +145,7 @@ function contas(ficha: FichaPaciente, hoje: string) {
     passadas,
     primeira: passadas.at(-1),
     ultimoRegistro: passadas.find((s) => s.evolucao?.trim()),
-    aReceber: resumoFinanceiro(ficha.sessoes).aReceberCentavos,
+    aReceber: resumoFinanceiro(ateHoje(ficha.sessoes, hoje)).aReceberCentavos,
   };
 }
 
