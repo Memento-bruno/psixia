@@ -37,9 +37,7 @@ function armazenamento(inicial: Record<string, string> = {}): Storage {
 }
 
 const tudo = (s: Storage) =>
-  JSON.stringify(
-    Array.from({ length: s.length }, (_, i) => [s.key(i), s.getItem(s.key(i) ?? '')]),
-  );
+  JSON.stringify(Array.from({ length: s.length }, (_, i) => [s.key(i), s.getItem(s.key(i) ?? '')]));
 
 describe('acessos à conta só na memória (06/11)', () => {
   let local: Storage;
