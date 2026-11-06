@@ -169,7 +169,7 @@ function Perfil({ caminho }: { caminho: string }) {
       to="/configuracoes/profissional"
       aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
       title={nome || 'Seus dados profissionais'}
-      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline max-md:size-11 ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
         ativo
           ? 'bg-primaria text-sobre-primaria ring-primaria'
           : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'

@@ -438,7 +438,7 @@ function SessaoAberta({
       <button
         type="button"
         onClick={fechar}
-        className="-mt-1 -ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria hover:bg-superficie lg:hidden"
+        className="-mt-1 -ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria hover:bg-superficie lg:hidden"
       >
         <ChevronLeft size={18} aria-hidden />
         Sessões
