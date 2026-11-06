@@ -10,7 +10,6 @@ import {
   voltaSemPedido,
 } from './conta';
 
-
 describe('mostrarListaDeContas', () => {
   it('sempre mostra na primeira vez', () => {
     for (const p of ['google', 'microsoft'] as const)
