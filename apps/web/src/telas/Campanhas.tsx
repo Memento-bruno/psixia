@@ -65,8 +65,8 @@ import {
   resultado,
   SESSAO_EXEMPLO,
 } from '../app/campanhas';
-import { acessoDoEmail } from '../app/conta';
 import { sessaoDoDia } from '../app/confirmacao';
+import { acessoDoEmail } from '../app/conta';
 import {
   type DadosEnvio,
   type EmailVisual,
