@@ -92,6 +92,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   exigirCpf,
   obterPaciente,
   validarPaciente,
@@ -106,6 +107,7 @@ import {
 } from './pacotes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
   anexarAssinado,
@@ -604,6 +606,8 @@ function comTodosOsErros<T>(
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
+  // Prontuário e LGPD (grupo G).
+  ...tratadoresConformidade(aberto),
   situacao: async () => situacao(),
   modoDeEntrada: async () => {
     const c = lerCofre();
@@ -1016,14 +1020,17 @@ const tratadores: {
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
   criarPaciente: async ({ dados, errosExtras }) =>
-    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
-      criarPaciente(aberto(), dados),
+    comTodosOsErros(
+      errosExtras,
+      [() => exigirCpf(dados), () => exigirContato(dados), () => validarPaciente(dados)],
+      () => criarPaciente(aberto(), dados),
     ),
   editarPaciente: async ({ id, dados, errosExtras }) => {
     comTodosOsErros(
       errosExtras,
       [
         () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => exigirContato(dados, obterPaciente(aberto(), id) ?? { email: null, celular: null }),
         () => validarPaciente(dados, cadastroGravado(aberto(), id)),
       ],
       () => editarPaciente(aberto(), id, dados),
@@ -1230,7 +1237,7 @@ const tratadores: {
     marcarPresenca(aberto(), ids, presenca);
     return true;
   },
-  listarLixeira: async () => listarLixeira(aberto()),
+  listarLixeira: async () => listarLixeira(aberto(), hojeLocal()),
   restaurarDaLixeira: async (item) => {
     restaurarDaLixeira(aberto(), item);
     return true;

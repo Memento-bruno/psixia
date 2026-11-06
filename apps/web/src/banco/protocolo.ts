@@ -43,6 +43,7 @@ import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { NovoPacote, Pacote, Parcela } from './pacotes';
+import type { PedidosConformidade } from './pedidosConformidade';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type {
   DadosEmitidos,
@@ -84,7 +85,8 @@ export type ResumoImportacao = {
   texto: string;
 };
 
-export type Pedidos = {
+// Prontuário e LGPD (grupo G): os pedidos ficam em pedidosConformidade.ts.
+export type Pedidos = PedidosConformidade & {
   situacao: { pedido: Record<string, never>; resposta: Situacao };
   /** `null`: aparelho novo, sem banco. */
   modoDeEntrada: { pedido: Record<string, never>; resposta: ModoDeEntrada | null };
