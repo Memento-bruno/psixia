@@ -733,12 +733,28 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   test.setTimeout(120_000);
   const nuvem = await entrarNoApp(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Banco de dados/ }).click();
+  // Configurações em grupos, cada card no seu.
+  const grupos = ['Meus dados', 'Documentos', 'Cópia de segurança e conta', 'Avançado'];
+  for (const g of grupos) await expect(page.getByRole('region', { name: g })).toBeVisible();
+  const conta = page.getByRole('region', { name: 'Cópia de segurança e conta' });
+  await expect(
+    conta.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Avançado' }).getByRole('link', { name: /Lixeira/ }),
+  ).toBeVisible();
+  await conta.getByRole('link', { name: /Banco de dados/ }).click();
   await expect(page.getByRole('heading', { name: 'Banco de dados', level: 1 })).toBeVisible();
   // Tudo do banco num lugar: backup, importar do antigo, exemplo, planilhas e apagar.
   for (const nome of ['Backup', 'Importar da versão antiga', 'Banco de exemplo']) {
     await expect(page.getByRole('region', { name: nome })).toBeVisible();
   }
+  // "Apagar o banco atual" fica sozinho, no fim, na zona de perigo.
+  await expect(
+    page.getByRole('region', { name: 'Zona de perigo' }).getByRole('region', {
+      name: 'Apagar o banco atual',
+    }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
   await expect(page.getByText(/Importado: 100 pacientes .* Conferência OK/)).toBeVisible({
     timeout: 60_000,
@@ -759,6 +775,17 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   await expect(definitivo).toBeDisabled();
   await apagar.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
   await definitivo.click();
+  // Segundo passo: a última pergunta, com o número de pacientes; "Não, voltar" não apaga nada.
+  const ultima = apagar.getByRole('alertdialog', { name: 'Última confirmação' });
+  await expect(ultima).toContainText('apagar agora 100 pacientes');
+  await ultima.getByRole('button', { name: 'Não, voltar' }).click();
+  await expect(ultima).toBeHidden();
+  await expect(page.getByText(/^100 pacientes e \d+ sessões neste consultório/)).toBeVisible();
+  await definitivo.click();
+  await apagar
+    .getByRole('alertdialog', { name: 'Última confirmação' })
+    .getByRole('button', { name: 'Sim, apagar tudo' })
+    .click();
   await expect(
     apagar.getByText(/Banco apagado: 100 pacientes e \d+ sessões removidos/),
   ).toBeVisible({
