@@ -4,7 +4,13 @@
 import { Botao, estiloBotao } from '@psixia/ui';
 import { Check, Copy, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
-import { pedirIA, type TarefaIA, textoDosRegistros, useSituacaoIA } from '../app/ia';
+import {
+  pedirIA,
+  pedirIAComInstrucao,
+  type TarefaIA,
+  textoDosRegistros,
+  useSituacaoIA,
+} from '../app/ia';
 
 type Estado =
   | { tipo: 'parado' }
@@ -51,6 +57,55 @@ function Andamento({ estado }: { estado: Extract<Estado, { tipo: 'pensando' }> }
     </p>
   );
 }
+
+/**
+ * IA com uma instrução própria (evolução estruturada, resumo antes da sessão, metas, supervisão).
+ * `rodar` devolve o texto, ou `null` se deu erro (o erro fica em `erro`).
+ */
+export function useIALivre() {
+  const [situacao, setSituacao] = useSituacaoIA();
+  const [pensando, setPensando] = useState<{ texto: string; baixado: number | null } | null>(null);
+  const [erro, setErro] = useState<string>();
+  async function rodar(instrucao: string, entrada: string, texto: string): Promise<string | null> {
+    setErro(undefined);
+    setPensando({ texto, baixado: situacao === 'pronta' ? null : 0 });
+    try {
+      const r = await pedirIAComInstrucao(instrucao, entrada, (f) =>
+        setPensando({ texto, baixado: f }),
+      );
+      setSituacao('pronta');
+      if (!r) setErro('A IA não devolveu nada. Tente de novo.');
+      return r || null;
+    } catch (e) {
+      setErro(`A IA não conseguiu: ${(e as Error).message}`);
+      return null;
+    } finally {
+      setPensando(null);
+    }
+  }
+  return { situacao, pensando, erro, rodar };
+}
+
+/** O andamento de `useIALivre` (baixando ou pensando). */
+export function AndamentoLivre({
+  pensando,
+}: {
+  pensando: { texto: string; baixado: number | null } | null;
+}) {
+  if (!pensando) return null;
+  return (
+    <p className="m-0 flex items-center gap-2 text-xs text-texto-suave" role="status">
+      <Sparkles size={14} aria-hidden className="animate-pulse text-primaria" />
+      {pensando.baixado !== null && pensando.baixado < 1
+        ? `Baixando a IA do navegador (${Math.round(pensando.baixado * 100)}%). Só na primeira vez; pode levar alguns minutos.`
+        : pensando.texto}
+    </p>
+  );
+}
+
+/** Texto curto que explica por que a IA não está aqui e o que fazer sem ela. */
+export const SEM_IA =
+  'A IA do Psixia roda no próprio aparelho e só existe no Google Chrome e no Microsoft Edge do computador, atualizados. Aqui, preencha à mão.';
 
 /** Explica, em uma linha que abre, por que não há IA aqui e onde ela funciona. */
 export function SemIA() {

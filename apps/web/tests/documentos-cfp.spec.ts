@@ -55,7 +55,9 @@ test('laudo pelo assistente do CFP: checagens, IA, PDF, entrega, devolutiva e PD
   await expect(conferencia).toContainText('Preencha a seção "Referências".');
 
   await page.getByRole('textbox', { name: 'Quem pediu o documento' }).fill('Escola Inventada');
-  await page.getByRole('textbox', { name: 'Finalidade', exact: true }).fill('Acompanhamento escolar');
+  await page
+    .getByRole('textbox', { name: 'Finalidade', exact: true })
+    .fill('Acompanhamento escolar');
 
   // A IA rascunha a demanda; só entra quando a psicóloga aceita.
   const demanda = page.getByRole('region', { name: '2. Descrição da demanda' });
@@ -118,7 +120,9 @@ test('declaração do CFP não deixa registrar sintoma; atestado junta em texto 
   await abrirDocumentos(page);
   await page.getByRole('button', { name: /^Documento psicológico/ }).click();
   await page.getByRole('link', { name: /^Declaração Registra/ }).click();
-  await page.getByRole('textbox', { name: 'Finalidade', exact: true }).fill('Apresentar no trabalho');
+  await page
+    .getByRole('textbox', { name: 'Finalidade', exact: true })
+    .fill('Apresentar no trabalho');
   await page
     .getByRole('textbox', { name: 'Informações do acompanhamento' })
     .fill('Compareceu por crise de ansiedade no dia 01/10/2026.');
@@ -176,7 +180,9 @@ test('rede de encaminhamento, carta de encaminhamento e contrato terapêutico', 
   await expect(termos.getByText(/Documento nº 2026-0001 pronto/)).toBeVisible({ timeout: 60_000 });
   const baixando = page.waitForEvent('download');
   await termos.getByRole('button', { name: 'Abrir o PDF' }).click();
-  expect((await baixando).suggestedFilename()).toMatch(/^Contrato terapeutico 2026-0001 P\d+\.pdf$/);
+  expect((await baixando).suggestedFilename()).toMatch(
+    /^Contrato terapeutico 2026-0001 P\d+\.pdf$/,
+  );
   await expect(emitidos.getByRole('listitem')).toHaveCount(2);
 
   // Os prontos aparecem em Modelos de documento, com o texto padrão, para editar.

@@ -20,6 +20,16 @@ export type ProntoParaSair = {
   cofrePendente: boolean;
 };
 
+import type { PreferenciasEvolucao } from '../app/evolucao';
+import type {
+  Acompanhamento,
+  DadosAlianca,
+  DadosHoraSupervisao,
+  DadosMeta,
+  HoraSupervisao,
+  Meta,
+  PontoAlianca,
+} from './clinico';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
@@ -234,6 +244,35 @@ export type Pedidos = {
   };
   excluirAplicacao: { pedido: { id: string }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
+  // Clínico (06/11): metas do plano, nota por sessão, aliança, supervisão e modelo de evolução.
+  listarMetas: { pedido: { pacienteId: string }; resposta: Meta[] };
+  salvarMeta: {
+    pedido: { id: string | null; pacienteId: string; dados: DadosMeta; origem?: string };
+    resposta: string;
+  };
+  criarMetas: {
+    pedido: { pacienteId: string; metas: DadosMeta[]; origem: string };
+    resposta: string[];
+  };
+  excluirMeta: { pedido: { id: string }; resposta: true };
+  acompanhamentoDaSessao: { pedido: { sessaoId: string }; resposta: Acompanhamento };
+  salvarAcompanhamento: {
+    pedido: {
+      sessaoId: string;
+      notas: Record<string, number | null>;
+      alianca?: DadosAlianca | null;
+    };
+    resposta: true;
+  };
+  listarAliancas: { pedido: { pacienteId: string }; resposta: PontoAlianca[] };
+  listarHorasSupervisao: { pedido: Record<string, never>; resposta: HoraSupervisao[] };
+  salvarHoraSupervisao: {
+    pedido: { id: string | null; dados: DadosHoraSupervisao };
+    resposta: string;
+  };
+  excluirHoraSupervisao: { pedido: { id: string }; resposta: true };
+  preferenciasEvolucao: { pedido: Record<string, never>; resposta: PreferenciasEvolucao };
+  salvarPreferenciasEvolucao: { pedido: { preferencias: PreferenciasEvolucao }; resposta: true };
   /** Campanhas: textos, contatos feitos e quem pediu para não receber mensagens. */
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };
   salvarCampanha: { pedido: { campanha: Campanha }; resposta: string };

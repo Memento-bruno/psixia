@@ -31,6 +31,11 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   valores_resposta: { chave: ['resposta_id', 'campo_id'], clinicas: ['valor_texto'] },
   questionarios: {},
   aplicacoes_questionario: { clinicas: ['observacoes'] },
+  // Clínico (06/11): metas do plano, nota de progresso por sessão, aliança e horas de supervisão.
+  metas_terapeuticas: { clinicas: ['texto', 'indicador'] },
+  progresso_metas: { chave: ['meta_id', 'sessao_id'] },
+  aliancas_sessao: { chave: ['sessao_id'] },
+  horas_supervisao: {},
   modelos_documento: {},
   // A observação da devolutiva é texto clínico (grupo C, documentos do CFP).
   documentos_emitidos: { clinicas: ['devolutiva_obs'] },
