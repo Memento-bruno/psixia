@@ -245,6 +245,33 @@ export function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
   return p ?? {};
 }
 
+/**
+ * Mudou o tipo ou o convênio do paciente: as sessões que já aconteceram (ou sem data, do app
+ * antigo) e não têm origem própria ficam com a que o paciente tinha até agora, para o desconto do
+ * convênio não valer para trás. As sessões futuras sem origem seguem o paciente. É uma edição
+ * normal (`atualizado_em`), então vai para os outros aparelhos como qualquer outra.
+ */
+function carimbarOrigemAnterior(
+  banco: Banco,
+  id: string,
+  novo: { tipo: string | null; convenio_id: string | null },
+  hoje: string,
+  iso: string,
+) {
+  const [atual] = banco.all<{ tipo: string | null; convenio_id: string | null }>(
+    'SELECT tipo, convenio_id FROM pacientes WHERE id = ?',
+    [id],
+  );
+  if (!atual) return;
+  const tipoAtual = atual.tipo || 'particular';
+  if (tipoAtual === (novo.tipo || 'particular') && atual.convenio_id === novo.convenio_id) return;
+  banco.run(
+    `UPDATE sessoes SET tipo = ?, convenio_id = ?, atualizado_em = ?
+     WHERE paciente_id = ? AND tipo IS NULL AND (data IS NULL OR data <= ?)`,
+    [tipoAtual, atual.convenio_id, iso, id, hoje],
+  );
+}
+
 export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, agora = new Date()) {
   const d = validarPaciente(dados, cadastroGravado(banco, id));
   const iso = agora.toISOString();
@@ -283,6 +310,7 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
     );
     if (d.tipo !== undefined) {
       const t = conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
+      carimbarOrigemAnterior(banco, id, t, hojeLocal(agora), iso);
       banco.run('UPDATE pacientes SET tipo = ?, convenio_id = ? WHERE id = ?', [
         t.tipo,
         t.convenio_id,

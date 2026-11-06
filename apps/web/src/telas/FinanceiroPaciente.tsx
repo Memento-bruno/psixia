@@ -16,6 +16,7 @@ import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { ateHoje, recebidoAdiantado } from '../app/analises';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -92,7 +93,8 @@ export function FinanceiroPaciente({
   const planilha = usePlanilha();
   const hoje = hojeLocal();
   const anoHoje = hoje.slice(0, 4);
-  const resumo = resumoFinanceiro(ficha.sessoes);
+  // Sessão marcada para depois de hoje não conta (mesma regra do Financeiro e do Painel).
+  const resumo = resumoFinanceiro(ateHoje(ficha.sessoes, hoje));
   const [filtro, setFiltro] = useState<Filtro>(resumo.aReceberCentavos > 0 ? 'a_receber' : 'todas');
   const [ano, setAno] = useState<string>('');
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
@@ -119,9 +121,10 @@ export function FinanceiroPaciente({
   // Os números do ano corrente.
   const doAno = ficha.sessoes.filter((s) => s.data?.startsWith(anoHoje) && s.data <= hoje);
   const resumoAno = resumoFinanceiro(doAno);
+  const adiantado = recebidoAdiantado(ficha.sessoes, hoje, (d) => !!d?.startsWith(anoHoje));
   const faltas = doAno.filter((s) => s.presenca === 'falta').length;
   const justificadas = doAno.filter((s) => s.presenca === 'falta_justificada').length;
-  const devidas = ficha.sessoes.filter((s) => situacaoFinanceira(s) === 'a_receber');
+  const devidas = ateHoje(ficha.sessoes, hoje).filter((s) => situacaoFinanceira(s) === 'a_receber');
   const maisAntiga = devidas
     .map((s) => s.data)
     .filter((d): d is string => !!d)
@@ -183,6 +186,12 @@ export function FinanceiroPaciente({
             {resumoAno.sessoesRecebidas}{' '}
             {resumoAno.sessoesRecebidas === 1 ? 'sessão paga' : 'sessões pagas'}
           </span>
+          {adiantado.sessoes > 0 && (
+            <span className="text-xs text-texto-suave">
+              Recebido adiantado: {formatarReais(adiantado.centavos)} ({adiantado.sessoes}{' '}
+              {adiantado.sessoes === 1 ? 'sessão futura' : 'sessões futuras'}, fora do total)
+            </span>
+          )}
         </section>
         <section aria-label="A receber" className={cartao}>
           <span className="text-xs text-texto-suave">A receber</span>
