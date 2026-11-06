@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  aceitarTermos,
   cifrado,
   desbloquear,
   entrarNoApp,
@@ -444,6 +445,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
+  await aceitarTermos(novo);
   await novo.getByText('Já tenho uma cópia de segurança do Psixia').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByText(/Entendi: os dados de todos/).click();

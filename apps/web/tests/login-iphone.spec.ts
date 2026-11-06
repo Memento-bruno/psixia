@@ -3,7 +3,7 @@
 // a psicóloga confirmar, e o Psixia só o recebe com o código que o Safari mostrou. Fora do iPhone e
 // do iPad, a página recusa: é o golpe do link de um login começado por outra pessoa.
 import { type Browser, devices, expect, type Page, test } from '@playwright/test';
-import { CODIGO_DO_GOOGLE, pularDigital, simularGoogle } from './apoio';
+import { aceitarTermos, CODIGO_DO_GOOGLE, pularDigital, simularGoogle } from './apoio';
 import { PonteFalsa } from './ponte-falsa';
 
 const { defaultBrowserType: _, ...IPHONE } = devices['iPhone 13'];
@@ -20,6 +20,7 @@ async function comecarLogin(page: Page, ponte: PonteFalsa) {
   });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible();
+  await aceitarTermos(page);
   await page.getByRole('button', { name: 'Entrar com Google' }).click();
   await expect.poll(() => login?.searchParams.get('state')).toBeTruthy();
   expect(login?.searchParams.get('response_type')).toBe('code');

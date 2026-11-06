@@ -199,12 +199,65 @@ function EntrarNoConsultorio({
   );
 }
 
+/** Versão dos termos e da política que a psicóloga aceita ao entrar (muda quando eles mudarem). */
+export const VERSAO_DOS_TERMOS = '2026-11-06';
+const CHAVE_TERMOS = 'psixia.termos.aceitos';
+
+function termosJaAceitos(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_TERMOS) === VERSAO_DOS_TERMOS;
+  } catch {
+    return false;
+  }
+}
+
+/** A caixa "Li e aceito": sem ela marcada, os botões de entrar ficam desligados. */
+function AceiteDosTermos({ aceito, aoMudar }: { aceito: boolean; aoMudar: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-start gap-2 text-sm text-texto-suave">
+      <input
+        type="checkbox"
+        className="mt-1 shrink-0"
+        checked={aceito}
+        onChange={(e) => {
+          const v = e.target.checked;
+          try {
+            if (v) localStorage.setItem(CHAVE_TERMOS, VERSAO_DOS_TERMOS);
+            else localStorage.removeItem(CHAVE_TERMOS);
+          } catch {
+            // Sem armazenamento (aba privada): vale só nesta abertura.
+          }
+          aoMudar(v);
+        }}
+      />
+      <span>
+        Li e aceito os{' '}
+        <a href="/sobre/termos.html" target="_blank" rel="noreferrer" className="text-primaria">
+          termos de uso
+        </a>{' '}
+        e a{' '}
+        <a
+          href="/sobre/privacidade.html"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primaria"
+        >
+          política de privacidade
+        </a>
+        , inclusive que proteger a minha conta, os meus aparelhos e os dados dos meus pacientes é
+        responsabilidade minha.
+      </span>
+    </label>
+  );
+}
+
 /** Aparelho novo: entrar pela conta Google ou Microsoft. */
 export function TelaEntrar() {
   const { definirSituacao } = useSessao();
   const [acesso, setAcesso] = useState<Acesso>();
   const [digital, setDigital] = useState(false);
   const [escolhida, setEscolhida] = useState(contaDaPaginaInicial);
+  const [aceito, setAceito] = useState(termosJaAceitos);
 
   if (digital) {
     return (
@@ -233,7 +286,12 @@ export function TelaEntrar() {
               dono dos atendimentos, não o de quem ajuda no consultório.
             </Info>
           </p>
-          <BotoesConta {...(escolhida ? { provedores: [escolhida] } : {})} aoAcesso={setAcesso} />
+          <AceiteDosTermos aceito={aceito} aoMudar={setAceito} />
+          <BotoesConta
+            {...(escolhida ? { provedores: [escolhida] } : {})}
+            ocupado={!aceito}
+            aoAcesso={setAcesso}
+          />
           {escolhida && (
             <button
               type="button"
@@ -251,14 +309,16 @@ export function TelaEntrar() {
               arquivo antigo não é alterado.
             </Info>
           </p>
-          <details className="border-t border-borda pt-4">
-            <summary className="cursor-pointer text-center text-sm text-primaria">
-              Já tenho uma cópia de segurança do Psixia
-            </summary>
-            <div className="pt-4">
-              <RestaurarBackup substitui={false} aoRestaurar={() => setDigital(true)} />
-            </div>
-          </details>
+          {aceito && (
+            <details className="border-t border-borda pt-4">
+              <summary className="cursor-pointer text-center text-sm text-primaria">
+                Já tenho uma cópia de segurança do Psixia
+              </summary>
+              <div className="pt-4">
+                <RestaurarBackup substitui={false} aoRestaurar={() => setDigital(true)} />
+              </div>
+            </details>
+          )}
         </>
       )}
     </Moldura>

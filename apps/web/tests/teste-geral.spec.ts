@@ -1,6 +1,6 @@
 // Correções do teste geral do app (02/11): o que os testadores acharam quebrado não volta.
 import { expect, test } from '@playwright/test';
-import { usarExemplo } from './apoio';
+import { aceitarTermos, usarExemplo } from './apoio';
 
 test('Agendar no alto de uma tela de Configurações com id: abre a escolha do paciente', async ({
   page,
@@ -67,6 +67,7 @@ test('formulário do paciente mostra todos os erros de uma vez', async ({ page }
 
 test('login: Cancelar solta os botões quando a janela foi fechada sem entrar', async ({ page }) => {
   await page.goto('/');
+  await aceitarTermos(page);
   const janela = page.context().waitForEvent('page');
   await page.getByRole('button', { name: 'Entrar com Google' }).click();
   await (await janela).close();

@@ -87,11 +87,22 @@ export async function simularGoogle(
   return nuvem;
 }
 
+/** Marca "Li e aceito os termos" na tela de entrar, se ainda não estiver marcada. */
+export async function aceitarTermos(onde: Page | Locator) {
+  const caixa = onde.getByRole('checkbox', { name: /Li e aceito os termos de uso/ });
+  // A caixa aparece junto com os botões de entrar: espera a tela abrir antes de procurá-la.
+  await expect(onde.getByRole('button', { name: /^Entrar com / }).first()).toBeVisible({
+    timeout: 20_000,
+  });
+  if ((await caixa.count()) > 0 && !(await caixa.isChecked())) await caixa.check();
+}
+
 /**
  * Toca em "Entrar com Google" (dentro de `onde`, quando a tela tem mais de um) e espera a janela do
  * login se fechar.
  */
 export async function tocarEntrarComGoogle(page: Page, onde: Page | Locator = page) {
+  await aceitarTermos(onde);
   const janela = page.context().waitForEvent('page');
   await onde.getByRole('button', { name: 'Entrar com Google' }).click();
   await (await janela).waitForEvent('close');
