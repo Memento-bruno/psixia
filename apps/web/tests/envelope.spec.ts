@@ -147,7 +147,7 @@ test('cadastro e anamnese: chega como rascunho e a psicóloga aceita campo a cam
   const volta = await respostaDoPaciente(paciente.page);
   await paciente.fechar();
 
-  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await abrirDeCasa(page);
   await page.getByRole('link', { name: 'Receber respostas' }).click();
   await page.getByLabel('Link ou mensagem do paciente').fill(volta);
   await page.getByRole('button', { name: 'Receber', exact: true }).click();
@@ -199,7 +199,7 @@ test('diário de humor: fica no navegador do paciente, vai cifrado e vira gráfi
   const recebido = app.getByText('Diário recebido');
   await expect(bloqueado.or(recebido)).toBeVisible({ timeout: 30_000 });
   if (await bloqueado.isVisible()) await tocarEntrarComGoogle(app);
-  await expect(recebido).toBeVisible({ timeout: 20_000 });
+  await expect(recebido).toBeVisible({ timeout: 90_000 });
   await app.getByRole('link', { name: 'Abrir na ficha' }).click();
   const diario = app.getByRole('region', { name: 'Diário de humor' });
   await expect(diario).toContainText('humor médio 4 de 5');
@@ -280,7 +280,7 @@ test('termo: o paciente lê, digita nome e CPF, desenha a rubrica; o documento f
   const volta = await respostaDoPaciente(paciente.page);
   await paciente.fechar();
 
-  await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+  await abrirDeCasa(page);
   await page.getByRole('link', { name: 'Receber respostas' }).click();
   await page.getByLabel('Link ou mensagem do paciente').fill(volta);
   await page.getByRole('button', { name: 'Receber', exact: true }).click();

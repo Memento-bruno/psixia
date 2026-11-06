@@ -271,7 +271,8 @@ export function ListaPacientes({
               to="/receber"
               aria-label="Receber respostas"
               title="Receber respostas dos pacientes"
-              className={estiloBotao({ variante: 'secundaria' })}
+              // No celular não cabe na fileira; lá ele fica na aba "De casa" da ficha.
+              className={`${estiloBotao({ variante: 'secundaria' })} max-sm:hidden`}
             >
               <Inbox size={16} aria-hidden />
               <span className="hidden sm:inline">Receber respostas</span>
