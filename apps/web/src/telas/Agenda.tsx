@@ -514,20 +514,20 @@ function LinhaSessao({
                   <X size={15} aria-hidden />
                   Faltou
                 </Botao>
-                {cancelavel && (
-                  <Botao
-                    variante="apagar"
-                    tamanho="medio"
-                    icone
-                    disabled={gravando}
-                    onClick={() => void cancelar()}
-                    aria-label={`${s.paciente.nome}: cancelar sessão`}
-                    title="Cancelar sessão"
-                  >
-                    <CalendarX size={16} aria-hidden />
-                  </Botao>
-                )}
               </>
+            )}
+            {cancelavel && (
+              <Botao
+                variante="apagar"
+                tamanho="medio"
+                icone
+                disabled={gravando}
+                onClick={() => void cancelar()}
+                aria-label={`${s.paciente.nome}: cancelar sessão`}
+                title="Cancelar sessão"
+              >
+                <CalendarX size={16} aria-hidden />
+              </Botao>
             )}
           </div>
         )}
@@ -723,8 +723,11 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
   );
 }
 
-const horaDeMinutos = (m: number) =>
-  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Minutos do dia em "HH:MM"; o que passa da meia-noite volta a contar do zero (23:30 + 50 = 00:20). */
+const horaDeMinutos = (m: number) => {
+  const doDia = ((m % (24 * 60)) + 24 * 60) % (24 * 60);
+  return `${String(Math.floor(doDia / 60)).padStart(2, '0')}:${String(doDia % 60).padStart(2, '0')}`;
+};
 
 /** Listras cinza: horário ocupado em outra agenda. */
 const LISTRAS =
@@ -942,7 +945,8 @@ function VisaoSemana({
                     return {
                       c: { tipo: 'sessao' as const, c },
                       inicio,
-                      fim: inicio + (c.duracao_min ?? DURACAO_PADRAO),
+                      // A grade vai até a meia-noite: o que passa dela não estica a coluna.
+                      fim: Math.min(inicio + (c.duracao_min ?? DURACAO_PADRAO), ate * 60),
                     };
                   }),
                 ...(externosPorDia.get(d)?.comHora ?? []).map((x) => ({

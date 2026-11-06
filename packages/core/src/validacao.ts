@@ -15,6 +15,18 @@ export function cpfValido(cpf: string): boolean {
   return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
 }
 
+/**
+ * CPF que perdeu os zeros do começo (o Excel grava a coluna de número `4744645712` em vez de
+ * `04744645712`): só números, com 9 ou 10 dígitos, ganha os zeros se assim ficar válido. Qualquer
+ * outra coisa volta como veio.
+ */
+export function completarZerosCpf(cpf: string): string {
+  const t = cpf.trim();
+  if (!/^\d{9,10}$/.test(t)) return cpf;
+  const completo = t.padStart(11, '0');
+  return cpfValido(completo) ? completo : cpf;
+}
+
 /** `12345678909` → `123.456.789-09`; fora de 11 dígitos volta como veio. */
 export function formatarCpf(cpf: string): string {
   const d = digitos(cpf);
@@ -199,6 +211,70 @@ export const NACIONALIDADES = [
   'Venezuelana',
   'Outra',
 ] as const;
+
+/** Sem acento e em minúsculas, para comparar o que veio digitado ou escolhido no app antigo. */
+const semAcento = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
+
+/**
+ * O app antigo gravava o país ("Brasil", "Venezuela"); o novo usa a nacionalidade ("Brasileira",
+ * "Venezuelana"). Os países das nacionalidades da lista, com os nomes comuns de cada um.
+ */
+const PAISES: Record<string, (typeof NACIONALIDADES)[number]> = {
+  brasil: 'Brasileira',
+  alemanha: 'Alemã',
+  angola: 'Angolana',
+  argentina: 'Argentina',
+  bolivia: 'Boliviana',
+  'reino unido': 'Britânica',
+  inglaterra: 'Britânica',
+  'gra-bretanha': 'Britânica',
+  escocia: 'Britânica',
+  'pais de gales': 'Britânica',
+  'irlanda do norte': 'Britânica',
+  'cabo verde': 'Cabo-verdiana',
+  canada: 'Canadense',
+  chile: 'Chilena',
+  china: 'Chinesa',
+  colombia: 'Colombiana',
+  coreia: 'Coreana',
+  'coreia do sul': 'Coreana',
+  cuba: 'Cubana',
+  equador: 'Equatoriana',
+  espanha: 'Espanhola',
+  'estados unidos': 'Estadunidense',
+  'estados unidos da america': 'Estadunidense',
+  eua: 'Estadunidense',
+  franca: 'Francesa',
+  haiti: 'Haitiana',
+  italia: 'Italiana',
+  japao: 'Japonesa',
+  libano: 'Libanesa',
+  mexico: 'Mexicana',
+  mocambique: 'Moçambicana',
+  paraguai: 'Paraguaia',
+  peru: 'Peruana',
+  portugal: 'Portuguesa',
+  siria: 'Síria',
+  ucrania: 'Ucraniana',
+  uruguai: 'Uruguaia',
+  venezuela: 'Venezuelana',
+};
+
+/**
+ * A nacionalidade da lista que corresponde ao texto: o país do app antigo vira o adjetivo
+ * ("Brasil" › "Brasileira"), e a nacionalidade escrita com outra caixa fica como na lista. O que não
+ * é reconhecido volta como veio (sem espaços nas pontas); vazio volta `null`.
+ */
+export function nacionalidadeDoPais(texto: string | null | undefined): string | null {
+  const t = texto?.trim() ?? '';
+  if (t === '') return null;
+  const n = semAcento(t).replace(/\s+/g, ' ');
+  return PAISES[n] ?? NACIONALIDADES.find((x) => semAcento(x) === n) ?? t;
+}
 
 /** `Campinas - SP` ↔ { cidade: 'Campinas', uf: 'SP' }. Sem UF (como no app antigo), só a cidade. */
 export function lerNaturalidade(texto: string | null): { cidade: string; uf: string } {

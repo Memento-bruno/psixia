@@ -141,3 +141,55 @@ describe('documentos e contato', () => {
     expect(cv.presenca(7).aviso).toBe('presenca_invalida');
   });
 });
+
+describe('formatos raros do banco antigo (caça de bugs 1, nº 11, 5, 7 e 8)', () => {
+  it('ano com 2 dígitos e data seguida de hora', () => {
+    expect(cv.data('05/03/24')).toEqual({ valor: '2024-03-05', aviso: 'data_ano_com_2_digitos' });
+    expect(cv.data('10/05/85')).toEqual({ valor: '1985-05-10', aviso: 'data_ano_com_2_digitos' });
+    expect(cv.data('06/03/2024 10:00')).toEqual({ valor: '2024-03-06' });
+    expect(cv.data('31/02/24')).toEqual({ valor: null, aviso: 'data_invalida' });
+  });
+
+  it('hora com segundos', () => {
+    expect(cv.hora('08:00:00')).toEqual({
+      inicio: '08:00',
+      duracaoMin: null,
+      aviso: 'hora_fora_do_padrao',
+    });
+    expect(cv.hora('07:00:00-08:30:00')).toEqual({
+      inicio: '07:00',
+      duracaoMin: 90,
+      aviso: 'hora_intervalo',
+    });
+  });
+
+  it('valor no formato americano e "r$" minúsculo', () => {
+    expect(cv.centavos('1,500.00')).toEqual({ valor: 150000, aviso: 'valor_em_texto' });
+    expect(cv.centavos('r$ 150')).toEqual({ valor: 15000, aviso: 'valor_em_texto' });
+    // Sem o ponto no fim continua a leitura brasileira.
+    expect(cv.centavos('1,500')).toEqual({ valor: 150, aviso: 'valor_em_texto' });
+  });
+
+  it('CPF gravado como número recupera os zeros do começo', () => {
+    expect(cv.cpf(4744645712)).toEqual({ valor: '04744645712' });
+    expect(cv.cpf('4744645712')).toEqual({ valor: '04744645712' });
+    // Se com os zeros não fica válido, entra como veio (com o aviso).
+    expect(cv.cpf(1234567891)).toEqual({ valor: '1234567891', aviso: 'cpf_invalido' });
+  });
+
+  it('o país do app antigo vira a nacionalidade', () => {
+    expect(cv.nacionalidade('Brasil')).toBe('Brasileira');
+    expect(cv.nacionalidade(' brasil ')).toBe('Brasileira');
+    expect(cv.nacionalidade('Venezuela')).toBe('Venezuelana');
+    expect(cv.nacionalidade('Estados Unidos')).toBe('Estadunidense');
+    expect(cv.nacionalidade('Japão')).toBe('Japonesa');
+    expect(cv.nacionalidade('Brasileira')).toBe('Brasileira');
+    expect(cv.nacionalidade('Holanda')).toBe('Holanda');
+    expect(cv.nacionalidade('')).toBeNull();
+  });
+
+  it('texto clínico gravado como bytes UTF-8 é lido; bytes que não são texto ficam de fora', () => {
+    expect(cv.textoLongo(new TextEncoder().encode('Evolução em bytes'))).toBe('Evolução em bytes');
+    expect(cv.textoLongo(new Uint8Array([0xff, 0xfe, 0x00]))).toBeNull();
+  });
+});

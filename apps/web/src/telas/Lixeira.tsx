@@ -5,7 +5,7 @@ import { Botao } from '@psixia/ui';
 import { RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/sessao';
-import { pedir } from '../banco/cliente';
+import { ErroBanco, pedir } from '../banco/cliente';
 import type { ItemLixeira } from '../banco/lixeira';
 import { CabecalhoInterno, Carregando } from './comum';
 
@@ -13,6 +13,7 @@ export function TelaLixeira() {
   const app = useSessao();
   const [itens, setItens] = useState<ItemLixeira[]>();
   const [restaurando, setRestaurando] = useState<string>();
+  const [erro, setErro] = useState<string>();
 
   const carregar = useCallback(() => pedir('listarLixeira', {}).then(setItens), []);
   useEffect(() => {
@@ -21,9 +22,15 @@ export function TelaLixeira() {
 
   async function restaurar(item: ItemLixeira) {
     setRestaurando(item.id);
+    setErro(undefined);
     try {
       await pedir('restaurarDaLixeira', { tipo: item.tipo, id: item.id });
       await Promise.all([carregar(), app.recarregar()]);
+    } catch (falha) {
+      // Horário já reservado para outra sessão: a sessão fica na lixeira e a tela diz por quê.
+      if (falha instanceof ErroBanco && falha.codigo === 'invalido')
+        setErro(Object.values(falha.campos).join(' '));
+      else throw falha;
     } finally {
       setRestaurando(undefined);
     }
@@ -36,6 +43,11 @@ export function TelaLixeira() {
         titulo="Lixeira"
         info="O que está aqui não aparece nas listas nem nas contas, mas continua guardado. Um paciente restaurado volta com as sessões dele."
       />
+      {erro && (
+        <p role="alert" className="m-4 rounded-ui bg-perigo-fundo px-3 py-2 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
       {itens === undefined ? (
         <Carregando />
       ) : itens.length === 0 ? (
@@ -51,7 +63,7 @@ export function TelaLixeira() {
                 <span className="truncate text-[15px] font-semibold">{item.titulo}</span>
                 <span className="text-xs text-texto-suave tabular-nums">
                   {item.tipo === 'paciente' ? `Paciente ${item.detalhe}` : item.detalhe} · na
-                  lixeira desde {dataBr(item.excluidoEm.slice(0, 10))}
+                  lixeira desde {dataBr(item.diaExcluido)}
                 </span>
               </span>
               <Botao
