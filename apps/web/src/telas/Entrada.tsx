@@ -18,6 +18,7 @@ import {
   OferecerDigital,
   PASTA_DA_CONTA,
 } from './Conta';
+import { AvisoNavegadorLimpo } from './SairLimpando';
 
 /**
  * O "usuário" que o gerenciador de senhas do navegador precisa para guardar a senha (o Safari do
@@ -200,6 +201,7 @@ export function TelaEntrar() {
         />
       ) : (
         <>
+          <AvisoNavegadorLimpo />
           <p className="m-0 flex items-center justify-center gap-1.5 text-center text-sm text-texto-suave">
             Entre com a conta onde ficam os seus dados.
             <Info rotulo="Onde ficam os dados">

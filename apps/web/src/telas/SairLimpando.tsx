@@ -2,16 +2,18 @@
 // computador que não é dela. Primeiro sincroniza e confere que nada deste aparelho ficou sem ir
 // para a nuvem; depois apaga tudo o que o Psixia guardou NESTE navegador. A pasta do Psixia no
 // Google Drive ou no OneDrive nunca é apagada nem trocada: na próxima entrada pela conta, tudo
-// volta de lá.
+// volta de lá. Antes de apagar, tira do Google a permissão do Psixia (06/11); no fim, a entrada
+// mostra como sair também da conta Google ou Microsoft neste navegador.
 import { Botao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { LogOut, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { acessoDaConta } from '../app/conta';
 import { limparNavegador } from '../app/limparNavegador';
+import { esquecerChaveDaAba } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
-import type { ModoDeEntrada, ProntoParaSair } from '../banco/protocolo';
-import type { Acesso } from '../nuvem/conta';
+import type { ModoDeEntrada, ProntoParaSair, Provedor } from '../banco/protocolo';
+import { type Acesso, esquecerAcessos, revogarNoGoogle, tokensDoGoogle } from '../nuvem/conta';
 import { BotoesConta, NOME_CONTA, PASTA_DA_CONTA } from './Conta';
 import { CabecalhoInterno } from './comum';
 
@@ -26,6 +28,21 @@ type Estado =
 const falta = (p: ProntoParaSair) =>
   !p.ligada || p.pendentes > 0 || p.retratoPendente || p.cofrePendente;
 
+/** Na volta à entrada, depois de limpar: `?limpo=<conta>` mostra o aviso final uma vez. */
+const LIMPO = 'limpo';
+
+/** Os acessos do Google que este aparelho guarda (da conta, da agenda e do e-mail), para revogar. */
+async function tokensParaRevogar(provedor: Provedor | undefined): Promise<string[]> {
+  const ler = <T,>(p: Promise<T>) => p.catch(() => null);
+  const [conta, agendas, email] = await Promise.all([
+    provedor === 'google' ? ler(pedir('renovacaoDaConta', {})) : null,
+    ler(pedir('obterAgendasExternas', {})),
+    ler(pedir('renovacaoDoEmail', { provedor: 'google' })),
+  ]);
+  const daAgenda = agendas?.find((a) => a.provedor === 'google')?.renovacao;
+  return [...tokensDoGoogle(), conta, daAgenda, email].filter((t): t is string => !!t);
+}
+
 export function TelaSairLimpando() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'inicio' });
   const [modo, setModo] = useState<ModoDeEntrada | null>();
@@ -37,6 +54,10 @@ export function TelaSairLimpando() {
 
   async function apagar(mesmoComPendencias: boolean) {
     setEstado({ tipo: 'apagando' });
+    // A chave do banco guardada para o F5 sai já da memória do service worker (o unregister não o
+    // encerra, e ela ficaria lá uns 30 segundos depois de limpar).
+    await esquecerChaveDaAba().catch(() => null);
+    const revogar = await tokensParaRevogar(provedor);
     try {
       await pedir('sairLimpando', { mesmoComPendencias });
     } catch (e) {
@@ -50,9 +71,12 @@ export function TelaSairLimpando() {
       });
       return;
     }
+    esquecerAcessos();
+    // Sem esperar mais que uns segundos, e sem impedir a limpeza se falhar.
+    await revogarNoGoogle(revogar);
     await limparNavegador();
     // Recarrega na entrada do app, já sem nada deste consultório neste navegador.
-    window.location.replace(import.meta.env.BASE_URL);
+    window.location.replace(`${import.meta.env.BASE_URL}?${LIMPO}=${provedor ?? 'conta'}`);
   }
 
   /** Sincroniza uma última vez, confere que nada ficou para trás e só então apaga. */
@@ -112,12 +136,18 @@ export function TelaSairLimpando() {
       <div className="flex max-w-2xl flex-col gap-4 p-4">
         <p className="m-0 text-sm">
           O Psixia sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica}, apaga
-          deste navegador o banco, as chaves, os acessos à conta e as preferências. Depois, para
+          deste navegador o banco, as chaves, os acessos do Psixia à conta e as preferências.
+          {provedor === 'google' && ' E tira do Google a permissão dada ao Psixia.'} Depois, para
           usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
+        </p>
+        <p className="m-0 text-sm">
+          A sua conta {provedor ? NOME_CONTA[provedor] : 'Google ou Microsoft'} continua aberta
+          neste navegador. No fim, o Psixia mostra como sair dela também.
         </p>
         <p className="m-0 rounded-ui bg-superficie p-3 text-sm">
           <strong>O banco de dados {ondeFica} não é apagado nem trocado.</strong> Os seus outros
-          aparelhos continuam funcionando como antes.
+          aparelhos continuam com tudo
+          {provedor === 'google' ? ', mas vão pedir para entrar na conta de novo.' : '.'}
         </p>
 
         {estado.tipo === 'aviso' && (
@@ -222,5 +252,60 @@ function Aviso({
       </p>
       {children}
     </div>
+  );
+}
+
+const SAIR_DA_CONTA: Record<Provedor, string> = {
+  google: 'https://accounts.google.com/Logout',
+  microsoft: 'https://login.microsoftonline.com/common/oauth2/v2.0/logout',
+};
+
+/**
+ * Na entrada, logo depois de "Sair e limpar": a conta Google ou Microsoft continua aberta neste
+ * navegador (quem abrir o Psixia aqui entraria com um clique), e os arquivos baixados ficam.
+ */
+export function AvisoNavegadorLimpo() {
+  const [conta] = useState(() => new URLSearchParams(window.location.search).get(LIMPO));
+  useEffect(() => {
+    // Só uma vez: o endereço volta ao normal.
+    if (conta)
+      history.replaceState(history.state, '', window.location.pathname + window.location.hash);
+  }, [conta]);
+  if (!conta) return null;
+  const contas = (['google', 'microsoft'] as const).filter((p) => conta === p || conta === 'conta');
+  return (
+    <section
+      aria-label="Navegador limpo"
+      className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso"
+    >
+      <p className="m-0 font-semibold">Este navegador foi limpo.</p>
+      <p className="m-0">
+        A sua conta ainda está aberta aqui: saia dela também, para ninguém entrar no Psixia por ela.
+      </p>
+      {contas.map((p) => (
+        <a
+          key={p}
+          href={SAIR_DA_CONTA[p]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-fit rounded-ui border border-primaria px-3 py-1.5 font-semibold text-primaria no-underline"
+        >
+          Sair também da conta {p === 'google' ? 'Google' : 'Microsoft'}
+        </a>
+      ))}
+      {contas.includes('microsoft') && (
+        <a
+          href="https://account.live.com/consent/Manage"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="w-fit text-primaria"
+        >
+          Tirar a permissão do Psixia na conta Microsoft
+        </a>
+      )}
+      <p className="m-0">
+        Os PDFs e planilhas que você baixou aqui ficam na pasta Downloads: apague-os à mão.
+      </p>
+    </section>
   );
 }
