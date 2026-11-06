@@ -1,11 +1,22 @@
 // Regra do Bruno (26/10): paciente ativo que não vem há mais de 90 dias passa sozinho para
 // inativo. Roda cada vez que o app abre. Quem tem sessão marcada para frente fica ativo, e quem foi
 // posto de volta em "ativo" à mão ganha outros 90 dias a contar desse dia (guardado em
-// `configuracoes`, então vale também no outro aparelho).
-import { type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
+// `configuracoes`, então vale também no outro aparelho). Um paciente por linha (ver itensConfig.ts):
+// reativados em aparelhos diferentes sem internet ficam todos.
+import { type Banco, emTransacao } from '@psixia/db';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
+import { deObjeto, gravarItens, type ListaPorItem, lerItens } from './itensConfig';
 
-const CHAVE_REATIVADOS = 'reativados';
+export const REATIVADOS: ListaPorItem = {
+  chave: 'reativados',
+  doLegado: deObjeto,
+  paraLegado: (itens) => Object.fromEntries(itens),
+  // Vale a reativação mais recente (a de um aparelho com a versão anterior também).
+  juntar: (doItem, doLegado) =>
+    typeof doLegado === 'string' && typeof doItem === 'string' && doLegado > doItem
+      ? doLegado
+      : doItem,
+};
 
 /** `AAAA-MM-DD` menos `dias` dias. */
 export function diasAntes(dia: string, dias: number): string {
@@ -14,31 +25,12 @@ export function diasAntes(dia: string, dias: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-function lerReativados(banco: Banco): Record<string, string> {
-  const v = valor<string>(
-    banco,
-    'SELECT valor FROM configuracoes WHERE chave = ? AND excluido_em IS NULL',
-    [CHAVE_REATIVADOS],
-  );
-  try {
-    return v ? (JSON.parse(v) as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
-
-function gravarReativados(banco: Banco, r: Record<string, string>, iso: string) {
-  banco.run(
-    `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em,
-       excluido_em = NULL`,
-    [uuidv7(), iso, iso, CHAVE_REATIVADOS, JSON.stringify(r)],
-  );
-}
+const lerReativados = (banco: Banco) =>
+  Object.fromEntries(lerItens(banco, REATIVADOS)) as Record<string, string>;
 
 /** Voltou a ativo à mão: os 90 dias contam de `dia`. */
 export function marcarReativado(banco: Banco, pacienteId: string, dia: string, agora = new Date()) {
-  gravarReativados(banco, { ...lerReativados(banco), [pacienteId]: dia }, agora.toISOString());
+  gravarItens(banco, REATIVADOS, [[pacienteId, dia]], agora);
 }
 
 /** Passa para inativo quem está ativo e sem vir há mais de 90 dias. Devolve quantos mudaram. */

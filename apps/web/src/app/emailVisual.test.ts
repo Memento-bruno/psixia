@@ -10,6 +10,7 @@ import {
   type EmailVisual,
   linkValido,
   montarHtml,
+  montarHtmlDaSessao,
   problemasDoVisual,
   textoDoVisual,
   visualInicial,
@@ -116,5 +117,32 @@ describe('e-mail com visual', () => {
         visual: { ...VISUAL, blocos: [{ tipo: 'botao', texto: 'Ir', link: 'ftp://x' }] },
       }),
     ).toThrow(ErroValidacao);
+  });
+});
+
+describe('lembrete de sessão: a prévia usa a mesma montagem do envio', () => {
+  const lembrete: EmailVisual = {
+    cor: '',
+    logo: false,
+    blocos: [{ tipo: 'texto', texto: 'Sua sessão é em {data}, às {horario}.\n{link}' }],
+    imagens: {},
+  };
+  const sessao = { data: 'terça, 12/11', horario: '14:00', link: 'https://meet.exemplo.invalid/x' };
+
+  it('troca {data}, {horario} e {link} também na prévia', () => {
+    const previa = montarHtmlDaSessao(lembrete, DADOS, sessao, true).html;
+    expect(previa).not.toMatch(/\{(data|horario|link)\}/);
+    expect(previa).toContain('terça, 12/11');
+    expect(previa).toContain('14:00');
+  });
+
+  it('o envio sai igual à prévia, fora as imagens', () => {
+    expect(montarHtmlDaSessao(lembrete, DADOS, sessao).html).toBe(
+      montarHtmlDaSessao(lembrete, DADOS, sessao, true).html,
+    );
+  });
+
+  it('sem sessão, é o montarHtml de sempre', () => {
+    expect(montarHtmlDaSessao(VISUAL, DADOS, undefined).html).toBe(montarHtml(VISUAL, DADOS).html);
   });
 });

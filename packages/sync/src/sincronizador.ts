@@ -51,6 +51,7 @@ import {
   carimbar,
   listarConflitos,
   marcarEnviadas,
+  marcarPacoteEnviado,
   pendentes,
   ultimoCarimbo,
 } from './registro';
@@ -99,6 +100,11 @@ const LOCAIS_PERMANENTES = "('captura.pausada', 'kit.chave')";
 /** Um retrato novo quando o último tem mais que isso (o aparelho novo lê menos pacotes). */
 const IDADE_RETRATO_MS = 3 * 24 * 60 * 60 * 1000;
 const POR_PACOTE = 5000;
+/**
+ * O que chega dos outros aparelhos entra em transações deste tamanho, cada uma com até onde já leu:
+ * se o app sair no meio de uma recepção grande, a próxima continua de onde parou.
+ */
+const POR_TRANSACAO = 5000;
 
 const hexAleatorio = (bytes: number) =>
   [...aleatorio(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -288,6 +294,16 @@ export async function chaveDaConta(
 }
 
 /**
+ * A pasta desta conta tem o consultório da chave `idChave` (a deste aparelho)? Uma conta vazia, ou
+ * com outro consultório, não é a deste aparelho: nada pode ir para ela.
+ */
+export async function contaTemConsultorio(pasta: PastaRemota, idChave: string): Promise<boolean> {
+  return (await pasta.listar(`${PASTA.cofres}${idChave}/`)).some(
+    (a) => lerCaminhoCofre(a.caminho)?.chave === idChave,
+  );
+}
+
+/**
  * Este aparelho foi desligado (perdido ou roubado) em outro aparelho? Quem diz "sim" apaga os dados
  * do aparelho, então só vale o aviso que `desligarAparelho` grava (`{ em, por }`), feito por OUTRO
  * aparelho: arquivo que falta, estranho ou que diga que o aparelho desligou a si mesmo não apaga
@@ -384,7 +400,18 @@ export class Sincronizador {
   async criarConsultorio(
     protecao: Protecao,
     nomeAparelho: string,
-    { substituir = false }: { substituir?: boolean } = {},
+    {
+      substituir = false,
+      depoisDoCofre,
+    }: {
+      substituir?: boolean;
+      /**
+       * Logo depois de o cofre chegar à nuvem, antes do retrato (que pode ter megabytes): quem
+       * chama guarda aí o que precisa para abrir este aparelho de novo. Se a internet cair no envio
+       * do retrato, o consultório já está criado e o retrato vai na próxima rodada.
+       */
+      depoisDoCofre?: () => void | Promise<void>;
+    } = {},
   ): Promise<string> {
     await prontoCaixa();
     if (identidadeDoAparelho(this.banco)) {
@@ -401,18 +428,6 @@ export class Sincronizador {
     const idChave = hexAleatorio(8);
     const chave = aleatorio(32);
     const agora = new Date(this.agora()).toISOString();
-    emTransacao(this.banco, () => {
-      gravarLocal(this.banco, 'identidade', eu);
-      gravarLocal(this.banco, 'chaves', {
-        atual: idChave,
-        porId: { [idChave]: paraBase64(chave) },
-      });
-      gravarLocal(this.banco, 'enviados', 0);
-      gravarLocal(this.banco, 'lidos', {});
-      registrarAparelho(this.banco, eu, agora);
-    });
-    carimbar(this.banco, eu.id, this.agora);
-    completarRegistro(this.banco, eu.id);
     const kit = typeof protecao === 'string' ? chaveDoKitGuardada(this.banco) : null;
     const cofre = selarCofre(
       {
@@ -429,16 +444,37 @@ export class Sincronizador {
       chave,
     );
     const ms = Math.max(this.agora(), (existentes.at(-1)?.info.ms ?? 0) + 1);
+    // O cofre vai antes de este aparelho guardar a identidade: se a internet cair aqui, nada mudou
+    // neste aparelho e dá para tentar de novo.
     await this.gravarCofre(cofre, ms);
+    emTransacao(this.banco, () => {
+      gravarLocal(this.banco, 'identidade', eu);
+      gravarLocal(this.banco, 'chaves', {
+        atual: idChave,
+        porId: { [idChave]: paraBase64(chave) },
+      });
+      gravarLocal(this.banco, 'enviados', 0);
+      gravarLocal(this.banco, 'lidos', {});
+      registrarAparelho(this.banco, eu, agora);
+    });
+    carimbar(this.banco, eu.id, this.agora);
+    completarRegistro(this.banco, eu.id);
     // Ninguém mais está na nuvem: tudo o que este aparelho já registrou vai dentro do retrato.
     marcarEnviadas(this.banco, eu.id, ultimoCarimbo(this.banco) ?? '', agora);
+    await depoisDoCofre?.();
+    // Sem retrato da chave nova na nuvem, a próxima rodada manda de novo (`retratoVelho`).
     await this.enviarRetrato();
     return idChave;
   }
 
-  /** Uma rodada completa. Chamadas ao mesmo tempo esperam a mesma rodada. */
+  /**
+   * Uma rodada completa. Chamadas ao mesmo tempo esperam a mesma rodada; se no fim dela ficou algo
+   * por enviar (gravado depois da fase de envio), quem pediu no meio ganha mais uma rodada.
+   */
   sincronizar(): Promise<Resumo> {
-    this.emAndamento ??= this.rodada().finally(() => {
+    const atual = this.emAndamento;
+    if (atual) return atual.then((r) => (this.pendentes() > 0 ? this.sincronizar() : r));
+    this.emAndamento = this.rodada().finally(() => {
       this.emAndamento = null;
     });
     return this.emAndamento;
@@ -613,12 +649,7 @@ export class Sincronizador {
         caminho,
         await selarArquivo(chave, caminho, montarPacote(eu.id, seq, lote)),
       );
-      marcarEnviadas(
-        this.banco,
-        eu.id,
-        (lote[lote.length - 1] as Alteracao).hlc,
-        new Date(this.agora()).toISOString(),
-      );
+      marcarPacoteEnviado(this.banco, eu.id, lote, new Date(this.agora()).toISOString());
       total += lote.length;
     }
   }
@@ -650,10 +681,24 @@ export class Sincronizador {
           x.info.seq > (lidos[x.info.aparelho] ?? 0),
       )
       .sort((x, y) => x.info.seq - y.info.seq);
-    const recebidas: Alteracao[] = [];
+    let recebidas: Alteracao[] = [];
     const recusados: string[] = [];
     const parados = new Set<string>();
     const vistos = new Set<string>();
+    let novas = 0;
+    let adiantamentoMs = 0;
+    const aplicar = () => {
+      const lidosAgora = { ...lidos };
+      const r = aplicarRemotas(
+        this.banco,
+        recebidas,
+        () => gravarLocal(this.banco, 'lidos', lidosAgora),
+        this.agora,
+      );
+      novas += r.novas;
+      adiantamentoMs = Math.max(adiantamentoMs, r.adiantamentoMs);
+      recebidas = [];
+    };
     for (const { a, info } of novos) {
       if (parados.has(info.aparelho) || vistos.has(a.caminho)) continue;
       vistos.add(a.caminho);
@@ -667,14 +712,10 @@ export class Sincronizador {
         recusados.push(a.caminho);
         parados.add(info.aparelho);
       }
+      if (recebidas.length >= POR_TRANSACAO) aplicar();
     }
-    const r = aplicarRemotas(
-      this.banco,
-      recebidas,
-      () => gravarLocal(this.banco, 'lidos', lidos),
-      this.agora,
-    );
-    return { recebidas: r.novas, recusados, adiantamentoMs: r.adiantamentoMs };
+    aplicar();
+    return { recebidas: novas, recusados, adiantamentoMs };
   }
 
   private async retratoVelho(): Promise<boolean> {

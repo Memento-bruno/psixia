@@ -1,7 +1,13 @@
 // Regras de conversão do banco antigo (plano §9.3). Funções puras: recebem o valor como veio do
 // SQLite e devolvem o valor do Psixia, ou `null` com um motivo quando não dá para interpretar.
 // O valor original nunca se perde: a linha inteira fica em `legado_linhas`.
-import { cpfValido, digitos, normalizarCelular } from '@psixia/core';
+import {
+  completarZerosCpf,
+  cpfValido,
+  digitos,
+  nacionalidadeDoPais,
+  normalizarCelular,
+} from '@psixia/core';
 import type { ValorSql } from '@psixia/db';
 
 export type Conversao<T> = { valor: T | null; aviso?: string };
@@ -24,10 +30,22 @@ export function texto(v: ValorSql | undefined): string | null {
   return s;
 }
 
-/** Igual a `texto`, mas mantém os espaços internos e as quebras de linha (texto clínico). */
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/**
+ * Igual a `texto`, mas mantém os espaços internos e as quebras de linha (texto clínico). Texto
+ * gravado como bytes (BLOB) é lido quando é UTF-8; senão fica só em `legado_linhas`.
+ */
 export function textoLongo(v: ValorSql | undefined): string | null {
-  if (v === null || v === undefined || v instanceof Uint8Array) return null;
-  const s = String(v);
+  if (v === null || v === undefined) return null;
+  let s: string;
+  if (v instanceof Uint8Array) {
+    try {
+      s = UTF8.decode(v);
+    } catch {
+      return null;
+    }
+  } else s = String(v);
   return s.trim() === '' ? null : s;
 }
 
@@ -40,14 +58,33 @@ function dataValida(a: number, m: number, d: number): boolean {
 const iso = (a: number, m: number, d: number) =>
   `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 
-/** `DD/MM/AAAA` (também `D/M/AAAA`, `DD-MM-AAAA`, `DD.MM.AAAA`) ou `AAAA-MM-DD[...]` para ISO. */
+/**
+ * Ano com 2 dígitos (`05/03/24`): do século atual até o ano que vem (sessão já marcada), do anterior
+ * depois disso (`24` › 2024, `85` › 1985). Fica o aviso, porque é uma interpretação.
+ */
+function anoDe2Digitos(aa: number): number {
+  const ano = new Date().getFullYear();
+  const seculo = ano - (ano % 100);
+  return seculo + aa > ano + 1 ? seculo - 100 + aa : seculo + aa;
+}
+
+/**
+ * `DD/MM/AAAA` (também `D/M/AAAA`, `DD-MM-AAAA`, `DD.MM.AAAA`, `DD/MM/AA` e com a hora depois) ou
+ * `AAAA-MM-DD[...]` para ISO.
+ */
 export function data(v: ValorSql | undefined): Conversao<string> {
   const s = texto(v);
   if (s === null) return VAZIO;
-  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(s);
+  let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:[T ]+\d.*)?$/.exec(s);
   if (m) {
-    const [d, me, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
-    return dataValida(a, me, d) ? ok(iso(a, me, d)) : falha('data_invalida');
+    const curto = (m[3] as string).length === 2;
+    const [d, me, a] = [
+      Number(m[1]),
+      Number(m[2]),
+      curto ? anoDe2Digitos(Number(m[3])) : Number(m[3]),
+    ];
+    if (!dataValida(a, me, d)) return falha('data_invalida');
+    return curto ? { valor: iso(a, me, d), aviso: 'data_ano_com_2_digitos' } : ok(iso(a, me, d));
   }
   m = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s);
   if (m) {
@@ -74,7 +111,8 @@ export function nascimento(v: ValorSql | undefined): {
 
 /**
  * Dinheiro em centavos. Aceita REAL (`150.0`), inteiro e texto (`150,00`, `150.00`, `1.500,00`,
- * `R$ 150`). Texto é lido dígito a dígito, sem passar por ponto flutuante.
+ * `R$ 150`, e o formato americano `1,500.00`). Texto é lido dígito a dígito, sem passar por ponto
+ * flutuante.
  */
 export function centavos(v: ValorSql | undefined): Conversao<number> {
   if (v === null || v === undefined) return VAZIO;
@@ -89,6 +127,8 @@ export function centavos(v: ValorSql | undefined): Conversao<number> {
   let s = s0.replace(/^R\$\s*/i, '').replace(/\s/g, '');
   const negativo = s.startsWith('-');
   if (negativo) s = s.slice(1);
+  // Americano: vírgula de milhar e ponto decimal (só com o ponto no fim; `1,500` continua 1,50).
+  if (/^\d{1,3}(,\d{3})+\.\d*$/.test(s)) s = s.replaceAll(',', '');
   let inteiro: string;
   let fracao: string;
   if (s.includes(',')) {
@@ -109,8 +149,8 @@ const hhmm = (h: number, min: number) =>
   `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 
 /**
- * Hora da sessão (texto livre no app antigo): `08h`, `09H`, `8h30`, `08:30`, `14`, e intervalos
- * `07h-08h`, `07h às 08h30`. Intervalo vira início + duração.
+ * Hora da sessão (texto livre no app antigo): `08h`, `09H`, `8h30`, `08:30`, `08:30:00`, `14`, e
+ * intervalos `07h-08h`, `07h às 08h30`. Intervalo vira início + duração; os segundos ficam de fora.
  */
 export function hora(v: ValorSql | undefined): {
   inicio: string | null;
@@ -119,7 +159,7 @@ export function hora(v: ValorSql | undefined): {
 } {
   const s = texto(v);
   if (s === null) return { inicio: null, duracaoMin: null };
-  const parte = String.raw`(\d{1,2})\s*(?:[hH:]\s*(\d{2})?\s*(?:min)?)?`;
+  const parte = String.raw`(\d{1,2})\s*(?:[hH:]\s*(\d{2})?(?::[0-5]\d)?\s*(?:min)?)?`;
   const um = new RegExp(`^${parte}$`).exec(s);
   const dois = new RegExp(`^${parte}\\s*(?:-|–|às|as|a|até)\\s*${parte}$`, 'i').exec(s);
   const valido = (h: number, m: number) => h >= 0 && h <= 23 && m >= 0 && m <= 59;
@@ -199,13 +239,22 @@ export function status(v: ValorSql | undefined): Conversao<'ativo' | 'inativo' |
 // CPF e celular seguem as mesmas regras do cadastro do app (`@psixia/core`).
 export { cpfValido, digitos };
 
-/** CPF só com dígitos. Fora do padrão é importado assim mesmo, com aviso. */
+/**
+ * CPF só com dígitos. Fora do padrão é importado assim mesmo, com aviso. Gravado como número (ou
+ * como os números de uma planilha do Excel), perde os zeros do começo: eles voltam quando o CPF
+ * fica válido. Número com casas decimais numa coluna de texto vira `4744645712.0`: o `.0` sai.
+ */
 export function cpf(v: ValorSql | undefined): Conversao<string> {
-  const s = texto(v);
+  const s = texto(v)?.replace(/^(\d{9,11})\.0+$/, '$1') ?? null;
   if (s === null) return VAZIO;
-  const d = digitos(s);
+  const d = digitos(completarZerosCpf(s));
   if (d === '') return falha('cpf_invalido');
   return cpfValido(d) ? ok(d) : { valor: d, aviso: 'cpf_invalido' };
+}
+
+/** O app antigo gravava o país ("Brasil"); o Psixia usa a nacionalidade ("Brasileira"). */
+export function nacionalidade(v: ValorSql | undefined): string | null {
+  return nacionalidadeDoPais(texto(v));
 }
 
 /** Celular no formato E.164 para o WhatsApp. Brasil é o padrão quando não há código do país. */

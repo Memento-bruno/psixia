@@ -82,18 +82,18 @@ export function TelaFinanceiro() {
 
   // ─── As contas (750 pacientes e ~2.000 sessões: tudo memorizado) ───
   const doAno = useMemo(
-    () => indicadores(pacientes, null, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => indicadores(pacientes, null, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
   // Ano anterior até o mesmo dia (no ano corrente) ou inteiro (nos anos que já fecharam).
   const comp = useMemo(() => comparacao(ano, null, 'ano_anterior', hoje), [ano, hoje]);
   const lados = useMemo(() => {
     if (!comp) return null;
     return {
-      atual: indicadores(pacientes, null, (d) => noIntervalo(d, comp.atual)),
-      anterior: indicadores(pacientes, null, (d) => noIntervalo(d, comp.anterior)),
+      atual: indicadores(pacientes, null, (d) => noIntervalo(d, comp.atual), hoje),
+      anterior: indicadores(pacientes, null, (d) => noIntervalo(d, comp.anterior), hoje),
     };
-  }, [comp, pacientes]);
+  }, [comp, pacientes, hoje]);
   // Custo de aquisição: mensalidades e descontos dos convênios e plataformas.
   const custoAno = useMemo(
     () => custoAquisicao(pacientes, convenios, (d) => !!d?.startsWith(ano), hoje),
@@ -142,8 +142,8 @@ export function TelaFinanceiro() {
   const { faixas, devedores } = useMemo(() => dividas(pacientes, hoje), [pacientes, hoje]);
   const aReceberTotal = devedores.reduce((t, d) => t + d.centavos, 0);
   const maiores = useMemo(
-    () => concentracao(pacientes, (d) => !!d?.startsWith(ano), 8),
-    [pacientes, ano],
+    () => concentracao(pacientes, (d) => !!d?.startsWith(ano), 8, hoje),
+    [pacientes, ano, hoje],
   );
   const aMarcar = useMemo(() => {
     let n = 0;
@@ -152,14 +152,14 @@ export function TelaFinanceiro() {
         if (s.data?.startsWith(ano) && s.data < hoje && situacaoFinanceira(s) === 'a_marcar') n++;
     return n;
   }, [pacientes, ano, hoje]);
-  const faltas = useMemo(() => faltasPorMes(pacientes, ano), [pacientes, ano]);
+  const faltas = useMemo(() => faltasPorMes(pacientes, ano, hoje), [pacientes, ano, hoje]);
   const porDia = useMemo(
-    () => faturadoPorDiaDaSemana(pacientes, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => faturadoPorDiaDaSemana(pacientes, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
   const porTipo = useMemo(
-    () => faturadoPorTipo(pacientes, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => faturadoPorTipo(pacientes, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
 
   // Fechamento previsto do ano corrente: o já faturado mais o cenário médio dos meses que faltam.
@@ -248,7 +248,13 @@ export function TelaFinanceiro() {
     baixarTabela(
       'quem-deve',
       ['Código', 'Paciente', 'Sessões em aberto', 'Em aberto desde', 'A receber (R$)'],
-      devedores.map((d) => [d.codigo, d.nome, d.sessoes, dataBr(d.desde), celulaReais(d.centavos)]),
+      devedores.map((d) => [
+        d.codigo,
+        d.nome,
+        d.sessoes,
+        d.desde ? dataBr(d.desde) : 'sem data',
+        celulaReais(d.centavos),
+      ]),
     );
 
   const numeros = [
@@ -282,6 +288,11 @@ export function TelaFinanceiro() {
       rotulo="Recebido"
       valor={reais(doAno.recebidoCentavos)}
       delta={delta((i) => i.recebidoCentavos, 'quantidade', true)}
+      {...(doAno.sessoesAdiantadas
+        ? {
+            detalhe: `Recebido adiantado: ${reais(doAno.adiantadoCentavos)} (${doAno.sessoesAdiantadas} ${doAno.sessoesAdiantadas === 1 ? 'sessão' : 'sessões'} futuras, fora dos totais)`,
+          }
+        : {})}
       baixar={() =>
         baixarTabela(
           `recebido-${ano}`,
@@ -631,7 +642,14 @@ export function TelaFinanceiro() {
                             '--i': i,
                             width: `${(f.centavos / maiorFaixa) * 100}%`,
                             // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
-                            background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
+                            background: [
+                              '#3b82f6',
+                              '#6366f1',
+                              '#d97706',
+                              '#ea580c',
+                              '#dc2626',
+                              '#6b7280',
+                            ][i],
                           } as CSSProperties
                         }
                       />
@@ -671,7 +689,7 @@ export function TelaFinanceiro() {
                           <span className="truncate text-sm font-semibold">{d.nome}</span>
                           <span className="shrink-0 text-xs text-texto-suave">
                             {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'} · desde{' '}
-                            {dataBr(d.desde)}
+                            {d.desde ? dataBr(d.desde) : 'sem data'}
                           </span>
                         </div>
                         <span className="flex shrink-0 items-center gap-1 text-sm font-bold whitespace-nowrap text-perigo tabular-nums">

@@ -4,7 +4,7 @@
 import { Botao, CampoTexto, Info, SeloPsixia } from '@psixia/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
-import { conferirSeFoiDesligado, depoisDeEntrar } from '../app/conta';
+import { conferirSeFoiDesligado, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModoDeEntrada, Provedor } from '../banco/protocolo';
@@ -101,8 +101,10 @@ function EntrarNoConsultorio({
   const [senha, setSenha] = useState('');
   const [entrando, setEntrando] = useState(false);
   const [erro, setErro] = useState<string>();
+  /** A conta tem um consultório que não terminou de ser criado: dá para começar de novo nela. */
+  const [incompleto, setIncompleto] = useState(false);
 
-  async function entrar(comSenha?: string) {
+  async function entrar(comSenha?: string, recomecar = false) {
     setEntrando(true);
     setErro(undefined);
     try {
@@ -112,6 +114,7 @@ function EntrarNoConsultorio({
         nome: nomePadraoDoAparelho(),
         ...(comSenha ? { senha: comSenha } : {}),
         ...(substituir ? { substituir } : {}),
+        ...(recomecar ? { recomecar } : {}),
       });
       void navigator.storage?.persist?.();
       await depoisDeEntrar(acesso);
@@ -119,6 +122,8 @@ function EntrarNoConsultorio({
     } catch (e) {
       if (e instanceof ErroBanco && e.codigo === 'precisa_senha') setSenhaAntiga(true);
       else setErro(mensagem(e));
+      // Só num aparelho sem dados: os dados daqui nunca se apagam para recomeçar.
+      setIncompleto(!substituir && e instanceof ErroBanco && e.codigo === 'consultorio_incompleto');
       setEntrando(false);
     }
   }
@@ -166,6 +171,22 @@ function EntrarNoConsultorio({
           <p className="m-0 text-sm text-perigo" role="alert">
             {erro}
           </p>
+          {incompleto && (
+            <Botao
+              variante="perigo"
+              disabled={entrando}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Começar de novo nesta conta? O que ficou só no aparelho onde o consultório foi começado deixa de valer.',
+                  )
+                )
+                  void entrar(undefined, true);
+              }}
+            >
+              Começar de novo nesta conta
+            </Botao>
+          )}
           <Botao onClick={aoVoltar}>Voltar</Botao>
         </>
       ) : (
@@ -277,6 +298,8 @@ function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
       // Desligado em outro aparelho: os dados daqui foram apagados, e o app volta ao começo
       // (o aviso e a volta ficam em banco/cliente.ts).
       if (e instanceof ErroBanco && e.codigo === 'apagado') return;
+      // Outra conta: o acesso dela não fica na aba (senão a rodada, depois da digital, usaria ela).
+      if (contaRecusada(e)) await recusarAcesso(acesso);
       setErro(mensagem(e));
       setAbrindo(false);
     }
@@ -390,6 +413,7 @@ export function TelaPassarParaConta({ aoTerminar }: { aoTerminar: () => void }) 
     } catch (e) {
       if (e instanceof ErroBanco && e.codigo === 'nuvem_ja_tem_consultorio') setContaComDados(true);
       else setErro(mensagem(e));
+      if (contaRecusada(e)) await recusarAcesso(a);
       setPassando(false);
     }
   }

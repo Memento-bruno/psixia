@@ -274,8 +274,14 @@ export function FormularioClinico({
           const feito = preenchidos(secao.campos);
           const total = respondiveis(secao.campos).length;
           const edita = emEdicao(secao.id);
+          // A pergunta condicional some só quando está vazia: com resposta gravada (o app antigo
+          // mostrava o texto qualquer que fosse o sim/não), é registro clínico e aparece sempre.
           const visiveis = secao.campos.filter(
-            (c) => !(c.mostrarSe && valor(c.mostrarSe).sim !== true),
+            (c) =>
+              !c.mostrarSe ||
+              valor(c.mostrarSe).sim === true ||
+              preenchido(salvos[c.id] ?? VAZIO) ||
+              preenchido(valor(c.id)),
           );
           const respondidos = visiveis.filter(
             (c) => c.tipo !== 'instrucao' && preenchido(salvos[c.id] ?? VAZIO),

@@ -6,17 +6,16 @@ export default defineConfig({
   reporter: [['list']],
   // Como nos aparelhos da clínica: datas e horas no formato brasileiro.
   use: {
-    baseURL: 'http://localhost:4291',
+    baseURL: 'http://localhost:4177',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
     launchOptions: { executablePath: '/opt/pw-browsers/chromium' },
   },
   webServer: {
     command:
-      'PSIXIA_TESTE=1 node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4291 --strictPort',
-    url: 'http://localhost:4291',
+      'PSIXIA_TESTE=1 node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4177 --strictPort',
+    url: 'http://localhost:4177',
     reuseExistingServer: false,
-    timeout: 300_000,
   },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },

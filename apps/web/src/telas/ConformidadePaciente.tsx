@@ -327,7 +327,7 @@ function PastaRestrita({ ficha, aoMudar }: { ficha: FichaPaciente; aoMudar: () =
         href={LINK_SATEPSI}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex w-fit items-center gap-1 text-xs font-semibold text-primaria no-underline"
+        className="alvo-toque inline-flex w-fit items-center gap-1 text-xs font-semibold text-primaria no-underline"
       >
         Consultar testes no SATEPSI (CFP)
         <ExternalLink size={12} aria-hidden />

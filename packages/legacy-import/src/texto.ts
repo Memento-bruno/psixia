@@ -21,7 +21,9 @@ export const DESCRICAO_AVISOS: Record<string, string> = {
   status_desconhecido: 'Situação do paciente desconhecida (virou "ativo")',
   paciente_sem_cadastro: 'Sessão ou ficha de um código de paciente que não existe',
   codigo_fora_do_padrao: 'Código de paciente fora do formato P000123',
-  codigo_ja_existe: 'Código de paciente que já existia no app novo',
+  codigo_ja_existe: 'Código de paciente que já existia no app novo (ganhou um código novo)',
+  cpf_ja_cadastrado: 'CPF igual ao de um paciente que já estava no app novo',
+  data_ano_com_2_digitos: 'Data com o ano em 2 dígitos (ex.: "05/03/24"), convertida',
   nome_vazio: 'Paciente sem nome',
   presenca_invalida: 'Presença com valor diferente de 0 ou 1',
   paga_invalida: 'Pagamento com valor diferente de 0 ou 1',
@@ -69,6 +71,22 @@ export function formatarRelatorio(r: Relatorio): string {
     l.push('');
     l.push('Valores que precisaram de interpretação (quantidade):');
     for (const [tipo, n] of avisos) l.push(`  ${n} × ${DESCRICAO_AVISOS[tipo] ?? tipo}`);
+  }
+  if (r.codigosNovos?.length) {
+    l.push('');
+    l.push(
+      `Códigos que já eram de pacientes do app novo (código no arquivo → código novo): ${r.codigosNovos
+        .map((c) => `${c.antigo} → ${c.novo}`)
+        .join(', ')}`,
+    );
+  }
+  if (r.cpfsJaCadastrados?.length) {
+    l.push('');
+    l.push(
+      `CPF igual ao de quem já estava no app novo (importado = já estava): ${r.cpfsJaCadastrados
+        .map((c) => `${c.codigo} = ${c.existente}`)
+        .join(', ')}`,
+    );
   }
   if (r.pacientesSemCadastro.length) {
     l.push('');

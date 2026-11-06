@@ -6,6 +6,7 @@ import {
   comparacao,
   concentracao,
   dataDeSaida,
+  diasEntre,
   dividas,
   faixasEtarias,
   faltasPorMes,
@@ -94,8 +95,26 @@ describe('comparação de períodos', () => {
     expect(t?.rotulo).toBe('2º tri/2026');
     const s = comparacao('2026', 'S2', 'anterior', hoje);
     expect(s?.atual).toEqual({ de: '2026-07-01', ate: '2026-10-23' });
-    expect(s?.anterior).toEqual({ de: '2026-01-01', ate: '2026-04-23' });
+    // Os mesmos 114 dias já passados no semestre atual (o 1º tem 3 dias a menos que o 2º).
+    expect(s?.anterior).toEqual({ de: '2026-01-01', ate: '2026-04-25' });
     expect(comparacao('2026', 'S1', 'ano_anterior', hoje)?.rotulo).toBe('1º sem/2025');
+  });
+  it('trimestre em andamento: o anterior cobre os mesmos dias, sem passar do seu fim', () => {
+    // 1º tri até 30/03 (89 dias) contra os mesmos 89 dias do 4º tri/2025 (que tem 92).
+    const t = comparacao('2026', 'T1', 'anterior', '2026-03-30');
+    expect(t?.atual).toEqual({ de: '2026-01-01', ate: '2026-03-30' });
+    expect(t?.anterior.de).toBe('2025-10-01');
+    expect(t?.anterior.ate).toBe('2025-12-28');
+    // Contra um trimestre mais curto, o anterior nunca passa do seu fim.
+    const q = comparacao('2026', 'T2', 'anterior', '2026-06-29');
+    expect(q?.anterior).toEqual({ de: '2026-01-01', ate: '2026-03-31' });
+    // Dia a dia, os dois lados têm o mesmo número de dias quando o anterior comporta.
+    const dias = (i: { de: string; ate: string }) => diasEntre(i.de, i.ate);
+    for (let d = 1; d <= 28; d++) {
+      const hojeX = `2026-05-${String(d).padStart(2, '0')}`;
+      const c = comparacao('2026', 'T2', 'anterior', hojeX);
+      if (c?.cortado) expect(dias(c.anterior)).toBe(dias(c.atual));
+    }
   });
   it('sem ano, sem comparação ou período futuro: nada a comparar', () => {
     expect(comparacao(null, '03', 'anterior', hoje)).toBeNull();
@@ -338,11 +357,33 @@ describe('dividas', () => {
       [0, 0],
       [15000, 1],
       [50000, 1],
+      [0, 0],
     ]);
     expect(r.devedores.map((d) => [d.id, d.centavos, d.sessoes, d.desde])).toEqual([
       ['b', 50000, 1, '2025-01-10'],
       ['a', 30000, 2, '2026-07-01'],
     ]);
+  });
+});
+
+describe('dividas: sessão sem data e sessão futura', () => {
+  it('sessão sem data entra na faixa "sem data" e no devedor; a futura fica de fora', () => {
+    const hoje = '2026-10-23';
+    const r = dividas(
+      [
+        paciente('a', [sessao(null, { paga: false }), sessao('2026-10-20', { paga: false })]),
+        paciente('b', [sessao(null, { paga: false, valor_centavos: 20000 })]),
+        paciente('c', [sessao('2026-11-10', { paga: false })]),
+      ],
+      hoje,
+    );
+    expect(r.faixas.at(-1)).toEqual({ nome: 'sem data', centavos: 35000, sessoes: 2 });
+    expect(r.devedores.map((d) => [d.id, d.centavos, d.desde])).toEqual([
+      ['a', 30000, '2026-10-20'],
+      ['b', 20000, ''],
+    ]);
+    // O total da tela bate com o "Devendo" do Painel (devedoresPainel).
+    expect(r.devedores.reduce((t, d) => t + d.centavos, 0)).toBe(50000);
   });
 });
 

@@ -29,6 +29,22 @@ describe('recibo e declaração', () => {
     expect(r.localData).toBe('São Paulo/SP, 21 de outubro de 2026');
   });
 
+  it('recibo de falta paga não diz que a sessão foi realizada', () => {
+    const r = recibo(PRO, PAC, [{ ...S, falta: true }], '2026-10-21');
+    expect(r.texto).toContain('referente à sessão de psicoterapia agendada para 14/10/2026.');
+    expect(r.texto).not.toContain('realizada');
+    const v = recibo(PRO, PAC, [S, { ...S, data: '2026-10-07', falta: true }], '2026-10-21');
+    expect(v.texto).toContain(
+      'às 2 sessões de psicoterapia agendadas para 07/10/2026 e 14/10/2026.',
+    );
+    // Modelo da psicóloga com {realizadas}: o campo não afirma "realizada" quando há falta.
+    const m = recibo(PRO, PAC, [{ ...S, falta: true }], '2026-10-21', {
+      titulo: 'Recibo',
+      texto: 'Sessão {realizadas}.',
+    });
+    expect(m.texto).toBe('Sessão agendada.');
+  });
+
   it('recibo de várias sessões soma e lista as datas em ordem', () => {
     const r = recibo(
       PRO,
