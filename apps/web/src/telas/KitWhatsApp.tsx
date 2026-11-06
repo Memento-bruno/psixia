@@ -98,7 +98,7 @@ export function TelaKitWhatsApp() {
         </div>
 
         <section
-          aria-label="Chave Pix"
+          aria-label="Sua chave Pix"
           className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4"
         >
           <CampoTexto

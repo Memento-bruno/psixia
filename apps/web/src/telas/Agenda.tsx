@@ -309,6 +309,7 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   const linhas = linhasDoDia(doDia, externos);
   // Grupo F (06/11): horários livres e a lista de espera.
   const [livre, setLivre] = useState<{ data: string; hora: string } | null>(null);
+  const espera = useListaEspera();
   const pendentes = useMemo(() => {
     const r: Compromisso[] = [];
     for (const p of pacientes)
@@ -341,7 +342,10 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
                   key={l.s.id}
                   sessao={l.s}
                   mostrarData={false}
-                  aoCancelar={(data, hora) => setLivre({ data, hora })}
+                  aoCancelar={(data, hora) => {
+                    // Só abre o aviso quando alguém da lista de espera aceita aquele horário.
+                    if (sugestoes(espera.lista, data, hora).length > 0) setLivre({ data, hora });
+                  }}
                 />
               ) : (
                 <LinhaExterna key={l.e.id} e={l.e} hora={l.hora} />
@@ -608,20 +612,20 @@ function LinhaSessao({
                 <X size={15} aria-hidden />
                 Faltou
               </Botao>
-              {cancelavel && (
-                <Botao
-                  variante="apagar"
-                  tamanho="medio"
-                  icone
-                  disabled={gravando}
-                  onClick={() => void cancelar()}
-                  aria-label={`${s.paciente.nome}: cancelar sessão`}
-                  title="Cancelar sessão"
-                >
-                  <CalendarX size={16} aria-hidden />
-                </Botao>
-              )}
             </>
+          )}
+          {cancelavel && (
+            <Botao
+              variante="apagar"
+              tamanho="medio"
+              icone
+              disabled={gravando}
+              onClick={() => void cancelar()}
+              aria-label={`${s.paciente.nome}: cancelar sessão`}
+              title="Cancelar sessão"
+            >
+              <CalendarX size={16} aria-hidden />
+            </Botao>
           )}
         </div>
       )}
