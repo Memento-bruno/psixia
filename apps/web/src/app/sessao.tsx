@@ -7,7 +7,7 @@ import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import { type Atendimento, TIPOS_PADRAO } from '../banco/convenios';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
-import { esquecerAcesso } from '../nuvem/conta';
+import { apagarAcessosAntigos, esquecerAcessos } from '../nuvem/conta';
 import { esquecerFiscal } from './fiscalDoAno';
 
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
@@ -88,10 +88,12 @@ async function guardarChaveNaAba() {
 
 /** Ao abrir a página: reabre pela chave guardada para o F5, se ela ainda vale. */
 async function reabrirPelaAba(s: Situacao): Promise<Situacao> {
-  // A chave antiga, de antes de 01/11, sai do sessionStorage (e do disco) para sempre.
+  // A chave antiga, de antes de 01/11, sai do sessionStorage (e do disco) para sempre. E os
+  // acessos à conta, que ficaram lá até 06/11.
   try {
     sessionStorage.removeItem(CHAVE_ABA_ANTIGA);
   } catch {}
+  apagarAcessosAntigos();
   if (s !== 'bloqueado') return s;
   const chave = await perguntar({ tipo: 'psixia-ler-chave', aba: idDaAba() });
   if (!chave) return s;
@@ -162,7 +164,10 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     window.dispatchEvent(new Event('psixia:imagem'));
   }, []);
 
+  // Bloquear também esquece os acessos à conta (nuvem, agenda e e-mail das campanhas): só ficam na
+  // memória, e depois de abrir de novo o app os pede outra vez pela renovação do banco cifrado.
   const bloquear = useCallback(async () => {
+    esquecerAcessos();
     await esquecerChaveDaAba();
     setSituacao(await pedir('bloquear', {}));
     setPacientes([]);
@@ -170,14 +175,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     esquecerFiscal();
   }, []);
 
-  const sair = useCallback(async () => {
-    esquecerAcesso('nuvem');
-    esquecerAcesso('agenda');
-    // O acesso de enviar e-mail das campanhas também sai: depois de "Sair", ninguém nesta aba
-    // manda e-mail pela conta da psicóloga sem entrar de novo.
-    esquecerAcesso('email');
-    await bloquear();
-  }, [bloquear]);
+  // Como o bloqueio, que já esquece os acessos desta aba (o de enviar e-mail das campanhas também:
+  // depois de "Sair", ninguém nesta aba manda e-mail pela conta da psicóloga sem abrir o app).
+  const sair = bloquear;
 
   useEffect(() => {
     pedir('situacao', {})

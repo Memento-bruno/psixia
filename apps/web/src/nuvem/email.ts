@@ -102,11 +102,13 @@ export async function enviarEmail(
     acesso.provedor === 'google'
       ? await fetch(GMAIL, {
           method: 'POST',
+          cache: 'no-store',
           headers: { Authorization: `Bearer ${acesso.token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ raw: base64url(mensagemMime(para, assunto, corpo, html)) }),
         })
       : await fetch(GRAPH, {
           method: 'POST',
+          cache: 'no-store',
           headers: { Authorization: `Bearer ${acesso.token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: {

@@ -884,6 +884,18 @@ const tratadores: {
     } else b.run("DELETE FROM sync_local WHERE chave = 'conta.renovacao'");
     return true;
   },
+  renovacaoDoEmail: async ({ provedor }) =>
+    valor<string>(aberto(), 'SELECT valor FROM sync_local WHERE chave = ?', [
+      `email.renovacao.${provedor}`,
+    ]) ?? null,
+  guardarRenovacaoDoEmail: async ({ provedor, renovacao }) => {
+    const chave = `email.renovacao.${provedor}`;
+    const b = aberto();
+    if (renovacao) {
+      b.run('INSERT OR REPLACE INTO sync_local (chave, valor) VALUES (?, ?)', [chave, renovacao]);
+    } else b.run('DELETE FROM sync_local WHERE chave = ?', [chave]);
+    return true;
+  },
   legadoParaTeste: async ({ senha, provedor, token, nome }) => {
     if (!__TESTE__ || lerCofre()) throw new ErroApp('teste', 'Só nos testes, num aparelho vazio.');
     await pool.wipeFiles();

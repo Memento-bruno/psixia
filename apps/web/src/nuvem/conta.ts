@@ -8,7 +8,9 @@
 // que nunca sai deste aparelho.
 //
 // O acesso dá permissão só à pasta do app na nuvem (Drive: drive.appdata; OneDrive:
-// Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só nesta aba (sessionStorage).
+// Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só na MEMÓRIA desta aba. Até 06/11 ficava
+// no sessionStorage, que o Chrome grava no disco do perfil, com a renovação junto: quem copiasse o
+// perfil levava o acesso a tudo. As renovações ficam só no banco cifrado (app/conta.ts).
 // Exceção (26/10): para a Agenda do Google, se a ponte do Cloudflare (servidor/ponte.ts) tiver a
 // chave secreta, o login troca o código por uma renovação, e o acesso se renova sozinho.
 // A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
@@ -89,11 +91,13 @@ const CHAVE_PENDENTES = 'psixia.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
 /**
  * O acesso da aba: um para a nuvem e, de cada conta (Google e Outlook juntos), um para a agenda e
- * um para o e-mail das campanhas.
+ * um para o e-mail das campanhas. São também os nomes com que, até 06/11, ficavam no sessionStorage.
  */
 const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
   finalidade === 'nuvem' ? 'psixia.nuvem.acesso' : `psixia.${finalidade}.acesso.${provedor}`;
 const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
+/** Os acessos desta aba, só na memória: somem no F5, no bloqueio e ao fechar a aba. */
+const acessos = new Map<string, Acesso>();
 const CHAVE_PROVEDOR = 'psixia.nuvem.provedor';
 const CHAVE_VOLTA = 'psixia.nuvem.volta';
 /** O login "nesta janela" acabou de voltar com acesso (a tela que pediu continua sozinha). */
@@ -142,16 +146,55 @@ export function esquecerAcesso(
   finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
   provedor?: Provedor,
 ) {
-  for (const p of provedor ? [provedor] : PROVEDORES)
-    gravar(sessionStorage, chaveAcesso(finalidade, p), null);
+  for (const p of provedor ? [provedor] : PROVEDORES) acessos.delete(chaveAcesso(finalidade, p));
+}
+
+/** Bloquear, Sair e Sair e limpar: esquece da memória todos os acessos desta aba. */
+export function esquecerAcessos() {
+  acessos.clear();
+}
+
+/** Os acessos do Google que esta aba tem na memória (para revogar ao sair e limpar). */
+export const tokensDoGoogle = () =>
+  [...acessos.values()]
+    .filter((a) => a.provedor === 'google')
+    .flatMap((a) => [a.token, ...(a.renovacao ? [a.renovacao] : [])]);
+
+/**
+ * Até 06/11 os acessos (com a renovação) ficavam no sessionStorage, que vai para o disco: saem de
+ * lá na primeira abertura desta versão.
+ */
+export function apagarAcessosAntigos() {
+  for (const f of ['nuvem', 'agenda', 'email'] as const)
+    for (const p of PROVEDORES) gravar(sessionStorage, chaveAcesso(f, p), null);
+}
+
+/**
+ * Sair e limpar: tira do Google a permissão dada ao Psixia (renovação e acesso). Sem esperar mais
+ * que uns segundos e sem falhar: a limpeza do navegador nunca para por causa disto. A Microsoft não
+ * tem como revogar a partir do navegador (o acesso vence sozinho em 1 hora, a renovação em 24).
+ */
+export async function revogarNoGoogle(tokens: readonly string[]): Promise<void> {
+  const revogar = async (token: string) => {
+    try {
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        // A resposta não importa: sem CORS, o pedido vai do mesmo jeito.
+        mode: 'no-cors',
+        cache: 'no-store',
+        body: new URLSearchParams({ token }),
+      });
+    } catch {
+      // Sem internet, ou o Google fora do ar: a limpeza segue.
+    }
+  };
+  const prazo = new Promise<void>((ok) => setTimeout(ok, 4000));
+  await Promise.race([Promise.all([...new Set(tokens)].map(revogar)), prazo]);
 }
 
 /** Esquece desta aba todo acesso com este token (de uma conta que não é a do consultório). */
 export function esquecerToken(token: string) {
-  for (const f of ['nuvem', 'agenda', 'email'] as const)
-    for (const p of PROVEDORES)
-      if (lerJson<Acesso>(sessionStorage, chaveAcesso(f, p))?.token === token)
-        gravar(sessionStorage, chaveAcesso(f, p), null);
+  for (const [chave, a] of acessos) if (a.token === token) acessos.delete(chave);
 }
 
 type Pedido = {
@@ -401,17 +444,38 @@ function recadoDisponivel(): Promise<boolean> {
 }
 
 /**
- * O acesso de um login "nesta janela" que acabou de voltar (uma vez só): a tela que pediu continua
- * de onde parou. Sem isso, a tela de bloqueio abriria sozinha com um acesso antigo da aba.
+ * A volta de um login "nesta janela": a página /entrar/ deixa aqui só o pedido e a resposta do
+ * login (o código, que vale uma vez e só com o verificador), nunca o acesso, e o app faz a troca
+ * ao abrir.
  */
-export function acessoQueVoltou(finalidade: Finalidade): Acesso | null {
-  const v = lerJson<{ finalidade: Finalidade; provedor?: Provedor }>(sessionStorage, CHAVE_VOLTOU);
-  if (!v || v.finalidade !== finalidade) return null;
-  gravar(sessionStorage, CHAVE_VOLTOU, null);
-  return lerJson<Acesso>(
-    sessionStorage,
-    chaveAcesso(finalidade === 'agenda' ? 'agenda' : 'nuvem', v.provedor ?? 'google'),
-  );
+type Volta = { estado: string; pedido: Pedido; resposta: Record<string, string> };
+let volta: Promise<(Resposta & { finalidade: Finalidade }) | null> | null = null;
+let voltaEntregue = false;
+
+/** Troca (uma vez por abertura da página) o código do login "nesta janela" que acabou de voltar. */
+function trocarVolta() {
+  volta ??= (async () => {
+    const v = lerJson<Volta>(sessionStorage, CHAVE_VOLTOU);
+    gravar(sessionStorage, CHAVE_VOLTOU, null);
+    // Sem `pedido`: o formato de antes de 06/11, com o acesso no sessionStorage (já apagado).
+    if (!v?.pedido || !v.estado) return null;
+    const finalidade = v.pedido.finalidade ?? 'nuvem';
+    const r = await responder(v.pedido, v.estado, new URLSearchParams(v.resposta));
+    if (r.acesso) guardarAcesso(r.acesso, finalidade);
+    return { ...r, finalidade };
+  })().catch(() => null);
+  return volta;
+}
+
+/**
+ * O resultado de um login "nesta janela" que acabou de voltar (uma vez só): a tela que pediu
+ * continua de onde parou. Sem isso, a tela de bloqueio abriria sozinha com um acesso antigo da aba.
+ */
+export async function acessoQueVoltou(finalidade: Finalidade): Promise<Resposta | null> {
+  const r = await trocarVolta();
+  if (!r || r.finalidade !== finalidade || voltaEntregue) return null;
+  voltaEntregue = true;
+  return r;
 }
 
 /** Avisado quando um login "nesta janela" termina pela ponte (o app não recarregou). */
@@ -422,6 +486,7 @@ export const EVENTO_ACESSO = 'psixia-acesso';
  * Busca enquanto o pedido valer e guarda o acesso como se o login tivesse voltado aqui.
  */
 export async function retomarLogins(): Promise<void> {
+  void trocarVolta();
   const lista = pendentes();
   gravar(localStorage, CHAVE_PENDENTES, lista.length ? lista : null);
   for (const estado of lista) {
@@ -463,7 +528,7 @@ export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') 
     if (deuAgenda(acesso)) guardarAcesso(acesso, 'agenda');
     return;
   }
-  gravar(sessionStorage, chaveAcesso(finalidade, acesso.provedor), acesso);
+  acessos.set(chaveAcesso(finalidade, acesso.provedor), acesso);
   if (finalidade === 'nuvem') gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
 }
 
@@ -540,7 +605,7 @@ export function acessoGuardado(
   finalidade: Exclude<Finalidade, 'conta'>,
   provedor: Provedor = 'google',
 ): Acesso | null {
-  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
+  const a = acessos.get(chaveAcesso(finalidade, provedor));
   return a && a.expiraEm - 120_000 > Date.now() ? a : null;
 }
 
@@ -549,7 +614,9 @@ export async function acessoValido(
   finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
   provedor: Provedor = 'google',
 ): Promise<Acesso | null> {
-  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
+  // Um login "nesta janela" pode estar voltando agora: espera a troca do código.
+  await trocarVolta();
+  const a = acessos.get(chaveAcesso(finalidade, provedor));
   if (!a) return null;
   if (a.expiraEm - 120_000 > Date.now()) return a;
   if (a.renovacao) {
@@ -723,21 +790,16 @@ export async function concluirLogin(): Promise<string> {
   gravar(localStorage, pedidoGuardado(estado), null);
   if (!pedido) return deixarRecado(estado, resposta);
 
-  const r = await responder(pedido, estado, resposta);
-
   if (pedido.modo === 'aqui') {
-    if (r.acesso) {
-      guardarAcesso(r.acesso, pedido.finalidade ?? 'nuvem');
-      gravar(sessionStorage, CHAVE_VOLTOU, {
-        finalidade: pedido.finalidade ?? 'nuvem',
-        provedor: r.acesso.provedor,
-      });
-    }
-    const volta = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
+    // O acesso não passa pelo sessionStorage (vai para o disco): o app troca o código ao abrir.
+    const v: Volta = { estado, pedido, resposta: Object.fromEntries(resposta) };
+    gravar(sessionStorage, CHAVE_VOLTOU, v);
+    const caminho = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
-    location.replace(`../${volta}`);
-    return r.erro ?? 'Voltando ao Psixia…';
+    location.replace(`../${caminho}`);
+    return 'Voltando ao Psixia…';
   }
+  const r = await responder(pedido, estado, resposta);
   const canal = new BroadcastChannel(CANAL);
   canal.postMessage(r);
   canal.close();
