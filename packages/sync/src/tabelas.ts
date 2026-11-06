@@ -34,6 +34,11 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   // Pacotes e mensalidades (grupo fiscal, 06/11): dinheiro, nada clínico.
   pacotes: {},
   parcelas_pacote: {},
+  // Clínico (06/11): metas do plano, nota de progresso por sessão, aliança e horas de supervisão.
+  metas_terapeuticas: { clinicas: ['texto', 'indicador'] },
+  progresso_metas: { chave: ['meta_id', 'sessao_id'] },
+  aliancas_sessao: { chave: ['sessao_id'] },
+  horas_supervisao: {},
   modelos_documento: {},
   documentos_emitidos: {},
   arquivos: {},

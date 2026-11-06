@@ -31,7 +31,7 @@ const PORTUGUES: OpcoesModelo = {
   expectedOutputs: [{ type: 'text', languages: ['pt'] }],
 };
 
-const REGRAS =
+export const REGRAS =
   'Responda em português do Brasil, só com o texto pedido, sem introdução nem comentários. ' +
   'Use apenas o que está escrito: nunca invente fatos, falas, diagnósticos ou interpretações.';
 

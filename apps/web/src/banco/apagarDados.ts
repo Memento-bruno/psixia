@@ -8,6 +8,9 @@ import { type Banco, emTransacao, valor } from '@psixia/db';
 export const TABELAS_DE_PACIENTES = [
   'parcelas_pacote',
   'pacotes',
+  'progresso_metas',
+  'aliancas_sessao',
+  'metas_terapeuticas',
   'aplicacoes_questionario',
   'valores_resposta',
   'respostas_formulario',

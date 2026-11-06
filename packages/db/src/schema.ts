@@ -478,6 +478,105 @@ export const aplicacoes_questionario = sqliteTable(
   (t) => [index('aplicacoes_questionario_paciente').on(t.paciente_id, t.aplicado_em)],
 );
 
+// ─── Clínico: metas do plano, aliança terapêutica e horas de supervisão (06/11) ──────────────
+
+export const STATUS_META = ['ativa', 'alcancada', 'pausada', 'encerrada'] as const;
+export const QUEM_RESPONDEU_ALIANCA = ['psicologa', 'paciente'] as const;
+
+/**
+ * Uma meta do plano terapêutico: o que se busca, até quando e como saber se avançou. O texto do
+ * plano que já existia (campo da anamnese) continua onde está; as metas se somam a ele.
+ */
+export const metas_terapeuticas = sqliteTable(
+  'metas_terapeuticas',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    texto: text().notNull(),
+    /** `AAAA-MM-DD`, opcional. */
+    prazo: text(),
+    /** Como saber que avançou ("dormir 7 h na maioria das noites"). */
+    indicador: text(),
+    status: text({ enum: STATUS_META }).notNull().default('ativa'),
+    /** Ordem na lista (fractional-indexing, como as seções dos formulários). */
+    ordem: text().notNull(),
+    /** De onde veio: `manual`, `ia` (sugestão aceita) ou `plano` (linha do plano em texto). */
+    origem: text(),
+  },
+  (t) => [
+    index('metas_terapeuticas_paciente').on(t.paciente_id),
+    checarLista('metas_terapeuticas', 'status', STATUS_META),
+  ],
+);
+
+/** A nota de progresso (0 a 10) de uma meta numa sessão. Uma por meta e sessão. */
+export const progresso_metas = sqliteTable(
+  'progresso_metas',
+  {
+    ...controle,
+    meta_id: text()
+      .notNull()
+      .references(() => metas_terapeuticas.id, { onDelete: 'cascade' }),
+    sessao_id: text()
+      .notNull()
+      .references(() => sessoes.id, { onDelete: 'cascade' }),
+    /** A data da sessão (para o gráfico não depender de juntar com `sessoes`). */
+    data: text().notNull(),
+    nota: integer().notNull(),
+  },
+  (t) => [
+    uniqueIndex('progresso_metas_meta_sessao').on(t.meta_id, t.sessao_id),
+    check('progresso_metas_nota_valida', sql`nota BETWEEN 0 AND 10`),
+  ],
+);
+
+/**
+ * A medida curta de aliança no fim da sessão, com o instrumento próprio do Psixia (4 itens de 0 a
+ * 10, ver `app/alianca.ts`). Registrada pela psicóloga ou respondida pelo paciente no aparelho dela.
+ */
+export const aliancas_sessao = sqliteTable(
+  'aliancas_sessao',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    sessao_id: text()
+      .notNull()
+      .references(() => sessoes.id, { onDelete: 'cascade' }),
+    data: text().notNull(),
+    /** Versão do instrumento (os itens podem mudar um dia; o gráfico mostra a média). */
+    versao: integer().notNull().default(1),
+    /** JSON: as notas de 0 a 10, na ordem dos itens. */
+    respostas: text().notNull(),
+    media: real().notNull(),
+    respondido_por: text({ enum: QUEM_RESPONDEU_ALIANCA }).notNull(),
+  },
+  (t) => [
+    uniqueIndex('aliancas_sessao_sessao').on(t.sessao_id),
+    index('aliancas_sessao_paciente').on(t.paciente_id, t.data),
+    checarLista('aliancas_sessao', 'respondido_por', QUEM_RESPONDEU_ALIANCA),
+  ],
+);
+
+/** Horas de supervisão clínica recebida (só o lado clínico; sem dado de paciente). */
+export const horas_supervisao = sqliteTable(
+  'horas_supervisao',
+  {
+    ...controle,
+    data: text().notNull(),
+    duracao_min: integer().notNull(),
+    supervisora: text(),
+    /** `individual` ou `grupo`. */
+    modalidade: text(),
+    /** Temas tratados, sem nome de paciente. */
+    temas: text(),
+  },
+  (t) => [index('horas_supervisao_data').on(t.data)],
+);
+
 // ─── Documentos ──────────────────────────────────────────────────────────────────────────────
 
 export const modelos_documento = sqliteTable(

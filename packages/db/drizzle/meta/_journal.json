@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "6",
-      "when": 1793933238529,
-      "tag": "0009_fiscal_pix_pacotes",
+      "when": 1793933164207,
+      "tag": "0009_clinico_metas_alianca",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793949936379,
+      "tag": "0010_fiscal_pix_pacotes",
       "breakpoints": true
     }
   ]
