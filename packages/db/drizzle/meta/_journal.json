@@ -92,6 +92,13 @@
       "when": 1793951454066,
       "tag": "0012_conformidade",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793952027154,
+      "tag": "0013_despesas",
+      "breakpoints": true
     }
   ]
 }

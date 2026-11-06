@@ -4,6 +4,7 @@
 import type { Presenca } from '@psixia/core';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
+import type { Despesa } from '../app/despesas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { TipoPronto } from '../documentos/prontos';
 import type { AgendaExterna } from './agendaExterna';
@@ -32,6 +33,7 @@ import type {
 } from './clinico';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
+import type { ConfigFiscal, Formacao, PedidoDespesa, PedidoFormacao } from './despesas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { IdsPagamento } from './fiscal';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
@@ -336,6 +338,23 @@ export type Pedidos = PedidosConformidade & {
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
+  // ─── Despesas, impostos e formação (grupo B, 06/11/2026) ───
+  listarDespesas: { pedido: { ano?: string }; resposta: Despesa[] };
+  salvarDespesa: { pedido: PedidoDespesa; resposta: string };
+  excluirDespesa: { pedido: { id: string }; resposta: true };
+  lancarRecorrentes: { pedido: { mes: string }; resposta: number };
+  obterArquivo: { pedido: { id: string }; resposta: { mime: string; bytes: Uint8Array } | null };
+  listarFormacoes: { pedido: Record<string, never>; resposta: Formacao[] };
+  salvarFormacao: { pedido: PedidoFormacao; resposta: string };
+  excluirFormacao: { pedido: { id: string }; resposta: true };
+  obterFiscal: { pedido: Record<string, never>; resposta: ConfigFiscal };
+  salvarFiscal: { pedido: { config: ConfigFiscal }; resposta: true };
+  /** Tipos de atendimento fora do Carnê-Leão (convênios e plataformas, se a psicóloga não incluir). */
+  tiposForaDoCarneLeao: { pedido: Record<string, never>; resposta: string[] };
+  pacoteContador: {
+    pedido: { ano: string; mes?: string };
+    resposta: { nome: string; bytes: Uint8Array };
+  };
   registrarDocumento: {
     pedido: {
       pacienteId: string;

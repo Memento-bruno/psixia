@@ -27,6 +27,7 @@ import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
+import { ABAS_DESPESAS, type AbaDespesas, TelaDespesas } from './telas/Despesas';
 import { TelaDocumentoCfp } from './telas/DocumentoCfp';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -353,6 +354,17 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  // Despesas e impostos (grupo B, 06/11/2026): `aba` abre numa das seções.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/despesas',
+    validateSearch: (s: Record<string, unknown>): { aba?: AbaDespesas } =>
+      ABAS_DESPESAS.includes(s.aba as AbaDespesas) ? { aba: s.aba as AbaDespesas } : {},
+    component: function Despesas() {
+      const { aba } = useSearch({ from: '/financeiro/despesas' });
+      return <TelaDespesas aba={aba} />;
+    },
+  }),
   // Grupo fiscal (06/11): Receita Saúde (arquivo em lote) e NFS-e (dados para copiar) do mês.
   createRoute({
     getParentRoute: () => raiz,

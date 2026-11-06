@@ -94,6 +94,7 @@ import {
   NuvemBonita,
   type PontoMensal,
 } from './GraficosPainel';
+import { LembretesInicio } from './LembretesFiscais';
 import { LembretesConformidade } from './LembretesConformidade';
 import { usePlanilha } from './Planilhas';
 
@@ -1554,6 +1555,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Contando os números do consultório…
           </p>
         )}
+        {/* Impostos e CRP que vencem nos próximos dias (grupo B, 06/11/2026). */}
+        {carregado && <LembretesInicio />}
         {/* No computador os números ficam numa linha só (pedido do Bruno); no celular, em duas colunas
             que descem com a tela, sem deslizar para o lado (pedido de 31/10). */}
         {carregado && numeros.length > 0 && (
