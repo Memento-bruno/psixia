@@ -89,6 +89,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   exigirCpf,
   obterPaciente,
   validarPaciente,
@@ -997,14 +998,17 @@ const tratadores: {
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
   criarPaciente: async ({ dados, errosExtras }) =>
-    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
-      criarPaciente(aberto(), dados),
+    comTodosOsErros(
+      errosExtras,
+      [() => exigirCpf(dados), () => exigirContato(dados), () => validarPaciente(dados)],
+      () => criarPaciente(aberto(), dados),
     ),
   editarPaciente: async ({ id, dados, errosExtras }) => {
     comTodosOsErros(
       errosExtras,
       [
         () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => exigirContato(dados, obterPaciente(aberto(), id) ?? { email: null, celular: null }),
         () => validarPaciente(dados, cadastroGravado(aberto(), id)),
       ],
       () => editarPaciente(aberto(), id, dados),

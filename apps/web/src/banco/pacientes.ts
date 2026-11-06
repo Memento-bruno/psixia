@@ -109,6 +109,23 @@ export function exigirCpf(d: DadosPaciente, cpfAnterior?: string | null): void {
   throw new ErroValidacao({ cpf: 'Digite o CPF (só estrangeiros podem ficar sem).' });
 }
 
+/**
+ * E-mail e celular obrigatórios no cadastro feito na tela (cadastro rápido, Bruno 06/11). Como o
+ * CPF, fica fora de validarPaciente: a planilha e o app antigo continuam entrando sem eles, e quem
+ * já está gravado sem e-mail ou sem celular continua podendo ser editado assim. Quem tinha e apagou
+ * precisa preencher de novo.
+ */
+export function exigirContato(
+  d: DadosPaciente,
+  anterior?: { email: string | null; celular: string | null },
+): void {
+  const erros: Record<string, string> = {};
+  if (!limpo(d.email) && (!anterior || limpo(anterior.email))) erros.email = 'Digite o e-mail.';
+  if (!limpo(d.celular) && (!anterior || limpo(anterior.celular)))
+    erros.celular = 'Digite o celular. Ex.: (11) 98888-7777';
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
+}
+
 export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {}): DadosPaciente {
   const erros: Record<string, string> = {};
   const novo = (k: keyof CadastroAnterior, v: string | null) =>

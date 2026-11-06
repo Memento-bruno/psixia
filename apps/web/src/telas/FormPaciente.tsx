@@ -1,4 +1,6 @@
-// Cadastro e edição do paciente. Só o nome é obrigatório; o resto pode vir depois.
+// Cadastro e edição do paciente. Cadastro rápido (item 9 do relatório de usabilidade, Bruno 06/11):
+// nome, CPF, e-mail e celular são obrigatórios e ficam em cima; o resto vai em "Mais dados", que
+// pode ficar para depois. Quem veio do app antigo sem e-mail ou celular continua editável sem eles.
 import {
   filtrarEmail,
   filtrarNome,
@@ -15,6 +17,7 @@ import {
 } from '@psixia/core';
 import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
+import { ChevronDown } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
@@ -204,7 +207,7 @@ function CampoNaturalidade({
     aoMudar({ target: { value: juntarNaturalidade(p.cidade, p.uf) } });
   };
   return (
-    <div className="grid grid-cols-[1fr_7rem] gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 [&>*]:min-w-0 [&_select]:w-full">
       <CampoTexto
         rotulo="Naturalidade (cidade)"
         value={partes.cidade}
@@ -286,7 +289,7 @@ export function CampoCadastro({
           onChange={(e) => mudar({ target: { value: mascararCpf(e.target.value) } })}
           erro={erros.cpf}
           placeholder="000.000.000-00"
-          ajuda="Obrigatório, menos para estrangeiros (escolha a nacionalidade)."
+          ajuda="Obrigatório, menos para estrangeiros: escolha a nacionalidade em Mais dados."
         />
       );
     case 'nacionalidade':
@@ -440,12 +443,34 @@ export function TelaEditarPaciente({ id }: { id: string }) {
   );
 }
 
+/** Os quatro campos do cadastro rápido, obrigatórios para paciente novo. */
+export const CAMPOS_ESSENCIAIS = [
+  'nome',
+  'cpf',
+  'email',
+  'celular',
+] as const satisfies readonly (keyof Campos)[];
+
+const essencial = (k: keyof Campos) => (CAMPOS_ESSENCIAIS as readonly string[]).includes(k);
+
+/** Os blocos de "Mais dados": os do cadastro sem os campos essenciais (o bloco vazio some). */
+const BLOCOS_MAIS = BLOCOS_CADASTRO.map((b) => ({
+  ...b,
+  campos: b.campos.filter((k) => !essencial(k)),
+})).filter((b) => b.campos.length > 0);
+
+/** O erro veio num campo de "Mais dados" (o valor da sessão chega como valor_sessao_centavos). */
+const erroEmMaisDados = (erros: Record<string, string>) =>
+  Object.keys(erros).some((k) => !essencial(k as keyof Campos));
+
 function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
   const navegar = useNavigate();
   const sessao = useSessao();
   const [c, setC] = useState<Campos>(() => camposDe(ficha));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
+  // Paciente novo: só o essencial à vista. Editando: tudo aberto, como antes.
+  const [maisAberto, setMaisAberto] = useState(!!ficha);
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -463,32 +488,75 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
       await sessao.recarregar();
       await navegar({ to: '/pacientes/$id', params: { id } });
     } catch (erro) {
-      if (erro instanceof ErroBanco && erro.codigo === 'invalido') setErros(erro.campos);
-      else throw erro;
+      if (erro instanceof ErroBanco && erro.codigo === 'invalido') {
+        setErros(erro.campos);
+        // Um erro escondido em "Mais dados" não pode ficar sem ser visto.
+        if (erroEmMaisDados(erro.campos)) setMaisAberto(true);
+      } else throw erro;
     } finally {
       setGravando(false);
     }
   }
 
+  const campo = (k: keyof Campos) => (
+    <div key={k} className={k === 'nome' || k === 'status' ? 'sm:col-span-2' : ''}>
+      <CampoCadastro k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+    </div>
+  );
+
   return (
     <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-5 px-4 py-4">
-      {BLOCOS_CADASTRO.map((b) => (
-        <fieldset key={b.id} className="m-0 flex flex-col gap-3 border-0 p-0">
-          <legend className="mb-1 p-0 text-sm font-semibold text-texto-suave">{b.titulo}</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {b.campos
-              .filter((k) => campoVisivel(k, c, sessao.atendimento.tipos))
-              .map((k) => (
-                <div key={k} className={k === 'nome' || k === 'status' ? 'sm:col-span-2' : ''}>
-                  <CampoCadastro k={k} c={c} setC={setC} erros={erros} ficha={ficha} />
+      <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
+        <legend className="sr-only">Essencial</legend>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h2 className="m-0 text-base font-semibold">Essencial</h2>
+          <span className="text-xs text-texto-suave">Os quatro são obrigatórios</span>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{CAMPOS_ESSENCIAIS.map(campo)}</div>
+      </fieldset>
+
+      <section className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie-elevada">
+        <button
+          type="button"
+          aria-expanded={maisAberto}
+          aria-controls="mais-dados"
+          onClick={() => setMaisAberto((v) => !v)}
+          className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left md:px-5"
+        >
+          <span className="flex flex-1 flex-col">
+            <span className="text-base font-semibold">Mais dados</span>
+            <span className="text-xs text-texto-suave">
+              Nascimento, origem, trabalho, emergência e atendimento. Pode preencher depois.
+            </span>
+          </span>
+          <ChevronDown
+            size={18}
+            aria-hidden
+            className={`shrink-0 text-texto-suave transition-transform ${maisAberto ? 'rotate-180' : ''}`}
+          />
+        </button>
+        {maisAberto && (
+          <div id="mais-dados" className="flex flex-col gap-5 px-4 pb-4 md:px-5 md:pb-5">
+            {BLOCOS_MAIS.map((b) => (
+              <fieldset key={b.id} className="m-0 flex flex-col gap-3 border-0 p-0">
+                <legend className="mb-1 p-0 text-sm font-semibold text-texto-suave">
+                  {b.titulo}
+                </legend>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {b.campos.filter((k) => campoVisivel(k, c, sessao.atendimento.tipos)).map(campo)}
                 </div>
-              ))}
+              </fieldset>
+            ))}
           </div>
-        </fieldset>
-      ))}
-      <Botao type="submit" variante="primaria" disabled={gravando} className="mt-2">
-        {ficha ? 'Salvar alterações' : 'Cadastrar paciente'}
-      </Botao>
+        )}
+      </section>
+
+      {/* No celular o botão fica preso embaixo da tela, à vista enquanto se preenche. */}
+      <div className="sticky bottom-3 z-10 rounded-2xl border border-borda bg-superficie-elevada/95 p-2 shadow-lg backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none md:backdrop-blur-none">
+        <Botao type="submit" variante="primaria" disabled={gravando} className="w-full md:w-auto">
+          {ficha ? 'Salvar alterações' : 'Cadastrar paciente'}
+        </Botao>
+      </div>
     </form>
   );
 }
