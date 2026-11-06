@@ -48,6 +48,7 @@ import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { NOME_PRESENCA } from './comum';
+import { LembretesAgenda } from './LembretesFiscais';
 import {
   type Arrastavel,
   type Arrasto,
@@ -217,6 +218,8 @@ export function TelaAgenda() {
           </div>
         </div>
       </Cabecalho>
+      {/* Impostos e CRP que vencem nos dias à vista (grupo B, 06/11/2026). */}
+      <LembretesAgenda dia={dia} visao={visao} />
       {visao === 'dia' && <VisaoDia dia={dia} hoje={hoje} />}
       {visao === 'semana' && (
         <VisaoSemana

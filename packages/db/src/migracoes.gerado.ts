@@ -115,5 +115,16 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
     "comandos": [
       "ALTER TABLE `sessoes` ADD `transcricao` text;"
     ]
+  },
+  {
+    "versao": 10,
+    "nome": "0009_despesas",
+    "comandos": [
+      "CREATE TABLE `despesas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`categoria` text NOT NULL,\n\t`descricao` text,\n\t`dedutivel` integer DEFAULT false NOT NULL,\n\t`rateio` real,\n\t`recorrente` integer DEFAULT false NOT NULL,\n\t`origem_id` text,\n\t`origem` text,\n\t`comprovante_id` text,\n\tCONSTRAINT \"despesas_dedutivel_booleano\" CHECK(\"dedutivel\" IN (0, 1)),\n\tCONSTRAINT \"despesas_recorrente_booleano\" CHECK(\"recorrente\" IN (0, 1))\n);",
+      "CREATE INDEX `despesas_data` ON `despesas` (`data`);",
+      "CREATE INDEX `despesas_origem` ON `despesas` (`origem`);",
+      "CREATE TABLE `formacoes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`instituicao` text,\n\t`horas` real,\n\t`valor_centavos` integer,\n\t`despesa_id` text,\n\t`certificado_id` text\n);",
+      "CREATE INDEX `formacoes_data` ON `formacoes` (`data`);"
+    ]
   }
 ];

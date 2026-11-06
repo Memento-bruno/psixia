@@ -446,6 +446,65 @@ export const arquivos = sqliteTable('arquivos', {
   hash: text().notNull(),
 });
 
+// ─── Despesas, impostos e formação (grupo B, 06/11/2026) ─────────────────────────────────────
+
+/**
+ * Livro-caixa: o que a psicóloga gastou com o consultório. O valor que entra no Carnê-Leão é o
+ * `valor_centavos` × `rateio`, só quando `dedutivel`. Os comprovantes ficam em `arquivos`.
+ */
+export const despesas = sqliteTable(
+  'despesas',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`: quando foi paga (o livro-caixa é pelo pagamento). */
+    data: text().notNull(),
+    valor_centavos: integer().notNull(),
+    /** Id da categoria (app/despesas.ts): `aluguel`, `crp`, `supervisao`… */
+    categoria: text().notNull(),
+    descricao: text(),
+    /** Entra no livro-caixa do Carnê-Leão. Vem sugerido pela categoria; a psicóloga pode mudar. */
+    dedutivel: booleano('dedutivel').notNull().default(false),
+    /** Parte que é do consultório, de 0 a 1 (sala em casa: 0,2 = 1/5). Vazio = tudo. */
+    rateio: real(),
+    /** Repete todo mês: o app oferece lançar a do mês seguinte. */
+    recorrente: booleano('recorrente').notNull().default(false),
+    /** A despesa recorrente de onde esta foi copiada. */
+    origem_id: text(),
+    /** O que gerou esta despesa (`sala:AAAA-MM`, `formacao:<id>`), para não lançar duas vezes. */
+    origem: text(),
+    /** A foto ou o PDF do comprovante (`arquivos.id`). */
+    comprovante_id: text(),
+  },
+  (t) => [
+    index('despesas_data').on(t.data),
+    index('despesas_origem').on(t.origem),
+    checarBooleano('despesas', 'dedutivel', false),
+    checarBooleano('despesas', 'recorrente', false),
+  ],
+);
+
+/** Supervisão, cursos e congressos: as horas, o gasto (que vira despesa) e o certificado. */
+export const formacoes = sqliteTable(
+  'formacoes',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** `supervisao`, `curso`, `congresso` ou `outro`. */
+    tipo: text().notNull(),
+    titulo: text().notNull(),
+    /** Supervisora, instituição ou evento. */
+    instituicao: text(),
+    horas: real(),
+    valor_centavos: integer(),
+    /** A despesa lançada no livro-caixa por este gasto. */
+    despesa_id: text(),
+    /** O certificado (`arquivos.id`). */
+    certificado_id: text(),
+  },
+  (t) => [index('formacoes_data').on(t.data)],
+);
+
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
 
 export const configuracoes = sqliteTable(

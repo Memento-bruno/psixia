@@ -9,7 +9,7 @@
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
 import { Cabecalho, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { AlertTriangle, ChevronRight, FileSpreadsheet } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileSpreadsheet, Receipt } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import {
   acumuladoNoAno,
@@ -382,6 +382,26 @@ export function TelaFinanceiro() {
             </span>
           </p>
         )}
+
+        {/* Despesas e impostos (grupo B, 06/11/2026): livro-caixa, Carnê-Leão e o pacote do contador. */}
+        <Link
+          to="/financeiro/despesas"
+          className="flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 text-texto no-underline transition-colors hover:border-primaria"
+        >
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+          >
+            <Receipt size={16} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold">Despesas e impostos</span>
+            <span className="text-xs text-texto-suave">
+              Livro-caixa, prévia do Carnê-Leão, vencimentos e pacote do contador
+            </span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="shrink-0 text-texto-fraco" />
+        </Link>
 
         {/* No computador, os números numa linha só; no celular, duas colunas (nada desliza para o lado). */}
         {/* biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário */}

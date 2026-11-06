@@ -34,6 +34,9 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   modelos_documento: {},
   documentos_emitidos: {},
   arquivos: {},
+  // Despesas, impostos e formação (grupo B, 06/11/2026).
+  despesas: {},
+  formacoes: {},
   configuracoes: {
     chave: ['chave'],
     // Rascunhos e a data do último backup são deste aparelho.
