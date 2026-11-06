@@ -87,6 +87,12 @@ test('sincroniza, limpa o navegador sem tocar no Drive e, ao entrar de novo, tud
   // Daqui em diante, nenhum arquivo do Drive pode ser apagado ou reescrito.
   const naNuvemAntes = new Map([...nuvem.drive].map(([id, f]) => [id, Buffer.from(f.dados)]));
   const mexeuNaNuvem: string[] = [];
+  // Sem marcar "Desconectar o Psixia da conta Google", nenhum pedido de revogação ao Google.
+  const revogacoes: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith('https://oauth2.googleapis.com/')) revogacoes.push(r.url());
+  });
+  await expect(page.getByRole('checkbox', { name: /Desconectar o Psixia/ })).not.toBeChecked();
   page.on('request', (r) => {
     if (
       r.url().startsWith('https://www.googleapis.com/') &&
@@ -111,6 +117,7 @@ test('sincroniza, limpa o navegador sem tocar no Drive e, ao entrar de novo, tud
 
   // O Drive continua com tudo o que tinha, byte a byte.
   expect(mexeuNaNuvem).toEqual([]);
+  expect(revogacoes).toEqual([]);
   for (const [id, dados] of naNuvemAntes) {
     expect(nuvem.drive.has(id), `o arquivo ${id} sumiu da nuvem`).toBe(true);
     expect(Buffer.from(nuvem.drive.get(id)?.dados ?? []).equals(dados)).toBe(true);
@@ -151,7 +158,7 @@ test('sem internet, avisa e não apaga nada sem a psicóloga confirmar', async (
   expect((await arquivosOpfs(page)).length).toBeGreaterThan(0);
 });
 
-test('acesso e renovação da conta nunca ficam no armazenamento da aba; sair e limpar revoga', async ({
+test('acesso e renovação da conta nunca ficam no armazenamento da aba; sair e limpar revoga se marcado', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'Um navegador basta.');
@@ -200,9 +207,9 @@ test('acesso e renovação da conta nunca ficam no armazenamento da aba; sair e 
   expect(guardado).not.toContain(RENOVACAO);
   expect(guardado).not.toContain(TOKEN_VALIDO);
 
-  // Sair e limpar tira do Google a permissão dada ao Psixia.
+  // Marcado, Sair e limpar tira do Google a permissão dada ao Psixia (em todos os aparelhos).
   await abrirSairLimpando(page);
-  await expect(page.getByText(/tira do Google a permissão/)).toBeVisible();
+  await page.getByRole('checkbox', { name: /Desconectar o Psixia da conta Google/ }).check();
   await page.getByRole('button', { name: 'Sincronizar, sair e limpar' }).click();
   await expect(page.getByRole('region', { name: 'Navegador limpo' })).toBeVisible({
     timeout: 30_000,

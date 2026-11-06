@@ -2,8 +2,8 @@
 // computador que não é dela. Primeiro sincroniza e confere que nada deste aparelho ficou sem ir
 // para a nuvem; depois apaga tudo o que o Psixia guardou NESTE navegador. A pasta do Psixia no
 // Google Drive ou no OneDrive nunca é apagada nem trocada: na próxima entrada pela conta, tudo
-// volta de lá. Antes de apagar, tira do Google a permissão do Psixia (06/11); no fim, a entrada
-// mostra como sair também da conta Google ou Microsoft neste navegador.
+// volta de lá. Se a psicóloga marcar, também tira do Google a permissão do Psixia, o que vale para
+// todos os aparelhos (06/11); no fim, a entrada mostra como sair da conta neste navegador.
 import { Botao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { LogOut, TriangleAlert } from 'lucide-react';
@@ -47,17 +47,26 @@ export function TelaSairLimpando() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'inicio' });
   const [modo, setModo] = useState<ModoDeEntrada | null>();
   const [entendi, setEntendi] = useState(false);
+  /** Uma agenda do Google ligada (a conta pode ser da Microsoft). */
+  const [agendaGoogle, setAgendaGoogle] = useState(false);
+  /** Desmarcado: nenhum pedido de revogação ao Google (os outros aparelhos seguem como estão). */
+  const [desconectar, setDesconectar] = useState(false);
   useEffect(() => {
     void pedir('modoDeEntrada', {}).then(setModo);
+    void pedir('obterAgendasExternas', {}).then(
+      (a) => setAgendaGoogle(a.some((c) => c.provedor === 'google')),
+      () => {},
+    );
   }, []);
   const provedor = modo?.modo === 'conta' ? modo.provedor : undefined;
+  const temGoogle = provedor === 'google' || agendaGoogle;
 
   async function apagar(mesmoComPendencias: boolean) {
     setEstado({ tipo: 'apagando' });
     // A chave do banco guardada para o F5 sai já da memória do service worker (o unregister não o
     // encerra, e ela ficaria lá uns 30 segundos depois de limpar).
     await esquecerChaveDaAba().catch(() => null);
-    const revogar = await tokensParaRevogar(provedor);
+    const revogar = desconectar ? await tokensParaRevogar(provedor) : [];
     try {
       await pedir('sairLimpando', { mesmoComPendencias });
     } catch (e) {
@@ -72,8 +81,8 @@ export function TelaSairLimpando() {
       return;
     }
     esquecerAcessos();
-    // Sem esperar mais que uns segundos, e sem impedir a limpeza se falhar.
-    await revogarNoGoogle(revogar);
+    // Só se ela marcou. Sem esperar mais que uns segundos, e sem impedir a limpeza se falhar.
+    if (revogar.length) await revogarNoGoogle(revogar);
     await limparNavegador();
     // Recarrega na entrada do app, já sem nada deste consultório neste navegador.
     window.location.replace(`${import.meta.env.BASE_URL}?${LIMPO}=${provedor ?? 'conta'}`);
@@ -137,8 +146,7 @@ export function TelaSairLimpando() {
         <p className="m-0 text-sm">
           O Psixia sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica}, apaga
           deste navegador o banco, as chaves, os acessos do Psixia à conta e as preferências.
-          {provedor === 'google' && ' E tira do Google a permissão dada ao Psixia.'} Depois, para
-          usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
+          Depois, para usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
         </p>
         <p className="m-0 text-sm">
           A sua conta {provedor ? NOME_CONTA[provedor] : 'Google ou Microsoft'} continua aberta
@@ -146,9 +154,23 @@ export function TelaSairLimpando() {
         </p>
         <p className="m-0 rounded-ui bg-superficie p-3 text-sm">
           <strong>O banco de dados {ondeFica} não é apagado nem trocado.</strong> Os seus outros
-          aparelhos continuam com tudo
-          {provedor === 'google' ? ', mas vão pedir para entrar na conta de novo.' : '.'}
+          aparelhos continuam funcionando como antes.
         </p>
+        {temGoogle && (
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={desconectar}
+              disabled={ocupado}
+              onChange={(e) => setDesconectar(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Desconectar o Psixia da conta Google em todos os aparelhos (os outros vão pedir para
+              entrar de novo)
+            </span>
+          </label>
+        )}
 
         {estado.tipo === 'aviso' && (
           <Aviso estado={estado} provedor={provedor} ondeFica={ondeFica}>
