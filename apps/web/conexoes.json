@@ -8,9 +8,7 @@
     "https://*.1drv.com",
     "https://*.sharepoint.com",
     "https://*.microsoftpersonalcontent.com",
-    "https://*.livefilestore.com",
-    "https://huggingface.co",
-    "https://*.huggingface.co",
-    "https://*.hf.co"
-  ]
+    "https://*.livefilestore.com"
+  ],
+  "transcricao": ["https://huggingface.co", "https://*.huggingface.co", "https://*.hf.co"]
 }
