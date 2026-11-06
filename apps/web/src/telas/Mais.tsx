@@ -17,6 +17,7 @@ import {
   Network,
   Palette,
   RefreshCw,
+  Scale,
   ShieldCheck,
   SunMoon,
   TextSearch,
@@ -111,6 +112,9 @@ export function TelaMais() {
             Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
             {BLOQUEIO_MINUTOS} minutos sem uso.
           </ItemConfig>
+          <ItemConfig to="/configuracoes/lgpd" icone={Scale} titulo="Prontuário e LGPD">
+            Guarda de 5 anos, aviso de privacidade e destino dos arquivos
+          </ItemConfig>
           <ItemConfig
             to="/configuracoes/sair"
             icone={MonitorX}
@@ -145,7 +149,7 @@ export function TelaMais() {
             Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
           </ItemConfig>
           <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-            Pacientes e sessões apagados, para restaurar
+            Pacientes, sessões e anexos apagados, para restaurar ou apagar de vez
           </ItemConfig>
         </Grupo>
       </div>

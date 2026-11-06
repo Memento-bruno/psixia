@@ -36,6 +36,7 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaLgpd } from './telas/Lgpd';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -402,6 +403,8 @@ const rotas = [
       return <TelaEditarModeloDocumento key={id} id={id} />;
     },
   }),
+  // Prontuário e LGPD (grupo G).
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes/lgpd', component: TelaLgpd }),
   // Documentos no padrão do CFP (grupo C): a rede de encaminhamento.
   createRoute({
     getParentRoute: () => raiz,

@@ -7,6 +7,7 @@ import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { cancelarSessao } from '../app/cancelarSessao';
 import { useFicha } from '../app/ficha';
+import { confirmarApagar } from '../app/guarda';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -327,7 +328,11 @@ function FormSessao({
   }
 
   async function mandarParaLixeira() {
-    if (!sessao || !window.confirm('Mandar esta sessão para a lixeira?')) return;
+    if (!sessao) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await voltar();
