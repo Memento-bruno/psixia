@@ -87,6 +87,15 @@ export type Pedidos = {
     pedido: { senha: string; provedor?: Provedor; token?: string; nome: string };
     resposta: Situacao;
   };
+  /**
+   * Só no build dos testes de tela: os arquivos do banco no aparelho (o cofre fica de fora). Com
+   * `antigo`, passa o banco aberto para o arquivo de antes da troca de chave; com `queda`, a
+   * próxima troca de chave para nesse ponto, como se a aba fechasse ali.
+   */
+  arquivosParaTeste: {
+    pedido: { antigo?: boolean; queda?: 'copia' | 'cofre' | null };
+    resposta: string[];
+  };
   /** Só aparelhos de antes de 28/10: a senha abre uma vez, e depois o app passa para a conta. */
   desbloquear: { pedido: { senha: string }; resposta: Situacao };
   bloquear: { pedido: Record<string, never>; resposta: Situacao };

@@ -16,7 +16,7 @@ import {
   lerCabecalhoBackup,
   montarBackup,
 } from '@psixia/crypto/backup';
-import { aleatorio, prontoCaixa } from '@psixia/crypto/caixa';
+import { aleatorio, deBase64, prontoCaixa } from '@psixia/crypto/caixa';
 import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psixia/crypto/embrulho';
 import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
 import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psixia/db/wasm';
@@ -131,10 +131,15 @@ import {
 } from './sessoes';
 import { conflitosComContexto, situacaoSync } from './sincronia';
 import { salvarVozesTranscricao, vozesTranscricao } from './transcricao';
+import {
+  ARQUIVO_BANCO_ANTIGO,
+  ARQUIVO_BANCO_NOVO,
+  gravarCopiaConferida,
+  temDadosDoApp,
+} from './trocaDeChave';
 
 const POOL = 'psieasy';
 const VFS_CIFRADO = `multipleciphers-${POOL}`;
-const ARQUIVO_BANCO = '/psieasy.db';
 const ARQUIVO_COFRE = '/cofre.db';
 /** Banco temporário onde a restauração de um backup é ensaiada antes de trocar o de verdade. */
 const ARQUIVO_ENSAIO = '/restaurando.db';
@@ -233,27 +238,96 @@ function abrirConexaoCifrada(arquivo: string, chave: Uint8Array): BancoBruto {
   }
 }
 
-/** Abre (ou cria) o banco do app e aplica as migrações. A chave recebida é apagada. */
-function abrirBancoCifrado(chave: Uint8Array, preparar?: (db: BancoBruto) => void): Banco {
+/** O arquivo do banco aberto agora (trocaDeChave.ts explica os dois nomes). */
+let arquivoAberto = ARQUIVO_BANCO_NOVO;
+const existe = (arquivo: string) => pool.getFileNames().includes(arquivo);
+const iguais = (a: Uint8Array, b: Uint8Array) =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
+
+/** Apaga o banco deste aparelho (os dois arquivos, se a troca de chave tinha parado no meio). */
+function apagarArquivosDoBanco(): void {
+  for (const a of [ARQUIVO_BANCO_ANTIGO, ARQUIVO_BANCO_NOVO]) if (existe(a)) pool.unlink(a);
+}
+
+/**
+ * Qual arquivo do banco abrir com `chave`. Os dois existem só se a troca de chave parou no meio:
+ * vale o que abre com a chave e tem os dados do app, e o outro é apagado. Isso só com a chave que
+ * veio do cofre agora (`doCofre`: senha, conta ou digital), porque é o cofre que diz qual chave
+ * vale; com a chave guardada para o F5, o app pede para abrir de novo. Sem nenhum dos dois: o
+ * novo, que vai ser criado.
+ */
+function escolherArquivo(chave: Uint8Array, doCofre: boolean): string {
+  const novo = existe(ARQUIVO_BANCO_NOVO);
+  const antigo = existe(ARQUIVO_BANCO_ANTIGO);
+  if (!novo || !antigo) return antigo ? ARQUIVO_BANCO_ANTIGO : ARQUIVO_BANCO_NOVO;
+  if (!doCofre) throw new ErroApp('bloqueado', 'O app está bloqueado.');
+  const abre = (arquivo: string) => {
+    try {
+      const db = abrirConexaoCifrada(arquivo, chave);
+      try {
+        return temDadosDoApp(db);
+      } finally {
+        db.close();
+      }
+    } catch {
+      return false;
+    }
+  };
+  if (abre(ARQUIVO_BANCO_NOVO)) {
+    // O cofre já está na chave nova: a cópia foi conferida antes de ele ser gravado.
+    pool.unlink(ARQUIVO_BANCO_ANTIGO);
+    return ARQUIVO_BANCO_NOVO;
+  }
+  if (abre(ARQUIVO_BANCO_ANTIGO)) {
+    // O cofre ainda está na chave de antes: a cópia não chegou a valer.
+    pool.unlink(ARQUIVO_BANCO_NOVO);
+    return ARQUIVO_BANCO_ANTIGO;
+  }
+  // Nenhum abre com esta chave: nada é apagado, e a abertura falha como sempre falhou.
+  return ARQUIVO_BANCO_NOVO;
+}
+
+/**
+ * Abre (ou cria) o banco do app e aplica as migrações. A chave recebida é apagada. `arquivo`: só
+ * para criar o banco num arquivo escolhido; sem ele, `escolherArquivo`.
+ */
+function abrirBancoCifrado(
+  chave: Uint8Array,
+  preparar?: (db: BancoBruto) => void,
+  arquivo?: string,
+  doCofre = false,
+): Banco {
   let db: BancoBruto;
+  const qual = arquivo ?? escolherArquivo(chave, doCofre);
   try {
-    db = abrirConexaoCifrada(ARQUIVO_BANCO, chave);
+    db = abrirConexaoCifrada(qual, chave);
     try {
       preparar?.(db);
     } catch (erro) {
       db.close();
       throw erro;
     }
-    chaveAberta = chave.slice();
-  } finally {
+  } catch (erro) {
     esquecer(chave);
+    throw erro;
   }
+  return usarConexao(db, chave, qual);
+}
+
+/** Passa a usar `db` (já aberta com `chave`, no `arquivo`) como o banco do app. A chave é apagada. */
+function usarConexao(db: BancoBruto, chave: Uint8Array, arquivo: string): Banco {
+  chaveAberta = chave.slice();
+  esquecer(chave);
+  arquivoAberto = arquivo;
   bruto = db;
   const b = adaptarBancoWasm(db);
   aplicarMigracoes(b);
   instalarCaptura(b);
   return b;
 }
+
+/** Abre o banco com a chave que o cofre acabou de dar (senha, conta ou digital). */
+const abrirPeloCofre = (chave: Uint8Array) => abrirBancoCifrado(chave, undefined, undefined, true);
 
 function fecharBanco(): void {
   banco?.close();
@@ -456,6 +530,155 @@ async function alinharCofreComConta(provedor: Provedor): Promise<void> {
   esquecer(atual.chave);
 }
 
+/** A chave do consultório `id`, guardada no banco deste aparelho (a sincronização a guarda). */
+function chaveGuardada(b: Banco, id: string): Uint8Array | null {
+  const json = valor<string>(b, "SELECT valor FROM sync_local WHERE chave = 'chaves'");
+  const b64 = json ? (JSON.parse(json) as { porId?: Record<string, string> }).porId?.[id] : null;
+  return b64 ? deBase64(b64) : null;
+}
+
+/** Só nos testes de tela: a troca de chave para aqui, como se a aba fechasse nesse ponto. */
+let quedaNaTroca: 'copia' | 'cofre' | null = null;
+const MENSAGEM_TROCA = 'Não deu para abrir agora. Tente de novo.';
+
+/**
+ * A troca da chave dos dados, uma vez por aparelho (trocaDeChave.ts), logo depois de abrir pelo
+ * cofre. Só troca quando dá para refazer, com a chave nova, TODOS os jeitos de abrir este
+ * aparelho, sem a pessoa notar nada: o cofre pela conta (`consultorio`, a chave do consultório) e,
+ * se a digital estiver ligada, o segredo dela (`digital`, que só existe ao abrir pela digital).
+ * Faltou algum (entrou pela conta com a digital ligada, cofre com senha de antes de 28/10, mais de
+ * uma digital): fica para a próxima abertura. Kit de recuperação não entra: desde 28/10 ele não
+ * existe, e antes embrulhava a chave do consultório, não esta.
+ *
+ * Ordem, para nenhuma queda perder dados: (1) cópia com a chave nova em /psixia.db, conferida
+ * byte por byte; (2) cofre novo, numa gravação só; (3) o app passa a usar a cópia; (4) o banco
+ * antigo sai. Queda antes de (2): a cópia não abre com a chave do cofre e é apagada na próxima
+ * abertura. Queda depois de (2): a cópia abre, e o antigo é que sai (`escolherArquivo`).
+ */
+async function trocarChaveSeAntiga(
+  consultorio: Uint8Array,
+  digital?: { id: string; chave: Uint8Array },
+): Promise<void> {
+  const cofre = lerCofre();
+  if (arquivoAberto !== ARQUIVO_BANCO_ANTIGO || existe(ARQUIVO_BANCO_NOVO)) return;
+  if (!bruto || !chaveAberta || !pelaConta(cofre)) return;
+  const conhecidos = ['versao', 'conta', 'dados', 'criadoEm', 'passkeys'];
+  if (Object.keys(cofre).some((k) => !conhecidos.includes(k))) return;
+  const passkeys = cofre.passkeys ?? [];
+  const [pk] = passkeys;
+  if (passkeys.length > 1 || (pk && pk.id !== digital?.id)) return;
+  const antiga = chaveAberta.slice();
+  const nova = aleatorio(32);
+  try {
+    // As chaves à mão abrem o cofre de hoje? E o cofre novo, montado e conferido antes de tudo.
+    if (!iguais(await desembrulhar(cofre.dados, consultorio), antiga)) return;
+    let novasPasskeys: Cofre['passkeys'];
+    if (pk && digital) {
+      if (!iguais(await desembrulhar(pk.chaveEmbrulhada, digital.chave), antiga)) return;
+      const chaveEmbrulhada = await embrulhar(nova, digital.chave);
+      if (!iguais(await desembrulhar(chaveEmbrulhada, digital.chave), nova)) return;
+      novasPasskeys = [{ ...pk, chaveEmbrulhada }];
+    }
+    const dados = await embrulhar(nova, consultorio);
+    if (!iguais(await desembrulhar(dados, consultorio), nova)) return;
+    const novoCofre: CofreConta = {
+      ...cofre,
+      dados,
+      ...(novasPasskeys ? { passkeys: novasPasskeys } : {}),
+    };
+    // Daqui até o fim, sem `await`: nenhum outro pedido mexe no banco no meio da troca.
+    if (!bruto || !chaveAberta || !iguais(chaveAberta, antiga)) return;
+    if (arquivoAberto !== ARQUIVO_BANCO_ANTIGO || existe(ARQUIVO_BANCO_NOVO)) return;
+    trocarArquivoDoBanco(bruto, cofre, novoCofre, antiga, nova);
+  } catch (erro) {
+    // Antes do cofre novo, qualquer falha só adia a troca. Depois dele, o erro sobe.
+    if (erro instanceof ErroApp) throw erro;
+  } finally {
+    esquecer(antiga);
+    esquecer(nova);
+  }
+}
+
+/** Os passos (1) a (4) de `trocarChaveSeAntiga`, sem nenhum `await` no meio. */
+function trocarArquivoDoBanco(
+  db: BancoBruto,
+  cofre: CofreConta,
+  novoCofre: CofreConta,
+  antiga: Uint8Array,
+  nova: Uint8Array,
+): void {
+  const apagar = (a: string) => {
+    if (existe(a)) pool.unlink(a);
+  };
+  // (1) A cópia conferida. Se falhar, ela é apagada e o app segue no banco de antes.
+  let copia: BancoBruto | null = gravarCopiaConferida(
+    sqlite3,
+    abrirConexaoCifrada,
+    apagar,
+    db,
+    ARQUIVO_BANCO_NOVO,
+    nova,
+  );
+  const largar = () => {
+    try {
+      copia?.close();
+    } catch {}
+    copia = null;
+  };
+  if (__TESTE__ && quedaNaTroca === 'copia') {
+    largar();
+    throw new ErroApp('queda_de_teste', 'Queda (teste).');
+  }
+  // (2) O cofre novo. Gravou ou não? Quem diz é o que se lê de volta.
+  try {
+    gravarCofre(novoCofre);
+  } catch {}
+  let gravado: CofreLocal | null;
+  try {
+    gravado = lerCofre();
+  } catch {
+    // Não dá para saber qual chave vale: fecha, e a próxima abertura decide pelo cofre.
+    largar();
+    fecharBanco();
+    throw new ErroApp('bloqueado', MENSAGEM_TROCA);
+  }
+  if (!pelaConta(gravado) || gravado.dados !== novoCofre.dados) {
+    largar();
+    apagar(ARQUIVO_BANCO_NOVO);
+    return;
+  }
+  if (__TESTE__ && quedaNaTroca === 'cofre') {
+    largar();
+    throw new ErroApp('queda_de_teste', 'Queda (teste).');
+  }
+  // (3) O app passa para a cópia (a conexão que acabou de ser conferida).
+  fecharBanco();
+  const conexao = copia as BancoBruto;
+  copia = null;
+  try {
+    banco = usarConexao(conexao, nova.slice(), ARQUIVO_BANCO_NOVO);
+  } catch {
+    fecharBanco();
+    try {
+      conexao.close();
+    } catch {}
+    // Não devia acontecer (a cópia acabou de abrir e ser conferida): volta tudo como estava.
+    try {
+      gravarCofre(cofre);
+      banco = abrirBancoCifrado(antiga.slice(), undefined, ARQUIVO_BANCO_ANTIGO);
+      apagar(ARQUIVO_BANCO_NOVO);
+      return;
+    } catch {
+      fecharBanco();
+      throw new ErroApp('bloqueado', MENSAGEM_TROCA);
+    }
+  }
+  // (4) O banco antigo sai. Se falhar, a próxima abertura o apaga.
+  try {
+    apagar(ARQUIVO_BANCO_ANTIGO);
+  } catch {}
+}
+
 /** Os formulários padrão vão no retrato, para todos os aparelhos usarem os mesmos. */
 function garantirFormulariosPadrao(b: Banco): void {
   const agora = new Date().toISOString();
@@ -488,9 +711,12 @@ async function trocarPeloConsultorio(
     throw erro;
   }
   try {
+    // Com a mesma chave dos dados (a digital continua valendo), o banco fica no mesmo arquivo: uma
+    // chave que ainda não foi trocada continua marcada para a troca (trocaDeChave.ts).
+    const destino = chaveAberta && iguais(chave, chaveAberta) ? arquivoAberto : ARQUIVO_BANCO_NOVO;
     fecharBanco();
-    if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
-    banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, entrada.banco));
+    apagarArquivosDoBanco();
+    banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, entrada.banco), destino);
     configurarAparelhoNovo(banco, entrada, nome);
     // Consultório que ainda abria com a senha: daqui em diante, pela conta, em todos os aparelhos.
     if (!entrada.cofre.conta) pedirCofreNovo(banco, { conta: true });
@@ -654,7 +880,10 @@ const tratadores: {
         try {
           const chaveDados = await desembrulhar(cofre.dados, chave);
           if (banco) esquecer(chaveDados);
-          else banco = abrirBancoCifrado(chaveDados);
+          else {
+            banco = abrirPeloCofre(chaveDados);
+            await trocarChaveSeAntiga(chave);
+          }
         } finally {
           esquecer(chave);
         }
@@ -751,7 +980,8 @@ const tratadores: {
     if (!__TESTE__ || lerCofre()) throw new ErroApp('teste', 'Só nos testes, num aparelho vazio.');
     await pool.wipeFiles();
     const { cofre, chaveDados } = await criarCofre(senha);
-    banco = abrirBancoCifrado(chaveDados);
+    // Como os aparelhos de antes: a chave ainda não foi trocada (trocaDeChave.ts).
+    banco = abrirBancoCifrado(chaveDados, undefined, ARQUIVO_BANCO_ANTIGO);
     gravarCofre(cofre);
     if (provedor && token) {
       garantirFormulariosPadrao(banco);
@@ -759,6 +989,29 @@ const tratadores: {
     }
     fecharBanco();
     return 'bloqueado';
+  },
+  arquivosParaTeste: async ({ antigo, queda }) => {
+    if (!__TESTE__) throw new ErroApp('teste', 'Só nos testes.');
+    quedaNaTroca = queda ?? null;
+    if (antigo) {
+      // Volta o banco aberto ao arquivo de antes, com a mesma chave: um aparelho de antes da troca.
+      if (!bruto || !chaveAberta || arquivoAberto !== ARQUIVO_BANCO_NOVO) {
+        throw new ErroApp('teste', 'Só com o banco novo aberto.');
+      }
+      const chave = chaveAberta.slice();
+      const copia = gravarCopiaConferida(
+        sqlite3,
+        abrirConexaoCifrada,
+        (a) => existe(a) && pool.unlink(a),
+        bruto,
+        ARQUIVO_BANCO_ANTIGO,
+        chave,
+      );
+      fecharBanco();
+      pool.unlink(ARQUIVO_BANCO_NOVO);
+      banco = usarConexao(copia, chave, ARQUIVO_BANCO_ANTIGO);
+    }
+    return pool.getFileNames().filter((a) => a.endsWith('.db') && a !== ARQUIVO_COFRE);
   },
   desbloquear: async ({ senha }) => {
     const cofre = lerCofre();
@@ -768,7 +1021,7 @@ const tratadores: {
       // A senha é conferida sempre, mesmo com o banco já aberto: "aberto" só sai com a senha certa.
       const chave = await abrirCofre(cofre, senha);
       if (banco) esquecer(chave);
-      else banco = abrirBancoCifrado(chave);
+      else banco = abrirPeloCofre(chave);
     } catch (erro) {
       if (erro instanceof SenhaErrada) throw new ErroApp('senha_errada', 'Senha errada.');
       throw erro;
@@ -846,7 +1099,17 @@ const tratadores: {
     try {
       const chaveDados = await desembrulhar(passkey.chaveEmbrulhada, chave);
       if (banco) esquecer(chaveDados);
-      else banco = abrirBancoCifrado(chaveDados);
+      else {
+        banco = abrirPeloCofre(chaveDados);
+        const consultorio = pelaConta(cofre) ? chaveGuardada(banco, cofre.conta.chave) : null;
+        if (consultorio) {
+          try {
+            await trocarChaveSeAntiga(consultorio, { id, chave });
+          } finally {
+            esquecer(consultorio);
+          }
+        }
+      }
     } catch (erro) {
       if (erro instanceof EmbrulhoErrado) {
         throw new ErroApp('passkey_errada', 'Não deu para abrir com a digital. Use a senha.');
@@ -1010,10 +1273,12 @@ const tratadores: {
         pool.unlink(ARQUIVO_ENSAIO);
       }
       const passkeys = chaveAberta ? antes?.passkeys : undefined;
+      // Mesma chave, mesmo arquivo (veja `trocarPeloConsultorio`).
+      const destino = chaveAberta ? arquivoAberto : ARQUIVO_BANCO_NOVO;
       fecharBanco();
       if (!antes) await pool.wipeFiles();
-      if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
-      banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, bytesBanco));
+      apagarArquivosDoBanco();
+      banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, bytesBanco), destino);
       // O backup é uma foto antiga: o consultório recomeça a partir dela, numa chave nova, e os
       // outros aparelhos trocam os dados deles por estes na próxima sincronização.
       esquecerSincronizacao(banco);
