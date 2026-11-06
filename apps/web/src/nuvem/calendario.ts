@@ -241,6 +241,9 @@ export class ErroAgenda extends Error {
 
 async function chamar(token: string, url: string, init: RequestInit = {}): Promise<Response> {
   const r = await fetch(url, {
+    // As respostas trazem iniciais de pacientes, convidados e links do Meet: nada disso pode ficar
+    // no cache do navegador, que vai para o disco e o "Sair e limpar" não alcança.
+    cache: 'no-store',
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,

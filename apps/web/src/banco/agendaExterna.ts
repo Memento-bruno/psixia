@@ -39,7 +39,8 @@ function ler(banco: Banco, chave: string): AgendaExterna | null {
   return {
     provedor: a.provedor,
     calendarioId: typeof a.calendarioId === 'string' ? a.calendarioId : null,
-    titulo: a.titulo === 'sessao' ? 'sessao' : 'iniciais',
+    // Sempre gravado ao salvar; sem ele (dado estranho), o que não mostra nada do paciente.
+    titulo: a.titulo === 'iniciais' ? 'iniciais' : 'sessao',
     sessoes: a.sessoes !== false,
     compromissos: a.compromissos !== false,
     ...(typeof a.renovacao === 'string' ? { renovacao: a.renovacao } : {}),

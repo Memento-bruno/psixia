@@ -4,6 +4,25 @@ import { expect, type Page, test } from '@playwright/test';
 import { nav, usarExemplo } from './apoio';
 
 /** Abre o cartão da categoria (31/10: as campanhas aparecem embaixo do cartão tocado). */
+/**
+ * A permissão de enviar e-mail dada antes: a renovação fica no banco cifrado (06/11: nunca no
+ * sessionStorage) e a ponte do Google (simulada) a troca por um acesso novo.
+ */
+async function darPermissaoDeEmail(page: Page) {
+  await page.route('**/api/google/token', (r) =>
+    r.fulfill({ json: { access_token: 'falso', expires_in: 3600 } }),
+  );
+  await page.evaluate(async () => {
+    const w = window as unknown as {
+      pedirAoBanco: (t: string, d: unknown) => Promise<unknown>;
+    };
+    await w.pedirAoBanco('guardarRenovacaoDoEmail', {
+      provedor: 'google',
+      renovacao: 'renovacao-de-teste',
+    });
+  });
+}
+
 async function categoria(page: Page, nome: string) {
   const cartao = page.getByRole('list', { name: 'Categorias' }).getByRole('button', {
     name: new RegExp(`^${nome}`),
@@ -97,13 +116,8 @@ test('envio em massa: e-mail pela conta (um por paciente) e fila do WhatsApp', a
     await r.fulfill({ json: { id: 'x' }, headers: cors });
   });
   await usarExemplo(page);
-  // Já com a permissão de enviar e-mail dada nesta aba (o login em si é testado na Agenda).
-  await page.evaluate(() =>
-    sessionStorage.setItem(
-      'psixia.email.acesso.google',
-      JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
-    ),
-  );
+  // Já com a permissão de enviar e-mail dada antes (o login em si é testado na Agenda).
+  await darPermissaoDeEmail(page);
   await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   // As campanhas novas, separadas por objetivo.
@@ -197,12 +211,7 @@ test('e-mail com visual: imagem com link, botão, prévia e envio com a imagem d
     await r.fulfill({ json: { id: 'x' }, headers: cors });
   });
   await usarExemplo(page);
-  await page.evaluate(() =>
-    sessionStorage.setItem(
-      'psixia.email.acesso.google',
-      JSON.stringify({ provedor: 'google', token: 'falso', expiraEm: Date.now() + 3_600_000 }),
-    ),
-  );
+  await darPermissaoDeEmail(page);
   await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
   await categoria(page, 'Recuperar');

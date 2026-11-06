@@ -4,11 +4,15 @@
 // Onde janelas não funcionam, dá para entrar "nesta janela": a página vai ao login e volta.
 // No iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o armazenamento um do
 // outro: se o login voltar no Safari, a página de volta deixa o código com a ponte (recado, em
-// servidor/ponte.ts) e o Psixia que pediu o busca lá. O código só vale com o verificador (PKCE),
-// que nunca sai deste aparelho.
+// servidor/ponte.ts) e o Psixia que pediu o busca lá. Desde 06/11 (ADR 0018), só depois de a
+// psicóloga confirmar no Safari, que mostra um código de 6 números para ela digitar no Psixia: sem
+// ele, a ponte não entrega o recado (um golpista que mandasse o link de um login começado por ele
+// não tem como saber o código).
 //
 // O acesso dá permissão só à pasta do app na nuvem (Drive: drive.appdata; OneDrive:
-// Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só nesta aba (sessionStorage).
+// Files.ReadWrite.AppFolder), vale cerca de 1 hora e fica só na MEMÓRIA desta aba. Até 06/11 ficava
+// no sessionStorage, que o Chrome grava no disco do perfil, com a renovação junto: quem copiasse o
+// perfil levava o acesso a tudo. As renovações ficam só no banco cifrado (app/conta.ts).
 // Exceção (26/10): para a Agenda do Google, se a ponte do Cloudflare (servidor/ponte.ts) tiver a
 // chave secreta, o login troca o código por uma renovação, e o acesso se renova sozinho.
 // A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
@@ -75,13 +79,24 @@ const OPCIONAIS = ['offline_access', EDITAR_EVENTOS];
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const PONTE = '/api/google';
 let ponte: Promise<boolean> | null = null;
-/** A ponte do Google existe neste site e já tem a chave secreta? (Sem ela, login de 1 hora.) */
-export function pontePronta(): Promise<boolean> {
+/** A ponte do Google existe neste site e já tem a chave secreta? */
+export async function pontePronta(): Promise<boolean> {
   ponte ??= fetch(`${PONTE}/estado`, { cache: 'no-store' })
     .then(async (r) => r.ok && ((await r.json()) as { pronto?: boolean }).pronto === true)
     .catch(() => false);
-  return ponte;
+  const pronta = await ponte;
+  // Fora do ar agora (ou sem internet): pergunta de novo no próximo login.
+  if (!pronta) ponte = null;
+  return pronta;
 }
+/**
+ * Sem a ponte, o Google só entrega o acesso no próprio endereço de volta (#access_token=…), que
+ * fica no histórico do navegador (revisão de segurança, 06/11). No app publicado, sem a ponte o
+ * login do Google fica fora do ar; o atalho antigo vale só no servidor de desenvolvimento e no build
+ * dos testes de tela, que não têm a ponte.
+ */
+const LOGIN_SEM_PONTE = import.meta.env.DEV || __TESTE__;
+export const LOGIN_FORA_DO_AR = 'O login está fora do ar agora. Tente de novo em alguns minutos.';
 const CANAL = 'psixia-entrar';
 const RECADO = '/api/recado';
 /** Logins "nesta janela" ainda sem resposta: o recado pode chegar pela ponte. */
@@ -89,11 +104,13 @@ const CHAVE_PENDENTES = 'psixia.entrar.pendentes';
 const VALIDADE_PEDIDO_MS = 10 * 60_000;
 /**
  * O acesso da aba: um para a nuvem e, de cada conta (Google e Outlook juntos), um para a agenda e
- * um para o e-mail das campanhas.
+ * um para o e-mail das campanhas. São também os nomes com que, até 06/11, ficavam no sessionStorage.
  */
 const chaveAcesso = (finalidade: Exclude<Finalidade, 'conta'>, provedor: Provedor) =>
   finalidade === 'nuvem' ? 'psixia.nuvem.acesso' : `psixia.${finalidade}.acesso.${provedor}`;
 const PROVEDORES: readonly Provedor[] = ['google', 'microsoft'];
+/** Os acessos desta aba, só na memória: somem no F5, no bloqueio e ao fechar a aba. */
+const acessos = new Map<string, Acesso>();
 const CHAVE_PROVEDOR = 'psixia.nuvem.provedor';
 const CHAVE_VOLTA = 'psixia.nuvem.volta';
 /** O login "nesta janela" acabou de voltar com acesso (a tela que pediu continua sozinha). */
@@ -142,16 +159,55 @@ export function esquecerAcesso(
   finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
   provedor?: Provedor,
 ) {
-  for (const p of provedor ? [provedor] : PROVEDORES)
-    gravar(sessionStorage, chaveAcesso(finalidade, p), null);
+  for (const p of provedor ? [provedor] : PROVEDORES) acessos.delete(chaveAcesso(finalidade, p));
+}
+
+/** Bloquear, Sair e Sair e limpar: esquece da memória todos os acessos desta aba. */
+export function esquecerAcessos() {
+  acessos.clear();
+}
+
+/** Os acessos do Google que esta aba tem na memória (para revogar ao sair e limpar). */
+export const tokensDoGoogle = () =>
+  [...acessos.values()]
+    .filter((a) => a.provedor === 'google')
+    .flatMap((a) => [a.token, ...(a.renovacao ? [a.renovacao] : [])]);
+
+/**
+ * Até 06/11 os acessos (com a renovação) ficavam no sessionStorage, que vai para o disco: saem de
+ * lá na primeira abertura desta versão.
+ */
+export function apagarAcessosAntigos() {
+  for (const f of ['nuvem', 'agenda', 'email'] as const)
+    for (const p of PROVEDORES) gravar(sessionStorage, chaveAcesso(f, p), null);
+}
+
+/**
+ * Sair e limpar: tira do Google a permissão dada ao Psixia (renovação e acesso). Sem esperar mais
+ * que uns segundos e sem falhar: a limpeza do navegador nunca para por causa disto. A Microsoft não
+ * tem como revogar a partir do navegador (o acesso vence sozinho em 1 hora, a renovação em 24).
+ */
+export async function revogarNoGoogle(tokens: readonly string[]): Promise<void> {
+  const revogar = async (token: string) => {
+    try {
+      await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST',
+        // A resposta não importa: sem CORS, o pedido vai do mesmo jeito.
+        mode: 'no-cors',
+        cache: 'no-store',
+        body: new URLSearchParams({ token }),
+      });
+    } catch {
+      // Sem internet, ou o Google fora do ar: a limpeza segue.
+    }
+  };
+  const prazo = new Promise<void>((ok) => setTimeout(ok, 4000));
+  await Promise.race([Promise.all([...new Set(tokens)].map(revogar)), prazo]);
 }
 
 /** Esquece desta aba todo acesso com este token (de uma conta que não é a do consultório). */
 export function esquecerToken(token: string) {
-  for (const f of ['nuvem', 'agenda', 'email'] as const)
-    for (const p of PROVEDORES)
-      if (lerJson<Acesso>(sessionStorage, chaveAcesso(f, p))?.token === token)
-        gravar(sessionStorage, chaveAcesso(f, p), null);
+  for (const [chave, a] of acessos) if (a.token === token) acessos.delete(chave);
 }
 
 type Pedido = {
@@ -194,6 +250,7 @@ async function montarLogin(
   const comPonte = provedor === 'google' && (await pontePronta());
   const prompt: string[] = [];
   if (provedor === 'google' && !comPonte) {
+    if (!LOGIN_SEM_PONTE) throw new Error(LOGIN_FORA_DO_AR);
     url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('response_type', 'token');
     url.searchParams.set('scope', ESCOPOS[finalidade].google);
@@ -344,38 +401,111 @@ const dormir = (ms: number, sinal?: AbortSignal) =>
     });
   });
 
-/** Uma olhada na ponte: o login de `estado` deixou recado? */
-async function lerRecado(estado: string): Promise<{
-  codigo?: string;
-  erro?: string;
-  descricao?: string;
-} | null> {
+type ConteudoRecado = { codigo?: string; erro?: string; descricao?: string };
+
+/** Uma olhada na ponte: o login de `estado` deixou recado? (O conteúdo só sai com o código.) */
+async function recadoChegou(estado: string): Promise<boolean> {
   try {
     const r = await fetch(`${RECADO}?estado=${encodeURIComponent(estado)}`, { cache: 'no-store' });
-    if (!r.ok || !r.headers.get('Content-Type')?.includes('application/json')) return null;
-    const j = (await r.json()) as { codigo?: string; erro?: string; descricao?: string };
-    return j.codigo || j.erro ? j : null;
+    if (!r.ok || !r.headers.get('Content-Type')?.includes('application/json')) return false;
+    return ((await r.json()) as { chegou?: boolean }).chegou === true;
   } catch {
-    return null;
+    return false;
   }
 }
 
+/** Como termina a espera pelo código: o recado aberto, ou o login desistido (com o motivo). */
+type FimDoCodigo = { recado: ConteudoRecado } | { erro: string };
+/** Os logins cujo recado chegou e que esperam a psicóloga digitar o código que o Safari mostrou. */
+const esperandoCodigo = new Map<string, (fim: FimDoCodigo | null) => void>();
+const ouvintesCodigo = new Set<() => void>();
+let primeiroEsperando: string | null = null;
+function mudouEsperandoCodigo() {
+  primeiroEsperando = esperandoCodigo.keys().next().value ?? null;
+  for (const f of ouvintesCodigo) f();
+}
+/** O login que espera o código agora (o `state`), ou null. Para o useSyncExternalStore. */
+export const loginEsperandoCodigo = (): string | null => primeiroEsperando;
+export function ouvirLoginEsperandoCodigo(f: () => void): () => void {
+  ouvintesCodigo.add(f);
+  return () => ouvintesCodigo.delete(f);
+}
+function terminarEspera(estado: string, fim: FimDoCodigo | null) {
+  const ok = esperandoCodigo.get(estado);
+  if (!ok) return;
+  esperandoCodigo.delete(estado);
+  mudouEsperandoCodigo();
+  ok(fim);
+}
+function esperarCodigo(estado: string, sinal: AbortSignal): Promise<FimDoCodigo | null> {
+  return new Promise((ok) => {
+    esperandoCodigo.set(estado, ok);
+    mudouEsperandoCodigo();
+    sinal.addEventListener('abort', () => terminarEspera(estado, null), { once: true });
+  });
+}
+
+/** A psicóloga desistiu de digitar o código: o login termina sem acesso. */
+export function desistirDoCodigo(estado: string) {
+  terminarEspera(estado, { erro: 'O login foi cancelado.' });
+}
+
+const ERRO_CODIGO_ACABOU =
+  'O código foi digitado errado muitas vezes ou o login venceu. Por segurança, este login foi cancelado. Entre de novo.';
+
 /**
- * Espera o recado do login `estado` na ponte (só olha com o app na tela, a cada 2 a 5 segundos), e o
- * transforma em acesso com o verificador guardado aqui. `null` se desistiu ou se o pedido sumiu.
+ * Manda à ponte o código que o Safari mostrou. `null` quando deu certo (o login continua sozinho)
+ * ou acabou; senão, o texto a mostrar perto do campo.
+ */
+export async function enviarCodigoDoLogin(
+  estado: string,
+  digitado: string,
+): Promise<string | null> {
+  if (!esperandoCodigo.has(estado)) return null;
+  const numero = digitado.replace(/\D/g, '');
+  if (numero.length !== DIGITOS_DO_CODIGO) return 'O código tem 6 números. Confira no Safari.';
+  let r: Response;
+  let j: ConteudoRecado & { error?: string; restam?: number };
+  try {
+    r = await fetch(`${RECADO}/abrir?estado=${encodeURIComponent(estado)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ numero }),
+    });
+    j = (await r.json()) as typeof j;
+  } catch {
+    return 'Não deu para conferir o código. Confira a internet e tente de novo.';
+  }
+  if (r.ok && (j.codigo || j.erro)) {
+    terminarEspera(estado, { recado: j });
+    return null;
+  }
+  if (r.status === 429) return 'Muitas tentativas seguidas. Espere um minuto e tente de novo.';
+  if (r.status === 403 && j.error === 'numero' && (j.restam ?? 0) > 0)
+    return `Código errado. Confira o código no Safari e digite de novo (${
+      j.restam === 1 ? 'resta 1 tentativa' : `restam ${j.restam} tentativas`
+    }).`;
+  terminarEspera(estado, { erro: ERRO_CODIGO_ACABOU });
+  return null;
+}
+
+/**
+ * Espera o recado do login `estado` na ponte (só olha com o app na tela, a cada 2 a 5 segundos);
+ * quando chega, pede o código que o Safari mostrou e transforma o recado em acesso com o
+ * verificador guardado aqui. `null` se desistiu ou se o pedido sumiu.
  */
 async function esperarRecado(estado: string, sinal: AbortSignal): Promise<Resposta | null> {
   if (!(await recadoDisponivel())) return null;
   const inicio = Date.now();
   while (!sinal.aborted) {
-    if (document.visibilityState === 'visible') {
-      const r = await lerRecado(estado);
-      if (r) {
-        const pedido = lerJson<Pedido>(localStorage, pedidoGuardado(estado));
-        gravar(localStorage, pedidoGuardado(estado), null);
-        if (!pedido) return null;
-        return responder(pedido, estado, new URLSearchParams(semVazios(r)));
-      }
+    if (document.visibilityState === 'visible' && (await recadoChegou(estado))) {
+      const fim = await esperarCodigo(estado, sinal);
+      if (!fim) return null;
+      const pedido = lerJson<Pedido>(localStorage, pedidoGuardado(estado));
+      gravar(localStorage, pedidoGuardado(estado), null);
+      if (!pedido) return null;
+      if ('erro' in fim) return { estado, erro: fim.erro };
+      return responder(pedido, estado, new URLSearchParams(semVazios(fim.recado)));
     }
     // No primeiro meio minuto (quando o login costuma voltar), a cada 2 s; depois, a cada 5 s.
     await dormir(Date.now() - inicio < 30_000 ? 2000 : 5000, sinal);
@@ -383,7 +513,7 @@ async function esperarRecado(estado: string, sinal: AbortSignal): Promise<Respos
   return null;
 }
 
-const semVazios = (r: { codigo?: string; erro?: string; descricao?: string }) => {
+const semVazios = (r: ConteudoRecado) => {
   const p: Record<string, string> = {};
   if (r.codigo) p.code = r.codigo;
   if (r.erro) p.error = r.erro;
@@ -401,17 +531,38 @@ function recadoDisponivel(): Promise<boolean> {
 }
 
 /**
- * O acesso de um login "nesta janela" que acabou de voltar (uma vez só): a tela que pediu continua
- * de onde parou. Sem isso, a tela de bloqueio abriria sozinha com um acesso antigo da aba.
+ * A volta de um login "nesta janela": a página /entrar/ deixa aqui só o pedido e a resposta do
+ * login (o código, que vale uma vez e só com o verificador), nunca o acesso, e o app faz a troca
+ * ao abrir.
  */
-export function acessoQueVoltou(finalidade: Finalidade): Acesso | null {
-  const v = lerJson<{ finalidade: Finalidade; provedor?: Provedor }>(sessionStorage, CHAVE_VOLTOU);
-  if (!v || v.finalidade !== finalidade) return null;
-  gravar(sessionStorage, CHAVE_VOLTOU, null);
-  return lerJson<Acesso>(
-    sessionStorage,
-    chaveAcesso(finalidade === 'agenda' ? 'agenda' : 'nuvem', v.provedor ?? 'google'),
-  );
+type Volta = { estado: string; pedido: Pedido; resposta: Record<string, string> };
+let volta: Promise<(Resposta & { finalidade: Finalidade }) | null> | null = null;
+let voltaEntregue = false;
+
+/** Troca (uma vez por abertura da página) o código do login "nesta janela" que acabou de voltar. */
+function trocarVolta() {
+  volta ??= (async () => {
+    const v = lerJson<Volta>(sessionStorage, CHAVE_VOLTOU);
+    gravar(sessionStorage, CHAVE_VOLTOU, null);
+    // Sem `pedido`: o formato de antes de 06/11, com o acesso no sessionStorage (já apagado).
+    if (!v?.pedido || !v.estado) return null;
+    const finalidade = v.pedido.finalidade ?? 'nuvem';
+    const r = await responder(v.pedido, v.estado, new URLSearchParams(v.resposta));
+    if (r.acesso) guardarAcesso(r.acesso, finalidade);
+    return { ...r, finalidade };
+  })().catch(() => null);
+  return volta;
+}
+
+/**
+ * O resultado de um login "nesta janela" que acabou de voltar (uma vez só): a tela que pediu
+ * continua de onde parou. Sem isso, a tela de bloqueio abriria sozinha com um acesso antigo da aba.
+ */
+export async function acessoQueVoltou(finalidade: Finalidade): Promise<Resposta | null> {
+  const r = await trocarVolta();
+  if (!r || r.finalidade !== finalidade || voltaEntregue) return null;
+  voltaEntregue = true;
+  return r;
 }
 
 /** Avisado quando um login "nesta janela" termina pela ponte (o app não recarregou). */
@@ -422,6 +573,7 @@ export const EVENTO_ACESSO = 'psixia-acesso';
  * Busca enquanto o pedido valer e guarda o acesso como se o login tivesse voltado aqui.
  */
 export async function retomarLogins(): Promise<void> {
+  void trocarVolta();
   const lista = pendentes();
   gravar(localStorage, CHAVE_PENDENTES, lista.length ? lista : null);
   for (const estado of lista) {
@@ -463,7 +615,7 @@ export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') 
     if (deuAgenda(acesso)) guardarAcesso(acesso, 'agenda');
     return;
   }
-  gravar(sessionStorage, chaveAcesso(finalidade, acesso.provedor), acesso);
+  acessos.set(chaveAcesso(finalidade, acesso.provedor), acesso);
   if (finalidade === 'nuvem') gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
 }
 
@@ -540,7 +692,7 @@ export function acessoGuardado(
   finalidade: Exclude<Finalidade, 'conta'>,
   provedor: Provedor = 'google',
 ): Acesso | null {
-  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
+  const a = acessos.get(chaveAcesso(finalidade, provedor));
   return a && a.expiraEm - 120_000 > Date.now() ? a : null;
 }
 
@@ -549,7 +701,9 @@ export async function acessoValido(
   finalidade: Exclude<Finalidade, 'conta'> = 'nuvem',
   provedor: Provedor = 'google',
 ): Promise<Acesso | null> {
-  const a = lerJson<Acesso>(sessionStorage, chaveAcesso(finalidade, provedor));
+  // Um login "nesta janela" pode estar voltando agora: espera a troca do código.
+  await trocarVolta();
+  const a = acessos.get(chaveAcesso(finalidade, provedor));
   if (!a) return null;
   if (a.expiraEm - 120_000 > Date.now()) return a;
   if (a.renovacao) {
@@ -680,40 +834,98 @@ async function responder(
   return r;
 }
 
+const DIGITOS_DO_CODIGO = 6;
+const ESTADO_VALIDO = /^[A-Za-z0-9_-]{43}$/;
+
+/** SHA-256 de "state:código", em hexadecimal: o mesmo cálculo de servidor/ponte.ts. */
+export async function provaDoCodigo(estado: string, codigo: string): Promise<string> {
+  const resumo = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${estado}:${codigo}`),
+  );
+  return [...new Uint8Array(resumo)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 6 números sorteados, todos com a mesma chance. */
+export function sortearCodigo(): string {
+  const teto = 4_294_000_000; // o maior múltiplo de 1.000.000 abaixo de 2³²
+  const v = new Uint32Array(1);
+  do crypto.getRandomValues(v);
+  while ((v[0] ?? teto) >= teto);
+  return String((v[0] ?? 0) % 1_000_000).padStart(DIGITOS_DO_CODIGO, '0');
+}
+
 /**
- * O pedido não está aqui: em geral, o login voltou num navegador diferente do Psixia que pediu
- * (no iPhone, o Safari em vez do Psixia da tela inicial). Deixa o código com a ponte para o
- * Psixia buscar. Tokens nunca vão: só o código, que sem o verificador não abre nada.
+ * O recado só existe para o iPhone e o iPad: lá, o Psixia instalado e o Safari não enxergam o
+ * armazenamento um do outro. O iPad se apresenta como Mac, mas tem tela de toque.
  */
-async function deixarRecado(estado: string, resposta: URLSearchParams): Promise<string> {
+export function navegadorDoIphone(ua: string, toques: number): 'iPhone' | 'iPad' | null {
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && toques > 1)) return 'iPad';
+  if (/iPhone|iPod/.test(ua)) return 'iPhone';
+  return null;
+}
+
+export const RECUSA_OUTRO_NAVEGADOR =
+  'Este login não foi começado neste navegador. Feche esta página. Se alguém lhe mandou este link, não continue.';
+
+/** O que a página de volta mostra. Com `confirmar`, `texto` é o aviso e há um botão. */
+export type FimDoLogin = {
+  texto: string;
+  confirmar?: () => Promise<{ codigo: string } | { erro: string }>;
+};
+
+/**
+ * O pedido não está aqui: no iPhone, em geral, o login voltou no Safari em vez do Psixia da tela
+ * inicial. Mas é assim também que chega o golpe: um login começado por outra pessoa e mandado como
+ * link (revisão de segurança, 06/11). Nada vai para a ponte sem a psicóloga confirmar, e só no
+ * iPhone ou no iPad. Ao confirmar, o código do login vai para a ponte junto com o resumo de um
+ * código de 6 números sorteado aqui, que aparece na tela para ela digitar no Psixia. Tokens nunca
+ * vão.
+ */
+export function voltaSemPedido(
+  estado: string,
+  resposta: URLSearchParams,
+  ua: string,
+  toques: number,
+): FimDoLogin {
   const codigo = resposta.get('code');
-  const erro = resposta.get('error');
-  if (!estado || (!codigo && !erro)) {
-    return 'Este login não foi pedido pelo Psixia. Feche esta janela e tente de novo.';
-  }
+  if (!ESTADO_VALIDO.test(estado) || (!codigo && !resposta.has('error')))
+    return { texto: 'Este login não foi pedido pelo Psixia. Feche esta janela e tente de novo.' };
+  const aparelho = navegadorDoIphone(ua, toques);
+  if (!aparelho) return { texto: RECUSA_OUTRO_NAVEGADOR };
+  if (!codigo)
+    return { texto: 'O login não terminou. Volte ao Psixia, toque em Cancelar e tente de novo.' };
+  return {
+    texto: `Só continue se você acabou de tocar em Entrar no Psixia instalado neste ${aparelho}. Nunca passe o código abaixo para ninguém, nem por WhatsApp.`,
+    confirmar: () => deixarRecado(estado, codigo),
+  };
+}
+
+async function deixarRecado(
+  estado: string,
+  codigo: string,
+): Promise<{ codigo: string } | { erro: string }> {
+  const numero = sortearCodigo();
   try {
     const r = await fetch(`${RECADO}?estado=${encodeURIComponent(estado)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...(codigo ? { codigo } : {}),
-        ...(erro ? { erro, descricao: resposta.get('error_description') ?? undefined } : {}),
-      }),
+      body: JSON.stringify({ codigo, prova: await provaDoCodigo(estado, numero) }),
     });
     if (!r.ok) throw new Error(String(r.status));
   } catch {
-    return 'O login terminou num navegador diferente do Psixia e não deu para avisá-lo. Volte ao Psixia e tente de novo.';
+    return {
+      erro: 'O login terminou num navegador diferente do Psixia e não deu para avisá-lo. Volte ao Psixia e tente de novo.',
+    };
   }
-  return erro
-    ? 'O login não terminou. Volte ao Psixia e tente de novo.'
-    : 'Pronto. Volte ao Psixia (pelo ícone na tela inicial): o login continua lá sozinho.';
+  return { codigo: numero };
 }
 
 /**
  * Roda na página /entrar/, na volta do login: troca o código pelo acesso (Microsoft) e devolve à
- * aba do app. Devolve o texto a mostrar na página.
+ * aba do app. Devolve o que mostrar na página.
  */
-export async function concluirLogin(): Promise<string> {
+export async function concluirLogin(): Promise<FimDoLogin> {
   const hash = new URLSearchParams(location.hash.slice(1));
   const consulta = new URLSearchParams(location.search);
   const resposta = hash.has('state') ? hash : consulta;
@@ -721,27 +933,23 @@ export async function concluirLogin(): Promise<string> {
   history.replaceState(null, '', location.pathname);
   const pedido = lerJson<Pedido>(localStorage, pedidoGuardado(estado));
   gravar(localStorage, pedidoGuardado(estado), null);
-  if (!pedido) return deixarRecado(estado, resposta);
-
-  const r = await responder(pedido, estado, resposta);
+  if (!pedido)
+    return voltaSemPedido(estado, resposta, navigator.userAgent, navigator.maxTouchPoints);
 
   if (pedido.modo === 'aqui') {
-    if (r.acesso) {
-      guardarAcesso(r.acesso, pedido.finalidade ?? 'nuvem');
-      gravar(sessionStorage, CHAVE_VOLTOU, {
-        finalidade: pedido.finalidade ?? 'nuvem',
-        provedor: r.acesso.provedor,
-      });
-    }
-    const volta = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
+    // O acesso não passa pelo sessionStorage (vai para o disco): o app troca o código ao abrir.
+    const v: Volta = { estado, pedido, resposta: Object.fromEntries(resposta) };
+    gravar(sessionStorage, CHAVE_VOLTOU, v);
+    const caminho = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
-    location.replace(`../${volta}`);
-    return r.erro ?? 'Voltando ao Psixia…';
+    location.replace(`../${caminho}`);
+    return { texto: 'Voltando ao Psixia…' };
   }
+  const r = await responder(pedido, estado, resposta);
   const canal = new BroadcastChannel(CANAL);
   canal.postMessage(r);
   canal.close();
-  if (r.erro) return r.erro;
+  if (r.erro) return { texto: r.erro };
   window.setTimeout(() => window.close(), 300);
-  return 'Pronto. Pode fechar esta janela e voltar ao Psixia.';
+  return { texto: 'Pronto. Pode fechar esta janela e voltar ao Psixia.' };
 }

@@ -5,6 +5,8 @@ import { type BrowserContext, expect, type Locator, type Page } from '@playwrigh
 import { NuvemFalsa, TOKEN_VALIDO } from './nuvem-falsa';
 
 const DRIVE = 'https://www.googleapis.com/auth/drive.appdata';
+/** O código que o Google falso devolve no login com código (com a ponte). */
+export const CODIGO_DO_GOOGLE = 'codigo-do-google-de-teste';
 
 /**
  * Simula o Google neste navegador: o login volta na hora com o acesso (só a permissão do Drive, para
@@ -14,17 +16,42 @@ export async function simularGoogle(
   contexto: BrowserContext,
   nuvem = new NuvemFalsa(),
   escopos = DRIVE,
+  { ponte = false }: { ponte?: boolean } = {},
 ): Promise<NuvemFalsa> {
   const cors = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': '*',
     'Access-Control-Allow-Methods': '*',
   };
+  // Com `ponte`, como no site publicado: a ponte do Worker (servidor/ponte.ts) troca o código do
+  // login pelo acesso. Sem ela, o Google devolve o acesso no endereço (só nos testes de tela).
+  if (ponte) {
+    await contexto.route('**/api/google/estado', (route) =>
+      route.fulfill({ contentType: 'application/json', body: '{"pronto":true}' }),
+    );
+    await contexto.route('**/api/google/token', (route) => {
+      const corpo = route.request().postDataJSON() as { tipo?: string; codigo?: string };
+      const certo = corpo.tipo === 'codigo' && corpo.codigo === CODIGO_DO_GOOGLE;
+      return route.fulfill({
+        status: certo ? 200 : 400,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          certo
+            ? { access_token: TOKEN_VALIDO, expires_in: 3599, scope: escopos }
+            : { error: 'invalid_grant' },
+        ),
+      });
+    });
+  }
   await contexto.route('https://accounts.google.com/**', (route) => {
     const u = new URL(route.request().url());
     // Só o login de entrar no Psixia (o da agenda sozinha fica com o teste dela).
     if (!u.searchParams.get('scope')?.includes(DRIVE)) return route.fallback();
-    const volta = `${u.searchParams.get('redirect_uri')}#access_token=${TOKEN_VALIDO}&token_type=Bearer&expires_in=3599&scope=${encodeURIComponent(escopos)}&state=${u.searchParams.get('state')}`;
+    const estado = u.searchParams.get('state');
+    const volta =
+      u.searchParams.get('response_type') === 'code'
+        ? `${u.searchParams.get('redirect_uri')}?code=${CODIGO_DO_GOOGLE}&state=${estado}`
+        : `${u.searchParams.get('redirect_uri')}#access_token=${TOKEN_VALIDO}&token_type=Bearer&expires_in=3599&scope=${encodeURIComponent(escopos)}&state=${estado}`;
     return route.fulfill({ status: 302, headers: { Location: volta } });
   });
   await contexto.route('https://www.googleapis.com/**', async (route) => {

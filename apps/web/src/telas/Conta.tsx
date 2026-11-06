@@ -86,8 +86,10 @@ export function BotoesConta({
 
   // Voltando do login "nesta janela" (a página recarregou), ou com o login terminado pela ponte.
   useEffect(() => {
-    const voltou = acessoQueVoltou('conta');
-    if (voltou) avisar.current(voltou);
+    void acessoQueVoltou('conta').then((r) => {
+      if (r?.acesso) avisar.current(r.acesso);
+      else if (r?.erro) setErro(r.erro);
+    });
     const aoRecado = (ev: Event) => {
       const r = (ev as CustomEvent<Resposta & { finalidade: string }>).detail;
       if (r.finalidade !== 'conta') return;
@@ -151,7 +153,11 @@ export function BotoesConta({
           </p>
           <Botao
             className="w-fit"
-            onClick={() => void entrarNestaJanela(bloqueada, reconectar, 'conta')}
+            onClick={() =>
+              entrarNestaJanela(bloqueada, reconectar, 'conta').catch((e: Error) =>
+                setErro(e.message),
+              )
+            }
           >
             Entrar nesta janela
           </Botao>

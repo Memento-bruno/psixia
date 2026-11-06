@@ -48,8 +48,17 @@ createServer((req, res) => {
   let arquivo = join(RAIZ, caminho);
   if (existsSync(arquivo) && statSync(arquivo).isDirectory()) arquivo = join(arquivo, 'index.html');
   if (!existsSync(arquivo)) return res.writeHead(404).end('não encontrado');
+  // Como o Cloudflare: todas as regras que casam somam os cabeçalhos (o mesmo nome em duas regras
+  // sai com os dois valores juntos, separados por vírgula) e "! Nome" tira o que veio antes.
   for (const r of regras) {
-    if (casa(r.caminho, caminho)) for (const [k, v] of r.cabecalhos) res.setHeader(k, v);
+    if (!casa(r.caminho, caminho)) continue;
+    for (const [k, v] of r.cabecalhos) {
+      if (k.startsWith('! ')) res.removeHeader(k.slice(2));
+      else {
+        const antes = res.getHeader(k);
+        res.setHeader(k, antes ? `${antes}, ${v}` : v);
+      }
+    }
   }
   res.setHeader('Content-Type', TIPOS[extname(arquivo)] ?? 'application/octet-stream');
   createReadStream(arquivo).pipe(res);

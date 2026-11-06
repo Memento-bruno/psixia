@@ -92,3 +92,83 @@ test('foto do profissional: aparece no círculo do alto no lugar das iniciais', 
   await page.getByRole('button', { name: 'Remover foto' }).click();
   await expect(perfil.locator('img')).toHaveCount(0);
 });
+
+// A logo vai para os pacientes no PDF e no e-mail (06/11): sai sem o EXIF da foto (GPS, aparelho).
+test('logo com EXIF: guardada e no recibo sem os metadados, também as guardadas antes', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Identidade da clínica/ }).click();
+  const SEGREDO = 'GPS-SEGREDO-0611';
+  // Um JPEG de verdade (desenhado aqui) com um EXIF no começo, como o da câmera do celular.
+  const jpeg = Buffer.from(
+    await page.evaluate(async (segredo) => {
+      const c = document.createElement('canvas');
+      c.width = 40;
+      c.height = 20;
+      const ctx = c.getContext('2d') as CanvasRenderingContext2D;
+      ctx.fillStyle = '#c00';
+      ctx.fillRect(0, 0, 40, 20);
+      const blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b as Blob), 'image/jpeg'));
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      const exif = new TextEncoder().encode(`Exif\0\0${segredo}`);
+      const app1 = [0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 255, ...exif];
+      return [0xff, 0xd8, ...app1, ...bytes.subarray(2)];
+    }, SEGREDO),
+  );
+  expect(jpeg.includes(SEGREDO)).toBe(true);
+  const recibo = async () => {
+    const baixando = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Ver um recibo de exemplo' }).click();
+    return Buffer.concat(await (await (await baixando).createReadStream()).toArray());
+  };
+  // Os bytes guardados, pela prévia da tela (a CSP não deixa ler o blob: com fetch).
+  await page.evaluate(() => {
+    const original = URL.createObjectURL;
+    const blobs = new Map<string, Blob>();
+    (window as unknown as { _blobs: typeof blobs })._blobs = blobs;
+    URL.createObjectURL = (b) => {
+      const u = original.call(URL, b);
+      if (b instanceof Blob) blobs.set(u, b);
+      return u;
+    };
+  });
+  const guardada = () =>
+    page.getByRole('img', { name: 'Logo', exact: true }).evaluate(async (img) => {
+      const blobs = (window as unknown as { _blobs: Map<string, Blob> })._blobs;
+      const blob = blobs.get((img as HTMLImageElement).src);
+      return blob ? new TextDecoder('latin1').decode(await blob.arrayBuffer()) : '';
+    });
+
+  await page.getByLabel('Escolher logo').setInputFiles({
+    name: 'logo.jpg',
+    mimeType: 'image/jpeg',
+    buffer: jpeg,
+  });
+  await expect(page.getByRole('img', { name: 'Logo', exact: true })).toBeVisible();
+  expect(await guardada()).not.toContain(SEGREDO);
+  expect(await guardada()).toMatch(/^\xff\xd8/);
+  const pdf = await recibo();
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+  expect(pdf.includes(SEGREDO)).toBe(false);
+
+  // Uma logo guardada antes desta mudança (aqui: o navegador não conseguiu redesenhar, e a
+  // original foi guardada para não perder a imagem): o recibo sai sem o EXIF mesmo assim.
+  await page.evaluate(() => {
+    const w = window as unknown as { _cib?: typeof createImageBitmap };
+    w._cib = window.createImageBitmap;
+    window.createImageBitmap = () => Promise.reject(new Error('sem canvas'));
+  });
+  await page.getByLabel('Escolher logo').setInputFiles({
+    name: 'logo2.jpg',
+    mimeType: 'image/jpeg',
+    buffer: jpeg,
+  });
+  await expect.poll(guardada).toContain(SEGREDO);
+  await page.evaluate(() => {
+    const w = window as unknown as { _cib: typeof createImageBitmap };
+    window.createImageBitmap = w._cib;
+  });
+  expect((await recibo()).includes(SEGREDO)).toBe(false);
+});

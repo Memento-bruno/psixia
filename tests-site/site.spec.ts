@@ -1,5 +1,6 @@
 // Confere o site montado (pnpm build:provas) com os cabeçalhos de segurança do Cloudflare.
 
+import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
   cifrado,
@@ -75,6 +76,53 @@ test('o manifesto abre pela página inicial, sem erro e sem rolar para o lado no
   expect(erros).toEqual([]);
 });
 
+// Toda página sai com uma CSP só e com frame-ancestors (06/11): antes, /manifesto saía sem nenhuma.
+// O worker do Whisper só fala com o próprio site e o Hugging Face; a página do app, com o Hugging
+// Face não.
+test('cada caminho do site tem uma CSP, com frame-ancestors, e o worker do Whisper a dele', async ({
+  request,
+}) => {
+  const politica = async (caminho: string) => {
+    const r = await request.get(caminho);
+    expect(r.status(), caminho).toBe(200);
+    const csp = r.headers()['content-security-policy'] ?? '';
+    // Duas políticas viriam juntas, separadas por vírgula (o navegador aplicaria as duas).
+    expect(csp, caminho).not.toContain(',');
+    expect(csp, caminho).toContain("frame-ancestors 'none'");
+    return Object.fromEntries(
+      csp.split(';').map((d) => {
+        const [nome = '', ...valores] = d.trim().split(/\s+/);
+        return [nome, valores.join(' ')];
+      }),
+    );
+  };
+  for (const caminho of [
+    '/',
+    '/manifesto.html',
+    '/sobre/',
+    '/sobre/privacidade.html',
+    '/provas/',
+    '/prova-1/',
+    '/verificador/',
+    '/app/',
+    '/app/entrar/',
+  ])
+    expect((await politica(caminho))['script-src'], caminho).toBe("'self' 'wasm-unsafe-eval'");
+
+  const app = await politica('/app/');
+  expect(app['connect-src']).toContain('https://www.googleapis.com');
+  expect(app['connect-src']).not.toMatch(/huggingface|hf\.co/);
+
+  const pasta = 'site/app/assets/transcricao';
+  const worker = readdirSync(pasta).find((f) => /^whisper\.worker.*\.js$/.test(f));
+  expect(worker).toBeTruthy();
+  const doWorker = await politica(`/app/assets/transcricao/${worker}`);
+  expect(doWorker['connect-src']).toBe(
+    "'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
+  );
+  expect(doWorker['script-src']).toBe("'self' 'wasm-unsafe-eval' 'unsafe-eval'");
+});
+
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({
   page,
 }) => {
@@ -141,7 +189,8 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   context,
   baseURL,
 }) => {
-  await simularGoogle(context);
+  // Como no Cloudflare: o login do Google troca o código pela ponte.
+  await simularGoogle(context, undefined, undefined, { ponte: true });
   const fora: string[] = [];
   page.on('request', (r) => {
     // Só o Drive (cifrado) sai do site: entrar no Psixia é entrar na conta.
@@ -154,6 +203,10 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   // Com os cabeçalhos do Cloudflare (CSP também no worker): entra pela conta, abre o banco cifrado.
   await tocarEntrarComGoogle(page);
   await pularDigital(page, 'Pacientes');
+  // No site de verdade o tutorial da primeira vez aparece; "Pular" fecha e ele não volta.
+  const tutorial = page.getByRole('dialog', { name: 'Conheça o Psixia' });
+  await tutorial.getByRole('button', { name: 'Pular' }).click();
+  await expect(tutorial).toBeHidden();
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Ana');
 
@@ -179,7 +232,9 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   page,
   context,
 }) => {
-  const nuvem = await simularGoogle(context);
+  const nuvem = await simularGoogle(context, undefined, undefined, { ponte: true });
+  // O tutorial da primeira vez já foi visto (ele é conferido no teste de abrir o app).
+  await context.addInitScript(() => localStorage.setItem('psixia.tutorial', 'visto'));
   const voltas: string[] = [];
   context.on('request', (r) => {
     if (r.url().startsWith('https://accounts.google.com/'))
@@ -203,6 +258,25 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   });
   expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/retratos/'))).toBe(true);
   expect(erros).toEqual([]);
+});
+
+test('sem a ponte, o login do Google fica fora do ar (sem o acesso no endereço, que iria para o histórico)', async ({
+  page,
+  context,
+}) => {
+  // O servidor local responde "{}" em /api/: a ponte sem a chave do Google.
+  await simularGoogle(context);
+  const logins: string[] = [];
+  context.on('request', (r) => {
+    if (r.url().startsWith('https://accounts.google.com/')) logins.push(r.url());
+  });
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Entrar com Google' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'O login está fora do ar agora. Tente de novo em alguns minutos.',
+  );
+  await expect(page.getByRole('button', { name: 'Entrar com Google' })).toBeEnabled();
+  expect(logins).toEqual([]);
 });
 
 test('site do Psixia: início, privacidade e termos, sem erro de CSP, com sumário', async ({

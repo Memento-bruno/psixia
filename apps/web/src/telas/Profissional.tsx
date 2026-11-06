@@ -5,6 +5,7 @@ import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, QrCode, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { prepararImagem } from '../app/imagens';
 import { EVENTO_PIX } from '../app/pix';
 import { svgQr } from '../app/qr';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -377,10 +378,14 @@ export function EscolherImagem({
     if (!arquivo) return;
     setErro(undefined);
     try {
+      // Logo e assinatura vão para os pacientes: redesenhadas, sem o EXIF da foto (06/11).
       const imagem =
         tipo === 'foto'
           ? await reduzirFoto(arquivo)
-          : { mime: arquivo.type, bytes: new Uint8Array(await arquivo.arrayBuffer()) };
+          : await prepararImagem({
+              mime: arquivo.type,
+              bytes: new Uint8Array(await arquivo.arrayBuffer()),
+            });
       // Sem transferir os bytes: a prévia usa a mesma imagem logo em seguida.
       await pedir('salvarImagem', { tipo, imagem });
       // A prévia mostra o que foi gravado sem esperar uma nova leitura (o banco pode estar ocupado
