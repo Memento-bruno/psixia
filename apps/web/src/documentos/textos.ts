@@ -59,6 +59,11 @@ export type DadosDocumento = {
   localData: string;
   /** Cor da clínica no papel (borda e título). Sem ela (documentos antigos), a do Psixia. */
   cor?: string;
+  /**
+   * Grupo fiscal (06/11): o Pix copia e cola (sem valor) que vira o QR no pé do recibo, e a chave
+   * escrita ao lado. Só quando a psicóloga escolheu pôr o Pix no recibo.
+   */
+  pix?: { codigo: string; chave: string };
 };
 
 const MESES = [
@@ -382,6 +387,33 @@ export function resultadoQuestionario(
     paciente: { ...paciente, nascimento: paciente.nascimento ? dataBr(paciente.nascimento) : null },
     sobre: `Aplicado em ${dataBr(a.aplicadoEm)}`,
     secoes,
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
+
+/**
+ * Recibo de uma parcela de pacote (grupo fiscal, 06/11): um recibo por pagamento. Quando outra
+ * pessoa paga (o responsável), o recibo sai no nome dela, citando o paciente.
+ */
+export function reciboParcela(
+  profissional: Profissional,
+  paciente: PacienteDocumento & { pagadorNome?: string | null; pagadorCpf?: string | null },
+  parcela: { numero: number; de: number; valor_centavos: number; pacote: string; pago_em: string },
+  emissao: string,
+): DadosDocumento {
+  const outro = paciente.pagadorNome?.trim();
+  const pagador = outro ? quem({ nome: outro, cpf: paciente.pagadorCpf ?? null }) : quem(paciente);
+  const deQuem = outro ? ` do(a) paciente ${paciente.nome}` : '';
+  const pacote = parcela.pacote.toLocaleLowerCase('pt-BR');
+  const qual =
+    parcela.de > 1
+      ? `à parcela ${parcela.numero} de ${parcela.de} do(a) ${pacote}`
+      : `ao(à) ${pacote}`;
+  return {
+    tipo: 'recibo',
+    titulo: 'Recibo',
+    texto: `Eu, ${profissional.nome}, psicólogo(a), CRP ${profissional.crp}, declaro que recebi de ${pagador} a quantia de ${formatarReais(parcela.valor_centavos)} (${reaisPorExtenso(parcela.valor_centavos)}), em ${dataBr(parcela.pago_em)}, referente ${qual} de psicoterapia${deQuem}.`,
     profissional: base(profissional),
     localData: localData(profissional, emissao),
   };

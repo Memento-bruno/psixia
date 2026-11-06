@@ -64,6 +64,13 @@
       "when": 1793632941809,
       "tag": "0008_transcricao_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793933238529,
+      "tag": "0009_fiscal_pix_pacotes",
+      "breakpoints": true
     }
   ]
 }
