@@ -72,7 +72,13 @@ export function PrimeirosPassos() {
         <ImportarDados mostrarExemplo={false} className="pt-3" />
       </details>
       <div className="flex flex-col gap-1 border-t border-borda pt-3 sm:max-w-md">
-        <Botao variante="fantasma" onClick={exemplo} disabled={ocupado} className="self-start">
+        <Botao
+          variante="fantasma"
+          onClick={exemplo}
+          disabled={ocupado}
+          // No celular o texto quebra linha em vez de empurrar a tela para o lado.
+          className="h-auto! min-h-10 max-w-full self-start py-2 text-left whitespace-normal!"
+        >
           <Sparkles size={16} aria-hidden />
           {ocupado ? 'Carregando…' : 'Só para treinar: usar pacientes de exemplo (inventados)'}
         </Botao>
