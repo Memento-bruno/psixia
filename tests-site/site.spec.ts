@@ -202,6 +202,10 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   // Com os cabeçalhos do Cloudflare (CSP também no worker): entra pela conta, abre o banco cifrado.
   await tocarEntrarComGoogle(page);
   await pularDigital(page, 'Pacientes');
+  // No site de verdade o tutorial da primeira vez aparece; "Pular" fecha e ele não volta.
+  const tutorial = page.getByRole('dialog', { name: 'Conheça o Psixia' });
+  await tutorial.getByRole('button', { name: 'Pular' }).click();
+  await expect(tutorial).toBeHidden();
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
   await expect(page.getByRole('list', { name: 'Lista de pacientes' })).toContainText('Ana');
 
@@ -228,6 +232,8 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   context,
 }) => {
   const nuvem = await simularGoogle(context);
+  // O tutorial da primeira vez já foi visto (ele é conferido no teste de abrir o app).
+  await context.addInitScript(() => localStorage.setItem('psixia.tutorial', 'visto'));
   const voltas: string[] = [];
   context.on('request', (r) => {
     if (r.url().startsWith('https://accounts.google.com/'))
