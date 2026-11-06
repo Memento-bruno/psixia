@@ -3,12 +3,13 @@
 // sincronizar sem pedir o login de novo.
 import { useEffect, useState } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
-import { pedir } from '../banco/cliente';
+import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import {
   type Acesso,
   acessoValido,
   deuAgenda,
+  esquecerToken,
   guardarAcesso,
   renovarGoogle,
   renovarMicrosoft,
@@ -55,6 +56,26 @@ export function useAvisoAgendaLigada(): Provedor | null {
     };
   }, []);
   return provedor;
+}
+
+/** O worker recusou a conta do acesso: não é a do consultório deste aparelho. */
+export const contaRecusada = (e: unknown): e is ErroBanco =>
+  e instanceof ErroBanco && e.codigo === 'outra_conta';
+
+/**
+ * A conta deste acesso não é a do consultório (escolhida por engano na tela do Google): o acesso sai
+ * da aba e, se a renovação guardada é dela, sai também. Assim nenhuma rodada volta a usá-la.
+ */
+export async function recusarAcesso(acesso: Acesso): Promise<void> {
+  esquecerToken(acesso.token);
+  if (!acesso.renovacao) return;
+  try {
+    if ((await pedir('renovacaoDaConta', {})) === acesso.renovacao) {
+      await pedir('guardarRenovacaoDaConta', { renovacao: null });
+    }
+  } catch {
+    // App bloqueado: a renovação guardada (dentro do banco) não é desta conta.
+  }
 }
 
 /**

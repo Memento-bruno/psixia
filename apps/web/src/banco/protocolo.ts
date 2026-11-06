@@ -1,13 +1,16 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
-import type { Presenca } from '@psixia/core';
+import type { DiaDiario, ModeloTarefa, Presenca } from '@psixia/core';
+import type { Previa } from '@psixia/legacy-import';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
+import type { Despesa } from '../app/despesas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
-import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
+import type { TipoPronto } from '../documentos/prontos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
+import type { Decisao, NovoPedido, PedidoPaciente, ResultadoRecebimento } from './envelope';
 
 /** O que falta ir para a nuvem antes de apagar este navegador. */
 export type ProntoParaSair = {
@@ -21,6 +24,8 @@ export type ProntoParaSair = {
 };
 
 import type { PreferenciasEvolucao } from '../app/evolucao';
+// Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
+import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
 import type {
   Acompanhamento,
   DadosAlianca,
@@ -32,21 +37,28 @@ import type {
 } from './clinico';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
+import type { ConfigFiscal, Formacao, PedidoDespesa, PedidoFormacao } from './despesas';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { IdsPagamento } from './fiscal';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
+import type { DadosEspera, Espera } from './listaEspera';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { NovoPacote, Pacote, Parcela } from './pacotes';
+import type { PedidosConformidade } from './pedidosConformidade';
 import type { ResultadoPlanilha } from './planilhaPacientes';
+import type { PreferenciasAtendimento } from './preferenciasAtendimento';
 import type {
+  DadosEmitidos,
   DadosPix,
   DadosProfissional,
   DocumentoEmitido,
+  FormaEntrega,
   Imagem,
+  RegistroDocumento,
   TipoImagem,
 } from './profissional';
 import type {
@@ -56,6 +68,7 @@ import type {
   Questionario,
   ResumoQuestionario,
 } from './questionarios';
+import type { ContatoRede, DadosContatoRede } from './rede';
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
@@ -76,9 +89,15 @@ export type ResumoImportacao = {
   jaImportado: boolean;
   /** Texto do relatório de conferência (só contagens e totais). */
   texto: string;
+  /**
+   * Para conferir na tela (importar num consultório que já tinha pacientes): CPFs repetidos e
+   * códigos trocados, um por linha.
+   */
+  conferir?: string[];
 };
 
-export type Pedidos = {
+// Prontuário e LGPD (grupo G): os pedidos ficam em pedidosConformidade.ts.
+export type Pedidos = PedidosConformidade & {
   situacao: { pedido: Record<string, never>; resposta: Situacao };
   /** `null`: aparelho novo, sem banco. */
   modoDeEntrada: { pedido: Record<string, never>; resposta: ModoDeEntrada | null };
@@ -86,10 +105,11 @@ export type Pedidos = {
    * Entra pela conta Google ou Microsoft: abre este aparelho, baixa o consultório da conta (aparelho
    * novo) ou começa um consultório vazio (conta sem dados do Psixia). `senha`: consultório antigo,
    * que ainda abre com a senha (só na primeira vez). `substituir`: troca os dados daqui pelos da
-   * conta.
+   * conta. `recomecar`: a conta tem um consultório que não terminou de ser criado (sem retrato,
+   * erro `consultorio_incompleto`) e a psicóloga escolheu começar de novo nela, a partir daqui.
    */
   entrarComConta: {
-    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean };
+    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean; recomecar?: boolean };
     resposta: Situacao;
   };
   /** Aparelho de antes de 28/10, aberto com a senha: passa a entrar pela conta. */
@@ -129,6 +149,8 @@ export type Pedidos = {
   desbloquearComPasskey: { pedido: { id: string; prf: ArrayBuffer }; resposta: Situacao };
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
+  /** Antes de importar: o que o arquivo tem de igual ao consultório (nada é gravado). */
+  previaImportacao: { pedido: { bytes: ArrayBuffer }; resposta: Previa };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
   carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
@@ -259,6 +281,26 @@ export type Pedidos = {
     resposta: string;
   };
   excluirAplicacao: { pedido: { id: string }; resposta: true };
+  // Envelope cifrado (ADR 0026): o paciente responde de casa pelo link.
+  criarPedidoPaciente: {
+    pedido: NovoPedido;
+    resposta: { id: string; fragmento: string; expiraEm: string; para: string; de: string };
+  };
+  linkDoPedido: {
+    pedido: { id: string };
+    resposta: { fragmento: string; para: string; de: string; expiraEm: string };
+  };
+  listarPedidosPaciente: { pedido: { pacienteId: string }; resposta: PedidoPaciente[] };
+  cancelarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  apagarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  receberRespostas: { pedido: { texto: string }; resposta: ResultadoRecebimento[] };
+  decidirCampos: {
+    pedido: { pedidoId: string; decisoes: Record<string, Decisao> };
+    resposta: true;
+  };
+  diarioDoPaciente: { pedido: { pacienteId: string }; resposta: DiaDiario[] };
+  tarefasDaBiblioteca: { pedido: Record<string, never>; resposta: ModeloTarefa[] };
+  salvarTarefas: { pedido: { tarefas: ModeloTarefa[] }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   // Clínico (06/11): metas do plano, nota por sessão, aliança, supervisão e modelo de evolução.
   listarMetas: { pedido: { pacienteId: string }; resposta: Meta[] };
@@ -317,7 +359,7 @@ export type Pedidos = {
   listarModelosDocumento: { pedido: Record<string, never>; resposta: ModeloDocumento[] };
   obterModeloDocumento: { pedido: { id: string }; resposta: ModeloDocumento | null };
   modeloDocumentoAtivo: {
-    pedido: { tipo: 'recibo' | 'declaracao' };
+    pedido: { tipo: 'recibo' | 'declaracao' | TipoPronto };
     resposta: ModeloDocumento | null;
   };
   salvarModeloDocumento: { pedido: { dados: DadosModeloDocumento; id?: string }; resposta: string };
@@ -330,19 +372,57 @@ export type Pedidos = {
   obterImagens: { pedido: Record<string, never>; resposta: Partial<Record<TipoImagem, Imagem>> };
   salvarImagem: { pedido: { tipo: TipoImagem; imagem: Imagem }; resposta: true };
   removerImagem: { pedido: { tipo: TipoImagem }; resposta: true };
+  // ─── Despesas, impostos e formação (grupo B, 06/11/2026) ───
+  listarDespesas: { pedido: { ano?: string }; resposta: Despesa[] };
+  salvarDespesa: { pedido: PedidoDespesa; resposta: string };
+  excluirDespesa: { pedido: { id: string }; resposta: true };
+  lancarRecorrentes: { pedido: { mes: string }; resposta: number };
+  obterArquivo: { pedido: { id: string }; resposta: { mime: string; bytes: Uint8Array } | null };
+  listarFormacoes: { pedido: Record<string, never>; resposta: Formacao[] };
+  salvarFormacao: { pedido: PedidoFormacao; resposta: string };
+  excluirFormacao: { pedido: { id: string }; resposta: true };
+  obterFiscal: { pedido: Record<string, never>; resposta: ConfigFiscal };
+  salvarFiscal: { pedido: { config: ConfigFiscal }; resposta: true };
+  /** Tipos de atendimento fora do Carnê-Leão (convênios e plataformas, se a psicóloga não incluir). */
+  tiposForaDoCarneLeao: { pedido: Record<string, never>; resposta: string[] };
+  pacoteContador: {
+    pedido: { ano: string; mes?: string };
+    resposta: { nome: string; bytes: Uint8Array };
+  };
   registrarDocumento: {
     pedido: {
       pacienteId: string;
-      dados: DadosDocumento | DadosRelatorio;
+      dados: DadosEmitidos;
       modelo?: { id: string; versao: number };
+      registro?: RegistroDocumento;
     };
     resposta: string;
   };
   listarDocumentosEmitidos: { pedido: { pacienteId: string }; resposta: DocumentoEmitido[] };
   obterDocumentoEmitido: {
     pedido: { id: string };
-    resposta: { numero: string | null; dados: DadosDocumento | DadosRelatorio } | null;
+    resposta: { numero: string | null; dados: DadosEmitidos } | null;
   };
+  // ─── Documentos no padrão do CFP: registro, assinatura e rede (grupo C) ───
+  registrarEntrega: {
+    pedido: { id: string; entrega: { em: string; a: string; forma: FormaEntrega } | null };
+    resposta: true;
+  };
+  registrarDevolutiva: {
+    pedido: { id: string; devolutiva: { em: string | null; obs: string } | null };
+    resposta: true;
+  };
+  anexarAssinado: { pedido: { id: string; pdf: Uint8Array }; resposta: true };
+  removerAssinado: { pedido: { id: string }; resposta: true };
+  obterAssinado: {
+    pedido: { id: string };
+    resposta: { nome: string; bytes: Uint8Array } | null;
+  };
+  listarRede: { pedido: Record<string, never>; resposta: ContatoRede[] };
+  obterContatoRede: { pedido: { id: string }; resposta: ContatoRede | null };
+  salvarContatoRede: { pedido: { dados: DadosContatoRede; id?: string }; resposta: string };
+  arquivarContatoRede: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  excluirContatoRede: { pedido: { id: string }; resposta: true };
   conteudoRelatorio: {
     pedido: { pacienteId: string; modelo: QualModelo; opcoes: OpcoesRelatorio };
     resposta: ConteudoRelatorio;
@@ -350,6 +430,11 @@ export type Pedidos = {
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
   syncRodar: { pedido: Nuvem; resposta: Resumo };
+  /**
+   * A conta do acesso é a do consultório deste aparelho? Erro `outra_conta` se não for (antes de
+   * guardar a renovação de um login novo).
+   */
+  syncConferirConta: { pedido: Nuvem; resposta: true };
   /** Aparelho perdido ou roubado: deixa de valer no consultório e não abre mais pela conta. */
   syncDesligarAparelho: {
     pedido: Nuvem & { aparelho: string };
@@ -359,6 +444,26 @@ export type Pedidos = {
   resolverConflito: {
     pedido: { tabela: string; registro: string; campo: string; texto: string | null };
     resposta: true;
+  };
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  /** O paciente confirmou a sessão a marcar (ou desfez). */
+  marcarConfirmada: { pedido: { ids: string[]; confirmada: boolean }; resposta: true };
+  listarEspera: { pedido: Record<string, never>; resposta: Espera[] };
+  salvarEspera: { pedido: { id: string | null; dados: DadosEspera }; resposta: string };
+  /** `dia` nulo: volta para a lista. `pacienteId`: a pessoa virou paciente. */
+  resolverEspera: {
+    pedido: { id: string; dia: string | null; pacienteId?: string | null };
+    resposta: true;
+  };
+  marcarAvisadoEspera: { pedido: { id: string; dia: string }; resposta: true };
+  excluirEspera: { pedido: { id: string }; resposta: true };
+  listarAutorizacoes: { pedido: { pacienteId?: string }; resposta: Autorizacao[] };
+  salvarAutorizacao: { pedido: { id: string | null; dados: DadosAutorizacao }; resposta: string };
+  excluirAutorizacao: { pedido: { id: string }; resposta: true };
+  obterPreferencias: { pedido: Record<string, never>; resposta: PreferenciasAtendimento };
+  salvarPreferencias: {
+    pedido: { mudancas: Partial<PreferenciasAtendimento> };
+    resposta: PreferenciasAtendimento;
   };
 };
 

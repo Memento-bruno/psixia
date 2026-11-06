@@ -238,6 +238,8 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
   await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
   await cel.page.getByRole('link', { name: 'Novo', exact: true }).click();
   await cel.page.getByLabel('Nome completo').fill('Cadastrada No Celular');
+  await cel.page.getByLabel('E-mail').fill('celular@exemplo.com');
+  await cel.page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await cel.page.getByLabel('CPF').fill('529.982.247-25');
   await cel.page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(cel.page.getByRole('heading', { name: 'Cadastrada No Celular' })).toBeVisible();
@@ -280,3 +282,77 @@ async function editarEvolucaoConferir(page: Page) {
     .click();
   await expect(page.getByLabel('Evolução')).toHaveValue('Versão final juntando as duas.');
 }
+
+test('gravou durante uma rodada e saiu do app: a gravação vai numa rodada logo depois', async ({
+  browser,
+}, info) => {
+  // O "manda ao sair" pegava carona na rodada que já tinha passado do envio, e a gravação ficava
+  // no celular até abrir o app de novo.
+  test.skip(info.project.name !== 'desktop-chromium', 'Um celular só, com a rede controlada.');
+  test.setTimeout(120_000);
+  const nuvem = new NuvemFalsa();
+  const cel = await aparelho(browser, nuvem, info.project.use.baseURL as string, 'Pixel 7');
+  // A rede do teste: depois do envio de uma rodada, segura os pedidos seguintes (a leitura da nuvem).
+  let segurarDepoisDoEnvio = false;
+  let segurando = false;
+  let soltar = () => {};
+  const presa = new Promise<void>((ok) => {
+    soltar = ok;
+  });
+  const envios: string[] = [];
+  await cel.contexto.route('https://www.googleapis.com/**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'POST' && req.url().includes('/upload/')) {
+      envios.push(req.url());
+      if (segurarDepoisDoEnvio) {
+        segurarDepoisDoEnvio = false;
+        segurando = true;
+      }
+    } else if (segurando && req.method() !== 'OPTIONS') {
+      await presa;
+    }
+    return route.fallback();
+  });
+  const cadastrar = async (nome: string, cpf: string) => {
+    await nav(cel.page).getByRole('link', { name: 'Pacientes' }).click();
+    await cel.page.getByRole('link', { name: 'Novo', exact: true }).click();
+    await cel.page.getByLabel('Nome completo').fill(nome);
+    await cel.page.getByLabel('E-mail').fill('paciente@exemplo.com');
+    await cel.page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+    await cel.page.getByLabel('CPF').fill(cpf);
+    await cel.page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+    await expect(cel.page.getByRole('heading', { name: nome })).toBeVisible();
+  };
+  const pendentes = () =>
+    cel.page.evaluate(async () => {
+      const w = window as unknown as {
+        pedirAoBanco: (t: string, d: unknown) => Promise<{ pendentes: number }>;
+      };
+      return (await w.pedirAoBanco('prontoParaSair', {})).pendentes;
+    });
+
+  await cel.page.goto('/');
+  await tocarEntrarComGoogle(cel.page);
+  await pularDigital(cel.page, 'Pacientes');
+  await sincronizarAgora(cel.page);
+  // Uma gravação e a rodada que a manda; depois do envio dela, a internet fica parada.
+  await cadastrar('Antes Da Rodada', '111.444.777-35');
+  segurarDepoisDoEnvio = true;
+  await nav(cel.page).getByRole('link', { name: 'Configurações' }).click();
+  await cel.page.getByRole('link', { name: /Sincronização/ }).click();
+  await cel.page.getByRole('button', { name: 'Sincronizar agora' }).click();
+  await expect.poll(() => segurando, { timeout: 20_000 }).toBe(true);
+  // Enquanto a rodada lê a nuvem, cadastra outro paciente e sai do app (apaga a tela).
+  await cadastrar('Gravada No Meio', '529.982.247-25');
+  await cel.page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true });
+    Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const enviosAntes = envios.length;
+  segurando = false;
+  soltar();
+  await expect.poll(pendentes, { timeout: 30_000 }).toBe(0);
+  expect(envios.length).toBeGreaterThan(enviosAntes);
+  await cel.contexto.close();
+});

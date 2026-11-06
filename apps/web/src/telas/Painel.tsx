@@ -94,6 +94,8 @@ import {
   NuvemBonita,
   type PontoMensal,
 } from './GraficosPainel';
+import { LembretesConformidade } from './LembretesConformidade';
+import { LembretesInicio } from './LembretesFiscais';
 import { usePlanilha } from './Planilhas';
 
 const CHAVE_FILTRO = 'psixia.painel.filtro';
@@ -322,7 +324,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
   const noFiltro = useCallback((d: string | null) => noPeriodo(d, filtro), [filtro]);
   const n = useMemo(
     () => ({
-      ...indicadores(pacientes, pid, noFiltro),
+      ...indicadores(pacientes, pid, noFiltro, hoje),
       saidas: saidasNoPeriodo(pacientes, pid, noFiltro, hoje),
       ...custoDoPeriodo(custoAquisicao(pacientes, convenios, noFiltro, hoje, pid)),
     }),
@@ -338,12 +340,12 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     const ant = (d: string | null) => noIntervalo(d, comp.anterior);
     return {
       atual: {
-        ...indicadores(pacientes, pid, atual),
+        ...indicadores(pacientes, pid, atual, hoje),
         saidas: saidasNoPeriodo(pacientes, pid, atual, hoje),
         ...custoDoPeriodo(custoAquisicao(pacientes, convenios, atual, hoje, pid)),
       },
       anterior: {
-        ...indicadores(pacientes, pid, ant),
+        ...indicadores(pacientes, pid, ant, hoje),
         saidas: saidasNoPeriodo(pacientes, pid, ant, hoje),
         ...custoDoPeriodo(custoAquisicao(pacientes, convenios, ant, hoje, pid)),
       },
@@ -430,10 +432,13 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     [doPacienteFiltro, hoje],
   );
   const devedoresHoje = useMemo(
-    () => devedoresPainel(pacientes, { ano: null, mes: null, pacienteId: pid }),
-    [pacientes, pid],
+    () => devedoresPainel(pacientes, { ano: null, mes: null, pacienteId: pid }, hoje),
+    [pacientes, pid, hoje],
   );
-  const devedores = useMemo(() => devedoresPainel(pacientes, filtro), [pacientes, filtro]);
+  const devedores = useMemo(
+    () => devedoresPainel(pacientes, filtro, hoje),
+    [pacientes, filtro, hoje],
+  );
   // Os gráficos mostram sempre o ano inteiro, com o período escolhido em destaque (pedido do
   // Bruno: comparando um mês, o gráfico não pode ficar com um mês só).
   const mesesDoPeriodo = useMemo(() => {
@@ -451,7 +456,10 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     () => fluxoMensal(doPacienteFiltro, mesesDoPeriodo, hoje),
     [doPacienteFiltro, mesesDoPeriodo, hoje],
   );
-  const sessoesPeriodo = useMemo(() => sessoesDoFiltro(pacientes, filtro), [pacientes, filtro]);
+  const sessoesPeriodo = useMemo(
+    () => sessoesDoFiltro(pacientes, filtro, hoje),
+    [pacientes, filtro, hoje],
+  );
   const serieSessoes = useMemo(
     () => seriePainel(pacientes, filtro, hoje),
     [pacientes, filtro, hoje],
@@ -1078,7 +1086,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       );
     },
     concentracao: () => {
-      const c = concentracao(doPacienteFiltro, noFiltro, 10);
+      const c = concentracao(doPacienteFiltro, noFiltro, 10, hoje);
       return (
         <Cartao
           titulo="Maiores pacientes"
@@ -1461,6 +1469,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       </Cabecalho>
 
       {planilha.aviso}
+      <LembretesConformidade />
 
       {adicionando && (
         <section
@@ -1552,6 +1561,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Contando os números do consultório…
           </p>
         )}
+        {/* Impostos e CRP que vencem nos próximos dias (grupo B, 06/11/2026). */}
+        {carregado && <LembretesInicio />}
         {/* No computador os números ficam numa linha só (pedido do Bruno); no celular, em duas colunas
             que descem com a tela, sem deslizar para o lado (pedido de 31/10). */}
         {carregado && numeros.length > 0 && (

@@ -12,6 +12,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
 import { BotaoCopiar } from './Copiar';
 import { CabecalhoInterno, Carregando } from './comum';
+import { SecaoDivulgacao, SecaoEpsi } from './ProfissionalConformidade';
 
 type Campos = Record<keyof DadosProfissional, string>;
 
@@ -146,6 +147,9 @@ export function TelaProfissional() {
           <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
         </div>
       </section>
+      {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
+      <SecaoEpsi />
+      <SecaoDivulgacao />
     </>
   );
 }

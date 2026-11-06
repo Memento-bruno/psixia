@@ -10,10 +10,12 @@ import {
   CalendarClock,
   CalendarX,
   Check,
+  CheckCheck,
   ChevronLeft,
   ChevronRight,
   NotebookText,
   Plus,
+  UserPlus,
   Video,
   X,
 } from 'lucide-react';
@@ -29,6 +31,8 @@ import {
   externosDoDia,
   faixaDeHoras,
   minutos,
+  pacienteDoCompromisso,
+  pessoaDoCompromisso,
   semanasDoMes,
   type Visao,
 } from '../app/agenda';
@@ -41,6 +45,9 @@ import {
   useSituacoesAgenda,
 } from '../app/agendaExterna';
 import { cancelarSessao } from '../app/cancelarSessao';
+import { confirmavel } from '../app/confirmacao';
+import { horariosLivres, sugestoes } from '../app/listaEspera';
+import { gravarPreferencias, usePreferencias } from '../app/preferencias';
 import { useSessao } from '../app/sessao';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
@@ -49,7 +56,10 @@ import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { AntesDaSessao } from './AntesDaSessao';
+import { BotoesConfirmar, EtiquetaConfirmada } from './Confirmar';
 import { NOME_PRESENCA } from './comum';
+import { LembretesAgenda } from './LembretesFiscais';
+import { HorarioLivre, useListaEspera } from './ListaEspera';
 import {
   type Arrastavel,
   type Arrasto,
@@ -219,6 +229,8 @@ export function TelaAgenda() {
           </div>
         </div>
       </Cabecalho>
+      {/* Impostos e CRP que vencem nos dias à vista (grupo B, 06/11/2026). */}
+      <LembretesAgenda dia={dia} visao={visao} />
       {visao === 'dia' && <VisaoDia dia={dia} hoje={hoje} />}
       {visao === 'semana' && (
         <VisaoSemana
@@ -297,8 +309,12 @@ function linhasDoDia(
 function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   const { pacientes } = useSessao();
   const doDia = useMemo(() => compromissos(pacientes, dia, dia), [pacientes, dia]);
-  const externos = externosDoDia(useCompromissosExternos(dia, dia), dia);
+  const externosBrutos = useCompromissosExternos(dia, dia);
+  const externos = externosDoDia(externosBrutos, dia);
   const linhas = linhasDoDia(doDia, externos);
+  // Grupo F (06/11): horários livres e a lista de espera.
+  const [livre, setLivre] = useState<{ data: string; hora: string } | null>(null);
+  const espera = useListaEspera();
   const pendentes = useMemo(() => {
     const r: Compromisso[] = [];
     for (const p of pacientes)
@@ -327,7 +343,15 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
           >
             {linhas.map((l) =>
               l.tipo === 'sessao' ? (
-                <LinhaSessao key={l.s.id} sessao={l.s} mostrarData={false} />
+                <LinhaSessao
+                  key={l.s.id}
+                  sessao={l.s}
+                  mostrarData={false}
+                  aoCancelar={(data, hora) => {
+                    // Só abre o aviso quando alguém da lista de espera aceita aquele horário.
+                    if (sugestoes(espera.lista, data, hora).length > 0) setLivre({ data, hora });
+                  }}
+                />
               ) : (
                 <LinhaExterna key={l.e.id} e={l.e} hora={l.hora} />
               ),
@@ -335,6 +359,15 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
           </ol>
         )}
       </section>
+      <HorariosLivres
+        dia={dia}
+        hoje={hoje}
+        externos={externosBrutos}
+        aoEscolher={(hora) => setLivre({ data: dia, hora })}
+      />
+      {livre && (
+        <HorarioLivre data={livre.data} hora={livre.hora} aoFechar={() => setLivre(null)} />
+      )}
       {pendentes.length > 0 && (
         <section
           aria-label="Presença a marcar"
@@ -362,15 +395,97 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   );
 }
 
+/**
+ * Grupo F (06/11): os horários vazios do dia dentro do horário de atendimento, com quantos da
+ * lista de espera combinam. Tocar abre o "Horário livre" (quem avisar, com o texto pronto).
+ */
+function HorariosLivres({
+  dia,
+  hoje,
+  externos,
+  aoEscolher,
+}: {
+  dia: string;
+  hoje: string;
+  externos: readonly CompromissoExterno[];
+  aoEscolher: (hora: string) => void;
+}) {
+  const { pacientes } = useSessao();
+  const { expediente } = usePreferencias();
+  const { lista } = useListaEspera();
+  const agora = useAgora();
+  const agoraMin = agora.getHours() * 60 + agora.getMinutes();
+  const horas = useMemo(
+    () => horariosLivres(pacientes, externos, expediente, dia, hoje, agoraMin),
+    [pacientes, externos, expediente, dia, hoje, agoraMin],
+  );
+  const naLista = lista.filter((e) => !e.resolvidoEm).length;
+  if (!expediente) {
+    if (!naLista || dia < hoje) return null;
+    return (
+      <p className="m-0 flex flex-wrap items-center gap-1 px-1 text-xs text-texto-suave">
+        {naLista} {naLista === 1 ? 'pessoa espera' : 'pessoas esperam'} horário.
+        <Link to="/configuracoes/agenda" className="text-primaria">
+          Diga seu horário de atendimento
+        </Link>
+        para a Agenda mostrar os horários livres.
+      </p>
+    );
+  }
+  if (!horas.length) return null;
+  return (
+    <section
+      aria-label="Horários livres"
+      className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4"
+    >
+      <h2 className="m-0 flex items-center gap-1.5 text-[15px] font-semibold">
+        Horários livres
+        <Info rotulo="Sobre os horários livres">
+          Os horários vazios dentro do seu horário de atendimento (Configurações › Google Agenda e
+          Outlook). O número mostra quantas pessoas da lista de espera aceitam aquele horário.
+        </Info>
+      </h2>
+      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
+        {horas.map((h) => {
+          const n = sugestoes(lista, dia, h).length;
+          return (
+            <li key={h}>
+              <button
+                type="button"
+                onClick={() => aoEscolher(h)}
+                aria-label={`${h}: ${n === 0 ? 'ninguém da lista de espera' : n === 1 ? '1 pessoa da lista de espera' : `${n} pessoas da lista de espera`}`}
+                className={estiloBotao({
+                  variante: n ? 'suave' : 'secundaria',
+                  tamanho: 'pequeno',
+                })}
+              >
+                <span className="tabular-nums">{h}</span>
+                {n > 0 && (
+                  <span className="rounded-full bg-primaria px-1.5 text-[11px] font-bold text-sobre-primaria tabular-nums">
+                    {n}
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function LinhaSessao({
   sessao: s,
   mostrarData,
   rotular = false,
   aoSegurar,
   apagado = false,
+  aoCancelar,
 }: {
   sessao: Compromisso;
   mostrarData: boolean;
+  /** Grupo F (06/11): o horário que ficou livre, para sugerir a lista de espera. */
+  aoCancelar?: ((data: string, hora: string) => void) | undefined;
   /** Segurar e arrastar muda o horário (semana no celular). */
   aoSegurar?: Segurar | undefined;
   apagado?: boolean;
@@ -399,7 +514,10 @@ function LinhaSessao({
   async function cancelar() {
     setGravando(true);
     try {
-      if (await cancelarSessao(s, s.paciente.nome)) await recarregar();
+      if (await cancelarSessao(s, s.paciente.nome)) {
+        await recarregar();
+        if (s.data && s.hora_inicio) aoCancelar?.(s.data, s.hora_inicio);
+      }
     } finally {
       setGravando(false);
     }
@@ -430,7 +548,7 @@ function LinhaSessao({
                 'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
               }
             : {})}
-          className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-texto no-underline"
         >
           <span className="flex w-14 shrink-0 flex-col tabular-nums">
             <span className="text-base leading-5 font-bold">{s.hora_inicio ?? '–'}</span>
@@ -456,6 +574,7 @@ function LinhaSessao({
                 <span className="size-1.5 rounded-full bg-current" aria-hidden />
                 {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
               </span>
+              {s.presenca === null && s.confirmada_em && <EtiquetaConfirmada />}
               {s.online && (
                 <span className="inline-flex items-center gap-1">
                   <Video size={12} aria-hidden />
@@ -466,7 +585,10 @@ function LinhaSessao({
           </span>
         </Link>
         {(s.presenca === null || (s.online && linkHttps(s.link_reuniao))) && (
-          <div className="flex shrink-0 gap-1.5 max-sm:w-full max-sm:justify-end">
+          <div className="flex shrink-0 flex-wrap gap-1.5 max-sm:w-full max-sm:justify-end">
+            {confirmavel(s, hojeLocal()) && (
+              <BotoesConfirmar sessao={s} paciente={s.paciente} compacto={marcavel} />
+            )}
             {vem && (
               <Botao
                 variante={antes ? 'suave' : 'fantasma'}
@@ -514,20 +636,20 @@ function LinhaSessao({
                   <X size={15} aria-hidden />
                   Faltou
                 </Botao>
-                {cancelavel && (
-                  <Botao
-                    variante="apagar"
-                    tamanho="medio"
-                    icone
-                    disabled={gravando}
-                    onClick={() => void cancelar()}
-                    aria-label={`${s.paciente.nome}: cancelar sessão`}
-                    title="Cancelar sessão"
-                  >
-                    <CalendarX size={16} aria-hidden />
-                  </Botao>
-                )}
               </>
+            )}
+            {cancelavel && (
+              <Botao
+                variante="apagar"
+                tamanho="medio"
+                icone
+                disabled={gravando}
+                onClick={() => void cancelar()}
+                aria-label={`${s.paciente.nome}: cancelar sessão`}
+                title="Cancelar sessão"
+              >
+                <CalendarX size={16} aria-hidden />
+              </Botao>
             )}
           </div>
         )}
@@ -621,6 +743,11 @@ const quandoCompromisso = (e: CompromissoExterno) => {
  */
 function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: () => void }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const { pacientes } = useSessao();
+  const navegar = useNavigate();
+  // Grupo F (06/11): "Transformar em sessão" (quem marcou pela página de agendamento, por exemplo).
+  const [transformar, setTransformar] = useState(false);
+  const achado = useMemo(() => pacienteDoCompromisso(e, pacientes), [e, pacientes]);
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string>();
   const [semPermissao, setSemPermissao] = useState(false);
@@ -661,6 +788,18 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
     }
   }
 
+  if (transformar)
+    return (
+      <AgendarSessao
+        data={e.inicio.slice(0, 10)}
+        hora={e.inicio.slice(11, 16)}
+        pacienteId={achado?.paciente.id}
+        naAgenda
+        aoAgendado={() => void gravarPreferencias({ convertidos: [e.id] })}
+        aoFechar={aoFechar}
+      />
+    );
+
   return (
     <dialog
       ref={dialogo}
@@ -689,6 +828,49 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
             <X size={16} aria-hidden />
           </button>
         </div>
+        {!e.diaInteiro && (
+          <div className="flex flex-col gap-2 rounded-ui bg-superficie p-3">
+            <p className="m-0 flex items-center gap-1.5 text-sm">
+              {achado ? (
+                <span>
+                  Paciente: <strong>{achado.paciente.nome}</strong>
+                  {achado.por === 'email' ? ' (pelo e-mail)' : ' (pelo nome)'}
+                </span>
+              ) : (
+                <span>Nenhum paciente com este nome ou e-mail.</span>
+              )}
+              <Info rotulo="Sobre transformar em sessão">
+                Agenda uma sessão no Psixia neste horário e tira o compromisso da Agenda do Psixia,
+                para não aparecer duas vezes. Na sua agenda do Google ou do Outlook ele continua: se
+                quiser, apague por lá.
+              </Info>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Botao variante="primaria" onClick={() => setTransformar(true)}>
+                <CalendarClock size={16} aria-hidden />
+                Transformar em sessão
+              </Botao>
+              {!achado && (
+                <Botao
+                  onClick={() => {
+                    const p = pessoaDoCompromisso(e);
+                    dialogo.current?.close();
+                    void navegar({
+                      to: '/pacientes/novo',
+                      search: {
+                        ...(p.nome ? { nome: p.nome } : {}),
+                        ...(p.email ? { email: p.email } : {}),
+                      },
+                    });
+                  }}
+                >
+                  <UserPlus size={16} aria-hidden />
+                  Cadastrar paciente
+                </Botao>
+              )}
+            </div>
+          </div>
+        )}
         {e.podeCancelar ? (
           <button
             type="button"
@@ -723,8 +905,11 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
   );
 }
 
-const horaDeMinutos = (m: number) =>
-  `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** Minutos do dia em "HH:MM"; o que passa da meia-noite volta a contar do zero (23:30 + 50 = 00:20). */
+const horaDeMinutos = (m: number) => {
+  const doDia = ((m % (24 * 60)) + 24 * 60) % (24 * 60);
+  return `${String(Math.floor(doDia / 60)).padStart(2, '0')}:${String(doDia % 60).padStart(2, '0')}`;
+};
 
 /** Listras cinza: horário ocupado em outra agenda. */
 const LISTRAS =
@@ -942,7 +1127,8 @@ function VisaoSemana({
                     return {
                       c: { tipo: 'sessao' as const, c },
                       inicio,
-                      fim: inicio + (c.duracao_min ?? DURACAO_PADRAO),
+                      // A grade vai até a meia-noite: o que passa dela não estica a coluna.
+                      fim: Math.min(inicio + (c.duracao_min ?? DURACAO_PADRAO), ate * 60),
                     };
                   }),
                 ...(externosPorDia.get(d)?.comHora ?? []).map((x) => ({
@@ -1177,7 +1363,9 @@ function BlocoSessao({
   aoSegurar?: Segurar;
   apagado?: boolean;
 }) {
-  const situacao = c.presenca ? NOME_PRESENCA[c.presenca] : 'presença a marcar';
+  const situacao = c.presenca
+    ? NOME_PRESENCA[c.presenca]
+    : `presença a marcar${c.confirmada_em ? ', confirmada' : ''}`;
   const item: Arrastavel = { tipo: 'sessao', c };
   const arrastavel = !!aoSegurar && podeArrastar(item);
   return (
@@ -1200,6 +1388,7 @@ function BlocoSessao({
         <span className="flex items-center gap-1 truncate opacity-75 tabular-nums">
           {c.hora_inicio}
           {c.online && <Video size={11} aria-hidden />}
+          {!c.presenca && c.confirmada_em && <CheckCheck size={11} aria-hidden />}
         </span>
       )}
     </Link>

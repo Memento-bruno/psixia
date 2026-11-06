@@ -8,6 +8,7 @@ import {
   LIMITES,
   lerNaturalidade,
   NACIONALIDADES,
+  nacionalidadeDoPais,
   nomeValido,
   normalizarCelular,
   telefoneValido,
@@ -89,6 +90,7 @@ export type CadastroAnterior = Partial<
     | 'profissao'
     | 'nacionalidade'
     | 'naturalidade'
+    | 'cpf'
     | 'email'
     | 'celular'
     | 'contato_nome'
@@ -100,19 +102,41 @@ export type CadastroAnterior = Partial<
  * Confere e normaliza. CPF e celular vazios são aceitos; preenchidos, precisam estar certos.
  * Formatos fixos (01/11): nome, naturalidade, profissão, formação, nacionalidade, e-mail e
  * telefones só com os caracteres e o tamanho de cada formato. Um valor que já estava gravado
- * igual (do app antigo) não é recusado: só o que a psicóloga digita agora passa pela regra.
+ * igual (do app antigo) não é recusado: só o que a psicóloga digita agora passa pela regra. Vale
+ * também para CPF, e-mail e celular: o app antigo deixava gravar CPF com os dígitos errados e
+ * e-mail ou celular fora do formato, e isso não pode travar a edição do resto do cadastro.
  */
 /**
  * CPF obrigatório no cadastro feito na tela (Bruno, 03/11), menos para estrangeiros (nacionalidade
  * escolhida e diferente de Brasileira). Paciente já gravado sem CPF (app antigo) continua podendo ser
- * editado sem ele. Fica fora de validarPaciente para não valer na planilha nem no app antigo.
+ * editado sem ele, e o CPF errado que veio do app antigo pode ser apagado (quando a psicóloga não
+ * sabe o certo). Fica fora de validarPaciente para não valer na planilha nem no app antigo.
  */
 export function exigirCpf(d: DadosPaciente, cpfAnterior?: string | null): void {
   if (limpo(d.cpf)) return;
   const nacionalidade = limpo(d.nacionalidade);
-  if (nacionalidade && nacionalidade !== 'Brasileira') return;
+  // "Brasil" é o que o app antigo gravava para brasileiros (o país, não a nacionalidade).
+  if (nacionalidade && nacionalidadeDoPais(nacionalidade) !== 'Brasileira') return;
   if (cpfAnterior === null) return;
+  if (cpfAnterior !== undefined && !cpfValido(cpfAnterior)) return;
   throw new ErroValidacao({ cpf: 'Digite o CPF (só estrangeiros podem ficar sem).' });
+}
+
+/**
+ * E-mail e celular obrigatórios no cadastro feito na tela (cadastro rápido, Bruno 06/11). Como o
+ * CPF, fica fora de validarPaciente: a planilha e o app antigo continuam entrando sem eles, e quem
+ * já está gravado sem e-mail ou sem celular continua podendo ser editado assim. Quem tinha e apagou
+ * precisa preencher de novo.
+ */
+export function exigirContato(
+  d: DadosPaciente,
+  anterior?: { email: string | null; celular: string | null },
+): void {
+  const erros: Record<string, string> = {};
+  if (!limpo(d.email) && (!anterior || limpo(anterior.email))) erros.email = 'Digite o e-mail.';
+  if (!limpo(d.celular) && (!anterior || limpo(anterior.celular)))
+    erros.celular = 'Digite o celular. Ex.: (11) 98888-7777';
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
 }
 
 export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {}): DadosPaciente {
@@ -127,15 +151,19 @@ export function validarPaciente(d: DadosPaciente, anterior: CadastroAnterior = {
   const nascimento = limpo(d.nascimento);
   if (nascimento && novo('nascimento', nascimento) && nascimento > hojeLocal())
     erros.nascimento = 'O nascimento não pode ser depois de hoje.';
+  // O CPF é gravado só com os números, e a tela mostra com a pontuação: compara os números.
   const cpf = limpo(d.cpf);
-  if (cpf && !cpfValido(cpf)) erros.cpf = 'CPF inválido: confira os números.';
+  const cpfAnterior = limpo(anterior.cpf);
+  if (cpf && digitos(cpf) !== (cpfAnterior && digitos(cpfAnterior)) && !cpfValido(cpf))
+    erros.cpf = 'CPF inválido: confira os números.';
   const email = limpo(d.email);
-  if (email && (!emailValido(email) || (novo('email', email) && !emailSeguro(email))))
+  if (email && novo('email', email) && (!emailValido(email) || !emailSeguro(email)))
     erros.email = 'E-mail inválido.';
   const celular = limpo(d.celular);
   if (
     celular &&
-    (!normalizarCelular(celular) || (novo('celular', celular) && !telefoneValido(celular)))
+    novo('celular', celular) &&
+    (!normalizarCelular(celular) || !telefoneValido(celular))
   )
     erros.celular = 'Celular inválido. Ex.: (11) 98888-7777';
   // O app antigo gravava "() -" quando o telefone ficava em branco.
@@ -242,7 +270,8 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
       ...tipo,
       pagador_nome: d.pagador_nome ?? null,
       pagador_cpf: d.pagador_cpf ?? null,
-      cadastrado_em: iso.slice(0, 10),
+      // Data do aparelho: depois das 21h o UTC já é o dia seguinte.
+      cadastrado_em: hojeLocal(agora),
     });
     gravarContato(banco, id, d, iso);
   });
@@ -252,7 +281,7 @@ export function criarPaciente(banco: Banco, dados: DadosPaciente, agora = new Da
 /** O que está gravado agora, para a regra dos formatos só valer para o que mudou. */
 export function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
   const [p] = banco.all<CadastroAnterior>(
-    `SELECT p.nome, p.nascimento, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.email, p.celular,
+    `SELECT p.nome, p.nascimento, p.formacao, p.profissao, p.nacionalidade, p.naturalidade, p.cpf, p.email, p.celular,
             c.nome AS contato_nome, c.telefone AS contato_telefone
        FROM pacientes p
        LEFT JOIN contatos_emergencia c
@@ -262,6 +291,33 @@ export function cadastroGravado(banco: Banco, id: string): CadastroAnterior {
     [id],
   );
   return p ?? {};
+}
+
+/**
+ * Mudou o tipo ou o convênio do paciente: as sessões que já aconteceram (ou sem data, do app
+ * antigo) e não têm origem própria ficam com a que o paciente tinha até agora, para o desconto do
+ * convênio não valer para trás. As sessões futuras sem origem seguem o paciente. É uma edição
+ * normal (`atualizado_em`), então vai para os outros aparelhos como qualquer outra.
+ */
+function carimbarOrigemAnterior(
+  banco: Banco,
+  id: string,
+  novo: { tipo: string | null; convenio_id: string | null },
+  hoje: string,
+  iso: string,
+) {
+  const [atual] = banco.all<{ tipo: string | null; convenio_id: string | null }>(
+    'SELECT tipo, convenio_id FROM pacientes WHERE id = ?',
+    [id],
+  );
+  if (!atual) return;
+  const tipoAtual = atual.tipo || 'particular';
+  if (tipoAtual === (novo.tipo || 'particular') && atual.convenio_id === novo.convenio_id) return;
+  banco.run(
+    `UPDATE sessoes SET tipo = ?, convenio_id = ?, atualizado_em = ?
+     WHERE paciente_id = ? AND tipo IS NULL AND (data IS NULL OR data <= ?)`,
+    [tipoAtual, atual.convenio_id, iso, id, hoje],
+  );
 }
 
 export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, agora = new Date()) {
@@ -302,6 +358,7 @@ export function editarPaciente(banco: Banco, id: string, dados: DadosPaciente, a
     );
     if (d.tipo !== undefined) {
       const t = conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
+      carimbarOrigemAnterior(banco, id, t, hojeLocal(agora), iso);
       banco.run('UPDATE pacientes SET tipo = ?, convenio_id = ? WHERE id = ?', [
         t.tipo,
         t.convenio_id,

@@ -132,6 +132,10 @@ export const convenios = sqliteTable('convenios', {
   inicio: text().notNull(),
   /** `AAAA-MM-DD`: até quando valeram (saiu do convênio); vazio = continua. */
   fim: text(),
+  /** Grupo F (06/11): registro da operadora na ANS (6 números), para a guia TISS. */
+  registro_ans: text(),
+  /** Grupo F (06/11): o código da psicóloga na operadora (o "código do prestador"). */
+  codigo_prestador: text(),
 });
 
 export const contatos_emergencia = sqliteTable(
@@ -231,6 +235,11 @@ export const sessoes = sqliteTable(
      */
     tipo: text(),
     convenio_id: text(),
+    /**
+     * Grupo F (06/11): quando o paciente confirmou a sessão a marcar (carimbo ISO). Vazio = ainda
+     * não confirmou.
+     */
+    confirmada_em: text(),
     /**
      * Grupo fiscal (06/11). `pago_em`: o dia em que o dinheiro entrou (`AAAA-MM-DD`), preenchido ao
      * marcar paga e editável; vazio nas sessões antigas, que usam a data da sessão.
@@ -577,6 +586,76 @@ export const horas_supervisao = sqliteTable(
   (t) => [index('horas_supervisao_data').on(t.data)],
 );
 
+// ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ─────────────────────────────────
+
+export const TIPOS_PEDIDO_PACIENTE = [
+  'cadastro',
+  'questionario',
+  'termo',
+  'tarefa',
+  'diario',
+] as const;
+
+/**
+ * Um pedido mandado ao paciente (anamnese, questionário, termo, tarefa ou diário). O link leva a
+ * chave pública e as perguntas no fragmento; a chave privada fica só aqui, no banco cifrado, e é
+ * apagada quando a resposta chega (uso único), quando o pedido vence ou é cancelado.
+ */
+export const pedidos_paciente = sqliteTable(
+  'pedidos_paciente',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    tipo: text({ enum: TIPOS_PEDIDO_PACIENTE }).notNull(),
+    titulo: text().notNull(),
+    /** JSON: o conteúdo que foi no link. A resposta é conferida contra ele, nunca contra o link. */
+    conteudo: text().notNull(),
+    /** JSON: o que o app precisa e o paciente não vê (pontos do questionário, hash do termo…). */
+    referencia: text(),
+    /** X25519 em base64 URL. */
+    chave_publica: text().notNull(),
+    /** X25519 em base64 URL; vazia depois de usada, vencida ou cancelada. */
+    chave_privada: text(),
+    expira_em: text().notNull(),
+    recebido_em: text(),
+    cancelado_em: text(),
+    /** JSON da resposta já conferida (texto clínico). */
+    resposta: text(),
+    /** JSON: os envios já recebidos (o mesmo envelope colado de novo é ignorado). */
+    envios: text(),
+    /** JSON: no cadastro e anamnese, o que a psicóloga aceitou ou ignorou, campo a campo. */
+    decisoes: text(),
+    /** Onde a resposta entrou: a aplicação do questionário ou o documento assinado. */
+    registro_id: text(),
+  },
+  (t) => [
+    index('pedidos_paciente_paciente').on(t.paciente_id, t.criado_em),
+    checarLista('pedidos_paciente', 'tipo', TIPOS_PEDIDO_PACIENTE),
+  ],
+);
+
+/** Diário de humor que o paciente manda de casa: um registro por dia. */
+export const diario_humor = sqliteTable(
+  'diario_humor',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** 1 (muito mal) a 5 (muito bem). */
+    humor: integer().notNull(),
+    /** Horas de sono. */
+    sono: real(),
+    nota: text(),
+    pedido_id: text(),
+  },
+  (t) => [uniqueIndex('diario_humor_dia').on(t.paciente_id, t.data)],
+);
+
 // ─── Documentos ──────────────────────────────────────────────────────────────────────────────
 
 export const modelos_documento = sqliteTable(
@@ -607,6 +686,23 @@ export const documentos_emitidos = sqliteTable(
     emitido_em: text(),
     /** JSON: foto do conteúdo na hora da emissão, para reimprimir igual. */
     dados: text().notNull(),
+    // Registro no prontuário (Res. CFP 06/2019, art. 16 e 18; grupo C, 06/11/2026).
+    /** Para que serve o documento (ex.: "Apresentar à escola"). */
+    finalidade: text(),
+    /** Para quem vai (ex.: "Escola Estadual Inventada", "o próprio paciente"). */
+    destinatario: text(),
+    /** `AAAA-MM-DD`: quando foi entregue. */
+    entregue_em: text(),
+    /** A quem foi entregue (paciente, responsável legal, solicitante…). */
+    entregue_a: text(),
+    /** Como foi entregue: `maos`, `email`, `whatsapp`, `correio`, `outro`. */
+    entrega_forma: text(),
+    /** `AAAA-MM-DD`: entrevista devolutiva (obrigatória no relatório e no laudo). */
+    devolutiva_em: text(),
+    /** O que se conversou na devolutiva, ou por que não houve. */
+    devolutiva_obs: text(),
+    /** O PDF assinado (gov.br) que a psicóloga anexou de volta, em `arquivos`. */
+    assinado_arquivo_id: text().references(() => arquivos.id),
   },
   (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
 );
@@ -620,6 +716,151 @@ export const arquivos = sqliteTable('arquivos', {
   /** SHA-256 em hexadecimal. */
   hash: text().notNull(),
 });
+
+// ─── Conformidade: prontuário (CFP 01/2009, 11/2018) e LGPD (grupo G, 06/11) ─────────────────
+
+/**
+ * Pasta restrita da ficha: resultados de testes psicológicos e anexos que só a psicóloga vê. Não sai
+ * na exportação do prontuário para o paciente, a não ser que ela escolha incluir.
+ */
+export const anexos_restritos = sqliteTable(
+  'anexos_restritos',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    /** `AAAA-MM-DD`: quando o teste foi aplicado ou o anexo recebido. */
+    data: text(),
+    observacoes: text(),
+    /** O arquivo (PDF, imagem), quando há. */
+    nome_arquivo: text(),
+    mime: text(),
+    conteudo: blob({ mode: 'buffer' }),
+  },
+  (t) => [index('anexos_restritos_paciente').on(t.paciente_id, t.data)],
+);
+
+/**
+ * O que a guarda e a LGPD pedem por paciente: o pedido de exclusão (com a data a partir da qual
+ * pode apagar) e o registro do atendimento online (justificativa e consentimento do responsável).
+ */
+export const conformidade_pacientes = sqliteTable(
+  'conformidade_pacientes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`: quando o paciente pediu para apagar os dados. */
+    exclusao_pedida_em: text(),
+    /** `AAAA-MM-DD`: fim da guarda de 5 anos; a partir daí pode apagar. */
+    exclusao_a_partir_de: text(),
+    /** Por que a tecnologia (vídeo) serve a este paciente (Res. CFP 11/2018). */
+    online_justificativa: text(),
+    /** Menor de idade: o responsável consentiu com o atendimento online. */
+    online_responsavel: booleano('online_responsavel'),
+    online_registrado_em: text(),
+  },
+  (t) => [
+    uniqueIndex('conformidade_pacientes_paciente').on(t.paciente_id),
+    checarBooleano('conformidade_pacientes', 'online_responsavel'),
+  ],
+);
+
+/**
+ * Itens da lixeira apagados de vez: o texto foi limpo (em todos os aparelhos, pela sincronização)
+ * e a linha some da lixeira. A linha fica só como lápide.
+ */
+export const registros_apagados = sqliteTable(
+  'registros_apagados',
+  {
+    ...controle,
+    tabela: text().notNull(),
+    registro_id: text().notNull(),
+    apagado_em: text().notNull(),
+  },
+  (t) => [uniqueIndex('registros_apagados_registro').on(t.tabela, t.registro_id)],
+);
+
+// ─── Documentos no padrão do CFP: rede de encaminhamento (grupo C, 06/11/2026) ──────────────
+
+/** Contatos profissionais para onde a psicóloga encaminha (psiquiatra, CAPS…). Sem paciente. */
+export const rede_contatos = sqliteTable('rede_contatos', {
+  ...controle,
+  nome: text().notNull(),
+  /** `psiquiatra`, `caps`, `neurologista`, `psicologo`, `nutricionista`, `clinico`, `outro`… */
+  categoria: text().notNull(),
+  /** Registro profissional (CRM, CRP…), quando houver. */
+  registro: text(),
+  /** Clínica, serviço ou instituição. */
+  servico: text(),
+  telefone: text(),
+  email: text(),
+  endereco: text(),
+  observacoes: text(),
+  arquivado_em: text(),
+});
+
+// ─── Despesas, impostos e formação (grupo B, 06/11/2026) ─────────────────────────────────────
+
+/**
+ * Livro-caixa: o que a psicóloga gastou com o consultório. O valor que entra no Carnê-Leão é o
+ * `valor_centavos` × `rateio`, só quando `dedutivel`. Os comprovantes ficam em `arquivos`.
+ */
+export const despesas = sqliteTable(
+  'despesas',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`: quando foi paga (o livro-caixa é pelo pagamento). */
+    data: text().notNull(),
+    valor_centavos: integer().notNull(),
+    /** Id da categoria (app/despesas.ts): `aluguel`, `crp`, `supervisao`… */
+    categoria: text().notNull(),
+    descricao: text(),
+    /** Entra no livro-caixa do Carnê-Leão. Vem sugerido pela categoria; a psicóloga pode mudar. */
+    dedutivel: booleano('dedutivel').notNull().default(false),
+    /** Parte que é do consultório, de 0 a 1 (sala em casa: 0,2 = 1/5). Vazio = tudo. */
+    rateio: real(),
+    /** Repete todo mês: o app oferece lançar a do mês seguinte. */
+    recorrente: booleano('recorrente').notNull().default(false),
+    /** A despesa recorrente de onde esta foi copiada. */
+    origem_id: text(),
+    /** O que gerou esta despesa (`sala:AAAA-MM`, `formacao:<id>`), para não lançar duas vezes. */
+    origem: text(),
+    /** A foto ou o PDF do comprovante (`arquivos.id`). */
+    comprovante_id: text(),
+  },
+  (t) => [
+    index('despesas_data').on(t.data),
+    index('despesas_origem').on(t.origem),
+    checarBooleano('despesas', 'dedutivel', false),
+    checarBooleano('despesas', 'recorrente', false),
+  ],
+);
+
+/** Supervisão, cursos e congressos: as horas, o gasto (que vira despesa) e o certificado. */
+export const formacoes = sqliteTable(
+  'formacoes',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** `supervisao`, `curso`, `congresso` ou `outro`. */
+    tipo: text().notNull(),
+    titulo: text().notNull(),
+    /** Supervisora, instituição ou evento. */
+    instituicao: text(),
+    horas: real(),
+    valor_centavos: integer(),
+    /** A despesa lançada no livro-caixa por este gasto. */
+    despesa_id: text(),
+    /** O certificado (`arquivos.id`). */
+    certificado_id: text(),
+  },
+  (t) => [index('formacoes_data').on(t.data)],
+);
 
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
 
@@ -641,6 +882,67 @@ export const paineis = sqliteTable('paineis', {
   layout: text().notNull(),
   ordem: text().notNull(),
 });
+
+// ─── Grupo F: agenda, WhatsApp e convênios (pedido do Bruno, 06/11) ─────────────────────────
+
+/**
+ * Lista de espera: quem quer um horário e ainda não tem (paciente novo ou que já é do consultório).
+ * Quando um horário fica livre, a Agenda sugere quem combina.
+ */
+export const lista_espera = sqliteTable(
+  'lista_espera',
+  {
+    ...controle,
+    /** Paciente que já é do consultório; vazio = pessoa nova (só nome e contato). */
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+    nome: text().notNull(),
+    /** Como foi digitado. */
+    celular: text(),
+    email: text(),
+    /** JSON: dias da semana que servem (0 = domingo); vazio = qualquer dia. */
+    dias: text(),
+    /** JSON: turnos que servem (`manha`, `tarde`, `noite`); vazio = qualquer horário. */
+    turnos: text(),
+    /** `alta`, `normal` ou `baixa`. */
+    prioridade: text().notNull().default('normal'),
+    observacao: text(),
+    /** `AAAA-MM-DD`: quando entrou na lista. */
+    entrada: text().notNull(),
+    /** `AAAA-MM-DD`: o último aviso de horário livre mandado. */
+    avisado_em: text(),
+    /** `AAAA-MM-DD`: quando saiu da lista (agendou ou desistiu). */
+    resolvido_em: text(),
+  },
+  (t) => [index('lista_espera_entrada').on(t.entrada)],
+);
+
+/** Autorização do convênio (guia/senha): quantas sessões e até quando. */
+export const autorizacoes_convenio = sqliteTable(
+  'autorizacoes_convenio',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    convenio_id: text().notNull(),
+    /** Número da guia na operadora. */
+    numero_guia: text(),
+    senha: text(),
+    /** Número da carteirinha do paciente no convênio. */
+    carteira: text(),
+    sessoes_autorizadas: integer().notNull(),
+    /** `AAAA-MM-DD`: desde quando vale. */
+    inicio: text().notNull(),
+    /** `AAAA-MM-DD`: até quando vale. */
+    validade: text(),
+    /** Código do procedimento na tabela TUSS (ex.: sessão de psicoterapia). */
+    codigo_procedimento: text(),
+    /** Valor de cada sessão pago pelo convênio, em centavos. */
+    valor_centavos: integer(),
+    observacao: text(),
+  },
+  (t) => [index('autorizacoes_convenio_paciente').on(t.paciente_id, t.inicio)],
+);
 
 // ─── Importação do app antigo (plano §9) ─────────────────────────────────────────────────────
 

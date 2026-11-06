@@ -17,6 +17,7 @@ import { devedoresDoMes, somarDias } from './analises';
 import {
   agruparPorCategoria,
   alertaEtico,
+  assuntoPreenchido,
   CAMPANHAS_PADRAO,
   CATEGORIAS_PADRAO,
   type Campanha,
@@ -580,5 +581,20 @@ describe('cobrança de um mês (detalhe do mês no Financeiro, 02/11)', () => {
     expect(() =>
       salvarCampanha(b, { ...ruim, filtro: { ...FILTRO_VAZIO, devendoMes: '2026-13' } }),
     ).toThrow(ErroValidacao);
+  });
+});
+
+describe('assunto do e-mail da campanha', () => {
+  it('troca {nome}, {profissional} e as variáveis de sessão como no texto', () => {
+    expect(assuntoPreenchido('Feliz aniversário, {nome}!', 'Ana Souza', 'Joana')).toBe(
+      'Feliz aniversário, Ana!',
+    );
+    expect(
+      assuntoPreenchido('{nome}, sua sessão: {data}', 'Ana Souza', 'Joana', {
+        data: 'terça, 12/11',
+        horario: '14:00',
+        link: '',
+      }),
+    ).toBe('Ana, sua sessão: terça, 12/11');
   });
 });

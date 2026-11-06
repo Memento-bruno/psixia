@@ -17,7 +17,7 @@ import {
 import { aoGravar, ErroBanco, pedir } from '../banco/cliente';
 import type { SituacaoSync } from '../banco/sincronia';
 import { acessoGuardado, esquecerAcesso } from '../nuvem/conta';
-import { acessoDaConta } from './conta';
+import { acessoDaConta, contaRecusada, recusarAcesso } from './conta';
 import { useSessao } from './sessao';
 
 /** Com o app na tela, olha a nuvem de tempos em tempos (o que outro aparelho mandou). */
@@ -32,6 +32,8 @@ export type EstadoRodada =
   | { tipo: 'sem_internet' }
   /** O acesso à nuvem venceu: precisa de um toque para entrar de novo (o navegador exige). */
   | { tipo: 'entrar_de_novo' }
+  /** A conta do acesso não é a do consultório: nada foi enviado, e ela precisa entrar na certa. */
+  | { tipo: 'outra_conta'; mensagem: string }
   | { tipo: 'erro'; mensagem: string };
 
 type Sincronia = {
@@ -81,7 +83,14 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       if (e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso') {
         esquecerAcesso();
         setRodada({ tipo: 'entrar_de_novo' });
-      } else if (e instanceof TypeError || !navigator.onLine) {
+      } else if (contaRecusada(e)) {
+        await recusarAcesso(acesso);
+        setRodada({ tipo: 'outra_conta', mensagem: e.message });
+      } else if (
+        e instanceof TypeError ||
+        (e instanceof ErroBanco && e.codigo === 'sem_internet') ||
+        !navigator.onLine
+      ) {
         setRodada({ tipo: 'sem_internet' });
       } else {
         setRodada({ tipo: 'erro', mensagem: (e as Error).message });

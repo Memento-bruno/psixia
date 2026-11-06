@@ -9,7 +9,7 @@
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
 import { Cabecalho, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { AlertTriangle, ChevronRight, FileSpreadsheet, ReceiptText } from 'lucide-react';
+import { AlertTriangle, ChevronRight, FileSpreadsheet, Receipt, ReceiptText } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
 import {
   acumuladoNoAno,
@@ -82,18 +82,18 @@ export function TelaFinanceiro() {
 
   // ─── As contas (750 pacientes e ~2.000 sessões: tudo memorizado) ───
   const doAno = useMemo(
-    () => indicadores(pacientes, null, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => indicadores(pacientes, null, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
   // Ano anterior até o mesmo dia (no ano corrente) ou inteiro (nos anos que já fecharam).
   const comp = useMemo(() => comparacao(ano, null, 'ano_anterior', hoje), [ano, hoje]);
   const lados = useMemo(() => {
     if (!comp) return null;
     return {
-      atual: indicadores(pacientes, null, (d) => noIntervalo(d, comp.atual)),
-      anterior: indicadores(pacientes, null, (d) => noIntervalo(d, comp.anterior)),
+      atual: indicadores(pacientes, null, (d) => noIntervalo(d, comp.atual), hoje),
+      anterior: indicadores(pacientes, null, (d) => noIntervalo(d, comp.anterior), hoje),
     };
-  }, [comp, pacientes]);
+  }, [comp, pacientes, hoje]);
   // Custo de aquisição: mensalidades e descontos dos convênios e plataformas.
   const custoAno = useMemo(
     () => custoAquisicao(pacientes, convenios, (d) => !!d?.startsWith(ano), hoje),
@@ -142,8 +142,8 @@ export function TelaFinanceiro() {
   const { faixas, devedores } = useMemo(() => dividas(pacientes, hoje), [pacientes, hoje]);
   const aReceberTotal = devedores.reduce((t, d) => t + d.centavos, 0);
   const maiores = useMemo(
-    () => concentracao(pacientes, (d) => !!d?.startsWith(ano), 8),
-    [pacientes, ano],
+    () => concentracao(pacientes, (d) => !!d?.startsWith(ano), 8, hoje),
+    [pacientes, ano, hoje],
   );
   const aMarcar = useMemo(() => {
     let n = 0;
@@ -152,14 +152,14 @@ export function TelaFinanceiro() {
         if (s.data?.startsWith(ano) && s.data < hoje && situacaoFinanceira(s) === 'a_marcar') n++;
     return n;
   }, [pacientes, ano, hoje]);
-  const faltas = useMemo(() => faltasPorMes(pacientes, ano), [pacientes, ano]);
+  const faltas = useMemo(() => faltasPorMes(pacientes, ano, hoje), [pacientes, ano, hoje]);
   const porDia = useMemo(
-    () => faturadoPorDiaDaSemana(pacientes, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => faturadoPorDiaDaSemana(pacientes, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
   const porTipo = useMemo(
-    () => faturadoPorTipo(pacientes, (d) => !!d?.startsWith(ano)),
-    [pacientes, ano],
+    () => faturadoPorTipo(pacientes, (d) => !!d?.startsWith(ano), hoje),
+    [pacientes, ano, hoje],
   );
 
   // Fechamento previsto do ano corrente: o já faturado mais o cenário médio dos meses que faltam.
@@ -248,7 +248,13 @@ export function TelaFinanceiro() {
     baixarTabela(
       'quem-deve',
       ['Código', 'Paciente', 'Sessões em aberto', 'Em aberto desde', 'A receber (R$)'],
-      devedores.map((d) => [d.codigo, d.nome, d.sessoes, dataBr(d.desde), celulaReais(d.centavos)]),
+      devedores.map((d) => [
+        d.codigo,
+        d.nome,
+        d.sessoes,
+        d.desde ? dataBr(d.desde) : 'sem data',
+        celulaReais(d.centavos),
+      ]),
     );
 
   const numeros = [
@@ -282,6 +288,11 @@ export function TelaFinanceiro() {
       rotulo="Recebido"
       valor={reais(doAno.recebidoCentavos)}
       delta={delta((i) => i.recebidoCentavos, 'quantidade', true)}
+      {...(doAno.sessoesAdiantadas
+        ? {
+            detalhe: `Recebido adiantado: ${reais(doAno.adiantadoCentavos)} (${doAno.sessoesAdiantadas} ${doAno.sessoesAdiantadas === 1 ? 'sessão' : 'sessões'} futuras, fora dos totais)`,
+          }
+        : {})}
       baixar={() =>
         baixarTabela(
           `recebido-${ano}`,
@@ -397,6 +408,26 @@ export function TelaFinanceiro() {
             </span>
           </p>
         )}
+
+        {/* Despesas e impostos (grupo B, 06/11/2026): livro-caixa, Carnê-Leão e o pacote do contador. */}
+        <Link
+          to="/financeiro/despesas"
+          className="flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 text-texto no-underline transition-colors hover:border-primaria"
+        >
+          <span
+            aria-hidden
+            className="flex size-8 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+          >
+            <Receipt size={16} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold">Despesas e impostos</span>
+            <span className="text-xs text-texto-suave">
+              Livro-caixa, prévia do Carnê-Leão, vencimentos e pacote do contador
+            </span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="shrink-0 text-texto-fraco" />
+        </Link>
 
         {/* No computador, os números numa linha só; no celular, duas colunas (nada desliza para o lado). */}
         {/* biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário */}
@@ -611,7 +642,14 @@ export function TelaFinanceiro() {
                             '--i': i,
                             width: `${(f.centavos / maiorFaixa) * 100}%`,
                             // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
-                            background: ['#3b82f6', '#6366f1', '#d97706', '#ea580c', '#dc2626'][i],
+                            background: [
+                              '#3b82f6',
+                              '#6366f1',
+                              '#d97706',
+                              '#ea580c',
+                              '#dc2626',
+                              '#6b7280',
+                            ][i],
                           } as CSSProperties
                         }
                       />
@@ -651,7 +689,7 @@ export function TelaFinanceiro() {
                           <span className="truncate text-sm font-semibold">{d.nome}</span>
                           <span className="shrink-0 text-xs text-texto-suave">
                             {d.sessoes} {d.sessoes === 1 ? 'sessão' : 'sessões'} · desde{' '}
-                            {dataBr(d.desde)}
+                            {d.desde ? dataBr(d.desde) : 'sem data'}
                           </span>
                         </div>
                         <span className="flex shrink-0 items-center gap-1 text-sm font-bold whitespace-nowrap text-perigo tabular-nums">
@@ -974,7 +1012,7 @@ export function TelaFinanceiro() {
                                   to="/financeiro/$mes"
                                   params={{ mes: m.chave }}
                                   aria-label={`Abrir ${m.nome} de ${ano}`}
-                                  className="inline-flex items-center gap-0.5 text-inherit no-underline hover:text-primaria"
+                                  className="alvo-toque inline-flex items-center gap-0.5 text-inherit no-underline hover:text-primaria"
                                 >
                                   {m.nome}
                                   <ChevronRight
@@ -1151,7 +1189,7 @@ function ConteudoMes({
       to="/financeiro/$mes"
       params={{ mes }}
       aria-label={rotulo}
-      className={`${classe} text-inherit no-underline`}
+      className={`${classe} alvo-toque text-inherit no-underline`}
     >
       {children}
     </Link>

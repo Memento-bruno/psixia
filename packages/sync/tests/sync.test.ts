@@ -1,5 +1,6 @@
 import { SenhaErrada } from '@psixia/crypto';
 import { prontoCaixa } from '@psixia/crypto/caixa';
+import type { Banco, Linha, ValorSql } from '@psixia/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   carimbar,
@@ -7,6 +8,7 @@ import {
   identidadeDoAparelho,
   listarConflitos,
   resolverConflito,
+  Sincronizador,
   semCaptura,
 } from '../src';
 import {
@@ -17,6 +19,7 @@ import {
   editar,
   emTransacao,
   entrar,
+  exportar,
   foto,
   ler,
   novaNuvem,
@@ -249,6 +252,106 @@ describe('conexão que cai no meio', () => {
     expect(ler(celular, 'pacientes', paciente)?.email).toBe('depois-da-queda@exemplo.com');
     expect(foto(pc)).toEqual(foto(celular));
   });
+
+  it('gravação no meio de uma rodada: pedir de novo faz mais uma rodada, e ela vai', async () => {
+    const { nuvem, pc, celular } = await consultorioComDois();
+    // A rodada do PC para na leitura da nuvem (internet lenta), já depois da fase de envio.
+    let soltar = () => {};
+    let parou = () => {};
+    const parada = new Promise<void>((ok) => {
+      parou = ok;
+    });
+    const listar = nuvem.listar.bind(nuvem);
+    let segurar = true;
+    nuvem.listar = async (prefixo) => {
+      if (segurar && prefixo === 'v1/alteracoes/') {
+        segurar = false;
+        parou();
+        await new Promise<void>((ok) => {
+          soltar = ok;
+        });
+      }
+      return listar(prefixo);
+    };
+    const primeira = pc.sync.sincronizar();
+    await parada;
+    const nova = criarPaciente(pc, 'Gravada No Meio');
+    // O "manda ao sair" do app pede uma rodada enquanto a outra não terminou.
+    const aoSair = pc.sync.sincronizar();
+    soltar();
+    await primeira;
+    await aoSair;
+    expect(pc.sync.pendentes()).toBe(0);
+    await celular.sync.sincronizar();
+    expect(ler(celular, 'pacientes', nova)?.nome).toBe('Gravada No Meio');
+  });
+
+  it('recepção grande que cai no meio: o que já entrou fica, e a próxima rodada continua dali', async () => {
+    const { nuvem, pc, celular } = await consultorioComDois();
+    // Uns 14 mil campos: três pacotes de 5 mil (como a primeira rodada depois de importar).
+    emTransacao(pc.banco, () => {
+      for (let i = 0; i < 2000; i++) criarPaciente(pc, `Paciente ${i}`);
+    });
+    expect((await pc.sync.sincronizar()).enviadas).toBeGreaterThan(10_000);
+    const pacotes = [...nuvem.arquivos.keys()].filter((c) => c.startsWith('v1/alteracoes/'));
+    const ultimo = pacotes.sort().at(-1) as string;
+    nuvem.falhar = (op, caminho) => op === 'ler' && caminho === ultimo;
+    await expect(celular.sync.sincronizar()).rejects.toThrow('Falha simulada');
+    const contar = () =>
+      Number(celular.banco.all<{ n: number }>('SELECT count(*) AS n FROM pacientes')[0]?.n);
+    const antes = contar();
+    expect(antes).toBeGreaterThan(1);
+    nuvem.falhar = null;
+    const lidos: string[] = [];
+    const ler = nuvem.ler.bind(nuvem);
+    nuvem.ler = (a) => {
+      lidos.push(a.caminho);
+      return ler(a);
+    };
+    await celular.sync.sincronizar();
+    expect(lidos).toEqual([ultimo]);
+    expect(contar()).toBe(2001);
+    await sincronizarTodos([pc, celular]);
+    expect(foto(celular)).toEqual(foto(pc));
+  }, 60_000);
+
+  it('envio em pacotes: as pendentes saem do índice em ordem e cada pacote marca só as dele', async () => {
+    const { nuvem, pc } = await consultorioComDois();
+    criarPaciente(pc, 'Mais uma');
+    const planos: string[] = [];
+    const espiar = (sql: string, p?: readonly ValorSql[]) => {
+      if (/alteracoes/.test(sql) && /enviada_em IS NULL/.test(sql))
+        planos.push(
+          ...pc.banco
+            .all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, p)
+            .map((l) => `${sql.trim().slice(0, 6)}: ${l.detail}`),
+        );
+    };
+    const espiao: Banco = {
+      exec: (sql) => pc.banco.exec(sql),
+      run: (sql, p) => {
+        espiar(sql, p);
+        pc.banco.run(sql, p);
+      },
+      close: () => pc.banco.close(),
+      all: <T extends Linha>(sql: string, p?: readonly ValorSql[]) => {
+        espiar(sql, p);
+        return pc.banco.all<T>(sql, p);
+      },
+    };
+    const sync = new Sincronizador({
+      banco: espiao,
+      pasta: nuvem,
+      exportarRetrato: () => exportar(pc.banco),
+    });
+    expect(await sync.enviar()).toBeGreaterThan(0);
+    const lote = planos.filter((p) => p.startsWith('SELECT') && /LIMIT|TEMP|SEARCH|SCAN/.test(p));
+    const marcar = planos.filter((p) => p.startsWith('UPDATE'));
+    expect(lote.join(' | ')).toMatch(/alteracoes_pendentes/);
+    expect(lote.join(' | ')).not.toMatch(/TEMP B-TREE/);
+    // Só as linhas do pacote, pelo índice (não todas as pendentes de novo).
+    expect(marcar.join(' | ')).toMatch(/alteracoes_pendentes .*rowid</);
+  }, 60_000);
 
   it('aparelho sem sincronização ligada recebe um erro claro', async () => {
     const a = aparelhoVazio('PC', novaNuvem());

@@ -218,6 +218,104 @@ describe('convênio na sessão', () => {
   });
 });
 
+describe('Particular → Convênio não mexe no passado', () => {
+  const SESSAO = {
+    data: '2025-06-10',
+    hora_inicio: '10:00',
+    duracao_min: 50,
+    presenca: 'presente' as const,
+    paga: true,
+    valor_centavos: 15000,
+    objetivo: null,
+    evolucao: null,
+    observacoes: null,
+  };
+  const origem = (b: Banco, id: string) =>
+    b.all<{ id: string; tipo: string | null; convenio_id: string | null }>(
+      'SELECT id, tipo, convenio_id FROM sessoes WHERE paciente_id = ? ORDER BY data',
+      [id],
+    );
+
+  it('a sessão já feita guarda Particular; a futura segue o paciente', () => {
+    const b = novo();
+    const conv = salvarConvenio(b, null, { ...PLATAFORMA, tipo: 'convenio', inicio: '2025-01-01' });
+    const p = criarPaciente(b, PACIENTE);
+    criarSessao(b, p, SESSAO);
+    criarSessao(b, p, { ...SESSAO, data: '2999-01-01', paga: null, presenca: null });
+    // Sessão do app antigo: sem tipo e sem data, escrita direto.
+    b.run(
+      "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data) VALUES ('leg', '2025-01-01', '2025-01-01', ?, NULL)",
+      [p],
+    );
+    const [passada, , legada] = [
+      ...origem(b, p).filter((x) => x.id !== 'leg'),
+      origem(b, p).find((x) => x.id === 'leg'),
+    ];
+    expect(passada?.tipo).toBe('particular');
+    expect(legada?.tipo).toBeNull();
+
+    editarPaciente(
+      b,
+      p,
+      { ...PACIENTE, tipo: 'convenio', convenio_id: conv },
+      new Date('2026-11-06T12:00:00'),
+    );
+    const depois = origem(b, p);
+    // Passada e sem data: continuam Particular. A futura (sem tipo) passa a seguir o convênio.
+    expect(depois.find((x) => x.id === 'leg')).toMatchObject({
+      tipo: 'particular',
+      convenio_id: null,
+    });
+    expect(depois[0]).toMatchObject({ tipo: 'particular', convenio_id: null });
+    expect(depois.at(-1)).toMatchObject({ tipo: null, convenio_id: null });
+  });
+
+  it('sessão antiga sem tipo recebe a origem anterior quando o paciente muda, e o custo do passado fica em zero', () => {
+    const b = novo();
+    const conv = salvarConvenio(b, null, { ...PLATAFORMA, tipo: 'convenio', inicio: '2025-01-01' });
+    const p = criarPaciente(b, PACIENTE);
+    b.run(
+      "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data, paga, presenca, valor_centavos) VALUES ('velha', '2025-06-10', '2025-06-10', ?, '2025-06-10', 1, 'presente', 15000)",
+      [p],
+    );
+    editarPaciente(
+      b,
+      p,
+      { ...PACIENTE, tipo: 'convenio', convenio_id: conv },
+      new Date('2026-11-06T12:00:00'),
+    );
+    const [pac] = listarPacientes(b);
+    expect(pac?.sessoes[0]).toMatchObject({ tipo: 'particular', convenio_id: null });
+    // Trocar de convênio depois também preserva o que já foi carimbado.
+    editarPaciente(b, p, { ...PACIENTE, tipo: 'particular' }, new Date('2026-11-07T12:00:00'));
+    expect(listarPacientes(b)[0]?.sessoes[0]).toMatchObject({ tipo: 'particular' });
+  });
+
+  it('o carimbo vai para o outro aparelho como uma edição normal', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    await pc.sync.criarConsultorio('senha de teste 123', 'PC');
+    const cel = await entrar('Celular', nuvem, 'senha de teste 123');
+    const conv = salvarConvenio(pc.banco, null, {
+      ...PLATAFORMA,
+      tipo: 'convenio',
+      inicio: '2025-01-01',
+    });
+    const p = criarPaciente(pc.banco, PACIENTE);
+    pc.banco.run(
+      "INSERT INTO sessoes (id, criado_em, atualizado_em, paciente_id, data, paga, presenca, valor_centavos) VALUES ('velha', '2025-06-10', '2025-06-10', ?, '2025-06-10', 1, 'presente', 15000)",
+      [p],
+    );
+    await sincronizarTodos([pc, cel]);
+    pc.relogio.ms += 1000;
+    editarPaciente(pc.banco, p, { ...PACIENTE, tipo: 'convenio', convenio_id: conv });
+    await sincronizarTodos([pc, cel]);
+    expect(foto(cel)).toEqual(foto(pc));
+    expect(listarPacientes(cel.banco)[0]).toMatchObject({ tipo: 'convenio', convenio_id: conv });
+    expect(listarPacientes(cel.banco)[0]?.sessoes[0]).toMatchObject({ tipo: 'particular' });
+  });
+});
+
 describe('em dois aparelhos', () => {
   it('tipos, convênios e o tipo do paciente chegam ao outro aparelho', async () => {
     const nuvem = novaNuvem();

@@ -9,6 +9,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Convenio, DadosConvenio, TipoPaciente } from '../banco/convenios';
+import { SecaoAutorizacoes } from './AutorizacoesConvenio';
 import { CabecalhoInterno } from './comum';
 import { reais } from './FormPaciente';
 
@@ -85,6 +86,9 @@ export function TelaConvenios() {
             aoGravar={recarregar}
           />
         ))}
+
+        {/* Grupo F (06/11): autorizações (guias e senhas) e a exportação TISS. */}
+        <SecaoAutorizacoes />
       </div>
     </>
   );
@@ -240,7 +244,7 @@ function NovoTipo({ aoCriar }: { aoCriar: (t: TipoPaciente) => Promise<boolean> 
           value={nome}
           onChange={(e) => setNome(e.target.value)}
           placeholder="Ex.: Empresa parceira, Clínica-escola"
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
         <Botao type="submit" variante="primaria" disabled={!nome.trim()}>
           <Plus size={16} aria-hidden />
@@ -407,6 +411,9 @@ function FormConvenio({
   const [desconto, setDesconto] = useState(porcentoTexto(convenio?.desconto_percentual ?? null));
   const [inicio, setInicio] = useState(convenio?.inicio ?? hojeLocal());
   const [fim, setFim] = useState(convenio?.fim ?? '');
+  // Grupo F (06/11): para a guia TISS.
+  const [registroAns, setRegistroAns] = useState(convenio?.registro_ans ?? '');
+  const [codigoPrestador, setCodigoPrestador] = useState(convenio?.codigo_prestador ?? '');
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
 
@@ -429,6 +436,8 @@ function FormConvenio({
       desconto_percentual: p ?? null,
       inicio,
       fim: fim || null,
+      registro_ans: registroAns || null,
+      codigo_prestador: codigoPrestador || null,
     };
     setGravando(true);
     try {
@@ -490,6 +499,26 @@ function FormConvenio({
           onChange={(e) => setFim(e.target.value)}
           erro={erros.fim}
         />
+        {tipo.id !== 'plataforma' && (
+          <>
+            <CampoTexto
+              rotulo="Registro na ANS"
+              inputMode="numeric"
+              value={registroAns}
+              onChange={(e) => setRegistroAns(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              erro={erros.registro_ans}
+              placeholder="000000"
+              ajuda="Os 6 números do registro da operadora na ANS (aparece na carteirinha e no site do convênio). Só é preciso para exportar a guia TISS."
+            />
+            <CampoTexto
+              rotulo="Seu código no convênio"
+              value={codigoPrestador}
+              onChange={(e) => setCodigoPrestador(e.target.value)}
+              erro={erros.codigo_prestador}
+              ajuda="O código de prestador que o convênio deu a você no credenciamento. Só é preciso para exportar a guia TISS."
+            />
+          </>
+        )}
       </div>
       <div className="flex justify-end gap-2">
         <Botao onClick={aoFechar} disabled={gravando}>

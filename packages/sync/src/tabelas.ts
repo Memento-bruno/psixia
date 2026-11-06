@@ -40,17 +40,33 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   aliancas_sessao: { chave: ['sessao_id'] },
   horas_supervisao: {},
   modelos_documento: {},
-  documentos_emitidos: {},
+  // A observação da devolutiva é texto clínico (grupo C, documentos do CFP).
+  documentos_emitidos: { clinicas: ['devolutiva_obs'] },
+  rede_contatos: {},
   arquivos: {},
+  // Despesas, impostos e formação (grupo B, 06/11/2026).
+  despesas: {},
+  formacoes: {},
   configuracoes: {
     chave: ['chave'],
     // Rascunhos e a data do último backup são deste aparelho.
     local: "NEW.chave LIKE 'rascunho:%' OR NEW.chave LIKE 'backup.%' OR NEW.chave LIKE 'sync.%'",
   },
   paineis: {},
+  // ─── Conformidade (grupo G): pasta restrita, guarda/LGPD por paciente e o que foi apagado de vez.
+  anexos_restritos: { clinicas: ['observacoes'] },
+  conformidade_pacientes: { chave: ['paciente_id'], clinicas: ['online_justificativa'] },
+  registros_apagados: { chave: ['tabela', 'registro_id'] },
   importacoes_legado: {},
   legado_linhas: {},
   dispositivos: {},
+  // Envelope cifrado (ADR 0026): o pedido leva a chave privada para qualquer aparelho do
+  // consultório poder abrir a resposta; o diário é um registro por dia do paciente.
+  pedidos_paciente: { clinicas: ['resposta'] },
+  diario_humor: { chave: ['paciente_id', 'data'], clinicas: ['nota'] },
+  // Grupo F (06/11): lista de espera e autorizações dos convênios.
+  lista_espera: {},
+  autorizacoes_convenio: {},
 };
 
 export const ehClinica = (tabela: string, campo: string) =>

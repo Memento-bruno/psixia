@@ -7,7 +7,7 @@
 //   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
 //   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
 //   passam para a conta.
-import { hojeLocal } from '@psixia/core';
+import { formatarCpf, hojeLocal } from '@psixia/core';
 import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psixia/crypto';
 import {
   abrirBackup,
@@ -30,6 +30,8 @@ import {
   HISTORICO_PADRAO,
   hashArquivo,
   importarLegado,
+  previaImportacao,
+  type Relatorio,
 } from '@psixia/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psixia/sqlite3mc';
 import {
@@ -40,6 +42,7 @@ import {
   chaveDaConta,
   cofreConhecido,
   configurarAparelhoNovo,
+  contaTemConsultorio,
   ErroSync,
   esquecerSincronizacao,
   GoogleDrive,
@@ -58,6 +61,8 @@ import {
 } from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+// Grupo F (06/11).
+import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
   apagarCampanha,
   definirNaoContatar,
@@ -71,11 +76,21 @@ import {
 import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
+import * as despesas from './despesas';
+import * as envelope from './envelope';
 import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
+import {
+  excluirEspera,
+  listarEspera,
+  marcarAvisado,
+  resolverEspera,
+  salvarEspera,
+} from './listaEspera';
+import { migrarListasPorItem } from './listasPorItem';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -91,6 +106,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   exigirCpf,
   obterPaciente,
   validarPaciente,
@@ -105,14 +121,21 @@ import {
 } from './pacotes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
+import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
+  anexarAssinado,
   listarDocumentosEmitidos,
+  obterAssinado,
   obterDocumentoEmitido,
   obterImagens,
   obterPix,
   obterProfissional,
+  registrarDevolutiva,
   registrarDocumento,
+  registrarEntrega,
+  removerAssinado,
   removerImagem,
   salvarImagem,
   salvarPix,
@@ -130,6 +153,7 @@ import type {
 } from './protocolo';
 import * as questionarios from './questionarios';
 import { lerRascunho, salvarRascunho } from './rascunhos';
+import * as rede from './rede';
 import { conteudoRelatorio } from './relatorio';
 import {
   arquivarSessoes,
@@ -137,6 +161,7 @@ import {
   definirValor,
   editarSessao,
   guardarLinksReuniao,
+  marcarConfirmada,
   marcarPagas,
   marcarPresenca,
   moverSessao,
@@ -264,6 +289,7 @@ function abrirBancoCifrado(chave: Uint8Array, preparar?: (db: BancoBruto) => voi
   const b = adaptarBancoWasm(db);
   aplicarMigracoes(b);
   instalarCaptura(b);
+  migrarListasPorItem(b);
   return b;
 }
 
@@ -528,6 +554,104 @@ function erroDaConta(erro: unknown): never {
   throw erro;
 }
 
+const OUTRA_CONTA =
+  'Esta conta não é a do seu consultório: ela não tem os dados deste aparelho, e nada foi enviado para ela. Entre com a conta onde o Psixia guarda os seus dados.';
+
+/** Acessos já conferidos (`token:chave`): a conta deles tem o consultório deste aparelho. */
+const contasConferidas = new Set<string>();
+
+/** A chave do consultório deste aparelho: a da sincronização ou, sem ela, a do cofre pela conta. */
+function consultorioDesteAparelho(): string | null {
+  const atual = banco ? chaveAtual(banco) : null;
+  if (atual) {
+    esquecer(atual.chave);
+    return atual.id;
+  }
+  const cofre = lerCofre();
+  return pelaConta(cofre) ? cofre.conta.chave : null;
+}
+
+/**
+ * Antes de mandar, apagar ou trocar qualquer coisa na nuvem: a conta do acesso tem de ser a do
+ * consultório deste aparelho (a pasta tem o cofre da chave daqui). Na tela do Google dá para
+ * escolher outra conta por engano; sem esta conferência, os dados iam para ela, e "Sair e limpar"
+ * achava que já estavam na nuvem. Aparelho ainda sem consultório (primeiro login): qualquer conta.
+ */
+async function conferirConta(pasta: PastaRemota, token: string): Promise<void> {
+  const id = consultorioDesteAparelho();
+  if (!id || contasConferidas.has(`${token}:${id}`)) return;
+  if (!(await contaTemConsultorio(pasta, id))) throw new ErroApp('outra_conta', OUTRA_CONTA);
+  contasConferidas.add(`${token}:${id}`);
+}
+
+/** Um consultório sendo criado agora (a rodada não tenta religar ao mesmo tempo). */
+let criandoConsultorio = false;
+
+/**
+ * Cria (ou, com `substituir`, recomeça) o consultório na conta a partir do banco aberto. O cofre
+ * deste aparelho é guardado assim que o da nuvem existe, antes do retrato: se a internet cair no
+ * envio do retrato (megabytes, depois de um backup), o aparelho já abre pela conta e a próxima
+ * rodada manda o retrato que falta, em vez de a conta ficar travada sem ele.
+ */
+async function criarConsultorioPelaConta(
+  pasta: PastaRemota,
+  provedor: Provedor,
+  nome: string,
+  { substituir = false, passkeys }: { substituir?: boolean; passkeys?: Cofre['passkeys'] } = {},
+): Promise<void> {
+  const b = aberto();
+  let guardado = false;
+  criandoConsultorio = true;
+  try {
+    await sincronizador(pasta).criarConsultorio({ conta: true }, nome, {
+      substituir,
+      depoisDoCofre: async () => {
+        const atual = chaveAtual(b);
+        if (!atual) throw new Error('A chave do consultório não ficou guardada.');
+        try {
+          gravarCofre(await cofrePelaConta(provedor, atual, passkeys));
+        } finally {
+          esquecer(atual.chave);
+        }
+        guardado = true;
+      },
+    });
+  } catch (erro) {
+    // Só o retrato não foi: vai na próxima rodada.
+    if (!guardado) throw erro;
+  } finally {
+    criandoConsultorio = false;
+  }
+  b.run("DELETE FROM sync_local WHERE chave = 'religar.nome'");
+}
+
+/**
+ * Restaurar um backup (ou apagar os dados) parou no meio, sem internet, depois de trocar o banco
+ * daqui e antes de o consultório novo chegar à nuvem: o aparelho entra pela conta, mas não tem mais
+ * a identidade da sincronização, e nada a religava.
+ */
+const precisaReligar = () =>
+  !criandoConsultorio && !!banco && !identidadeDoAparelho(banco) && pelaConta(lerCofre());
+
+/** Termina o que parou no meio: o consultório recomeça na conta a partir do banco daqui. */
+async function religar(pasta: PastaRemota, provedor: Provedor): Promise<void> {
+  if (!precisaReligar()) return;
+  const nome = valor<string>(aberto(), "SELECT valor FROM sync_local WHERE chave = 'religar.nome'");
+  await criarConsultorioPelaConta(pasta, provedor, nome ?? 'Este aparelho', {
+    substituir: true,
+    passkeys: lerCofre()?.passkeys,
+  });
+}
+
+/** Guarda o nome deste aparelho para `religar`, se a nuvem falhar logo depois. */
+function lembrarNome(b: Banco, nome: string): void {
+  b.run("INSERT OR REPLACE INTO sync_local (chave, valor) VALUES ('religar.nome', ?)", [nome]);
+}
+
+/** O `fetch` não chegou à nuvem (sem internet, ou a conexão caiu no meio). */
+const semInternet = (erro: unknown) =>
+  erro instanceof TypeError && /Failed to fetch|NetworkError|Load failed/i.test(erro.message);
+
 /** Importa um banco do app antigo (arquivo escolhido ou o banco de exemplo). */
 function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
   const destino = aberto();
@@ -544,16 +668,37 @@ function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
     // Com o consultório já na nuvem, o retrato vai de novo com o que foi importado.
     pedirRetrato(destino);
     const criados = r.relatorio.registrosCriados;
+    const conferir = paraConferir(destino, r.relatorio);
     return {
       ok: r.relatorio.conferencia.ok,
       pacientes: criados.pacientes ?? 0,
       sessoes: criados.sessoes ?? 0,
       jaImportado: r.situacao === 'ja_importado',
       texto: formatarRelatorio(r.relatorio),
+      ...(conferir.length ? { conferir } : {}),
     };
   } finally {
     origem.close();
   }
+}
+
+/**
+ * Importou num consultório que já tinha pacientes: o que a psicóloga precisa ver na tela, e não só
+ * no relatório (o CPF fica fora do relatório, que é guardado; aqui vem do banco).
+ */
+function paraConferir(banco: Banco, r: Relatorio): string[] {
+  const cpfDe = (codigo: string) =>
+    valor<string>(banco, 'SELECT cpf FROM pacientes WHERE codigo = ? LIMIT 1', [codigo]);
+  return [
+    ...(r.cpfsJaCadastrados ?? []).map((c) => {
+      const cpf = cpfDe(c.codigo);
+      return `CPF ${cpf ? formatarCpf(cpf) : ''} repetido: ${c.codigo} (importado) e ${c.existente} (já estava aqui).`;
+    }),
+    ...(r.codigosNovos ?? []).map(
+      (c) =>
+        `${c.antigo} do arquivo virou ${c.novo}: o código ${c.antigo} já era de outro paciente.`,
+    ),
+  ];
 }
 
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
@@ -597,6 +742,8 @@ function comTodosOsErros<T>(
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
+  // Prontuário e LGPD (grupo G).
+  ...tratadoresConformidade(aberto),
   situacao: async () => situacao(),
   modoDeEntrada: async () => {
     const c = lerCofre();
@@ -606,7 +753,7 @@ const tratadores: {
         ? { modo: 'conta', provedor: c.conta.provedor }
         : { modo: 'senha' };
   },
-  entrarComConta: async ({ provedor, token, nome, senha, substituir }) => {
+  entrarComConta: async ({ provedor, token, nome, senha, substituir, recomecar }) => {
     await prontoCaixa();
     const pasta = pastaDaNuvem(provedor, token);
     const cofre = lerCofre();
@@ -645,31 +792,43 @@ const tratadores: {
     }
     // Aparelho novo, ou trocando os dados daqui pelos que estão na conta.
     const nomeAparelho = nome.trim() || 'Este aparelho';
-    if ((await pasta.listar(PASTA.cofres)).length > 0) {
-      await trocarPeloConsultorio(
-        pasta,
-        provedor,
-        senha ? { senha } : { conta: true },
-        nomeAparelho,
-        aleatorio(32),
-      );
+    const temConsultorio = (await pasta.listar(PASTA.cofres)).length > 0;
+    if (temConsultorio) {
       try {
-        await sincronizador(pasta).sincronizar();
-      } catch {
-        // Já entrou; a próxima rodada tenta de novo.
+        await trocarPeloConsultorio(
+          pasta,
+          provedor,
+          senha ? { senha } : { conta: true },
+          nomeAparelho,
+          aleatorio(32),
+        );
+      } catch (erro) {
+        if (!(erro instanceof ErroSync && erro.codigo === 'sem_retrato')) throw erro;
+        // O consultório da conta não terminou de ser criado (a internet caiu antes do retrato, num
+        // aparelho que pode ainda ter os dados). Começar de novo só se ela escolher, e só num
+        // aparelho sem dados (os daqui não se apagam).
+        if (!recomecar || cofre) {
+          throw new ErroApp(
+            'consultorio_incompleto',
+            'Esta conta tem um consultório do Psixia que não terminou de ser criado: falta a cópia do banco. Se ele foi começado em outro aparelho que ainda tem os dados, abra o Psixia nele com internet e depois entre aqui de novo. Se não, comece de novo nesta conta.',
+          );
+        }
       }
-      return 'aberto';
+      if (!recomecar) {
+        try {
+          await sincronizador(pasta).sincronizar();
+        } catch {
+          // Já entrou; a próxima rodada tenta de novo.
+        }
+        return 'aberto';
+      }
     }
-    // A conta ainda não tem consultório: começa um aqui, vazio.
+    // A conta ainda não tem consultório (ou recomeça): começa um aqui, vazio.
     fecharBanco();
     await pool.wipeFiles();
     banco = abrirBancoCifrado(aleatorio(32));
     garantirFormulariosPadrao(banco);
-    await sincronizador(pasta).criarConsultorio({ conta: true }, nomeAparelho);
-    const atual = chaveAtual(banco);
-    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-    gravarCofre(await cofrePelaConta(provedor, atual));
-    esquecer(atual.chave);
+    await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, { substituir: temConsultorio });
     return 'aberto';
   },
   passarParaConta: async ({ provedor, token, nome }) => {
@@ -681,6 +840,7 @@ const tratadores: {
     const pasta = pastaDaNuvem(provedor, token);
     if (chaveAtual(b)) {
       // Já sincroniza: precisa ser a mesma conta, e o consultório inteiro passa a entrar por ela.
+      await conferirConta(pasta, token);
       try {
         await sincronizador(pasta).sincronizar();
       } catch (erro) {
@@ -836,6 +996,16 @@ const tratadores: {
   },
   vazio: async () => bancoVazio(aberto()),
   importarLegado: async ({ bytes, nome }) => importarBytes(new Uint8Array(bytes), nome),
+  previaImportacao: async ({ bytes }) => {
+    const dados = new Uint8Array(bytes);
+    conferirCabecalho(dados);
+    const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
+    try {
+      return previaImportacao(origem, aberto());
+    } finally {
+      origem.close();
+    }
+  },
   carregarExemplo: async ({ hoje }) => {
     // O banco de exemplo é montado aqui, no formato do app antigo, e entra pelo mesmo caminho de
     // quem importa o minhaclinica.db: o migrador e a conferência valem para ele também.
@@ -863,19 +1033,25 @@ const tratadores: {
     await rodadaEmAndamento?.catch(() => undefined);
     await prontoCaixa();
     const pasta = pastaDaNuvem(provedor, token);
-    // Antes de apagar, confere que a nuvem responde: sem ela, nada é apagado.
+    // Antes de apagar, confere que a nuvem responde e é a conta deste consultório: sem ela, nada é
+    // apagado.
+    await conferirConta(pasta, token);
     const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
     const apagado = semCaptura(b, () => apagarDadosDePacientes(b));
     // Como ao restaurar um backup: o consultório recomeça (vazio) numa chave nova, a cópia da nuvem
     // é trocada por ele e os outros aparelhos baixam o consultório vazio na próxima sincronização.
+    const nomeAparelho = nome.trim() || 'Este aparelho';
     esquecerSincronizacao(b);
-    await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
-      substituir,
-    });
-    const atual = chaveAtual(b);
-    if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-    gravarCofre(await cofrePelaConta(provedor, atual, antes?.passkeys));
-    esquecer(atual.chave);
+    lembrarNome(b, nomeAparelho);
+    try {
+      await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, {
+        substituir,
+        passkeys: antes?.passkeys,
+      });
+    } catch (erro) {
+      // Já apagou aqui: a próxima rodada termina na nuvem (`religar`).
+      if (!precisaReligar()) throw erro;
+    }
     return apagado;
   },
   gravarExemplo: async ({ pacientes }) => {
@@ -974,6 +1150,10 @@ const tratadores: {
     }
     try {
       conferirBancoDoBackup(bytesBanco);
+      // A parte que depende da nuvem vem antes de trocar o banco daqui: com a internet caindo aqui,
+      // o aparelho continua como estava.
+      await conferirConta(pasta, token);
+      const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
       const antes = lerCofre();
       // Mesmo aparelho: a mesma chave dos dados (a digital continua valendo). Aparelho novo: outra.
       const chave = chaveAberta ? chaveAberta.slice() : aleatorio(32);
@@ -987,21 +1167,23 @@ const tratadores: {
         pool.unlink(ARQUIVO_ENSAIO);
       }
       const passkeys = chaveAberta ? antes?.passkeys : undefined;
+      // Uma rodada no meio terminaria escrevendo no banco que está sendo trocado.
+      await rodadaEmAndamento?.catch(() => undefined);
       fecharBanco();
       if (!antes) await pool.wipeFiles();
       if (pool.getFileNames().includes(ARQUIVO_BANCO)) pool.unlink(ARQUIVO_BANCO);
       banco = abrirBancoCifrado(chave, (db) => preencherComBackup(db, bytesBanco));
       // O backup é uma foto antiga: o consultório recomeça a partir dela, numa chave nova, e os
       // outros aparelhos trocam os dados deles por estes na próxima sincronização.
+      const nomeAparelho = nome.trim() || 'Este aparelho';
       esquecerSincronizacao(banco);
-      const substituir = (await pasta.listar(PASTA.cofres)).length > 0;
-      await sincronizador(pasta).criarConsultorio({ conta: true }, nome.trim() || 'Este aparelho', {
-        substituir,
-      });
-      const atual = chaveAtual(banco);
-      if (!atual) throw new Error('A chave do consultório não ficou guardada.');
-      gravarCofre(await cofrePelaConta(provedor, atual, passkeys));
-      esquecer(atual.chave);
+      lembrarNome(banco, nomeAparelho);
+      try {
+        await criarConsultorioPelaConta(pasta, provedor, nomeAparelho, { substituir, passkeys });
+      } catch (erro) {
+        // Já restaurou aqui e abre pela conta: a próxima rodada termina na nuvem (`religar`).
+        if (!precisaReligar()) throw erro;
+      }
       return 'aberto';
     } finally {
       bytesBanco.fill(0);
@@ -1009,14 +1191,17 @@ const tratadores: {
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
   criarPaciente: async ({ dados, errosExtras }) =>
-    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
-      criarPaciente(aberto(), dados),
+    comTodosOsErros(
+      errosExtras,
+      [() => exigirCpf(dados), () => exigirContato(dados), () => validarPaciente(dados)],
+      () => criarPaciente(aberto(), dados),
     ),
   editarPaciente: async ({ id, dados, errosExtras }) => {
     comTodosOsErros(
       errosExtras,
       [
         () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => exigirContato(dados, obterPaciente(aberto(), id) ?? { email: null, celular: null }),
         () => validarPaciente(dados, cadastroGravado(aberto(), id)),
       ],
       () => editarPaciente(aberto(), id, dados),
@@ -1160,6 +1345,28 @@ const tratadores: {
     questionarios.excluirAplicacao(aberto(), id);
     return true;
   },
+  criarPedidoPaciente: async (pedido) => envelope.criarPedido(aberto(), pedido),
+  linkDoPedido: async ({ id }) => envelope.linkDoPedido(aberto(), id),
+  listarPedidosPaciente: async ({ pacienteId }) => envelope.listarPedidos(aberto(), pacienteId),
+  cancelarPedidoPaciente: async ({ id }) => {
+    envelope.cancelarPedido(aberto(), id);
+    return true;
+  },
+  apagarPedidoPaciente: async ({ id }) => {
+    envelope.apagarPedido(aberto(), id);
+    return true;
+  },
+  receberRespostas: async ({ texto }) => envelope.receberRespostas(aberto(), texto),
+  decidirCampos: async ({ pedidoId, decisoes }) => {
+    envelope.decidirCampos(aberto(), pedidoId, decisoes);
+    return true;
+  },
+  diarioDoPaciente: async ({ pacienteId }) => envelope.diarioDoPaciente(aberto(), pacienteId),
+  tarefasDaBiblioteca: async () => envelope.tarefasDaBiblioteca(aberto()),
+  salvarTarefas: async ({ tarefas }) => {
+    envelope.salvarTarefas(aberto(), tarefas);
+    return true;
+  },
   listarMetas: async ({ pacienteId }) => clinico.listarMetas(aberto(), pacienteId),
   salvarMeta: async (pedido) => clinico.salvarMeta(aberto(), pedido),
   criarMetas: async ({ pacienteId, metas, origem }) =>
@@ -1223,7 +1430,7 @@ const tratadores: {
     marcarPresenca(aberto(), ids, presenca);
     return true;
   },
-  listarLixeira: async () => listarLixeira(aberto()),
+  listarLixeira: async () => listarLixeira(aberto(), hojeLocal()),
   restaurarDaLixeira: async (item) => {
     restaurarDaLixeira(aberto(), item);
     return true;
@@ -1265,6 +1472,31 @@ const tratadores: {
     salvarIdentidade(aberto(), id);
     return true;
   },
+  // ─── Despesas, impostos e formação (grupo B, 06/11/2026) ───
+  listarDespesas: async ({ ano }) => despesas.listarDespesas(aberto(), ano),
+  salvarDespesa: async (pedido) => despesas.salvarDespesa(aberto(), pedido),
+  excluirDespesa: async ({ id }) => {
+    despesas.excluirDespesa(aberto(), id);
+    return true;
+  },
+  lancarRecorrentes: async ({ mes }) => despesas.lancarRecorrentes(aberto(), mes),
+  obterArquivo: async ({ id }) => despesas.obterArquivo(aberto(), id),
+  listarFormacoes: async () => despesas.listarFormacoes(aberto()),
+  salvarFormacao: async (pedido) => despesas.salvarFormacao(aberto(), pedido),
+  excluirFormacao: async ({ id }) => {
+    despesas.excluirFormacao(aberto(), id);
+    return true;
+  },
+  obterFiscal: async () => despesas.obterFiscal(aberto()),
+  salvarFiscal: async ({ config }) => {
+    despesas.salvarFiscal(aberto(), config);
+    return true;
+  },
+  tiposForaDoCarneLeao: async () => {
+    const b = aberto();
+    return [...despesas.tiposForaDoCarneLeao(b, despesas.obterFiscal(b))];
+  },
+  pacoteContador: async ({ ano, mes }) => despesas.pacoteContador(aberto(), ano, mes),
   obterImagens: async () => obterImagens(aberto()),
   salvarImagem: async ({ tipo, imagem }) => {
     await salvarImagem(aberto(), tipo, imagem);
@@ -1274,17 +1506,64 @@ const tratadores: {
     removerImagem(aberto(), tipo);
     return true;
   },
-  registrarDocumento: async ({ pacienteId, dados, modelo }) =>
-    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo),
+  registrarDocumento: async ({ pacienteId, dados, modelo, registro }) =>
+    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo, registro),
   listarDocumentosEmitidos: async ({ pacienteId }) =>
     listarDocumentosEmitidos(aberto(), pacienteId),
   obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
-  syncSituacao: async () => situacaoSync(aberto()),
+  // ─── Documentos no padrão do CFP: registro, assinatura e rede (grupo C) ───
+  registrarEntrega: async ({ id, entrega }) => {
+    registrarEntrega(aberto(), id, entrega);
+    return true;
+  },
+  registrarDevolutiva: async ({ id, devolutiva }) => {
+    registrarDevolutiva(aberto(), id, devolutiva);
+    return true;
+  },
+  anexarAssinado: async ({ id, pdf }) => {
+    await anexarAssinado(aberto(), id, pdf);
+    return true;
+  },
+  removerAssinado: async ({ id }) => {
+    removerAssinado(aberto(), id);
+    return true;
+  },
+  obterAssinado: async ({ id }) => obterAssinado(aberto(), id),
+  listarRede: async () => rede.listarRede(aberto()),
+  obterContatoRede: async ({ id }) => rede.obterContatoRede(aberto(), id),
+  salvarContatoRede: async ({ dados, id }) => rede.salvarContatoRede(aberto(), dados, id),
+  arquivarContatoRede: async ({ id, arquivar }) => {
+    rede.arquivarContatoRede(aberto(), id, arquivar);
+    return true;
+  },
+  excluirContatoRede: async ({ id }) => {
+    rede.excluirContatoRede(aberto(), id);
+    return true;
+  },
+  syncSituacao: async () => {
+    const s = situacaoSync(aberto());
+    // Uma restauração parou no meio: a sincronização volta na próxima rodada (`religar`).
+    return !s.ligada && precisaReligar() ? { ...s, ligada: true } : s;
+  },
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,
+  syncConferirConta: async ({ provedor, token }) => {
+    await conferirConta(pastaDaNuvem(provedor, token), token);
+    return true;
+  },
   syncRodar: async ({ provedor, token }) => {
+    const atual = rodadaEmAndamento;
+    if (atual) {
+      // Pedido no meio de uma rodada (o "manda ao sair", logo depois de gravar): o que ficou por
+      // enviar (gravado depois da fase de envio dela) vai numa rodada logo em seguida.
+      const r = await atual;
+      if (!banco || prontoParaSair(banco).pendentes === 0) return r;
+      return tratadores.syncRodar({ provedor, token });
+    }
     rodadaEmAndamento ??= (async (): Promise<Resumo> => {
       const pasta = pastaDaNuvem(provedor, token);
+      await conferirConta(pasta, token);
+      await religar(pasta, provedor);
       try {
         const r = await sincronizador(pasta).sincronizar();
         await alinharCofreComConta(provedor);
@@ -1321,7 +1600,9 @@ const tratadores: {
   },
   syncDesligarAparelho: async ({ provedor, token, aparelho }) => {
     const b = aberto();
-    await sincronizador(pastaDaNuvem(provedor, token)).desligarAparelho(aparelho, {
+    const pasta = pastaDaNuvem(provedor, token);
+    await conferirConta(pasta, token);
+    await sincronizador(pasta).desligarAparelho(aparelho, {
       conta: true,
     });
     return situacaoSync(b);
@@ -1334,6 +1615,33 @@ const tratadores: {
     resolverConflito(b, eu.id, { tabela, registro, campo }, texto);
     return true;
   },
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  marcarConfirmada: async ({ ids, confirmada }) => {
+    marcarConfirmada(aberto(), ids, confirmada);
+    return true;
+  },
+  listarEspera: async () => listarEspera(aberto()),
+  salvarEspera: async ({ id, dados }) => salvarEspera(aberto(), id, dados),
+  resolverEspera: async ({ id, dia, pacienteId }) => {
+    resolverEspera(aberto(), id, dia, pacienteId);
+    return true;
+  },
+  marcarAvisadoEspera: async ({ id, dia }) => {
+    marcarAvisado(aberto(), id, dia);
+    return true;
+  },
+  excluirEspera: async ({ id }) => {
+    excluirEspera(aberto(), id);
+    return true;
+  },
+  listarAutorizacoes: async ({ pacienteId }) => listarAutorizacoes(aberto(), pacienteId),
+  salvarAutorizacao: async ({ id, dados }) => salvarAutorizacao(aberto(), id, dados),
+  excluirAutorizacao: async ({ id }) => {
+    excluirAutorizacao(aberto(), id);
+    return true;
+  },
+  obterPreferencias: async () => obterPreferencias(aberto()),
+  salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
@@ -1350,6 +1658,13 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
     const mensagem = String((erro as Error)?.message ?? erro);
     if (erro instanceof BackupInvalido) {
       retorno = { id, ok: false, codigo: 'backup_invalido', mensagem };
+    } else if (semInternet(erro)) {
+      retorno = {
+        id,
+        ok: false,
+        codigo: 'sem_internet',
+        mensagem: 'Sem conexão com a conta. Confira a internet e tente de novo.',
+      };
     } else if (erro instanceof ErroValidacao) {
       retorno = { id, ok: false, codigo: 'invalido', mensagem, campos: erro.erros };
     } else {

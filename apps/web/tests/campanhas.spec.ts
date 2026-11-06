@@ -307,7 +307,7 @@ test('categorias em cartões: abre embaixo, cria, muda a campanha de categoria (
   await expect(cartoes.getByRole('button')).toHaveCount(4);
   await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toBeVisible();
   const recuperar = cartoes.getByRole('button', { name: /^Recuperar/ });
-  await expect(recuperar).toContainText('2 campanhas');
+  await expect(recuperar).toContainText('3 campanhas');
   await recuperar.click();
   await expect(recuperar).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toHaveCount(0);
@@ -451,8 +451,6 @@ test('celular: Campanhas não desliza para o lado e as explicações ficam no �
       if (document.documentElement.scrollWidth > document.documentElement.clientWidth)
         largos.push('página');
       for (const el of document.querySelectorAll('*')) {
-        // A fileira de abas do menu é a única que rola para o lado, de propósito (31/10).
-        if (el.classList.contains('abas-alto')) continue;
         const x = getComputedStyle(el).overflowX;
         if ((x === 'auto' || x === 'scroll') && el.scrollWidth > el.clientWidth + 2)
           largos.push(`${el.tagName}.${String(el.className).slice(0, 60)}`);

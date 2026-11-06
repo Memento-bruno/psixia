@@ -8,13 +8,18 @@
 #let azul = rgb(d.at("cor", default: "#2549b8"))
 #let suave = rgb("#555a66")
 
-#set document(title: d.titulo + " · " + d.paciente.nome, author: d.profissional.nome)
+// Sem paciente (documentos da psicóloga: aviso de privacidade, carta da guarda), só o título.
+#let tem-paciente = d.at("paciente", default: none) != none
+#set document(
+  title: if tem-paciente { d.titulo + " · " + d.paciente.nome } else { d.titulo },
+  author: d.profissional.nome,
+)
 #set page(
   paper: "a4",
   margin: (x: 2.2cm, top: 2.2cm, bottom: 2.4cm),
   footer: context [
     #set text(size: 8.5pt, fill: suave)
-    #d.paciente.nome · #d.titulo
+    #if tem-paciente [#d.paciente.nome · ]#d.titulo
     #h(1fr)
     página #counter(page).display() de #counter(page).final().first()
   ],
@@ -35,16 +40,18 @@
   if tem-logo { image(sys.inputs.logo, height: 46pt) },
 )
 #v(0.4cm)
-#block(
-  width: 100%,
-  inset: (x: 10pt, y: 8pt),
-  radius: 6pt,
-  stroke: 0.6pt + rgb("#d5d9e2"),
-  [
-    #text(weight: "bold", d.paciente.nome) #h(8pt) #text(fill: suave, d.paciente.codigo)
-    #if d.paciente.nascimento != none [ #h(8pt) #text(fill: suave)[Nascimento: #d.paciente.nascimento] ]
-  ],
-)
+#if tem-paciente {
+  block(
+    width: 100%,
+    inset: (x: 10pt, y: 8pt),
+    radius: 6pt,
+    stroke: 0.6pt + rgb("#d5d9e2"),
+    [
+      #text(weight: "bold", d.paciente.nome) #h(8pt) #text(fill: suave, d.paciente.codigo)
+      #if d.paciente.nascimento != none [ #h(8pt) #text(fill: suave)[Nascimento: #d.paciente.nascimento] ]
+    ],
+  )
+}
 
 #for s in d.secoes [
   #v(0.5cm)

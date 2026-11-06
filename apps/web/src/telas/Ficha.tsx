@@ -28,19 +28,22 @@ import {
   Clock,
   FileText,
   FolderOpen,
+  HeartHandshake,
   History,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Minus,
   NotebookPen,
   Pencil,
+  ShieldCheck,
   Target,
   UserRound,
   Wallet,
   X,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { type NivelRisco, riscoDeAbandono } from '../app/analises';
+import { ateHoje, type NivelRisco, riscoDeAbandono } from '../app/analises';
 import { costumaVir, engajamento } from '../app/engajamento';
 import { useFicha } from '../app/ficha';
 import { textoDosRegistros } from '../app/ia';
@@ -49,11 +52,15 @@ import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import { AntesDaSessao } from './AntesDaSessao';
+import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
+import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
+import { LembrarNoWhatsApp, proximaMarcada } from './LembrarWhatsApp';
 import { NovaSessaoNaFicha } from './NovaSessao';
 import { AbaPlano, MetasResumidas, useMetas } from './PlanoMetas';
 import { FormularioClinico } from './Prontuario';
@@ -70,7 +77,11 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
-  | 'cadastro';
+  | 'casa'
+  | 'prontuario'
+  | 'cadastro'
+  // Grupo F (06/11): autorizações do convênio.
+  | 'convenio';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 const MESES_CURTOS = [
@@ -134,7 +145,7 @@ function contas(ficha: FichaPaciente, hoje: string) {
     passadas,
     primeira: passadas.at(-1),
     ultimoRegistro: passadas.find((s) => s.evolucao?.trim()),
-    aReceber: resumoFinanceiro(ficha.sessoes).aReceberCentavos,
+    aReceber: resumoFinanceiro(ateHoje(ficha.sessoes, hoje)).aReceberCentavos,
   };
 }
 
@@ -150,7 +161,10 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'casa',
+  'prontuario',
   'cadastro',
+  'convenio',
 ];
 
 export function TelaFicha({
@@ -178,7 +192,7 @@ export function TelaFicha({
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
       <Link
         to="/pacientes"
-        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria no-underline hover:bg-superficie"
+        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
       >
         <ChevronRight size={18} aria-hidden className="rotate-180" />
         Pacientes
@@ -209,6 +223,11 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
+          { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
+          ...(temSecaoConvenio(ficha)
+            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
+            : []),
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -232,7 +251,10 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
+        {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
+        {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
       </div>
     </div>
   );
@@ -257,6 +279,7 @@ function CabecalhoFicha({
   const aniversario =
     ficha.nascimento_confirmado && ficha.nascimento && fazAniversario(ficha.nascimento, hoje);
   const cobranca = mensagemCobranca(ficha.nome, ficha.sessoes);
+  const proxima = proximaMarcada(ficha.sessoes, hoje);
   const dados: [string, string | null][] = [
     ['Celular', ficha.celular],
     ['E-mail', ficha.email],
@@ -308,6 +331,7 @@ function CabecalhoFicha({
               Aniversário hoje
             </Etiqueta>
           )}
+          <EtiquetaExclusao pacienteId={ficha.id} />
           {daLista?.alertas.map((a) => (
             <Etiqueta key={a.campoId} tom="info">
               <IconeAlerta alerta={a.alerta} />
@@ -324,6 +348,12 @@ function CabecalhoFicha({
               <MessageCircle size={16} aria-hidden />
               WhatsApp
             </a>
+          )}
+          {(proxima || ficha.status === 'ativo') && (
+            <LembrarNoWhatsApp
+              paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+              sessao={proxima}
+            />
           )}
           {ficha.celular_e164 && cobranca && (
             <a
@@ -362,7 +392,7 @@ function CabecalhoFicha({
         <button
           type="button"
           onClick={abrirCadastro}
-          className="col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
+          className="alvo-toque col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
         >
           Ver cadastro completo
         </button>
@@ -574,7 +604,7 @@ function Plano({
         <button
           type="button"
           onClick={() => abrir('anamnese')}
-          className="text-sm font-semibold text-primaria"
+          className="alvo-toque text-sm font-semibold text-primaria"
         >
           {ficha.planoTerapeutico ? 'Editar' : 'Escrever'}
         </button>
@@ -763,7 +793,7 @@ function LinhaDoTempo({
         <button
           type="button"
           onClick={() => abrir('sessoes')}
-          className="ml-auto text-sm font-semibold text-primaria"
+          className="alvo-toque ml-auto text-sm font-semibold text-primaria"
         >
           Ver todas
         </button>

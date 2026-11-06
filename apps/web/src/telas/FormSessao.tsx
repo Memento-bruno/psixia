@@ -7,6 +7,7 @@ import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { cancelarSessao } from '../app/cancelarSessao';
 import { useFicha } from '../app/ficha';
+import { confirmarApagar } from '../app/guarda';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -22,6 +23,7 @@ import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESEN
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
 import { EvolucaoEstruturada } from './EvolucaoEstruturada';
 import { IANoRegistro } from './IA';
+import { LembrarNoWhatsApp, lembravel } from './LembrarWhatsApp';
 import { CamposOnline } from './SessaoOnline';
 import {
   PainelTranscricao,
@@ -150,6 +152,25 @@ export function TelaSessao({
  * Os campos de uma sessão (nova ou existente), com rascunho e validação: usado na tela da sessão
  * e no "Nova sessão" da ficha. `gravar` devolve `true` quando salvou.
  */
+/**
+ * Nada que a psicóloga preencheu: só a data, a hora, a duração e o valor que já vêm prontos. Uma
+ * sessão assim não é registrada (relatório de usabilidade, item 5: virava sessão fantasma, com
+ * "Presença não marcada", e distorcia receita e presença).
+ */
+export function sessaoVazia(c: Campos): boolean {
+  return (
+    c.presenca === null &&
+    c.paga === null &&
+    !c.online &&
+    !c.evolucao.trim() &&
+    !c.objetivo.trim() &&
+    !c.observacoes.trim()
+  );
+}
+
+export const AVISO_SESSAO_VAZIA =
+  'Nada preenchido ainda. Escreva a evolução ou marque se o paciente veio, faltou ou justificou.';
+
 /** Hora e minuto de agora, no fuso deste aparelho. */
 function horaAgora(agora = new Date()): string {
   const p = (n: number) => String(n).padStart(2, '0');
@@ -327,7 +348,11 @@ function FormSessao({
   }
 
   async function mandarParaLixeira() {
-    if (!sessao || !window.confirm('Mandar esta sessão para a lixeira?')) return;
+    if (!sessao) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await voltar();
@@ -368,6 +393,17 @@ function FormSessao({
           erro={erros.duracao}
         />
       </div>
+      {sessao && !sessao.online && ficha.celular_e164 && lembravel(sessao) && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-40 flex-1 text-sm text-texto-suave">
+            Sessão marcada. Quer lembrar o paciente?
+          </span>
+          <LembrarNoWhatsApp
+            paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+            sessao={sessao}
+          />
+        </div>
+      )}
       <CamposOnline ficha={ficha} campos={campos} mudar={mudar} erros={erros} sessao={sessao} />
       <div className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1.5 text-sm font-medium">

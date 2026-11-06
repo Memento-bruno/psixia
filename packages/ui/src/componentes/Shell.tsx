@@ -21,8 +21,8 @@ export type Gaveta = {
 /**
  * Estrutura das telas (redesign, 2026-10-23). No computador: as seções numa barra no alto e, à
  * esquerda, a gaveta de pacientes que abre e fecha (fixa ao lado do conteúdo a partir de 1024 px,
- * por cima dele em telas menores). No celular (31/10): as mesmas abas, numa fileira
- * logo abaixo do logo (a barra de baixo saiu).
+ * por cima dele em telas menores). No celular (06/11, item 4 da análise de usabilidade): as mesmas
+ * seções numa barra fixa embaixo, ao alcance do polegar, com os mesmos nomes do computador.
  */
 export function Shell({
   itens,
@@ -46,7 +46,12 @@ export function Shell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-fundo">
+    <div className="flex min-h-dvh flex-col bg-fundo max-md:overflow-x-clip">
+      {/*
+       * max-md:overflow-x-clip (06/11): no celular, nada pode deixar a página mais larga que a
+       * tela. Se deixar, o navegador afasta o zoom e a barra fixa de baixo para de receber o
+       * toque. O teste toque-celular.spec.ts acusa o que passar da borda.
+       */}
       {/*
        * Menu do alto em abas (pedido do Bruno, 31/10, a partir de uma referência): faixa branca,
        * abas em pílula cinza e a aba ativa "encaixada" no fundo da tela, como uma pasta de arquivo.
@@ -96,29 +101,26 @@ export function Shell({
         </div>
       </header>
       {/*
-       * Celular (31/10, pedido do Bruno: "coloque no app mobile tb"): o mesmo menu em abas do
-       * computador, logo abaixo da faixa com o logo, os atalhos e o avatar. As abas rolam para o
-       * lado dentro da fileira; a página não. Substitui a antiga barra de baixo.
+       * Celular: no alto só o logo, os atalhos e o avatar; as seções vão para a barra de baixo
+       * (06/11, item 4 da análise de usabilidade, aprovado pelo Bruno "com os menus que existem,
+       * sem mudar nome"). Polegar alcança sem esticar a mão, e não há mais abas rolando de lado.
        */}
-      <header className="faixa-alto sticky top-0 z-30 flex shrink-0 flex-col bg-superficie-elevada md:hidden">
-        <div className="flex h-12 items-center gap-2 px-3 pt-1">
-          <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
-            {marca ?? (
-              <>
-                <SeloPsixia />
-                Psixia
-              </>
-            )}
-          </span>
-          {atalhos}
-          {marca && (
-            <span className="flex shrink-0 items-center" title="Psixia">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-borda bg-superficie-elevada px-3 md:hidden">
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
+          {marca ?? (
+            <>
               <SeloPsixia />
-            </span>
+              Psixia
+            </>
           )}
-          {perfil}
-        </div>
-        <AbasDoAlto itens={itens} />
+        </span>
+        {atalhos}
+        {marca && (
+          <span className="flex shrink-0 items-center" title="Psixia">
+            <SeloPsixia />
+          </span>
+        )}
+        {perfil}
       </header>
       <div className="flex min-h-0 flex-1">
         {gaveta?.aberta && (
@@ -140,10 +142,12 @@ export function Shell({
             </aside>
           </>
         )}
-        <main className="min-w-0 flex-1 pb-[max(env(safe-area-inset-bottom),24px)] md:pb-0">
+        {/* Embaixo, no celular, sobra o espaço da barra fixa para nada ficar escondido atrás dela. */}
+        <main className="min-w-0 flex-1 pb-[calc(var(--barra-baixo)+24px)] md:pb-0">
           {children}
         </main>
       </div>
+      <BarraDeBaixo itens={itens} />
     </div>
   );
 }
@@ -201,6 +205,40 @@ function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
 }
 
 /**
+ * A barra de baixo do celular: as mesmas seções do computador, com os mesmos nomes. Cada item tem
+ * pelo menos 56 px de altura (alvo de toque acima dos 44 px recomendados). Os itens dividem a
+ * largura, mas nenhum fica menor que o próprio nome: "Configurações" leva um pouco mais de espaço
+ * e nada é cortado nem rola para o lado. A seção aberta ganha uma pílula azul atrás do ícone.
+ */
+function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
+  return (
+    <nav
+      aria-label="Principal"
+      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-borda bg-superficie-elevada px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      {itens.map((it) =>
+        it.link(
+          <>
+            <span
+              aria-hidden
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
+                it.ativo ? 'bg-info-fundo text-primaria' : 'text-texto-suave'
+              }`}
+            >
+              <it.icone size={20} strokeWidth={it.ativo ? 2.4 : 2} />
+            </span>
+            <RotuloFixo rotulo={it.rotulo} />
+          </>,
+          `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight tracking-tight whitespace-nowrap no-underline max-[400px]:text-[10px] ${
+            it.ativo ? 'font-semibold text-primaria' : 'font-medium text-texto-suave'
+          }`,
+        ),
+      )}
+    </nav>
+  );
+}
+
+/**
  * O item ativo fica em negrito, e o negrito é mais largo: sem reservar a largura dele, o menu todo
  * mudava de tamanho e a faixa do alto "rebolava" a cada troca de página (pedido do Bruno, 30/10).
  * Uma cópia invisível em negrito, no mesmo lugar, fixa a largura do item.
@@ -228,7 +266,9 @@ export function Cabecalho({
 }) {
   return (
     <header className="flex flex-col gap-3 px-4 pt-5 pb-3 lg:px-6">
-      <div className="flex min-h-10 items-center justify-between gap-3">
+      {/* Sem espaço para título e ações na mesma linha (celular), as ações descem: a página
+          nunca fica mais larga que a tela (06/11). */}
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="m-0 text-[26px] font-bold tracking-tight">{titulo}</h1>
         {acao}
       </div>

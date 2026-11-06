@@ -149,5 +149,66 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `sessoes` ADD `receita_saude_em` text;",
       "ALTER TABLE `sessoes` ADD `pacote_id` text;"
     ]
+  },
+  {
+    "versao": 12,
+    "nome": "0011_documentos_cfp",
+    "comandos": [
+      "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
+      "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `destinatario` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_a` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entrega_forma` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_obs` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `assinado_arquivo_id` text REFERENCES arquivos(id);"
+    ]
+  },
+  {
+    "versao": 13,
+    "nome": "0012_conformidade",
+    "comandos": [
+      "CREATE TABLE `anexos_restritos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`data` text,\n\t`observacoes` text,\n\t`nome_arquivo` text,\n\t`mime` text,\n\t`conteudo` blob,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `anexos_restritos_paciente` ON `anexos_restritos` (`paciente_id`,`data`);",
+      "CREATE TABLE `conformidade_pacientes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`exclusao_pedida_em` text,\n\t`exclusao_a_partir_de` text,\n\t`online_justificativa` text,\n\t`online_responsavel` integer,\n\t`online_registrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"conformidade_pacientes_online_responsavel_booleano\" CHECK(\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1))\n);",
+      "CREATE UNIQUE INDEX `conformidade_pacientes_paciente` ON `conformidade_pacientes` (`paciente_id`);",
+      "CREATE TABLE `registros_apagados` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`apagado_em` text NOT NULL\n);",
+      "CREATE UNIQUE INDEX `registros_apagados_registro` ON `registros_apagados` (`tabela`,`registro_id`);"
+    ]
+  },
+  {
+    "versao": 14,
+    "nome": "0013_despesas",
+    "comandos": [
+      "CREATE TABLE `despesas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`categoria` text NOT NULL,\n\t`descricao` text,\n\t`dedutivel` integer DEFAULT false NOT NULL,\n\t`rateio` real,\n\t`recorrente` integer DEFAULT false NOT NULL,\n\t`origem_id` text,\n\t`origem` text,\n\t`comprovante_id` text,\n\tCONSTRAINT \"despesas_dedutivel_booleano\" CHECK(\"dedutivel\" IN (0, 1)),\n\tCONSTRAINT \"despesas_recorrente_booleano\" CHECK(\"recorrente\" IN (0, 1))\n);",
+      "CREATE INDEX `despesas_data` ON `despesas` (`data`);",
+      "CREATE INDEX `despesas_origem` ON `despesas` (`origem`);",
+      "CREATE TABLE `formacoes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`instituicao` text,\n\t`horas` real,\n\t`valor_centavos` integer,\n\t`despesa_id` text,\n\t`certificado_id` text\n);",
+      "CREATE INDEX `formacoes_data` ON `formacoes` (`data`);"
+    ]
+  },
+  {
+    "versao": 15,
+    "nome": "0014_agenda_whatsapp_convenios",
+    "comandos": [
+      "CREATE TABLE `autorizacoes_convenio` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`convenio_id` text NOT NULL,\n\t`numero_guia` text,\n\t`senha` text,\n\t`carteira` text,\n\t`sessoes_autorizadas` integer NOT NULL,\n\t`inicio` text NOT NULL,\n\t`validade` text,\n\t`codigo_procedimento` text,\n\t`valor_centavos` integer,\n\t`observacao` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `autorizacoes_convenio_paciente` ON `autorizacoes_convenio` (`paciente_id`,`inicio`);",
+      "CREATE TABLE `lista_espera` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text,\n\t`nome` text NOT NULL,\n\t`celular` text,\n\t`email` text,\n\t`dias` text,\n\t`turnos` text,\n\t`prioridade` text DEFAULT 'normal' NOT NULL,\n\t`observacao` text,\n\t`entrada` text NOT NULL,\n\t`avisado_em` text,\n\t`resolvido_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE set null\n);",
+      "CREATE INDEX `lista_espera_entrada` ON `lista_espera` (`entrada`);",
+      "ALTER TABLE `convenios` ADD `registro_ans` text;",
+      "ALTER TABLE `convenios` ADD `codigo_prestador` text;",
+      "ALTER TABLE `sessoes` ADD `confirmada_em` text;"
+    ]
+  },
+  {
+    "versao": 16,
+    "nome": "0015_envelope_paciente",
+    "comandos": [
+      "CREATE TABLE `diario_humor` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`humor` integer NOT NULL,\n\t`sono` real,\n\t`nota` text,\n\t`pedido_id` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `diario_humor_dia` ON `diario_humor` (`paciente_id`,`data`);",
+      "CREATE TABLE `pedidos_paciente` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`conteudo` text NOT NULL,\n\t`referencia` text,\n\t`chave_publica` text NOT NULL,\n\t`chave_privada` text,\n\t`expira_em` text NOT NULL,\n\t`recebido_em` text,\n\t`cancelado_em` text,\n\t`resposta` text,\n\t`envios` text,\n\t`decisoes` text,\n\t`registro_id` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"pedidos_paciente_tipo_valido\" CHECK(\"tipo\" IS NULL OR \"tipo\" IN ('cadastro', 'questionario', 'termo', 'tarefa', 'diario'))\n);",
+      "CREATE INDEX `pedidos_paciente_paciente` ON `pedidos_paciente` (`paciente_id`,`criado_em`);"
+    ]
   }
 ];

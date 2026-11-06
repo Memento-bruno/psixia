@@ -24,7 +24,8 @@ test('confere um banco 1.0.6.0 inventado sem mandar nada para fora', async ({ pa
   await page.setInputFiles('#arquivo', `${BANCOS}/minhaclinica.db`);
   await expect(page.locator('#veredito')).toContainText('Tudo confere', { timeout: 60_000 });
   await expect(page.locator('#verificacoes tr.falha')).toHaveCount(0);
-  await expect(page.locator('#verificacoes tbody tr')).toHaveCount(56);
+  // 56 + sessões no paciente certo + objetivo, evolução e observações das sessões (05/11).
+  await expect(page.locator('#verificacoes tbody tr')).toHaveCount(60);
   await expect(page.locator('tr[data-id="quantidade.sessoes"] td').nth(2)).not.toHaveText('0');
   await expect(page.locator('#resumo')).toContainText('1.0.6.0');
   // Motor oficial do zip conferido (packages/sqlite3mc), não outro.

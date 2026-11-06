@@ -41,11 +41,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { tempoMedioEmTerapia } from '../app/analises';
+import { somarDias, tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
   agruparPorCategoria,
   alertaEtico,
+  assuntoPreenchido,
   CAMPANHAS_PADRAO,
   CATEGORIA_COBRANCA,
   type Campanha,
@@ -65,10 +66,11 @@ import {
   resultado,
   SESSAO_EXEMPLO,
 } from '../app/campanhas';
+import { sessaoDoDia } from '../app/confirmacao';
 import {
   type DadosEnvio,
   type EmailVisual,
-  montarHtml,
+  montarHtmlDaSessao,
   textoDoVisual,
   visualInicial,
 } from '../app/emailVisual';
@@ -82,6 +84,7 @@ import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { ENDERECO_INVALIDO, enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
+import { BotoesConfirmar } from './Confirmar';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
 import { CampoModeloMeta, EnvioWhatsAppApi, PainelWhatsAppApi } from './WhatsAppAutomatico';
@@ -239,6 +242,11 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
         titulo="Campanhas"
         acao={
           <div className="flex flex-wrap gap-2">
+            {/* Grupo F (06/11): os textos prontos para o WhatsApp Business. */}
+            <Link to="/campanhas/whatsapp-business" className={estiloBotao({})}>
+              <MessageCircle size={16} aria-hidden />
+              Kit WhatsApp Business
+            </Link>
             <Botao onClick={() => setOrganizando((x) => !x)}>
               <FolderTree size={16} aria-hidden />
               Categorias
@@ -732,10 +740,20 @@ function LinhaAlvo({
 }) {
   const texto = preencher(campanha.texto, a.nome, profissional, a.sessao, a.vars);
   const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
+  // Grupo F (06/11): no lembrete de amanhã, pedir a confirmação e marcar "Confirmada".
+  const { pacientes } = useSessao();
+  const paciente = pacientes.find((p) => p.id === a.id);
+  const aConfirmar =
+    campanha.publico === 'sessao_amanha' && paciente
+      ? sessaoDoDia(paciente, somarDias(hojeLocal(), 1))
+      : null;
   return (
     <li className="flex flex-col gap-2 border-t border-borda-suave py-2.5 sm:flex-row sm:items-center">
       <NomeAlvo alvo={a} />
       <div className="flex flex-wrap items-center gap-1.5">
+        {aConfirmar && (
+          <BotoesConfirmar sessao={aConfirmar} paciente={{ nome: a.nome, celular: a.celular }} />
+        )}
         {a.contato && (
           <span className="text-xs text-texto-suave">
             {CANAL[a.contato.canal]} em {dataBr(a.contato.em)}
@@ -774,7 +792,11 @@ function LinhaAlvo({
           </button>
         ) : a.email ? (
           <a
-            href={linkEmail(a.email, campanha.assunto, texto)}
+            href={linkEmail(
+              a.email,
+              assuntoPreenchido(campanha.assunto, a.nome, profissional, a.sessao, a.vars),
+              texto,
+            )}
             onClick={() => registrar('email')}
             aria-label={`E-mail para ${a.nome}`}
             className={estiloBotao({ tamanho: 'medio' })}
@@ -1187,21 +1209,9 @@ function EnvioEmail({
 
   const profissional = marca.profissional;
   const visual = campanha.visual;
-  const html = (alvo: Alvo) => {
-    if (!visual) return undefined;
-    const r = montarHtml(visual, { ...marca, nome: primeiroNome(alvo.nome), vars: alvo.vars });
-    // No lembrete de sessão, o dia, o horário e o link também valem no e-mail com visual.
-    const s = alvo.sessao;
-    if (!s) return r;
-    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return {
-      ...r,
-      html: r.html
-        .replaceAll('{data}', s.data)
-        .replaceAll('{horario}', esc(s.horario))
-        .replaceAll('{link}', esc(s.link)),
-    };
-  };
+  const dadosDe = (alvo: Alvo) => ({ ...marca, nome: primeiroNome(alvo.nome), vars: alvo.vars });
+  const html = (alvo: Alvo) =>
+    visual ? montarHtmlDaSessao(visual, dadosDe(alvo), alvo.sessao) : undefined;
   const escolhidos = fixos.filter((a) => marcados.has(a.id) && situacao[a.id] !== 'enviado');
   const enviados = fixos.filter((a) => situacao[a.id] === 'enviado').length;
 
@@ -1231,7 +1241,7 @@ function EnvioEmail({
           await enviarEmail(
             a,
             alvo.email ?? '',
-            campanha.assunto,
+            assuntoPreenchido(campanha.assunto, alvo.nome, profissional, alvo.sessao, alvo.vars),
             preencher(campanha.texto, alvo.nome, profissional, alvo.sessao, alvo.vars),
             html(alvo),
           );
@@ -1290,13 +1300,7 @@ function EnvioEmail({
           <iframe
             title="E-mail que será enviado"
             sandbox=""
-            srcDoc={
-              montarHtml(
-                visual,
-                { ...marca, nome: primeiroNome(fixos[0].nome), vars: fixos[0].vars },
-                true,
-              ).html
-            }
+            srcDoc={montarHtmlDaSessao(visual, dadosDe(fixos[0]), fixos[0].sessao, true).html}
             className="mt-2 h-[480px] w-full rounded-ui border border-borda bg-white"
           />
         </details>

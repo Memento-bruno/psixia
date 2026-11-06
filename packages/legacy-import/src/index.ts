@@ -8,6 +8,8 @@ export {
   hashArquivo,
   importarLegado,
   type OpcoesImportacao,
+  type Previa,
+  previaImportacao,
   type Relatorio,
   type Resultado,
   TABELA_SEM_CADASTRO,

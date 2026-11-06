@@ -5,7 +5,7 @@ import { dataBr } from '@psixia/core';
 import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Download, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { acessoDaConta, depoisDeEntrar } from '../app/conta';
+import { acessoDaConta, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor, Situacao } from '../banco/protocolo';
 import { entregar } from '../documentos/emitir';
@@ -147,6 +147,7 @@ export function RestaurarBackup({
       aoRestaurar(situacao);
       void navigator.storage?.persist?.();
     } catch (falha) {
+      if (contaRecusada(falha)) await recusarAcesso(acesso);
       setErro(
         falha instanceof ErroBanco && falha.codigo === 'senha_errada'
           ? 'Senha errada. Use a senha de quando o backup foi feito.'

@@ -15,9 +15,33 @@ export interface Banco {
   close(): void;
 }
 
-/** Roda `fn` numa transação: se qualquer coisa falhar, nada do que ela gravou fica. */
+const profundidade = new WeakMap<Banco, number>();
+
+/**
+ * Roda `fn` numa transação: se qualquer coisa falhar, nada do que ela gravou fica. Dentro de outra
+ * transação vira um SAVEPOINT (06/11, envelope cifrado: receber uma resposta grava a aplicação ou o
+ * documento e marca o pedido como usado, tudo ou nada).
+ */
 export function emTransacao<T>(banco: Banco, fn: () => T): T {
+  const n = profundidade.get(banco) ?? 0;
+  if (n > 0) {
+    const nome = `psixia_t${n}`;
+    banco.exec(`SAVEPOINT ${nome}`);
+    profundidade.set(banco, n + 1);
+    try {
+      const r = fn();
+      banco.exec(`RELEASE ${nome}`);
+      return r;
+    } catch (erro) {
+      banco.exec(`ROLLBACK TO ${nome}`);
+      banco.exec(`RELEASE ${nome}`);
+      throw erro;
+    } finally {
+      profundidade.set(banco, n);
+    }
+  }
   banco.exec('BEGIN IMMEDIATE');
+  profundidade.set(banco, 1);
   try {
     const r = fn();
     banco.exec('COMMIT');
@@ -25,6 +49,8 @@ export function emTransacao<T>(banco: Banco, fn: () => T): T {
   } catch (erro) {
     banco.exec('ROLLBACK');
     throw erro;
+  } finally {
+    profundidade.delete(banco);
   }
 }
 

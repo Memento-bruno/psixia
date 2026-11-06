@@ -90,9 +90,14 @@ export function criarSessao(
     'SELECT tipo, convenio_id FROM pacientes WHERE id = ?',
     [pacienteId],
   )[0];
+  // Particular também é gravado ('particular', não vazio): sem isso, a sessão seguiria o paciente
+  // quando ele passasse a Convênio. Sessão futura sem tipo no paciente segue o paciente até lá.
   const origem =
     d.tipo === undefined
-      ? { tipo: doPaciente?.tipo ?? null, convenio_id: doPaciente?.convenio_id ?? null }
+      ? {
+          tipo: doPaciente?.tipo || (d.data > hojeLocal(agora) ? null : 'particular'),
+          convenio_id: doPaciente?.convenio_id ?? null,
+        }
       : conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
   inserir(banco, schema.sessoes, {
     id,
@@ -245,6 +250,28 @@ export function marcarPresenca(
     }
     // Falta justificada não consome o pacote.
     revincularPacotesDasSessoes(banco, ids, agora);
+  });
+}
+
+/**
+ * Grupo F (06/11): o paciente confirmou (ou desfez a confirmação de) uma sessão a marcar. Só vale
+ * para sessão sem presença: depois do dia, o que conta é se veio.
+ */
+export function marcarConfirmada(
+  banco: Banco,
+  ids: readonly string[],
+  confirmada: boolean,
+  agora = new Date(),
+) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        `UPDATE sessoes SET confirmada_em = ?, atualizado_em = ?
+          WHERE id = ? AND excluido_em IS NULL AND presenca IS NULL`,
+        [confirmada ? iso : null, iso, id],
+      );
+    }
   });
 }
 
