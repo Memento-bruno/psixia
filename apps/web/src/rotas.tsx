@@ -57,6 +57,7 @@ import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 import { TelaSupervisao } from './telas/Supervisao';
 import { TelaTranscricao } from './telas/Transcricao';
+import { Tutorial } from './telas/Tutorial';
 
 // Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
 const NAVEGACAO = [
@@ -236,6 +237,7 @@ function AppAberto() {
       <div key={caminho} className="anim-tela">
         <Outlet />
       </div>
+      <Tutorial />
     </Shell>
   );
 }
