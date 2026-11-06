@@ -2,7 +2,8 @@
 // só existe em workers, e as contas pesadas (Argon2id, importação) não travam a tela.
 //
 // Dois arquivos no OPFS, pelo VFS "opfs-sahpool" do SQLite:
-// - psieasy.db: o banco, cifrado com ChaCha20-Poly1305 pelo SQLite3MC (ADR 0002);
+// - psixia.db (ou psieasy.db, nos aparelhos que ainda não trocaram a chave; veja trocaDeChave.ts):
+//   o banco, cifrado com ChaCha20-Poly1305 pelo SQLite3MC (ADR 0002);
 // - cofre.db: só o cofre de chaves. Desde 28/10 (ADR 0018), sem senha: a chave dos dados vai
 //   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
 //   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
