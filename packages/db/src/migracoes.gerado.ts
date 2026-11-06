@@ -149,5 +149,33 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `sessoes` ADD `receita_saude_em` text;",
       "ALTER TABLE `sessoes` ADD `pacote_id` text;"
     ]
+  },
+  {
+    "versao": 12,
+    "nome": "0011_documentos_cfp",
+    "comandos": [
+      "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
+      "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `destinatario` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_a` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entrega_forma` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_obs` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `assinado_arquivo_id` text REFERENCES arquivos(id);"
+    ]
+  },
+  {
+    "versao": 13,
+    "nome": "0012_agenda_whatsapp_convenios",
+    "comandos": [
+      "CREATE TABLE `autorizacoes_convenio` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`convenio_id` text NOT NULL,\n\t`numero_guia` text,\n\t`senha` text,\n\t`carteira` text,\n\t`sessoes_autorizadas` integer NOT NULL,\n\t`inicio` text NOT NULL,\n\t`validade` text,\n\t`codigo_procedimento` text,\n\t`valor_centavos` integer,\n\t`observacao` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `autorizacoes_convenio_paciente` ON `autorizacoes_convenio` (`paciente_id`,`inicio`);",
+      "CREATE TABLE `lista_espera` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text,\n\t`nome` text NOT NULL,\n\t`celular` text,\n\t`email` text,\n\t`dias` text,\n\t`turnos` text,\n\t`prioridade` text DEFAULT 'normal' NOT NULL,\n\t`observacao` text,\n\t`entrada` text NOT NULL,\n\t`avisado_em` text,\n\t`resolvido_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE set null\n);",
+      "CREATE INDEX `lista_espera_entrada` ON `lista_espera` (`entrada`);",
+      "ALTER TABLE `convenios` ADD `registro_ans` text;",
+      "ALTER TABLE `convenios` ADD `codigo_prestador` text;",
+      "ALTER TABLE `sessoes` ADD `confirmada_em` text;"
+    ]
   }
 ];

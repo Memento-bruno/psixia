@@ -106,7 +106,7 @@ export function TelaSairLimpando() {
     <>
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
-        titulo="Sair e limpar este navegador"
+        titulo="Sair e apagar o Psixia deste aparelho"
         info="Para quando você usou o Psixia num computador ou celular que não é seu. O banco que fica na sua conta não é apagado."
       />
       <div className="flex max-w-2xl flex-col gap-4 p-4">
