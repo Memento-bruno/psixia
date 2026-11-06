@@ -15,6 +15,7 @@ import {
   reaisPorExtenso,
 } from '@psixia/core';
 import { VARIAVEIS_SESSAO, valoresDeSessao } from '../app/variaveisSessao';
+import { type Assinante, extrasDo, LINHA_EM_BRANCO, type TipoPronto } from './prontos';
 
 export type Profissional = {
   nome: string;
@@ -43,8 +44,11 @@ export type TipoDocumento = 'recibo' | 'declaracao';
 
 /** Tudo que o molde do PDF precisa, já pronto. Também é a "foto" guardada em documentos_emitidos. */
 export type DadosDocumento = {
-  /** `documento` = um modelo novo, feito pela psicóloga (atestado, encaminhamento…). */
-  tipo: TipoDocumento | 'documento';
+  /**
+   * `documento` = um modelo novo, feito pela psicóloga (atestado, encaminhamento…); os prontos do
+   * Psixia (contrato, consentimentos, encaminhamento) saem com o tipo deles.
+   */
+  tipo: TipoDocumento | TipoPronto | 'documento';
   titulo: string;
   texto: string;
   profissional: {
@@ -59,6 +63,8 @@ export type DadosDocumento = {
   localData: string;
   /** Cor da clínica no papel (borda e título). Sem ela (documentos antigos), a do Psixia. */
   cor?: string;
+  /** Quem assina além da psicóloga (contrato, termos), com o nome embaixo da linha. */
+  assinantes?: { papel: string; nome: string }[];
   /**
    * Grupo fiscal (06/11): o Pix copia e cola (sem valor) que vira o QR no pé do recibo, e a chave
    * escrita ao lado. Só quando a psicóloga escolheu pôr o Pix no recibo.
@@ -122,7 +128,7 @@ function base(p: Profissional) {
   };
 }
 
-export type TipoModelo = TipoDocumento | 'documento';
+export type TipoModelo = TipoDocumento | TipoPronto | 'documento';
 
 /**
  * Campos que um modelo de documento pode usar, entre chaves: `{paciente}`. Os de sessão só valem
@@ -138,6 +144,8 @@ export const CAMPOS: readonly { campo: string; rotulo: string; sessao?: true }[]
   { campo: 'cpf_paciente', rotulo: 'CPF do paciente' },
   { campo: 'paciente_e_cpf', rotulo: 'Paciente e CPF (com vírgulas)' },
   { campo: 'nascimento_paciente', rotulo: 'Nascimento do paciente' },
+  { campo: 'valor_sessao', rotulo: 'Valor da sessão do paciente' },
+  { campo: 'contato_emergencia', rotulo: 'Contato de emergência' },
   { campo: 'cidade', rotulo: 'Cidade/UF' },
   { campo: 'data_emissao', rotulo: 'Data de hoje por extenso' },
   { campo: 'datas', rotulo: 'Datas das sessões', sessao: true },
@@ -170,6 +178,9 @@ export const MODELOS_PADRAO: Record<TipoDocumento, { titulo: string; texto: stri
 
 export type PacienteCampos = PacienteDocumento & {
   nascimento?: string | null;
+  valor_sessao_centavos?: number | null;
+  /** Nome e telefone do contato de emergência do cadastro. */
+  contato?: string | null;
   /** Valores prontos de valoresDeSessao (próxima sessão, dias desde a última…); sem eles, vazios. */
   variaveisSessao?: Record<string, string>;
 };
@@ -204,6 +215,11 @@ export function valoresCampos(
     cpf_paciente: paciente.cpf ? formatarCpf(paciente.cpf) : '',
     paciente_e_cpf: quem(paciente),
     nascimento_paciente: paciente.nascimento ? dataBr(paciente.nascimento) : '',
+    valor_sessao:
+      paciente.valor_sessao_centavos != null
+        ? `${formatarReais(paciente.valor_sessao_centavos)} (${reaisPorExtenso(paciente.valor_sessao_centavos)})`
+        : LINHA_EM_BRANCO,
+    contato_emergencia: paciente.contato || LINHA_EM_BRANCO,
     cidade: [p.cidade, p.uf].filter(Boolean).join('/'),
     data_emissao: dataPorExtenso(emissao),
     datas,
@@ -218,9 +234,15 @@ export function valoresCampos(
   };
 }
 
-/** Campos entre chaves que não existem (erro de digitação), para a tela avisar antes de salvar. */
-export function camposDesconhecidos(texto: string): string[] {
-  const conhecidos = new Set(CAMPOS.map((c) => c.campo));
+/**
+ * Campos entre chaves que não existem (erro de digitação), para a tela avisar antes de salvar. Os
+ * campos extras de um modelo pronto (responsável, destino…) só existem no modelo daquele tipo.
+ */
+export function camposDesconhecidos(texto: string, tipo?: TipoModelo): string[] {
+  const conhecidos = new Set([
+    ...CAMPOS.map((c) => c.campo),
+    ...(tipo ? extrasDo(tipo).map((c) => c.campo) : []),
+  ]);
   return [...new Set([...texto.matchAll(/\{([^{}]*)\}/g)].map((m) => (m[1] ?? '').trim()))].filter(
     (c) => !conhecidos.has(c),
   );
@@ -231,22 +253,44 @@ export function preencher(texto: string, valores: Record<string, string>): strin
   return texto.replace(/\{([^{}]*)\}/g, (todo, c: string) => valores[c.trim()] ?? todo);
 }
 
+const PAPEL: Record<Assinante, string> = {
+  paciente: 'Paciente',
+  responsavel: 'Responsável legal',
+};
+
 /** Um modelo (padrão ou da psicóloga) já preenchido, pronto para o molde do PDF. */
 export function documentoDoModelo(
   tipo: TipoModelo,
-  modelo: { titulo: string; texto: string },
+  modelo: { titulo: string; texto: string; assinantes?: readonly Assinante[] },
   profissional: Profissional,
   paciente: PacienteCampos,
   sessoes: readonly SessaoDocumento[],
   emissao: string,
+  /** Os campos extras do modelo pronto (responsável, destino…), digitados na hora de emitir. */
+  extras: Record<string, string> = {},
 ): DadosDocumento {
-  const valores = valoresCampos(profissional, paciente, sessoes, emissao);
+  const vazios = Object.fromEntries(extrasDo(tipo).map((c) => [c.campo, LINHA_EM_BRANCO]));
+  const preenchidos = Object.fromEntries(
+    Object.entries(extras)
+      .map(([k, v]) => [k, v.trim()] as const)
+      .filter(([, v]) => v !== ''),
+  );
+  const valores = {
+    ...valoresCampos(profissional, paciente, sessoes, emissao),
+    ...vazios,
+    ...preenchidos,
+  };
+  const assinantes = (modelo.assinantes ?? []).map((a) => ({
+    papel: PAPEL[a],
+    nome: a === 'paciente' ? paciente.nome : (preenchidos.responsavel ?? ''),
+  }));
   return {
     tipo,
     titulo: preencher(modelo.titulo, valores),
     texto: preencher(modelo.texto, valores),
     profissional: base(profissional),
     localData: localData(profissional, emissao),
+    ...(assinantes.length ? { assinantes } : {}),
   };
 }
 

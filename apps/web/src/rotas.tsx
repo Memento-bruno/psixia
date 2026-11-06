@@ -27,6 +27,7 @@ import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
+import { TelaDocumentoCfp } from './telas/DocumentoCfp';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -47,6 +48,7 @@ import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
 import { TelaReceber } from './telas/ReceberRespostas';
 import { type AbaFiscal, TelaRecibosFiscais } from './telas/RecibosFiscais';
+import { TelaEditarContatoRede, TelaRede } from './telas/Rede';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
@@ -299,6 +301,15 @@ const rotas = [
       return <TelaEditarPaciente key={id} id={id} />;
     },
   }),
+  // Documentos no padrão do CFP (grupo C): o assistente da Resolução CFP 06/2019.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id/documentos/$especie',
+    component: function DocumentoCfp() {
+      const { id, especie } = useParams({ from: '/pacientes/$id/documentos/$especie' });
+      return <TelaDocumentoCfp key={`${id}-${especie}`} id={id} especie={especie} />;
+    },
+  }),
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/$id/sessoes/nova',
@@ -391,6 +402,20 @@ const rotas = [
     component: function EditarModeloDocumento() {
       const { id } = useParams({ from: '/configuracoes/documentos/$id' });
       return <TelaEditarModeloDocumento key={id} id={id} />;
+    },
+  }),
+  // Documentos no padrão do CFP (grupo C): a rede de encaminhamento.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/rede',
+    component: TelaRede,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/rede/$id',
+    component: function EditarContatoRede() {
+      const { id } = useParams({ from: '/configuracoes/rede/$id' });
+      return <TelaEditarContatoRede key={id} id={id} />;
     },
   }),
   createRoute({

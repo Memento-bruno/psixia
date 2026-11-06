@@ -14,6 +14,8 @@ import {
   LogOut,
   type LucideIcon,
   Mic,
+  MonitorX,
+  Network,
   Palette,
   RefreshCw,
   ShieldCheck,
@@ -44,95 +46,126 @@ export function TelaMais() {
           </Botao>
         }
       />
-      <div className="grid grid-cols-2 gap-3 p-4 xl:grid-cols-3">
-        {/* Na ordem da jornada de quem começa (pedido do Bruno, 31/10): cadastro, agenda,
-            identidade da clínica com documentos e formulários, aparência, banco de dados com a
-            sincronização, o restante e a lixeira por último. */}
-        <ItemConfig
-          to="/configuracoes/profissional"
-          icone={BadgeCheck}
-          titulo="Dados profissionais"
-        >
-          Nome, CRP, Pix, logo e assinatura dos documentos
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/agenda"
-          icone={CalendarSync}
-          titulo="Google Agenda e Outlook"
-        >
-          As sessões da Agenda também na agenda do celular
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
-          A cor e o logo da clínica no app e nos documentos
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
-          O texto do recibo e da declaração, e documentos novos como atestado
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
-          Montar a anamnese, o histórico e formulários novos do seu jeito
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/questionarios" icone={ClipboardCheck} titulo="Questionários">
-          Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/tarefas" icone={BookOpen} titulo="Tarefas para casa">
-          Os textos das tarefas que o paciente responde entre as sessões
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição e IA">
-          De quem é a voz transcrita e o modelo da evolução (CFP, SOAP, DAP, BIRP ou o seu)
-        </ItemConfig>
-        <CardSecao>
-          <TituloSecao icone={SunMoon}>
-            Aparência
-            <Info rotulo="Sobre a aparência">
-              Automático segue o tema do celular ou do computador.
-            </Info>
-          </TituloSecao>
-          <Segmentado<Tema>
-            rotulo="Tema"
-            valor={tema}
-            aoMudar={mudarTema}
-            opcoes={[
-              { valor: 'claro', rotulo: 'Claro' },
-              { valor: 'escuro', rotulo: 'Escuro' },
-              { valor: 'automatico', rotulo: 'Automático' },
-            ]}
-          />
-        </CardSecao>
-        <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
-          Backup, importar da versão antiga, planilhas, banco de exemplo e apagar o banco atual
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
-          {sync.situacao?.ligada
-            ? sync.situacao.conflitos > 0
-              ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-              : 'Ligada: computador e celular com os mesmos dados'
-            : 'Usar os mesmos dados no computador e no celular'}
-        </ItemConfig>
-        <ItemConfig
-          to="/configuracoes/convenios"
-          icone={Building2}
-          titulo="Tipos de paciente e convênios"
-        >
-          Particular, convênio, plataforma: mensalidade e desconto de cada um
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
-          As que não contam nas palavras mais frequentes do painel
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-          Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
-          {BLOQUEIO_MINUTOS} minutos sem uso.
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/sair" icone={LogOut} titulo="Sair e limpar este navegador">
-          Para computador emprestado: apaga o Psixia daqui, sem tocar no banco da sua conta
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
-          Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
-        </ItemConfig>
-        <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-          Pacientes e sessões apagados, para restaurar
-        </ItemConfig>
+      <div className="flex flex-col gap-6 p-4">
+        {/* Em grupos (relatório de usabilidade, item 12, aprovado pelo Bruno em 06/11), cada
+            grupo na ordem da jornada de quem começa (pedido de 31/10). Os nomes dos cards não
+            mudaram; só "Sair e limpar" ficou mais claro. A Lixeira fecha a lista. */}
+        <Grupo titulo="Meus dados">
+          <ItemConfig
+            to="/configuracoes/profissional"
+            icone={BadgeCheck}
+            titulo="Dados profissionais"
+          >
+            Nome, CRP, Pix, logo e assinatura dos documentos
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
+            A cor e o logo da clínica no app e nos documentos
+          </ItemConfig>
+          <ItemConfig
+            to="/configuracoes/agenda"
+            icone={CalendarSync}
+            titulo="Google Agenda e Outlook"
+          >
+            As sessões da Agenda também na agenda do celular
+          </ItemConfig>
+          <ItemConfig
+            to="/configuracoes/convenios"
+            icone={Building2}
+            titulo="Tipos de paciente e convênios"
+          >
+            Particular, convênio, plataforma: mensalidade e desconto de cada um
+          </ItemConfig>
+        </Grupo>
+        <Grupo titulo="Documentos">
+          <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
+            Recibo, declaração, contrato, termos de consentimento e modelos seus
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/rede" icone={Network} titulo="Rede de encaminhamento">
+            Psiquiatras, CAPS e outros contatos usados na carta de encaminhamento
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
+            Montar a anamnese, o histórico e formulários novos do seu jeito
+          </ItemConfig>
+          <ItemConfig
+            to="/configuracoes/questionarios"
+            icone={ClipboardCheck}
+            titulo="Questionários"
+          >
+            Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/tarefas" icone={BookOpen} titulo="Tarefas para casa">
+            Os textos das tarefas que o paciente responde entre as sessões
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição e IA">
+            De quem é a voz transcrita e o modelo da evolução (CFP, SOAP, DAP, BIRP ou o seu)
+          </ItemConfig>
+        </Grupo>
+        <Grupo titulo="Cópia de segurança e conta">
+          <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
+            Backup, importar da versão antiga, planilhas, banco de exemplo e apagar o banco atual
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+            {sync.situacao?.ligada
+              ? sync.situacao.conflitos > 0
+                ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+                : 'Ligada: computador e celular com os mesmos dados'
+              : 'Usar os mesmos dados no computador e no celular'}
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+            Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
+            {BLOQUEIO_MINUTOS} minutos sem uso.
+          </ItemConfig>
+          <ItemConfig
+            to="/configuracoes/sair"
+            icone={MonitorX}
+            titulo="Sair e apagar o Psixia deste aparelho"
+          >
+            Só em computador emprestado. Seus pacientes continuam guardados na sua conta.
+          </ItemConfig>
+        </Grupo>
+        <Grupo titulo="Avançado">
+          <CardSecao>
+            <TituloSecao icone={SunMoon}>
+              Aparência
+              <Info rotulo="Sobre a aparência">
+                Automático segue o tema do celular ou do computador.
+              </Info>
+            </TituloSecao>
+            <Segmentado<Tema>
+              rotulo="Tema"
+              valor={tema}
+              aoMudar={mudarTema}
+              opcoes={[
+                { valor: 'claro', rotulo: 'Claro' },
+                { valor: 'escuro', rotulo: 'Escuro' },
+                { valor: 'automatico', rotulo: 'Automático' },
+              ]}
+            />
+          </CardSecao>
+          <ItemConfig to="/configuracoes/palavras" icone={TextSearch} titulo="Palavras ignoradas">
+            As que não contam nas palavras mais frequentes do painel
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/ajuda" icone={LifeBuoy} titulo="Ajuda e suporte">
+            Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
+            Pacientes e sessões apagados, para restaurar
+          </ItemConfig>
+        </Grupo>
       </div>
     </>
+  );
+}
+
+/** Um grupo de cards com o nome em cima, no estilo dos rótulos do Clínico. */
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section aria-label={titulo} className="flex flex-col gap-2">
+      <h2 className="m-0 px-1 text-xs font-semibold tracking-wide text-texto-suave uppercase">
+        {titulo}
+      </h2>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{children}</div>
+    </section>
   );
 }
 
@@ -192,9 +225,9 @@ function CardSecao({ children }: { children: ReactNode }) {
 
 function TituloSecao({ icone, children }: { icone: LucideIcon; children: ReactNode }) {
   return (
-    <h2 className="m-0 flex items-center gap-3 text-sm font-semibold">
+    <h3 className="m-0 flex items-center gap-3 text-sm font-semibold">
       <Selo icone={icone} />
       {children}
-    </h2>
+    </h3>
   );
 }
