@@ -144,13 +144,15 @@
       <h2>5. O que sai do cofre cifrado quando você usa certos recursos</h2>
       <p>
         Alguns recursos só funcionam se uma parte dos dados sair do cofre cifrado. Isso acontece
-        apenas quando você liga ou usa o recurso, e o que sai passa a seguir as regras do serviço
-        que recebe:
+        apenas quando você liga ou usa o recurso (a cópia para a agenda já vem ligada quando você
+        entra pela conta), e o que sai passa a seguir as regras do serviço que recebe:
       </p>
       <ul>
         <li>
-          <strong>Google Agenda e Outlook</strong>: cada sessão vira um evento na agenda "Psixia" da
-          sua conta, com o título que você escolher (por exemplo, só as iniciais do paciente). O
+          <strong>Google Agenda e Outlook</strong>: ao entrar no Psixia pela conta Google ou
+          Microsoft, a cópia das sessões já fica ligada. Cada sessão vira um evento na agenda
+          "Psixia" da sua conta, com o título "Sessão", sem o nome do paciente. Em Configurações ›
+          Google Agenda e Outlook, você pode mostrar as iniciais do paciente ou parar de copiar. O
           evento fica legível na sua agenda, sem a cifra do Psixia.
         </li>
         <li>
@@ -234,6 +236,13 @@
           lido no próprio aparelho e não é enviado para lugar nenhum.
         </li>
         <li>
+          <strong>Transcrição da sessão</strong>: o áudio vira texto no próprio aparelho e não é
+          gravado nem enviado. Na primeira vez, o app baixa o modelo de voz (Whisper) da Hugging
+          Face, que recebe só o endereço IP do aparelho, nunca o áudio ou o texto. Quando a
+          transcrição usa o reconhecimento do próprio navegador, o Chrome ou o Edge baixa o pacote
+          de voz dele.
+        </li>
+        <li>
           <strong>Documentos em PDF, gráficos, painel e análises de receita</strong>: calculados e
           gerados no aparelho.
         </li>
@@ -245,7 +254,8 @@
         dados técnicos de cada acesso (endereço IP, navegador, data e hora) para entregar as páginas
         e proteger contra ataques, conforme a
         <a href="https://www.cloudflare.com/pt-br/privacypolicy/">política da Cloudflare</a>. Não
-        usamos esses registros para identificar ninguém.
+        usamos esses registros para identificar ninguém. Na primeira transcrição, o modelo de voz
+        vem da Hugging Face (item 7), que também vê o endereço IP do aparelho.
       </p>
       <p>
         O app guarda no navegador do seu aparelho o que precisa para funcionar: o banco cifrado, o
