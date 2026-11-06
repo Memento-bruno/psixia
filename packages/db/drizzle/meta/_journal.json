@@ -78,13 +78,6 @@
       "when": 1793949936379,
       "tag": "0010_fiscal_pix_pacotes",
       "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "6",
-      "when": 1793950725833,
-      "tag": "0011_agenda_whatsapp_convenios",
-      "breakpoints": true
     }
   ]
 }
