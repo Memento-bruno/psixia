@@ -6,6 +6,7 @@ import { type Presenca, situacaoFinanceira } from '@psixia/core';
 import { Botao, CampoArea, CampoTexto, estiloBotao, Segmentado } from '@psixia/ui';
 import { CalendarDays, ChevronLeft, ChevronRight, Search, Trash2 } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -423,7 +424,10 @@ function SessaoAberta({
   }
 
   async function mandarParaLixeira() {
-    if (!window.confirm('Mandar esta sessão para a lixeira?')) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await aoApagar();
@@ -439,7 +443,7 @@ function SessaoAberta({
       <button
         type="button"
         onClick={fechar}
-        className="-mt-1 -ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria hover:bg-superficie lg:hidden"
+        className="-mt-1 -ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria hover:bg-superficie lg:hidden"
       >
         <ChevronLeft size={18} aria-hidden />
         Sessões

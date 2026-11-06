@@ -142,10 +142,20 @@ html {
   scrollbar-gutter: stable;
 }
 
-/* No celular a faixa do alto tem duas fileiras (logo e abas, 31/10). */
+/*
+ * Altura da barra de baixo do celular (06/11): 56 px dos itens, mais a borda e a faixa do gesto do
+ * iPhone. Barras de ação presas embaixo usam esta medida para ficar acima dela. No PC vale 0.
+ */
+:root {
+  --barra-baixo: 0px;
+}
 @media (max-width: 767px) {
+  :root {
+    --barra-baixo: calc(57px + env(safe-area-inset-bottom));
+  }
   html {
-    scroll-padding-top: 7rem;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(var(--barra-baixo) + 8px);
   }
 }
 
@@ -201,4 +211,44 @@ body {
 .aba-pe-dir {
   right: -12px;
   background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--fundo) 12px);
+}
+
+/*
+ * Alvo de toque no celular (06/11, item 10 da análise de usabilidade): tudo o que se toca tem
+ * pelo menos 44 × 44 px, o mínimo confortável para o dedo (Veio e Faltou, lado a lado, tinham
+ * 34 px). Botões, abas, seletores e campos crescem até 44 px; `min-*` vence a altura fixa das
+ * classes (h-9, size-8…), então nada precisa ser reescrito tela por tela. O que é pequeno de
+ * propósito e fica no meio de texto (o ⓘ, "Ver todas") usa .alvo-toque: a área tocável cresce
+ * por fora, invisível, e o desenho continua do mesmo tamanho.
+ */
+@media (max-width: 767px) {
+  button,
+  select,
+  summary,
+  [role="tab"],
+  [role="button"],
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"], [type="range"]) {
+    min-height: 44px;
+  }
+  button,
+  [role="tab"],
+  [role="button"] {
+    min-width: 44px;
+  }
+  button.alvo-toque,
+  a.alvo-toque {
+    min-height: 0;
+    min-width: 0;
+  }
+  .alvo-toque {
+    position: relative;
+  }
+  .alvo-toque::before {
+    content: "";
+    position: absolute;
+    top: min(0px, calc((100% - 44px) / 2));
+    bottom: min(0px, calc((100% - 44px) / 2));
+    left: min(0px, calc((100% - 44px) / 2));
+    right: min(0px, calc((100% - 44px) / 2));
+  }
 }

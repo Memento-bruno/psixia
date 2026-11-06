@@ -9,7 +9,7 @@
 // - Os textos não levam nada clínico (o WhatsApp e o e-mail podem ser vistos por outra pessoa) nem
 //   preço ou desconto (Código de Ética do psicólogo, art. 20).
 // - Depois de um contato, o paciente sai da lista por um tempo, para não insistir.
-import { formatarReais, linkHttps, situacaoFinanceira } from '@psixia/core';
+import { formatarReais, linkHttps, type RecebedorPix, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   dataDeSaida,
@@ -25,6 +25,7 @@ import {
   aplicarVariaveisSessao,
   VARIAVEIS_SESSAO,
   valoresDeSessao,
+  valoresDoConsultorio,
   valoresDoPaciente,
 } from './variaveisSessao';
 import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
@@ -165,6 +166,8 @@ export type EstadoCampanhas = {
   categorias: Categoria[];
   /** A conta da Meta para o WhatsApp automático; sem ela, só a fila grátis. */
   whatsappApi?: ConfigWhatsApp | null;
+  /** Grupo F (06/11): a página de agendamento da psicóloga, para {link_agendamento}. */
+  linkAgendamento?: string | null;
 };
 
 export const PUBLICOS: Record<
@@ -833,9 +836,11 @@ export function listaDaCampanha(
   campanha: Campanha,
   pacientes: readonly PacienteLista[],
   estado: Pick<EstadoCampanhas, 'contatos' | 'naoContatar'> &
-    Partial<Pick<EstadoCampanhas, 'campanhas'>>,
+    Partial<Pick<EstadoCampanhas, 'campanhas' | 'linkAgendamento'>>,
   hoje: string,
+  pix?: RecebedorPix | null,
 ): Lista {
+  const doConsultorio = valoresDoConsultorio(estado);
   const ultimo = ultimos(estado.contatos, campanha.id);
   const pausa = somarDias(hoje, -PUBLICOS[campanha.publico].pausa);
   const r: Lista = { contatar: [], contatados: [], naoQuerem: [] };
@@ -858,8 +863,9 @@ export function listaDaCampanha(
     return {
       ...(sessao ? { sessao } : {}),
       vars: {
-        ...valoresDeSessao(p.sessoes, hoje),
+        ...valoresDeSessao(p.sessoes, hoje, pix),
         ...valoresDoPaciente(p, hoje),
+        ...doConsultorio,
       },
       id: p.id,
       nome: p.nome,

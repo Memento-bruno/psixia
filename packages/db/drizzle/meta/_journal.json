@@ -71,6 +71,41 @@
       "when": 1793933164207,
       "tag": "0009_clinico_metas_alianca",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793949936379,
+      "tag": "0010_fiscal_pix_pacotes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1793950588890,
+      "tag": "0011_documentos_cfp",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1793951454066,
+      "tag": "0012_conformidade",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793952027154,
+      "tag": "0013_despesas",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1793952232336,
+      "tag": "0014_agenda_whatsapp_convenios",
+      "breakpoints": true
     }
   ]
 }

@@ -1,8 +1,9 @@
 // Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
-import { emailValido, type Presenca } from '@psixia/core';
+import { emailValido, hojeLocal, type Presenca } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
 import { conferirTipoDoPaciente } from './convenios';
 import { ErroValidacao } from './pacientes';
+import { revincularPacotes, revincularPacotesDasSessoes } from './pacotes';
 
 export type DadosSessao = {
   data: string;
@@ -31,6 +32,11 @@ export type DadosSessao = {
   convite_email?: string | null;
   /** A transcrição automática da sessão (Transcricao.tsx). Sem o campo, a edição não mexe nela. */
   transcricao?: string | null;
+  /**
+   * O dia em que o dinheiro entrou (`AAAA-MM-DD`). Sem o campo, marcar paga põe hoje e desmarcar
+   * apaga; com o campo, vale o que veio (grupo fiscal, 06/11).
+   */
+  pago_em?: string | null;
 };
 
 export type SessaoCompleta = Omit<DadosSessao, 'data'> & {
@@ -38,6 +44,10 @@ export type SessaoCompleta = Omit<DadosSessao, 'data'> & {
   paciente_id: string;
   /** Pode faltar em sessões vindas do app antigo com data ilegível. */
   data: string | null;
+  /** Quando o recibo deste pagamento foi lançado no Receita Saúde. */
+  receita_saude_em?: string | null;
+  /** O pacote que esta sessão consome (o dinheiro dela está nas parcelas). */
+  pacote_id?: string | null;
 };
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -46,6 +56,8 @@ function conferir(d: DadosSessao): DadosSessao {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(d.data)) throw new Error('Escolha a data da sessão.');
   if (d.hora_inicio && !HORA.test(d.hora_inicio)) throw new Error('Hora inválida.');
   if (d.valor_centavos !== null && d.valor_centavos < 0) throw new Error('Valor inválido.');
+  if (d.pago_em && !/^\d{4}-\d{2}-\d{2}$/.test(d.pago_em))
+    throw new Error('Data do pagamento inválida.');
   const t = (s: string | null) => (s?.trim() ? s : null);
   const r = {
     ...d,
@@ -88,8 +100,10 @@ export function criarSessao(
     atualizado_em: iso,
     paciente_id: pacienteId,
     ...d,
+    pago_em: d.paga ? (d.pago_em ?? hojeLocal(agora)) : null,
     ...origem,
   });
+  revincularPacotes(banco, pacienteId, agora);
   return id;
 }
 
@@ -113,6 +127,12 @@ export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora
       id,
     ],
   );
+  // A data do pagamento: a que veio da tela; sem ela, hoje ao marcar paga (se ainda não tinha).
+  banco.run(
+    `UPDATE sessoes SET pago_em = CASE WHEN paga = 1 THEN coalesce(?, pago_em, ?) ELSE NULL END
+     WHERE id = ? AND excluido_em IS NULL`,
+    [d.pago_em ?? null, hojeLocal(agora), id],
+  );
   if (d.tipo !== undefined) {
     const o = conferirTipoDoPaciente(banco, d.tipo, d.convenio_id ?? null);
     banco.run('UPDATE sessoes SET tipo = ?, convenio_id = ? WHERE id = ?', [
@@ -132,6 +152,7 @@ export function editarSessao(banco: Banco, id: string, dados: DadosSessao, agora
        WHERE id = ? AND excluido_em IS NULL`,
       [d.online ? 1 : 0, d.link_reuniao ?? null, d.convite_email ?? null, id],
     );
+  revincularPacotesDasSessoes(banco, [id], agora);
 }
 
 /**
@@ -176,22 +197,32 @@ export function arquivarSessoes(banco: Banco, ids: readonly string[], agora = ne
         id,
       ]);
     }
+    // A vaga no pacote volta para a próxima sessão.
+    revincularPacotesDasSessoes(banco, ids, agora);
   });
 }
 
-/** Marca várias sessões como pagas (ou não pagas) de uma vez. */
+/**
+ * Marca várias sessões como pagas (ou não pagas) de uma vez. Paga ganha a data do pagamento
+ * (`pagoEm`, ou hoje), sem trocar a que já tinha; não paga perde a data.
+ */
 export function marcarPagas(
   banco: Banco,
   ids: readonly string[],
   paga: boolean,
   agora = new Date(),
+  pagoEm?: string | null,
 ) {
+  if (pagoEm && !/^\d{4}-\d{2}-\d{2}$/.test(pagoEm)) throw new Error('Data do pagamento inválida.');
   const iso = agora.toISOString();
+  const dia = pagoEm || hojeLocal(agora);
   emTransacao(banco, () => {
     for (const id of ids) {
       banco.run(
-        'UPDATE sessoes SET paga = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
-        [paga ? 1 : 0, iso, id],
+        `UPDATE sessoes SET paga = ?, pago_em = CASE WHEN ? = 1 THEN coalesce(?, pago_em, ?) END,
+           atualizado_em = ?
+         WHERE id = ? AND excluido_em IS NULL`,
+        [paga ? 1 : 0, paga ? 1 : 0, pagoEm || null, dia, iso, id],
       );
     }
   });
@@ -210,6 +241,30 @@ export function marcarPresenca(
       banco.run(
         'UPDATE sessoes SET presenca = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
         [presenca, iso, id],
+      );
+    }
+    // Falta justificada não consome o pacote.
+    revincularPacotesDasSessoes(banco, ids, agora);
+  });
+}
+
+/**
+ * Grupo F (06/11): o paciente confirmou (ou desfez a confirmação de) uma sessão a marcar. Só vale
+ * para sessão sem presença: depois do dia, o que conta é se veio.
+ */
+export function marcarConfirmada(
+  banco: Banco,
+  ids: readonly string[],
+  confirmada: boolean,
+  agora = new Date(),
+) {
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    for (const id of ids) {
+      banco.run(
+        `UPDATE sessoes SET confirmada_em = ?, atualizado_em = ?
+          WHERE id = ? AND excluido_em IS NULL AND presenca IS NULL`,
+        [confirmada ? iso : null, iso, id],
       );
     }
   });
@@ -232,6 +287,7 @@ export function moverSessao(
     'UPDATE sessoes SET data = ?, hora_inicio = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
     [data, hora, agora.toISOString(), id],
   );
+  revincularPacotesDasSessoes(banco, [id], agora);
 }
 
 /** Valor de uma ou mais sessões (o financeiro do paciente edita na própria linha). */

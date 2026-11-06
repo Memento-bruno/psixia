@@ -39,6 +39,7 @@ const SITUACAO: Record<
   a_receber: { texto: 'A receber', tom: 'perigo' },
   nao_cobrada: { texto: 'Não cobrada', tom: 'neutro' },
   a_marcar: { texto: 'A marcar', tom: 'aviso' },
+  pacote: { texto: 'No pacote', tom: 'neutro' },
 };
 
 export function EtiquetaSituacao({ situacao }: { situacao: SituacaoFinanceira }) {
@@ -77,7 +78,7 @@ export function CabecalhoInterno({
     <header className="flex flex-col gap-3 border-b border-borda px-4 pt-3 pb-3">
       <Link
         {...voltar.link}
-        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria no-underline hover:bg-superficie"
+        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
       >
         <ChevronLeft size={18} aria-hidden />
         {voltar.rotulo}

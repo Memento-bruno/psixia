@@ -306,7 +306,7 @@ export function AvisoMover({ aviso, aoFechar }: { aviso: Aviso | null; aoFechar:
   return (
     <div
       role={aviso.erro ? 'alert' : 'status'}
-      className={`fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-ui lg:bottom-6 ${aviso.erro ? 'border-perigo/40 bg-perigo-fundo text-texto' : 'border-borda bg-superficie-elevada text-texto'}`}
+      className={`fixed inset-x-4 bottom-[calc(var(--barra-baixo)+1rem)] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border px-4 py-3 text-sm shadow-ui lg:bottom-6 ${aviso.erro ? 'border-perigo/40 bg-perigo-fundo text-texto' : 'border-borda bg-superficie-elevada text-texto'}`}
     >
       <span className="min-w-0 flex-1">{aviso.texto}</span>
       {aviso.desfazer && (

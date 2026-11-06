@@ -27,6 +27,8 @@ import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
+import { ABAS_DESPESAS, type AbaDespesas, TelaDespesas } from './telas/Despesas';
+import { TelaDocumentoCfp } from './telas/DocumentoCfp';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
@@ -35,6 +37,9 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaKitWhatsApp } from './telas/KitWhatsApp';
+import { TelaLgpd } from './telas/Lgpd';
+import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -45,11 +50,14 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { type AbaFiscal, TelaRecibosFiscais } from './telas/RecibosFiscais';
+import { TelaEditarContatoRede, TelaRede } from './telas/Rede';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 import { TelaSupervisao } from './telas/Supervisao';
 import { TelaTranscricao } from './telas/Transcricao';
+import { Tutorial } from './telas/Tutorial';
 
 // Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
 const NAVEGACAO = [
@@ -170,7 +178,7 @@ function Perfil({ caminho }: { caminho: string }) {
       to="/configuracoes/profissional"
       aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
       title={nome || 'Seus dados profissionais'}
-      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline max-md:size-11 ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
         ativo
           ? 'bg-primaria text-sobre-primaria ring-primaria'
           : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'
@@ -229,6 +237,7 @@ function AppAberto() {
       <div key={caminho} className="anim-tela">
         <Outlet />
       </div>
+      <Tutorial />
     </Shell>
   );
 }
@@ -261,7 +270,19 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/novo',
-    component: TelaNovoPaciente,
+    // Grupo F (06/11): vindo da lista de espera (`espera`) ou de um compromisso de fora (nome e
+    // e-mail de quem marcou), o cadastro já vem preenchido.
+    validateSearch: (
+      s: Record<string, unknown>,
+    ): { espera?: string; nome?: string; email?: string } => ({
+      ...(typeof s.espera === 'string' ? { espera: s.espera } : {}),
+      ...(typeof s.nome === 'string' ? { nome: s.nome } : {}),
+      ...(typeof s.email === 'string' ? { email: s.email } : {}),
+    }),
+    component: function NovoPaciente() {
+      const busca = useSearch({ from: '/pacientes/novo' });
+      return <TelaNovoPaciente {...busca} />;
+    },
   }),
   createRoute({
     getParentRoute: () => raiz,
@@ -294,6 +315,15 @@ const rotas = [
     component: function Editar() {
       const { id } = useParams({ from: '/pacientes/$id/editar' });
       return <TelaEditarPaciente key={id} id={id} />;
+    },
+  }),
+  // Documentos no padrão do CFP (grupo C): o assistente da Resolução CFP 06/2019.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/$id/documentos/$especie',
+    component: function DocumentoCfp() {
+      const { id, especie } = useParams({ from: '/pacientes/$id/documentos/$especie' });
+      return <TelaDocumentoCfp key={`${id}-${especie}`} id={id} especie={especie} />;
     },
   }),
   createRoute({
@@ -340,6 +370,30 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  // Despesas e impostos (grupo B, 06/11/2026): `aba` abre numa das seções.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/despesas',
+    validateSearch: (s: Record<string, unknown>): { aba?: AbaDespesas } =>
+      ABAS_DESPESAS.includes(s.aba as AbaDespesas) ? { aba: s.aba as AbaDespesas } : {},
+    component: function Despesas() {
+      const { aba } = useSearch({ from: '/financeiro/despesas' });
+      return <TelaDespesas aba={aba} />;
+    },
+  }),
+  // Grupo fiscal (06/11): Receita Saúde (arquivo em lote) e NFS-e (dados para copiar) do mês.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/recibos',
+    validateSearch: (s: Record<string, unknown>): { mes?: string; aba?: AbaFiscal } => ({
+      ...(typeof s.mes === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s.mes) ? { mes: s.mes } : {}),
+      ...(s.aba === 'nfse' || s.aba === 'receita' ? { aba: s.aba } : {}),
+    }),
+    component: function RecibosFiscais() {
+      const { mes, aba } = useSearch({ from: '/financeiro/recibos' });
+      return <TelaRecibosFiscais {...(mes ? { mes } : {})} aba={aba ?? 'receita'} />;
+    },
+  }),
   createRoute({
     getParentRoute: () => raiz,
     path: '/financeiro/$mes',
@@ -375,6 +429,22 @@ const rotas = [
     component: function EditarModeloDocumento() {
       const { id } = useParams({ from: '/configuracoes/documentos/$id' });
       return <TelaEditarModeloDocumento key={id} id={id} />;
+    },
+  }),
+  // Prontuário e LGPD (grupo G).
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes/lgpd', component: TelaLgpd }),
+  // Documentos no padrão do CFP (grupo C): a rede de encaminhamento.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/rede',
+    component: TelaRede,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/rede/$id',
+    component: function EditarContatoRede() {
+      const { id } = useParams({ from: '/configuracoes/rede/$id' });
+      return <TelaEditarContatoRede key={id} id={id} />;
     },
   }),
   createRoute({
@@ -462,6 +532,17 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/conflitos',
     component: TelaConflitos,
+  }),
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/espera',
+    component: TelaListaEspera,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas/whatsapp-business',
+    component: TelaKitWhatsApp,
   }),
 ];
 
