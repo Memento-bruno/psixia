@@ -9,6 +9,7 @@ import {
   type DadosPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   obterPaciente,
   proximoCodigo,
 } from './pacientes';
@@ -267,5 +268,35 @@ describe('sessões', () => {
     expect(() =>
       criarSessao(b, p, { ...SESSAO, online: true, link_reuniao: 'meet.google.com/x' }),
     ).toThrow('https');
+  });
+});
+
+describe('cadastro rápido: e-mail e celular obrigatórios na tela', () => {
+  const base = { email: '', celular: '' } as unknown as DadosPaciente;
+  const erros = (f: () => void) => {
+    try {
+      f();
+      return {};
+    } catch (e) {
+      if (e instanceof ErroValidacao) return e.erros;
+      throw e;
+    }
+  };
+
+  it('paciente novo precisa dos dois', () => {
+    expect(Object.keys(erros(() => exigirContato(base)))).toEqual(['email', 'celular']);
+    expect(
+      erros(() => exigirContato({ ...base, email: 'a@exemplo.com', celular: '(11) 98888-7777' })),
+    ).toEqual({});
+  });
+
+  it('quem veio do app antigo sem e-mail e celular continua editável sem eles', () => {
+    expect(erros(() => exigirContato(base, { email: null, celular: null }))).toEqual({});
+  });
+
+  it('quem tinha e apagou precisa preencher de novo', () => {
+    expect(
+      Object.keys(erros(() => exigirContato(base, { email: 'a@exemplo.com', celular: null }))),
+    ).toEqual(['email']);
   });
 });
