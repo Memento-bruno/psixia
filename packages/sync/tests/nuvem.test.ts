@@ -17,8 +17,18 @@ describe('erros da nuvem', () => {
     await expect(new OneDrive('t', responder(401, '')).listar('v1/')).rejects.toBeInstanceOf(
       NuvemSemAcesso,
     );
-    await expect(new OneDrive('t', responder(503, 'ocupado')).listar('v1/')).rejects.toThrow(
-      /A nuvem recusou o pedido \(OneDrive: listar, código 503\)/,
+    await expect(new OneDrive('t', responder(403, 'proibido')).listar('v1/')).rejects.toThrow(
+      /A nuvem recusou o pedido \(OneDrive: listar, código 403\)/,
     );
+  });
+
+  it('nuvem ocupada ou fora do ar (429, 500, 503): mensagem simples, sem o JSON da nuvem', async () => {
+    for (const status of [429, 500, 503]) {
+      const corpo = '{"error":{"code":"serviceNotAvailable","message":"Service unavailable"}}';
+      const falha = new OneDrive('t', responder(status, corpo)).listar('v1/');
+      await expect(falha).rejects.toThrow(
+        `O OneDrive está ocupado ou fora do ar agora (código ${status}). Nada se perdeu: tente de novo daqui a pouco.`,
+      );
+    }
   });
 });

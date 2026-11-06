@@ -287,6 +287,16 @@ export async function chaveDaConta(
   );
 }
 
+/**
+ * A pasta desta conta tem o consultório da chave `idChave` (a deste aparelho)? Uma conta vazia, ou
+ * com outro consultório, não é a deste aparelho: nada pode ir para ela.
+ */
+export async function contaTemConsultorio(pasta: PastaRemota, idChave: string): Promise<boolean> {
+  return (await pasta.listar(`${PASTA.cofres}${idChave}/`)).some(
+    (a) => lerCaminhoCofre(a.caminho)?.chave === idChave,
+  );
+}
+
 /** Este aparelho foi desligado (perdido ou roubado) em outro aparelho? */
 export async function aparelhoDesligado(pasta: PastaRemota, aparelho: string): Promise<boolean> {
   const caminho = caminhoDesligado(aparelho);
@@ -365,7 +375,18 @@ export class Sincronizador {
   async criarConsultorio(
     protecao: Protecao,
     nomeAparelho: string,
-    { substituir = false }: { substituir?: boolean } = {},
+    {
+      substituir = false,
+      depoisDoCofre,
+    }: {
+      substituir?: boolean;
+      /**
+       * Logo depois de o cofre chegar à nuvem, antes do retrato (que pode ter megabytes): quem
+       * chama guarda aí o que precisa para abrir este aparelho de novo. Se a internet cair no envio
+       * do retrato, o consultório já está criado e o retrato vai na próxima rodada.
+       */
+      depoisDoCofre?: () => void | Promise<void>;
+    } = {},
   ): Promise<string> {
     await prontoCaixa();
     if (identidadeDoAparelho(this.banco)) {
@@ -382,18 +403,6 @@ export class Sincronizador {
     const idChave = hexAleatorio(8);
     const chave = aleatorio(32);
     const agora = new Date(this.agora()).toISOString();
-    emTransacao(this.banco, () => {
-      gravarLocal(this.banco, 'identidade', eu);
-      gravarLocal(this.banco, 'chaves', {
-        atual: idChave,
-        porId: { [idChave]: paraBase64(chave) },
-      });
-      gravarLocal(this.banco, 'enviados', 0);
-      gravarLocal(this.banco, 'lidos', {});
-      registrarAparelho(this.banco, eu, agora);
-    });
-    carimbar(this.banco, eu.id, this.agora);
-    completarRegistro(this.banco, eu.id);
     const kit = typeof protecao === 'string' ? chaveDoKitGuardada(this.banco) : null;
     const cofre = selarCofre(
       {
@@ -410,9 +419,25 @@ export class Sincronizador {
       chave,
     );
     const ms = Math.max(this.agora(), (existentes.at(-1)?.info.ms ?? 0) + 1);
+    // O cofre vai antes de este aparelho guardar a identidade: se a internet cair aqui, nada mudou
+    // neste aparelho e dá para tentar de novo.
     await this.gravarCofre(cofre, ms);
+    emTransacao(this.banco, () => {
+      gravarLocal(this.banco, 'identidade', eu);
+      gravarLocal(this.banco, 'chaves', {
+        atual: idChave,
+        porId: { [idChave]: paraBase64(chave) },
+      });
+      gravarLocal(this.banco, 'enviados', 0);
+      gravarLocal(this.banco, 'lidos', {});
+      registrarAparelho(this.banco, eu, agora);
+    });
+    carimbar(this.banco, eu.id, this.agora);
+    completarRegistro(this.banco, eu.id);
     // Ninguém mais está na nuvem: tudo o que este aparelho já registrou vai dentro do retrato.
     marcarEnviadas(this.banco, eu.id, ultimoCarimbo(this.banco) ?? '', agora);
+    await depoisDoCofre?.();
+    // Sem retrato da chave nova na nuvem, a próxima rodada manda de novo (`retratoVelho`).
     await this.enviarRetrato();
     return idChave;
   }

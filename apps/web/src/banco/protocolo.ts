@@ -78,10 +78,11 @@ export type Pedidos = {
    * Entra pela conta Google ou Microsoft: abre este aparelho, baixa o consultório da conta (aparelho
    * novo) ou começa um consultório vazio (conta sem dados do Psixia). `senha`: consultório antigo,
    * que ainda abre com a senha (só na primeira vez). `substituir`: troca os dados daqui pelos da
-   * conta.
+   * conta. `recomecar`: a conta tem um consultório que não terminou de ser criado (sem retrato,
+   * erro `consultorio_incompleto`) e a psicóloga escolheu começar de novo nela, a partir daqui.
    */
   entrarComConta: {
-    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean };
+    pedido: Nuvem & { nome: string; senha?: string; substituir?: boolean; recomecar?: boolean };
     resposta: Situacao;
   };
   /** Aparelho de antes de 28/10, aberto com a senha: passa a entrar pela conta. */
@@ -325,6 +326,11 @@ export type Pedidos = {
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
   syncRodar: { pedido: Nuvem; resposta: Resumo };
+  /**
+   * A conta do acesso é a do consultório deste aparelho? Erro `outra_conta` se não for (antes de
+   * guardar a renovação de um login novo).
+   */
+  syncConferirConta: { pedido: Nuvem; resposta: true };
   /** Aparelho perdido ou roubado: deixa de valer no consultório e não abre mais pela conta. */
   syncDesligarAparelho: {
     pedido: Nuvem & { aparelho: string };
