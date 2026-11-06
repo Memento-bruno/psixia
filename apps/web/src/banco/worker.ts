@@ -7,7 +7,7 @@
 //   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
 //   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
 //   passam para a conta.
-import { hojeLocal } from '@psixia/core';
+import { formatarCpf, hojeLocal } from '@psixia/core';
 import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psixia/crypto';
 import {
   abrirBackup,
@@ -30,6 +30,8 @@ import {
   HISTORICO_PADRAO,
   hashArquivo,
   importarLegado,
+  previaImportacao,
+  type Relatorio,
 } from '@psixia/legacy-import';
 import { iniciarSqlite3mc, type Sqlite3Static } from '@psixia/sqlite3mc';
 import {
@@ -532,16 +534,37 @@ function importarBytes(dados: Uint8Array, nome: string): ResumoImportacao {
     // Com o consultório já na nuvem, o retrato vai de novo com o que foi importado.
     pedirRetrato(destino);
     const criados = r.relatorio.registrosCriados;
+    const conferir = paraConferir(destino, r.relatorio);
     return {
       ok: r.relatorio.conferencia.ok,
       pacientes: criados.pacientes ?? 0,
       sessoes: criados.sessoes ?? 0,
       jaImportado: r.situacao === 'ja_importado',
       texto: formatarRelatorio(r.relatorio),
+      ...(conferir.length ? { conferir } : {}),
     };
   } finally {
     origem.close();
   }
+}
+
+/**
+ * Importou num consultório que já tinha pacientes: o que a psicóloga precisa ver na tela, e não só
+ * no relatório (o CPF fica fora do relatório, que é guardado; aqui vem do banco).
+ */
+function paraConferir(banco: Banco, r: Relatorio): string[] {
+  const cpfDe = (codigo: string) =>
+    valor<string>(banco, 'SELECT cpf FROM pacientes WHERE codigo = ? LIMIT 1', [codigo]);
+  return [
+    ...(r.cpfsJaCadastrados ?? []).map((c) => {
+      const cpf = cpfDe(c.codigo);
+      return `CPF ${cpf ? formatarCpf(cpf) : ''} repetido: ${c.codigo} (importado) e ${c.existente} (já estava aqui).`;
+    }),
+    ...(r.codigosNovos ?? []).map(
+      (c) =>
+        `${c.antigo} do arquivo virou ${c.novo}: o código ${c.antigo} já era de outro paciente.`,
+    ),
+  ];
 }
 
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
@@ -824,6 +847,16 @@ const tratadores: {
   },
   vazio: async () => bancoVazio(aberto()),
   importarLegado: async ({ bytes, nome }) => importarBytes(new Uint8Array(bytes), nome),
+  previaImportacao: async ({ bytes }) => {
+    const dados = new Uint8Array(bytes);
+    conferirCabecalho(dados);
+    const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
+    try {
+      return previaImportacao(origem, aberto());
+    } finally {
+      origem.close();
+    }
+  },
   carregarExemplo: async ({ hoje }) => {
     // O banco de exemplo é montado aqui, no formato do app antigo, e entra pelo mesmo caminho de
     // quem importa o minhaclinica.db: o migrador e a conferência valem para ele também.

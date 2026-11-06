@@ -2,6 +2,7 @@
 // worker; a tela nunca a vê.
 
 import type { Presenca } from '@psixia/core';
+import type { Previa } from '@psixia/legacy-import';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
@@ -58,6 +59,11 @@ export type ResumoImportacao = {
   jaImportado: boolean;
   /** Texto do relatório de conferência (só contagens e totais). */
   texto: string;
+  /**
+   * Para conferir na tela (importar num consultório que já tinha pacientes): CPFs repetidos e
+   * códigos trocados, um por linha.
+   */
+  conferir?: string[];
 };
 
 export type Pedidos = {
@@ -111,6 +117,8 @@ export type Pedidos = {
   desbloquearComPasskey: { pedido: { id: string; prf: ArrayBuffer }; resposta: Situacao };
   vazio: { pedido: Record<string, never>; resposta: boolean };
   importarLegado: { pedido: { bytes: ArrayBuffer; nome: string }; resposta: ResumoImportacao };
+  /** Antes de importar: o que o arquivo tem de igual ao consultório (nada é gravado). */
+  previaImportacao: { pedido: { bytes: ArrayBuffer }; resposta: Previa };
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
   carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
