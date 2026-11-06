@@ -9,6 +9,7 @@ import {
 } from '@myriaddreamin/typst.ts/compiler';
 import type { BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
+import { semMetadados } from '../app/imagens';
 import type { Imagem, TipoImagem } from '../banco/profissional';
 import molde from './molde.typ?raw';
 import moldeRelatorio from './relatorio.typ?raw';
@@ -113,8 +114,8 @@ export async function gerarPdf(
   const c = await preparar();
   const inputs: Record<string, string> = { dados: JSON.stringify(dados) };
   for (const tipo of ['logo', 'assinatura'] as const) {
-    const img = imagens[tipo];
-    // Sem a imagem, o molde nem tenta ler o arquivo.
+    // Sem a imagem, o molde nem tenta ler o arquivo. Com ela, sem o EXIF da foto (06/11).
+    const img = imagens[tipo] && (await semMetadados(imagens[tipo]));
     if (!img) continue;
     const caminho = `/${tipo}.${EXTENSAO[img.mime] ?? 'png'}`;
     c.mapShadow(caminho, img.bytes);
