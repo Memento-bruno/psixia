@@ -13,6 +13,13 @@ import type { ModeloDocumento } from '../banco/modelosDocumento';
 import type { DadosProfissional } from '../banco/profissional';
 import { corDocumento, entregar } from '../documentos/emitir';
 import {
+  ehPronto,
+  extrasDo,
+  MODELOS_PRONTOS,
+  TIPOS_PRONTOS,
+  type TipoPronto,
+} from '../documentos/prontos';
+import {
   CAMPOS,
   documentoDoModelo,
   MODELOS_PADRAO,
@@ -26,7 +33,28 @@ import { CabecalhoInterno, Carregando } from './comum';
 const FIXOS = [
   { id: 'recibo', nome: 'Recibo', sobre: 'Sai das sessões pagas' },
   { id: 'declaracao', nome: 'Declaração de comparecimento', sobre: 'Sai das sessões com presença' },
+  // Os prontos do Psixia (grupo C): contrato, termos e carta de encaminhamento.
+  ...TIPOS_PRONTOS.map((t) => ({
+    id: t,
+    nome: MODELOS_PRONTOS[t].nome,
+    sobre: MODELOS_PRONTOS[t].sobre,
+  })),
 ] as const;
+
+type Fixo = 'recibo' | 'declaracao' | TipoPronto;
+const ehFixo = (id: string): id is Fixo => id === 'recibo' || id === 'declaracao' || ehPronto(id);
+const padraoDo = (f: Fixo) => (ehPronto(f) ? MODELOS_PRONTOS[f] : MODELOS_PADRAO[f]);
+const deSessoes = (f: Fixo | null) => f === 'recibo' || f === 'declaracao';
+
+// Valores INVENTADOS para a prévia dos campos que se preenchem na hora de emitir.
+const EXTRAS_EXEMPLO: Record<string, string> = {
+  responsavel: 'Responsável de Exemplo',
+  cpf_responsavel: '000.000.000-00',
+  destino: 'Dra. Ana Exemplo',
+  destino_categoria: 'Psiquiatra · CRM 000000',
+  destino_contato: '(11) 90000-0000',
+  motivo: 'Avaliação psiquiátrica.',
+};
 
 export function TelaModelosDocumento() {
   const [modelos, setModelos] = useState<ModeloDocumento[]>();
@@ -115,7 +143,7 @@ const SESSOES_EXEMPLO = [
 
 export function TelaEditarModeloDocumento({ id }: { id: string }) {
   const navegar = useNavigate();
-  const fixo = id === 'recibo' || id === 'declaracao' ? id : null;
+  const fixo = ehFixo(id) ? id : null;
   const [modelo, setModelo] = useState<ModeloDocumento | null>();
   const [nome, setNome] = useState('');
   const [titulo, setTitulo] = useState('');
@@ -145,7 +173,7 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
         : pedir('obterModeloDocumento', { id });
     carregar.then((m) => {
       setModelo(m);
-      const base = m ?? (fixo ? MODELOS_PADRAO[fixo] : { titulo: '', texto: '' });
+      const base = m ?? (fixo ? padraoDo(fixo) : { titulo: '', texto: '' });
       setNome(m?.nome ?? '');
       setTitulo(base.titulo);
       setTexto(base.texto);
@@ -154,10 +182,20 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
 
   if (modelo === undefined) return <Carregando />;
   const tipo: TipoModelo = fixo ?? 'documento';
-  const campos = CAMPOS.filter((c) => fixo || !c.sessao);
+  const campos = [
+    ...CAMPOS.filter((c) => deSessoes(fixo) || !c.sessao),
+    ...extrasDo(tipo).map((c) => ({ campo: c.campo, rotulo: c.rotulo })),
+  ];
   const sessoesExemplo =
-    fixo === 'declaracao' ? SESSOES_EXEMPLO.slice(1) : fixo ? SESSOES_EXEMPLO : [];
-  const valores = valoresCampos(profissional, PACIENTE_EXEMPLO, sessoesExemplo, hojeLocal());
+    fixo === 'declaracao' ? SESSOES_EXEMPLO.slice(1) : deSessoes(fixo) ? SESSOES_EXEMPLO : [];
+  const extrasExemplo = Object.fromEntries(
+    extrasDo(tipo).map((c) => [c.campo, EXTRAS_EXEMPLO[c.campo] ?? '']),
+  );
+  const valores = {
+    ...valoresCampos(profissional, PACIENTE_EXEMPLO, sessoesExemplo, hojeLocal()),
+    ...extrasExemplo,
+  };
+  const assinantes = fixo && ehPronto(fixo) ? MODELOS_PRONTOS[fixo].assinantes : [];
   const nomeTela = fixo
     ? FIXOS.find((f) => f.id === fixo)?.nome
     : modelo
@@ -200,8 +238,8 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
     if (!modelo || !fixo) return;
     await pedir('arquivarModeloDocumento', { id: modelo.id, arquivar: true });
     setModelo(null);
-    setTitulo(MODELOS_PADRAO[fixo].titulo);
-    setTexto(MODELOS_PADRAO[fixo].texto);
+    setTitulo(padraoDo(fixo).titulo);
+    setTexto(padraoDo(fixo).texto);
     setAviso('Voltou ao texto padrão do Psixia.');
   }
 
@@ -217,11 +255,12 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
       const dados = {
         ...documentoDoModelo(
           tipo,
-          { titulo, texto },
+          { titulo, texto, assinantes },
           profissional,
           PACIENTE_EXEMPLO,
           sessoesExemplo,
           hojeLocal(),
+          extrasExemplo,
         ),
         ...(await corDocumento()),
       };
@@ -318,6 +357,15 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
                 {p}
               </p>
             ))}
+            {assinantes.length > 0 && (
+              <p className="m-0 mt-3 text-xs text-[#555a66]">
+                Assinam: a psicóloga e{' '}
+                {assinantes
+                  .map((a) => (a === 'paciente' ? 'o paciente' : 'o responsável legal'))
+                  .join(' e ')}
+                .
+              </p>
+            )}
           </div>
         </section>
 
