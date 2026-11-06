@@ -192,6 +192,11 @@ export async function revogarNoGoogle(tokens: readonly string[]): Promise<void> 
   await Promise.race([Promise.all([...new Set(tokens)].map(revogar)), prazo]);
 }
 
+/** Esquece desta aba todo acesso com este token (de uma conta que não é a do consultório). */
+export function esquecerToken(token: string) {
+  for (const [chave, a] of acessos) if (a.token === token) acessos.delete(chave);
+}
+
 type Pedido = {
   provedor: Provedor;
   verificador?: string;
@@ -541,6 +546,10 @@ export async function renovarMicrosoft(
       scope: ESCOPOS[finalidade].microsoft,
     }),
   });
+  // Fora do ar ou ocupada: passageiro, a renovação continua guardada e vale na próxima tentativa.
+  if (r.status === 429 || r.status >= 500) {
+    throw new Error(`A Microsoft não respondeu agora (código ${r.status}).`);
+  }
   if (!r.ok) return null;
   return lerTokenMicrosoft((await r.json()) as RespostaToken);
 }
@@ -577,11 +586,18 @@ function lerTokenGoogle(j: RespostaToken, renovacao?: string): Acesso | null {
  */
 export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
   const j = await pedirPonte({ tipo: 'renovar', renovacao });
-  if (j.status >= 500 && j.status !== 503) throw new Error('A ponte do Google falhou.');
-  // Pedidos demais em pouco tempo (limite da ponte): não é recusa do Google, tenta de novo depois
-  // sem esquecer a renovação.
-  if (j.status === 429) throw new Error('A ponte do Google pediu para esperar um pouco.');
-  return lerTokenGoogle(j, renovacao);
+  const acesso = lerTokenGoogle(j, renovacao);
+  if (acesso) return acesso;
+  // Só "invalid_grant" é recusa do Google (permissão tirada, ou a renovação venceu). O resto é
+  // passageiro e não pode apagar a renovação de quem renovar naquela hora: a ponte sem o segredo
+  // (503, numa troca do segredo), o Google fora do ar (temporarily_unavailable), pedidos demais
+  // (429). Tenta de novo depois.
+  if (j.error === 'invalid_grant') return null;
+  throw new Error(
+    j.status === 429
+      ? 'A ponte do Google pediu para esperar um pouco.'
+      : `A ponte do Google falhou (${j.error ?? j.status}).`,
+  );
 }
 
 /** O acesso guardado nesta aba, se ainda vale por mais 2 minutos (sem renovar, sem internet). */

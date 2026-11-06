@@ -153,6 +153,18 @@ describe('horário travado ao agendar', () => {
     expect(sessoesNoHorario(ps, '2026-11-06', '14:00', 50)).toHaveLength(0);
   });
 
+  it('sessão que passa da meia-noite segura o começo do dia seguinte (caça de bugs 1, nº 9)', () => {
+    const tarde = { ...sessao('2026-11-05', '23:30', 50), id: 'tarde' };
+    const cedo = { ...sessao('2026-11-07', '00:10', 50), id: 'cedo' };
+    const ps2 = [paciente('Caio', [tarde]), paciente('Duda', [cedo])];
+    // 23:30 + 50 min vai até 00:20 do dia 6.
+    expect(sessoesNoHorario(ps2, '2026-11-06', '00:00', 50).map((c) => c.id)).toEqual(['tarde']);
+    expect(sessoesNoHorario(ps2, '2026-11-06', '00:20', 50)).toHaveLength(0);
+    // Marcar às 23:50 do dia 6 pega a das 00:10 do dia 7.
+    expect(sessoesNoHorario(ps2, '2026-11-06', '23:50', 50).map((c) => c.id)).toEqual(['cedo']);
+    expect(sessoesNoHorario(ps2, '2026-11-06', '23:00', 50)).toHaveLength(0);
+  });
+
   it('usa a duração gravada, libera a falta justificada e ignora a própria sessão', () => {
     expect(sessoesNoHorario(ps, '2026-11-05', '10:00', 50).map((c) => c.id)).toEqual(['b']);
     expect(sessoesNoHorario(ps, '2026-11-05', '16:00', 50)).toHaveLength(0);

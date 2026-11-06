@@ -18,15 +18,35 @@ export const BLOQUEIO_MINUTOS = 10;
 // com o banco. Agora ela fica só na MEMÓRIA do service worker (sw.js), nunca no disco, com prazo do
 // bloqueio por inatividade, e sai de lá na primeira leitura. Se o navegador tiver encerrado o
 // service worker (ou não houver um, como no modo de desenvolvimento), o F5 pede a digital ou a conta.
+// O service worker vale para todas as abas: a chave vai com o número desta aba (no sessionStorage,
+// que é só dela e continua no F5) e só volta para quem mostrar o mesmo número. Outra aba aberta
+// logo depois de fechar esta pede a conta.
 const CHAVE_ABA_ANTIGA = 'psixia.aba';
+const CHAVE_ID_ABA = 'psixia.idAba';
 const BLOQUEIO_MS = BLOQUEIO_MINUTOS * 60_000;
 
 type Recado =
-  | { tipo: 'psixia-chave'; chave: ArrayBuffer; ate: number }
-  | { tipo: 'psixia-toque'; ate: number }
+  | { tipo: 'psixia-chave'; chave: ArrayBuffer; ate: number; aba: string }
+  | { tipo: 'psixia-toque'; ate: number; aba: string }
   | { tipo: 'psixia-vivo' }
-  | { tipo: 'psixia-ler-chave' }
+  | { tipo: 'psixia-ler-chave'; aba: string }
   | { tipo: 'psixia-esquecer' };
+
+/** O número desta aba (sem sessionStorage, um novo a cada carga: o F5 pede a conta). */
+let idDestaAba: string | undefined;
+function idDaAba(): string {
+  if (idDestaAba) return idDestaAba;
+  try {
+    idDestaAba = sessionStorage.getItem(CHAVE_ID_ABA) ?? undefined;
+  } catch {}
+  if (!idDestaAba) {
+    idDestaAba = crypto.randomUUID();
+    try {
+      sessionStorage.setItem(CHAVE_ID_ABA, idDestaAba);
+    } catch {}
+  }
+  return idDestaAba;
+}
 
 /** O service worker ativo, se houver um em até `espera` ms. */
 async function trabalhador(espera = 1_500): Promise<ServiceWorker | null> {
@@ -61,7 +81,9 @@ export const esquecerChaveDaAba = () => perguntar({ tipo: 'psixia-esquecer' });
 
 async function guardarChaveNaAba() {
   const chave = await pedir('chaveDaAba', {});
-  await avisar({ tipo: 'psixia-chave', chave, ate: Date.now() + BLOQUEIO_MS }, [chave]);
+  await avisar({ tipo: 'psixia-chave', chave, ate: Date.now() + BLOQUEIO_MS, aba: idDaAba() }, [
+    chave,
+  ]);
 }
 
 /** Ao abrir a página: reabre pela chave guardada para o F5, se ela ainda vale. */
@@ -73,7 +95,7 @@ async function reabrirPelaAba(s: Situacao): Promise<Situacao> {
   } catch {}
   apagarAcessosAntigos();
   if (s !== 'bloqueado') return s;
-  const chave = await perguntar({ tipo: 'psixia-ler-chave' });
+  const chave = await perguntar({ tipo: 'psixia-ler-chave', aba: idDaAba() });
   if (!chave) return s;
   try {
     return await pedir('abrirPelaAba', { chave });
@@ -188,7 +210,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       }
       // O prazo da chave guardada para o F5 anda junto (no máximo a cada 15 s).
       if (Date.now() - ultimoToque > 15_000)
-        void avisar({ tipo: 'psixia-toque', ate: Date.now() + BLOQUEIO_MS });
+        void avisar({ tipo: 'psixia-toque', ate: Date.now() + BLOQUEIO_MS, aba: idDaAba() });
       ultimoToque = Date.now();
       clearTimeout(timer);
       timer = window.setTimeout(() => void bloquear(), BLOQUEIO_MINUTOS * 60_000);

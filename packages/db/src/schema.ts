@@ -586,6 +586,76 @@ export const horas_supervisao = sqliteTable(
   (t) => [index('horas_supervisao_data').on(t.data)],
 );
 
+// ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ─────────────────────────────────
+
+export const TIPOS_PEDIDO_PACIENTE = [
+  'cadastro',
+  'questionario',
+  'termo',
+  'tarefa',
+  'diario',
+] as const;
+
+/**
+ * Um pedido mandado ao paciente (anamnese, questionário, termo, tarefa ou diário). O link leva a
+ * chave pública e as perguntas no fragmento; a chave privada fica só aqui, no banco cifrado, e é
+ * apagada quando a resposta chega (uso único), quando o pedido vence ou é cancelado.
+ */
+export const pedidos_paciente = sqliteTable(
+  'pedidos_paciente',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    tipo: text({ enum: TIPOS_PEDIDO_PACIENTE }).notNull(),
+    titulo: text().notNull(),
+    /** JSON: o conteúdo que foi no link. A resposta é conferida contra ele, nunca contra o link. */
+    conteudo: text().notNull(),
+    /** JSON: o que o app precisa e o paciente não vê (pontos do questionário, hash do termo…). */
+    referencia: text(),
+    /** X25519 em base64 URL. */
+    chave_publica: text().notNull(),
+    /** X25519 em base64 URL; vazia depois de usada, vencida ou cancelada. */
+    chave_privada: text(),
+    expira_em: text().notNull(),
+    recebido_em: text(),
+    cancelado_em: text(),
+    /** JSON da resposta já conferida (texto clínico). */
+    resposta: text(),
+    /** JSON: os envios já recebidos (o mesmo envelope colado de novo é ignorado). */
+    envios: text(),
+    /** JSON: no cadastro e anamnese, o que a psicóloga aceitou ou ignorou, campo a campo. */
+    decisoes: text(),
+    /** Onde a resposta entrou: a aplicação do questionário ou o documento assinado. */
+    registro_id: text(),
+  },
+  (t) => [
+    index('pedidos_paciente_paciente').on(t.paciente_id, t.criado_em),
+    checarLista('pedidos_paciente', 'tipo', TIPOS_PEDIDO_PACIENTE),
+  ],
+);
+
+/** Diário de humor que o paciente manda de casa: um registro por dia. */
+export const diario_humor = sqliteTable(
+  'diario_humor',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** 1 (muito mal) a 5 (muito bem). */
+    humor: integer().notNull(),
+    /** Horas de sono. */
+    sono: real(),
+    nota: text(),
+    pedido_id: text(),
+  },
+  (t) => [uniqueIndex('diario_humor_dia').on(t.paciente_id, t.data)],
+);
+
 // ─── Documentos ──────────────────────────────────────────────────────────────────────────────
 
 export const modelos_documento = sqliteTable(

@@ -8,7 +8,15 @@ import {
 } from '@psixia/core';
 import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, GraduationCap, Hourglass, LayoutGrid, List, Plus } from 'lucide-react';
+import {
+  ChevronRight,
+  GraduationCap,
+  Hourglass,
+  Inbox,
+  LayoutGrid,
+  List,
+  Plus,
+} from 'lucide-react';
 import { memo, type ReactNode, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
@@ -258,6 +266,16 @@ export function ListaPacientes({
             >
               <Hourglass size={16} aria-hidden />
               <span className="max-sm:sr-only">Lista de espera</span>
+            </Link>
+            <Link
+              to="/receber"
+              aria-label="Receber respostas"
+              title="Receber respostas dos pacientes"
+              // No celular não cabe na fileira; lá ele fica na aba "De casa" da ficha.
+              className={`${estiloBotao({ variante: 'secundaria' })} max-sm:hidden`}
+            >
+              <Inbox size={16} aria-hidden />
+              <span className="hidden sm:inline">Receber respostas</span>
             </Link>
             <Link
               to="/pacientes/supervisao"

@@ -244,7 +244,7 @@ function NovoTipo({ aoCriar }: { aoCriar: (t: TipoPaciente) => Promise<boolean> 
           value={nome}
           onChange={(e) => setNome(e.target.value)}
           placeholder="Ex.: Empresa parceira, Clínica-escola"
-          className="flex-1"
+          className="min-w-0 flex-1"
         />
         <Botao type="submit" variante="primaria" disabled={!nome.trim()}>
           <Plus size={16} aria-hidden />

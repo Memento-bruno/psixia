@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { acessoDaConta, depoisDeEntrar } from '../app/conta';
+import { acessoDaConta, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
 import { useSessao } from '../app/sessao';
 import type { ApagadoDoBanco } from '../banco/apagarDados';
 import { pedir } from '../banco/cliente';
@@ -259,6 +259,7 @@ function ApagarBanco({
       setUltimoPasso(false);
       aoApagar();
     } catch (falha) {
+      if (contaRecusada(falha)) await recusarAcesso(acesso);
       setErro((falha as Error).message);
     } finally {
       setApagando(false);
@@ -328,7 +329,10 @@ function ApagarBanco({
                 <input
                   type="checkbox"
                   checked={guardaOk}
-                  onChange={(e) => setGuardaOk(e.target.checked)}
+                  onChange={(e) => {
+                    setGuardaOk(e.target.checked);
+                    setUltimoPasso(false);
+                  }}
                 />
                 <span>
                   Sei do prazo de guarda e tenho um backup (ou são dados de exemplo): apagar mesmo

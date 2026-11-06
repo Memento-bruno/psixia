@@ -37,3 +37,48 @@ export function mensagemSessao(a: {
   if (a.profissional?.trim()) linhas.push(a.profissional.trim());
   return linhas.join('\n');
 }
+
+/** Amanhã de uma data `AAAA-MM-DD` (sem depender do fuso). */
+function diaSeguinte(iso: string): string {
+  const [a, m, d] = iso.split('-').map(Number);
+  const x = new Date(Date.UTC(a ?? 0, (m ?? 1) - 1, (d ?? 1) + 1));
+  return x.toISOString().slice(0, 10);
+}
+
+/** `hoje`, `amanhã, terça-feira, 03/11` ou `quinta-feira, 05/11`. */
+export function quandoSessao(data: string, hoje: string): string {
+  if (data === hoje) return 'hoje';
+  if (data === diaSeguinte(hoje)) return `amanhã, ${diaPorExtenso(data)}`;
+  return diaPorExtenso(data);
+}
+
+/**
+ * "Lembrar no WhatsApp" de uma sessão marcada (pedido do Bruno, 06/11): só o dia, a hora e, na
+ * online, o link. Nada clínico, porque outra pessoa pode ver a mensagem.
+ */
+export function lembreteSessao(a: {
+  paciente: string;
+  data: string;
+  hora: string | null;
+  link: string | null;
+  profissional?: string | null;
+  hoje: string;
+}): string {
+  const hora = a.hora?.slice(0, 5);
+  const linhas = [
+    `Olá, ${primeiroNome(a.paciente)}! Passando para lembrar da nossa sessão ${quandoSessao(a.data, a.hoje)}${hora ? `, às ${hora}` : ''}.`,
+  ];
+  if (a.link) linhas.push(`Link da chamada: ${a.link}`);
+  linhas.push('Se precisar remarcar, me avise o quanto antes.');
+  if (a.profissional?.trim()) linhas.push('', a.profissional.trim());
+  return linhas.join('\n');
+}
+
+/** Paciente sem sessão marcada: o convite para combinar a próxima. */
+export function conviteProxima(paciente: string, profissional?: string | null): string {
+  const linhas = [
+    `Olá, ${primeiroNome(paciente)}! Tudo bem? Ainda não temos o nosso próximo encontro marcado. Quer que eu reserve um horário para você?`,
+  ];
+  if (profissional?.trim()) linhas.push('', profissional.trim());
+  return linhas.join('\n');
+}

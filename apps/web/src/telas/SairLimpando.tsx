@@ -8,7 +8,7 @@ import { Botao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { LogOut, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { acessoDaConta } from '../app/conta';
+import { acessoDaConta, contaRecusada, recusarAcesso } from '../app/conta';
 import { limparNavegador } from '../app/limparNavegador';
 import { esquecerChaveDaAba } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -17,7 +17,13 @@ import { type Acesso, esquecerAcessos, revogarNoGoogle, tokensDoGoogle } from '.
 import { BotoesConta, NOME_CONTA, PASTA_DA_CONTA } from './Conta';
 import { CabecalhoInterno } from './comum';
 
-type Motivo = 'sem_nuvem' | 'entrar_de_novo' | 'sem_internet' | 'erro' | 'pendentes';
+type Motivo =
+  | 'sem_nuvem'
+  | 'entrar_de_novo'
+  | 'outra_conta'
+  | 'sem_internet'
+  | 'erro'
+  | 'pendentes';
 
 type Estado =
   | { tipo: 'inicio' }
@@ -101,9 +107,6 @@ export function TelaSairLimpando() {
       setEstado({ tipo: 'aviso', motivo: 'sem_internet', pronto: antes });
       return;
     }
-    if (acessoNovo?.renovacao) {
-      await pedir('guardarRenovacaoDaConta', { renovacao: acessoNovo.renovacao });
-    }
     const acesso = acessoNovo ?? (await acessoDaConta());
     if (!acesso) {
       setEstado({ tipo: 'aviso', motivo: 'entrar_de_novo', pronto: antes });
@@ -115,12 +118,24 @@ export function TelaSairLimpando() {
       const pronto = await pedir('prontoParaSair', {});
       if (e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso') {
         setEstado({ tipo: 'aviso', motivo: 'entrar_de_novo', pronto });
-      } else if (e instanceof TypeError || !navigator.onLine) {
+      } else if (contaRecusada(e)) {
+        // Outra conta (escolhida por engano no login): nada foi para ela, e nada é apagado.
+        await recusarAcesso(acesso);
+        setEstado({ tipo: 'aviso', motivo: 'outra_conta', pronto, mensagem: e.message });
+      } else if (
+        e instanceof TypeError ||
+        (e instanceof ErroBanco && e.codigo === 'sem_internet') ||
+        !navigator.onLine
+      ) {
         setEstado({ tipo: 'aviso', motivo: 'sem_internet', pronto });
       } else {
         setEstado({ tipo: 'aviso', motivo: 'erro', pronto, mensagem: (e as Error).message });
       }
       return;
+    }
+    // A rodada conferiu a conta: só agora a renovação do login novo fica guardada.
+    if (acessoNovo?.renovacao) {
+      await pedir('guardarRenovacaoDaConta', { renovacao: acessoNovo.renovacao });
     }
     const depois = await pedir('prontoParaSair', {});
     if (falta(depois)) {
@@ -174,15 +189,16 @@ export function TelaSairLimpando() {
 
         {estado.tipo === 'aviso' && (
           <Aviso estado={estado} provedor={provedor} ondeFica={ondeFica}>
-            {estado.motivo === 'entrar_de_novo' && provedor && (
-              <div className="w-fit">
-                <BotoesConta
-                  provedores={[provedor]}
-                  reconectar
-                  aoAcesso={(a) => void sincronizarESair(a)}
-                />
-              </div>
-            )}
+            {(estado.motivo === 'entrar_de_novo' || estado.motivo === 'outra_conta') &&
+              provedor && (
+                <div className="w-fit">
+                  <BotoesConta
+                    provedores={[provedor]}
+                    reconectar
+                    aoAcesso={(a) => void sincronizarESair(a)}
+                  />
+                </div>
+              )}
           </Aviso>
         )}
 
@@ -253,6 +269,7 @@ function Aviso({
     entrar_de_novo: provedor
       ? 'O acesso à conta venceu. Entre de novo para a última sincronização.'
       : 'Não deu para chegar à conta para a última sincronização.',
+    outra_conta: `${estado.mensagem ?? ''} Nada foi apagado.`,
     sem_internet: 'Sem internet: não deu para a última sincronização. Nada foi apagado.',
     erro: `A última sincronização deu erro${estado.mensagem ? `: ${estado.mensagem}` : ''}. Nada foi apagado.`,
     pendentes: `Ainda há dados deste aparelho que não chegaram ${ondeFica}. Nada foi apagado.`,

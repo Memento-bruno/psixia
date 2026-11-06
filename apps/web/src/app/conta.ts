@@ -2,16 +2,37 @@
 // fica só na memória da aba (some no F5 e no bloqueio); a renovação fica só no banco cifrado, para o
 // app (aberto pela digital, ou depois do F5) sincronizar sem pedir o login de novo.
 import type { AgendaExterna } from '../banco/agendaExterna';
-import { pedir } from '../banco/cliente';
+import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import {
   type Acesso,
   acessoValido,
   deuAgenda,
+  esquecerToken,
   guardarAcesso,
   renovarGoogle,
   renovarMicrosoft,
 } from '../nuvem/conta';
+
+/** O worker recusou a conta do acesso: não é a do consultório deste aparelho. */
+export const contaRecusada = (e: unknown): e is ErroBanco =>
+  e instanceof ErroBanco && e.codigo === 'outra_conta';
+
+/**
+ * A conta deste acesso não é a do consultório (escolhida por engano na tela do Google): o acesso sai
+ * da aba e, se a renovação guardada é dela, sai também. Assim nenhuma rodada volta a usá-la.
+ */
+export async function recusarAcesso(acesso: Acesso): Promise<void> {
+  esquecerToken(acesso.token);
+  if (!acesso.renovacao) return;
+  try {
+    if ((await pedir('renovacaoDaConta', {})) === acesso.renovacao) {
+      await pedir('guardarRenovacaoDaConta', { renovacao: null });
+    }
+  } catch {
+    // App bloqueado: a renovação guardada (dentro do banco) não é desta conta.
+  }
+}
 
 /** Depois de entrar pela conta: guarda a renovação e liga a agenda, se ainda não estava ligada. */
 export async function depoisDeEntrar(acesso: Acesso): Promise<void> {

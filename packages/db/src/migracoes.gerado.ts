@@ -200,5 +200,15 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `convenios` ADD `codigo_prestador` text;",
       "ALTER TABLE `sessoes` ADD `confirmada_em` text;"
     ]
+  },
+  {
+    "versao": 16,
+    "nome": "0015_envelope_paciente",
+    "comandos": [
+      "CREATE TABLE `diario_humor` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`humor` integer NOT NULL,\n\t`sono` real,\n\t`nota` text,\n\t`pedido_id` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `diario_humor_dia` ON `diario_humor` (`paciente_id`,`data`);",
+      "CREATE TABLE `pedidos_paciente` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`conteudo` text NOT NULL,\n\t`referencia` text,\n\t`chave_publica` text NOT NULL,\n\t`chave_privada` text,\n\t`expira_em` text NOT NULL,\n\t`recebido_em` text,\n\t`cancelado_em` text,\n\t`resposta` text,\n\t`envios` text,\n\t`decisoes` text,\n\t`registro_id` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"pedidos_paciente_tipo_valido\" CHECK(\"tipo\" IS NULL OR \"tipo\" IN ('cadastro', 'questionario', 'termo', 'tarefa', 'diario'))\n);",
+      "CREATE INDEX `pedidos_paciente_paciente` ON `pedidos_paciente` (`paciente_id`,`criado_em`);"
+    ]
   }
 ];

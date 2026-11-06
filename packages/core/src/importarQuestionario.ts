@@ -45,10 +45,18 @@ const OPCAO_DEPOIS = /^(\D.*?)\s*(?:\((\d{1,2})\)|[=:–-]\s*(\d{1,2})(?:\s*pont
 /** Resposta do BDI, embaixo da pergunta: "0 Não me sinto triste." */
 const OPCAO_SOLTA = /^(\d)\s+(\D.*)$/;
 /** Faixas: "0 a 4 Mínima", "0-10 = mínimo", "De 11 a 19 pontos: leve", "Leve: 5 a 9". */
-const FAIXA_NUMEROS_ANTES =
-  /^(?:de\s+)?(\d{1,3})\s*(?:a|até|-|–)\s*(\d{1,3})\s*(?:pontos?)?\s*[:=\-–]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,40})$/i;
-const FAIXA_NUMEROS_DEPOIS =
-  /^([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,40}?)\s*[:=\-–(]\s*(?:de\s+)?(\d{1,3})\s*(?:a|até|-|–)\s*(\d{1,3})\s*(?:pontos?)?\)?$/i;
+const NUM = String.raw`\d{1,3}(?:[.,]\d{1,2})?`;
+/** "Pontuação: 0 a 10 mínimo": o prefixo é só uma etiqueta, a faixa vem depois dele. */
+const PREFIXO_FAIXA = String.raw`(?:(?:pontua[cç][aãõo]\w*|escore|total|resultado|classifica[cç][aã]o)\s*[:=\-–]?\s*)?`;
+const FAIXA_NUMEROS_ANTES = new RegExp(
+  String.raw`^${PREFIXO_FAIXA}(?:de\s+)?(${NUM})\s*(?:a|até|-|–)\s*(${NUM})\s*(?:pontos?)?\s*[:=\-–]?\s*([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,40})$`,
+  'i',
+);
+const FAIXA_NUMEROS_DEPOIS = new RegExp(
+  String.raw`^([A-Za-zÀ-ú][A-Za-zÀ-ú ]{1,40}?)\s*[:=\-–(]\s*(?:de\s+)?(${NUM})\s*(?:a|até|-|–)\s*(${NUM})\s*(?:pontos?)?\)?$`,
+  'i',
+);
+const decimal = (s: string) => Number(s.replace(',', '.'));
 
 function lerOpcao(linha: string): OpcaoResposta | null {
   const a = OPCAO_ANTES.exec(linha);
@@ -63,10 +71,10 @@ function lerOpcao(linha: string): OpcaoResposta | null {
 function lerFaixa(linha: string): FaixaResultado | null {
   const a = FAIXA_NUMEROS_ANTES.exec(linha);
   if (a?.[1] && a[2] && a[3])
-    return { de: Number(a[1]), ate: Number(a[2]), rotulo: maiuscula(limpar(a[3])) };
+    return { de: decimal(a[1]), ate: decimal(a[2]), rotulo: maiuscula(limpar(a[3])) };
   const d = FAIXA_NUMEROS_DEPOIS.exec(linha);
   if (d?.[1] && d[2] && d[3])
-    return { de: Number(d[2]), ate: Number(d[3]), rotulo: maiuscula(limpar(d[1])) };
+    return { de: decimal(d[2]), ate: decimal(d[3]), rotulo: maiuscula(limpar(d[1])) };
   return null;
 }
 
@@ -119,8 +127,11 @@ export function lerQuestionarioDoTexto(
     const n = m ? Number(m[1]) : Number.NaN;
     const esperado = (atual?.n ?? 0) + 1;
     const ultimaAntes = antes.at(-1);
+    // "1 - Pouco" depois de "0 - Nada" continua as respostas. Mas se o número não passa dos pontos
+    // da última resposta ("2 - Muito" e então "1 - Pergunta"), a numeração recomeçou: é pergunta.
+    const pontosAntes = ultimaAntes === undefined ? undefined : lerOpcao(ultimaAntes)?.pontos;
     const continuaRespostas =
-      !atual && ultimaAntes !== undefined && lerOpcao(ultimaAntes) && lerOpcao(linha);
+      !atual && pontosAntes !== undefined && lerOpcao(linha) && !(n <= pontosAntes);
     if (m && m[2] !== undefined && n === esperado && !continuaRespostas) {
       atual = { n, texto: m[2], proprias: [], linha: i };
       blocos.push(atual);

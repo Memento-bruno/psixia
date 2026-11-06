@@ -316,7 +316,7 @@ test('categorias em cartões: abre embaixo, cria, muda a campanha de categoria (
   await expect(cartoes.getByRole('button')).toHaveCount(4);
   await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toBeVisible();
   const recuperar = cartoes.getByRole('button', { name: /^Recuperar/ });
-  await expect(recuperar).toContainText('2 campanhas');
+  await expect(recuperar).toContainText('3 campanhas');
   await recuperar.click();
   await expect(recuperar).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('list', { name: 'Campanhas: Lembretes' })).toHaveCount(0);

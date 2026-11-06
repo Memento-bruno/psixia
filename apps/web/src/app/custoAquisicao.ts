@@ -7,7 +7,7 @@
 import { situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import type { DadosConvenio } from '../banco/convenios';
-import { somarMeses } from './analises';
+import { jaAconteceu, somarMeses } from './analises';
 
 export type ConvenioCusto = Pick<
   DadosConvenio,
@@ -45,7 +45,9 @@ const faturada = (s: SessaoResumo) => {
 
 /**
  * O convênio de uma sessão: o escolhido nela (pedido do Bruno, 29/10) ou, nas sessões sem escolha
- * (as de antes e as do app antigo), o do paciente. Particular escolhido na sessão = nenhum.
+ * (as futuras e as que ainda não foram carimbadas), o do paciente. Ao mudar o tipo ou o convênio do
+ * paciente, as sessões já feitas sem escolha recebem a origem anterior (banco/pacientes.ts), então
+ * mudar o paciente não reescreve o passado. Particular escolhido na sessão = nenhum.
  */
 export const convenioDaSessao = (p: PacienteLista, s: SessaoResumo): string | null =>
   s.tipo ? (s.convenio_id ?? null) : (p.convenio_id ?? null);
@@ -108,8 +110,9 @@ export function custoAquisicao(
     const atendidoPor = new Set<CustoConvenio>();
     let primeira: SessaoResumo | null = null;
     for (const s of p.sessoes) {
-      if (s.data && (!primeira?.data || s.data < primeira.data)) primeira = s;
-      if (!noPeriodo(s.data) || !faturada(s)) continue;
+      if (s.data && jaAconteceu(s.data, hoje) && (!primeira?.data || s.data < primeira.data))
+        primeira = s;
+      if (!jaAconteceu(s.data, hoje) || !noPeriodo(s.data) || !faturada(s)) continue;
       const id = convenioDaSessao(p, s);
       const c = id ? conv.get(id) : undefined;
       const linha = c ? porId.get(c.id) : undefined;
@@ -163,6 +166,7 @@ export function custoPorMes(
   const conv = new Map(convenios.map((c) => [c.id, c]));
   for (const p of pacientes)
     for (const s of p.sessoes) {
+      if (!jaAconteceu(s.data, hoje)) continue;
       const id = convenioDaSessao(p, s);
       const c = id ? conv.get(id) : undefined;
       const d = c ? descontoDaSessao(c, s) : 0;

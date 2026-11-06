@@ -1,6 +1,6 @@
 import { aplicarMigracoes, type Banco } from '@psixia/db';
 import { abrirBancoNode } from '@psixia/db/node';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';
 import {
@@ -10,6 +10,7 @@ import {
   ErroValidacao,
   editarPaciente,
   exigirContato,
+  exigirCpf,
   obterPaciente,
   proximoCodigo,
 } from './pacientes';
@@ -148,6 +149,80 @@ describe('cadastro de pacientes', () => {
     expect(() =>
       editarPaciente(b, id, { ...(ficha as DadosPaciente), profissao: 'Engenheiro; naval' }),
     ).toThrow(ErroValidacao);
+  });
+
+  it('CPF, e-mail e celular fora da regra que vieram do app antigo não travam a edição (caça de bugs 1, nº 1)', () => {
+    const b = novo();
+    const id = criarPaciente(b, DADOS);
+    // Como o migrador grava: CPF com os dígitos errados, e-mail sem domínio, celular sem DDD.
+    b.run('UPDATE pacientes SET cpf = ?, email = ?, celular = ? WHERE id = ?', [
+      '12345678900',
+      'carla@gmail',
+      '98888-7777',
+      id,
+    ]);
+    const ficha = obterPaciente(b, id) as DadosPaciente;
+    // A tela manda o CPF com a pontuação.
+    const tela = { ...ficha, cpf: '123.456.789-00' };
+    expect(() =>
+      editarPaciente(b, id, { ...tela, profissao: 'Arquiteta e urbanista' }),
+    ).not.toThrow();
+    expect(() => editarPaciente(b, id, { ...tela, status: 'alta' })).not.toThrow();
+    expect(obterPaciente(b, id)).toMatchObject({
+      status: 'alta',
+      cpf: '12345678900',
+      email: 'carla@gmail',
+      celular: '98888-7777',
+    });
+    // O que a psicóloga muda passa pela regra.
+    const erros = (d: DadosPaciente) => {
+      try {
+        editarPaciente(b, id, d);
+      } catch (e) {
+        return Object.keys((e as ErroValidacao).erros);
+      }
+      return [];
+    };
+    expect(erros({ ...tela, cpf: '123.456.789-01' })).toEqual(['cpf']);
+    expect(erros({ ...tela, email: 'carla@gmail.' })).toEqual(['email']);
+    expect(erros({ ...tela, celular: '98888-7778' })).toEqual(['celular']);
+  });
+
+  it('CPF errado do app antigo pode ser apagado; CPF continua obrigatório no resto (nº 1 e nº 7)', () => {
+    const sem = { ...DADOS, cpf: null };
+    // Cadastro novo de brasileiro (ou sem nacionalidade) pede o CPF.
+    expect(() => exigirCpf(sem)).toThrow(ErroValidacao);
+    expect(() => exigirCpf({ ...sem, nacionalidade: 'Brasileira' })).toThrow(ErroValidacao);
+    expect(() => exigirCpf({ ...sem, nacionalidade: 'Venezuelana' })).not.toThrow();
+    // Apagar um CPF válido que já estava gravado: não.
+    expect(() => exigirCpf(sem, '52998224725')).toThrow(ErroValidacao);
+    // Apagar o CPF com os dígitos errados que veio do app antigo: sim.
+    expect(() => exigirCpf(sem, '12345678900')).not.toThrow();
+    // "Brasil" (o país, como o app antigo gravava) conta como brasileira.
+    expect(() => exigirCpf({ ...sem, nacionalidade: 'Brasil' }, '52998224725')).toThrow(
+      ErroValidacao,
+    );
+  });
+
+  it('"Cadastrado em" é o dia do aparelho, não o do UTC (caça de bugs 1, nº 6)', () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'America/Sao_Paulo';
+    try {
+      const b = novo();
+      // 22h30 de 31/10 em São Paulo já é 01/11 em UTC.
+      const id = criarPaciente(b, DADOS, new Date('2026-11-01T01:30:00.000Z'));
+      expect(obterPaciente(b, id)?.cadastrado_em).toBe('2026-10-31');
+      // Os pacientes de exemplo também.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-11-01T01:30:00.000Z'));
+      gravarExemplo(b, PACIENTES_EXEMPLO.slice(0, 1));
+      expect(b.all('SELECT DISTINCT cadastrado_em FROM pacientes WHERE id <> ?', [id])).toEqual([
+        { cadastrado_em: '2026-10-31' },
+      ]);
+    } finally {
+      vi.useRealTimers();
+      process.env.TZ = tz;
+    }
   });
 
   it('recusa nascimento no futuro, mas não trava o que já veio gravado assim', () => {

@@ -2,9 +2,9 @@
 // vale para todos os widgets: o card e o gráfico de uma medida usam a mesma lista de sessões e a
 // mesma conta de packages/core. No app antigo os cards ignoravam o ano escolhido e o gráfico pulava
 // valores "150,00" (mapa do legado §6.2), então card e gráfico podiam discordar.
-import { resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
+import { hojeLocal, resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
-import { type Comparar, indicadores, mesesDaParte } from './analises';
+import { type Comparar, indicadores, jaAconteceu, mesesDaParte } from './analises';
 
 export type FiltroPainel = {
   /** `2026`; `null` = todos os anos. */
@@ -56,11 +56,13 @@ export type SessaoPainel = SessaoResumo & { pacienteId: string };
 export function sessoesDoFiltro(
   pacientes: readonly PacienteLista[],
   f: FiltroPainel,
+  hoje: string = hojeLocal(),
 ): SessaoPainel[] {
   const r: SessaoPainel[] = [];
   for (const p of pacientes) {
     if (f.pacienteId && p.id !== f.pacienteId) continue;
-    for (const s of p.sessoes) if (noPeriodo(s.data, f)) r.push({ ...s, pacienteId: p.id });
+    for (const s of p.sessoes)
+      if (jaAconteceu(s.data, hoje) && noPeriodo(s.data, f)) r.push({ ...s, pacienteId: p.id });
   }
   return r;
 }
@@ -79,9 +81,13 @@ export type NumerosPainel = {
 };
 
 /** Os números do painel. As contas são as de `indicadores` (app/analises.ts), as mesmas da tela. */
-export function numerosPainel(pacientes: readonly PacienteLista[], f: FiltroPainel): NumerosPainel {
+export function numerosPainel(
+  pacientes: readonly PacienteLista[],
+  f: FiltroPainel,
+  hoje: string = hojeLocal(),
+): NumerosPainel {
   const doPaciente = f.pacienteId ? pacientes.filter((p) => p.id === f.pacienteId) : pacientes;
-  const i = indicadores(pacientes, f.pacienteId, (d) => noPeriodo(d, f));
+  const i = indicadores(pacientes, f.pacienteId, (d) => noPeriodo(d, f), hoje);
   return {
     pacientes: doPaciente.length,
     ativos: doPaciente.filter((p) => p.status === 'ativo').length,
@@ -120,7 +126,7 @@ export function seriePainel(
   f: FiltroPainel,
   hoje: string,
 ): PontoSerie[] {
-  const todas = sessoesDoFiltro(pacientes, { ...f, ano: null, mes: null });
+  const todas = sessoesDoFiltro(pacientes, { ...f, ano: null, mes: null }, hoje);
   const pontos: { chave: string; curto: string; longo: string; destaque: boolean }[] = [];
   if (f.ano) {
     for (let i = 0; i < 12; i++) {
@@ -171,6 +177,7 @@ export function seriePainel(
 export function devedoresPainel(
   pacientes: readonly PacienteLista[],
   f: FiltroPainel,
+  hoje: string = hojeLocal(),
 ): { id: string; nome: string; codigo: string; centavos: number; sessoes: number }[] {
   const r: { id: string; nome: string; codigo: string; centavos: number; sessoes: number }[] = [];
   for (const p of pacientes) {
@@ -178,7 +185,12 @@ export function devedoresPainel(
     let centavos = 0;
     let n = 0;
     for (const s of p.sessoes) {
-      if (!noPeriodo(s.data, f) || situacaoFinanceira(s) !== 'a_receber') continue;
+      if (
+        !jaAconteceu(s.data, hoje) ||
+        !noPeriodo(s.data, f) ||
+        situacaoFinanceira(s) !== 'a_receber'
+      )
+        continue;
       centavos += s.valor_centavos ?? 0;
       n++;
     }
