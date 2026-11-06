@@ -50,12 +50,14 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { TelaReceber } from './telas/ReceberRespostas';
 import { type AbaFiscal, TelaRecibosFiscais } from './telas/RecibosFiscais';
 import { TelaEditarContatoRede, TelaRede } from './telas/Rede';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 import { TelaSupervisao } from './telas/Supervisao';
+import { TelaTarefas } from './telas/TarefasCasa';
 import { TelaTranscricao } from './telas/Transcricao';
 import { Tutorial } from './telas/Tutorial';
 
@@ -532,6 +534,22 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/conflitos',
     component: TelaConflitos,
+  }),
+  // ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ───
+  createRoute({ getParentRoute: () => raiz, path: '/receber', component: () => <TelaReceber /> }),
+  createRoute({
+    getParentRoute: () => raiz,
+    // O link de volta que o paciente manda: a resposta (cifrada) vem no fragmento do endereço.
+    path: '/receber/$envelope',
+    component: function Receber() {
+      const { envelope } = useParams({ from: '/receber/$envelope' });
+      return <TelaReceber envelope={envelope} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/tarefas',
+    component: TelaTarefas,
   }),
   // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
   createRoute({

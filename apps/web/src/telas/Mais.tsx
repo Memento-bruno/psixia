@@ -2,6 +2,7 @@ import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } f
 import { Link } from '@tanstack/react-router';
 import {
   BadgeCheck,
+  BookOpen,
   Building2,
   CalendarSync,
   ChevronRight,
@@ -92,6 +93,9 @@ export function TelaMais() {
             titulo="Questionários"
           >
             Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/tarefas" icone={BookOpen} titulo="Tarefas para casa">
+            Os textos das tarefas que o paciente responde entre as sessões
           </ItemConfig>
           <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição e IA">
             De quem é a voz transcrita e o modelo da evolução (CFP, SOAP, DAP, BIRP ou o seu)

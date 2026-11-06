@@ -30,6 +30,7 @@ import {
   FolderOpen,
   HeartHandshake,
   History,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Minus,
@@ -56,6 +57,7 @@ import { AbaCadastro } from './CadastroPaciente';
 import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { LembrarNoWhatsApp, proximaMarcada } from './LembrarWhatsApp';
@@ -75,6 +77,7 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'casa'
   | 'prontuario'
   | 'cadastro'
   // Grupo F (06/11): autorizações do convênio.
@@ -158,6 +161,7 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'casa',
   'prontuario',
   'cadastro',
   'convenio',
@@ -219,6 +223,7 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
           { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
           ...(temSecaoConvenio(ficha)
             ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
@@ -246,6 +251,7 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
         {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
         {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
