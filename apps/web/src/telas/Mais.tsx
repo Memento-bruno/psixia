@@ -14,6 +14,7 @@ import {
   type LucideIcon,
   Mic,
   MonitorX,
+  Network,
   Palette,
   RefreshCw,
   ShieldCheck,
@@ -76,7 +77,10 @@ export function TelaMais() {
         </Grupo>
         <Grupo titulo="Documentos">
           <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
-            O texto do recibo e da declaração, e documentos novos como atestado
+            Recibo, declaração, contrato, termos de consentimento e modelos seus
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/rede" icone={Network} titulo="Rede de encaminhamento">
+            Psiquiatras, CAPS e outros contatos usados na carta de encaminhamento
           </ItemConfig>
           <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
             Montar a anamnese, o histórico e formulários novos do seu jeito
