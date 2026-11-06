@@ -5,6 +5,7 @@ import {
   ErroQuestionario,
   type EstruturaQuestionario,
   estruturaEmBranco,
+  faixaDe,
   limitesDoTotal,
   MODELOS_PRONTOS,
   validarEstrutura,
@@ -111,5 +112,55 @@ describe('questionários: validação', () => {
     const ids = validarEstrutura(e).itens.map((i) => i.id);
     expect(new Set(ids).size).toBe(3);
     expect(ids[0]).toBe('x');
+  });
+});
+
+describe('questionários: cálculo por média e faixas com buraco', () => {
+  const porMedia = (faixas: EstruturaQuestionario['faixas']): EstruturaQuestionario => ({
+    instrucao: '',
+    opcoes: [1, 2, 3, 4].map((p) => ({ rotulo: String(p), pontos: p })),
+    itens: [
+      { id: 'a', texto: 'A' },
+      { id: 'b', texto: 'B' },
+    ],
+    calculo: 'media',
+    faixas,
+  });
+  const dois = [
+    { de: 1, ate: 2, rotulo: 'Baixo' },
+    { de: 3, ate: 4, rotulo: 'Alto' },
+  ];
+
+  it('uma média entre duas faixas cai na faixa de baixo (cada uma vai até o início da próxima)', () => {
+    const r = calcularResultado(porMedia(dois), { a: 1, b: 2 }); // pontos 2 e 3: média 2,5
+    expect(r.pontuacao).toBe(2.5);
+    expect(r.faixa?.rotulo).toBe('Baixo');
+    expect(calcularResultado(porMedia(dois), { a: 2, b: 3 }).faixa?.rotulo).toBe('Alto'); // média 3
+  });
+
+  it('faixas com uma casa (1 a 1,9 e 2 a 2,9) classificam a média 1,95', () => {
+    const e = porMedia([
+      { de: 1, ate: 1.9, rotulo: 'A' },
+      { de: 2, ate: 2.9, rotulo: 'B' },
+    ]);
+    expect(faixaDe(e, 1.95)?.rotulo).toBe('A');
+  });
+
+  it('fora de todas as faixas continua sem classificação', () => {
+    expect(faixaDe(porMedia(dois), 0.5)).toBeNull();
+    expect(faixaDe(porMedia(dois), 4.5)).toBeNull();
+  });
+
+  it('o aviso de buraco vale também para a média', () => {
+    expect(buracosNasFaixas(porMedia(dois))).toMatch(/entre 2 e 3/);
+    expect(
+      buracosNasFaixas(
+        porMedia([
+          { de: 1, ate: 2.5, rotulo: 'Baixo' },
+          { de: 2.5, ate: 4, rotulo: 'Alto' },
+        ]),
+      ),
+    ).toBeNull();
+    expect(buracosNasFaixas(porMedia([{ de: 2, ate: 3, rotulo: 'Meio' }]))).not.toBeNull();
   });
 });
