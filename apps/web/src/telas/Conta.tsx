@@ -151,7 +151,11 @@ export function BotoesConta({
           </p>
           <Botao
             className="w-fit"
-            onClick={() => void entrarNestaJanela(bloqueada, reconectar, 'conta')}
+            onClick={() =>
+              entrarNestaJanela(bloqueada, reconectar, 'conta').catch((e: Error) =>
+                setErro(e.message),
+              )
+            }
           >
             Entrar nesta janela
           </Botao>

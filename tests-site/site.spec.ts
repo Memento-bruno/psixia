@@ -141,7 +141,8 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   context,
   baseURL,
 }) => {
-  await simularGoogle(context);
+  // Como no Cloudflare: o login do Google troca o código pela ponte.
+  await simularGoogle(context, undefined, undefined, { ponte: true });
   const fora: string[] = [];
   page.on('request', (r) => {
     // Só o Drive (cifrado) sai do site: entrar no Psixia é entrar na conta.
@@ -179,7 +180,7 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   page,
   context,
 }) => {
-  const nuvem = await simularGoogle(context);
+  const nuvem = await simularGoogle(context, undefined, undefined, { ponte: true });
   const voltas: string[] = [];
   context.on('request', (r) => {
     if (r.url().startsWith('https://accounts.google.com/'))
@@ -203,6 +204,25 @@ test('sincronização no site publicado: login numa janela, Drive sob a CSP e o 
   });
   expect([...nuvem.drive.values()].some((f) => f.nome.startsWith('v1/retratos/'))).toBe(true);
   expect(erros).toEqual([]);
+});
+
+test('sem a ponte, o login do Google fica fora do ar (sem o acesso no endereço, que iria para o histórico)', async ({
+  page,
+  context,
+}) => {
+  // O servidor local responde "{}" em /api/: a ponte sem a chave do Google.
+  await simularGoogle(context);
+  const logins: string[] = [];
+  context.on('request', (r) => {
+    if (r.url().startsWith('https://accounts.google.com/')) logins.push(r.url());
+  });
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Entrar com Google' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'O login está fora do ar agora. Tente de novo em alguns minutos.',
+  );
+  await expect(page.getByRole('button', { name: 'Entrar com Google' })).toBeEnabled();
+  expect(logins).toEqual([]);
 });
 
 test('site do Psixia: início, privacidade e termos, sem erro de CSP, com sumário', async ({

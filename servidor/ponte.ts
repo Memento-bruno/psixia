@@ -8,8 +8,13 @@
 // Recado do login (28/10): no iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o
 // armazenamento um do outro. Quando o login volta no Safari, a página de volta não acha o pedido e
 // deixa aqui o código do login, guardado pelo "state" do pedido (256 bits de acaso), por até 10
-// minutos e para uma leitura só. O código sozinho não vale nada: a troca pelo acesso exige o
-// verificador (PKCE) que só o Psixia que pediu tem.
+// minutos e para uma leitura só.
+// Desde 06/11 (revisão de segurança, ADR 0018): o "state" não basta para ler o recado. Quem começa
+// o login escolhe o "state", então um golpista podia começar um login, mandar o link para a
+// psicóloga e ler aqui o código que o navegador dela deixava. Agora a página de volta, depois de a
+// psicóloga confirmar, sorteia um código de 6 números, mostra na tela e manda junto só o resumo
+// SHA-256 de "state:código". O recado só sai para quem digitar o código no Psixia; 5 erros apagam o
+// recado. O código nasce no aparelho da psicóloga: quem está longe não tem como saber.
 
 type Armazem = {
   get<T>(chave: string): Promise<T | undefined>;
@@ -37,11 +42,15 @@ type Env = {
 };
 
 const VALIDADE_RECADO_MS = 10 * 60_000;
+/** Erros de código aceitos antes de o recado ser apagado. */
+const TENTATIVAS_RECADO = 5;
 type ConteudoRecado = {
   codigo?: string | undefined;
   erro?: string | undefined;
   descricao?: string | undefined;
 };
+/** Como fica guardado: com o resumo de "state:código" (nunca o código de 6 números em si). */
+type RecadoGuardado = ConteudoRecado & { prova: string };
 
 /** Um recado por login (Durable Object com o nome do "state"). */
 export class Recado {
@@ -55,16 +64,39 @@ export class Recado {
       await s.setAlarm(Date.now() + VALIDADE_RECADO_MS);
       return json({ ok: true });
     }
-    const r = await s.get<ConteudoRecado>('recado');
-    // Nada ainda: 200 vazio (o app pergunta a cada 2 s; um 404 sujaria o console a cada vez).
-    if (!r) return json({});
-    await s.deleteAll();
-    return json(r);
+    const r = await s.get<RecadoGuardado>('recado');
+    if (new URL(req.url).pathname === '/abrir') {
+      if (!r) return json({ error: 'sem_recado' }, 404);
+      const { prova } = (await req.json()) as { prova?: string };
+      if (prova === r.prova) {
+        await s.deleteAll();
+        return json({ codigo: r.codigo, erro: r.erro, descricao: r.descricao });
+      }
+      const erradas = ((await s.get<number>('erradas')) ?? 0) + 1;
+      if (erradas >= TENTATIVAS_RECADO) {
+        await s.deleteAll();
+        return json({ error: 'numero', restam: 0 }, 403);
+      }
+      await s.put('erradas', erradas);
+      return json({ error: 'numero', restam: TENTATIVAS_RECADO - erradas }, 403);
+    }
+    // Só diz se chegou: o conteúdo sai só com o código (o app pergunta a cada 2 s; um 404 sujaria o
+    // console a cada vez, por isso 200 vazio quando não há nada).
+    return json(r ? { chegou: true } : {});
   }
 
   async alarm(): Promise<void> {
     await this.estado.storage.deleteAll();
   }
+}
+
+/** SHA-256 de "state:código", em hexadecimal: o mesmo cálculo de apps/web/src/nuvem/conta.ts. */
+export async function provaDoCodigo(estado: string, codigo: string): Promise<string> {
+  const resumo = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(`${estado}:${codigo}`),
+  );
+  return [...new Uint8Array(resumo)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // Público (aparece no endereço de login); o mesmo de apps/web/src/nuvem/conta.ts.
@@ -101,29 +133,46 @@ const ESTADO_VALIDO = /^[A-Za-z0-9_-]{43}$/;
 /** A pergunta do app "esta ponte guarda recados?": responde sem acordar um Durable Object. */
 const ESTADO_DE_TESTE = '0'.repeat(43);
 
+const PROVA_VALIDA = /^[0-9a-f]{64}$/;
+const CODIGO_VALIDO = /^\d{6}$/;
+
 async function recado(req: Request, env: Env, url: URL): Promise<Response> {
   if (!doSite(req, url)) return json({ error: 'origem' }, 403);
   if (!env.RECADOS) return json({ error: 'sem_recados' }, 503);
   const estado = url.searchParams.get('estado') ?? '';
   if (!ESTADO_VALIDO.test(estado)) return json({ error: 'pedido' }, 400);
+  const abrir = url.pathname === '/api/recado/abrir';
   if (estado === ESTADO_DE_TESTE)
-    return req.method === 'GET' ? json({}) : json({ error: 'pedido' }, 400);
+    return req.method === 'GET' && !abrir ? json({}) : json({ error: 'pedido' }, 400);
   const caixa = env.RECADOS.get(env.RECADOS.idFromName(estado));
   if (req.method === 'GET') return caixa.fetch(new Request('https://recado/', { method: 'GET' }));
-  let p: ConteudoRecado;
+  let p: ConteudoRecado & { prova?: unknown; numero?: unknown };
   try {
     p = await req.json();
   } catch {
     return json({ error: 'pedido' }, 400);
   }
   if (typeof p !== 'object' || p === null) return json({ error: 'pedido' }, 400);
+  if (abrir) {
+    // O código vai no corpo, não no endereço: os logs do Worker guardam o endereço.
+    if (typeof p.numero !== 'string' || !CODIGO_VALIDO.test(p.numero))
+      return json({ error: 'pedido' }, 400);
+    return caixa.fetch(
+      new Request('https://recado/abrir', {
+        method: 'POST',
+        body: JSON.stringify({ prova: await provaDoCodigo(estado, p.numero) }),
+      }),
+    );
+  }
   const curto = (v: unknown) => (typeof v === 'string' && v.length <= 4096 ? v : undefined);
-  const conteudo: ConteudoRecado = {
+  const conteudo: RecadoGuardado = {
     codigo: curto(p.codigo),
     erro: curto(p.erro),
     descricao: curto(p.descricao),
+    prova: typeof p.prova === 'string' && PROVA_VALIDA.test(p.prova) ? p.prova : '',
   };
-  if (!conteudo.codigo && !conteudo.erro) return json({ error: 'pedido' }, 400);
+  if ((!conteudo.codigo && !conteudo.erro) || !conteudo.prova)
+    return json({ error: 'pedido' }, 400);
   return caixa.fetch(
     new Request('https://recado/', { method: 'PUT', body: JSON.stringify(conteudo) }),
   );
@@ -239,6 +288,7 @@ export default {
     if (url.pathname === '/api/google/token' && req.method === 'POST') return token(req, env, url);
     if (url.pathname === '/api/recado' && (req.method === 'GET' || req.method === 'POST'))
       return recado(req, env, url);
+    if (url.pathname === '/api/recado/abrir' && req.method === 'POST') return recado(req, env, url);
     return env.ASSETS.fetch(req);
   },
 };
