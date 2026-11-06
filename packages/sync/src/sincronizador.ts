@@ -51,6 +51,7 @@ import {
   carimbar,
   listarConflitos,
   marcarEnviadas,
+  marcarPacoteEnviado,
   pendentes,
   ultimoCarimbo,
 } from './registro';
@@ -99,6 +100,11 @@ const LOCAIS_PERMANENTES = "('captura.pausada', 'kit.chave')";
 /** Um retrato novo quando o último tem mais que isso (o aparelho novo lê menos pacotes). */
 const IDADE_RETRATO_MS = 3 * 24 * 60 * 60 * 1000;
 const POR_PACOTE = 5000;
+/**
+ * O que chega dos outros aparelhos entra em transações deste tamanho, cada uma com até onde já leu:
+ * se o app sair no meio de uma recepção grande, a próxima continua de onde parou.
+ */
+const POR_TRANSACAO = 5000;
 
 const hexAleatorio = (bytes: number) =>
   [...aleatorio(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -599,12 +605,7 @@ export class Sincronizador {
         caminho,
         await selarArquivo(chave, caminho, montarPacote(eu.id, seq, lote)),
       );
-      marcarEnviadas(
-        this.banco,
-        eu.id,
-        (lote[lote.length - 1] as Alteracao).hlc,
-        new Date(this.agora()).toISOString(),
-      );
+      marcarPacoteEnviado(this.banco, eu.id, lote, new Date(this.agora()).toISOString());
       total += lote.length;
     }
   }
@@ -636,10 +637,24 @@ export class Sincronizador {
           x.info.seq > (lidos[x.info.aparelho] ?? 0),
       )
       .sort((x, y) => x.info.seq - y.info.seq);
-    const recebidas: Alteracao[] = [];
+    let recebidas: Alteracao[] = [];
     const recusados: string[] = [];
     const parados = new Set<string>();
     const vistos = new Set<string>();
+    let novas = 0;
+    let adiantamentoMs = 0;
+    const aplicar = () => {
+      const lidosAgora = { ...lidos };
+      const r = aplicarRemotas(
+        this.banco,
+        recebidas,
+        () => gravarLocal(this.banco, 'lidos', lidosAgora),
+        this.agora,
+      );
+      novas += r.novas;
+      adiantamentoMs = Math.max(adiantamentoMs, r.adiantamentoMs);
+      recebidas = [];
+    };
     for (const { a, info } of novos) {
       if (parados.has(info.aparelho) || vistos.has(a.caminho)) continue;
       vistos.add(a.caminho);
@@ -653,14 +668,10 @@ export class Sincronizador {
         recusados.push(a.caminho);
         parados.add(info.aparelho);
       }
+      if (recebidas.length >= POR_TRANSACAO) aplicar();
     }
-    const r = aplicarRemotas(
-      this.banco,
-      recebidas,
-      () => gravarLocal(this.banco, 'lidos', lidos),
-      this.agora,
-    );
-    return { recebidas: r.novas, recusados, adiantamentoMs: r.adiantamentoMs };
+    aplicar();
+    return { recebidas: novas, recusados, adiantamentoMs };
   }
 
   private async retratoVelho(): Promise<boolean> {
