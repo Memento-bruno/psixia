@@ -16,6 +16,7 @@ import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -164,7 +165,8 @@ export function FinanceiroPaciente({
 
   async function lixeira() {
     const n = selecionadas.length;
-    if (!window.confirm(`Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`)) return;
+    const pergunta = `Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`;
+    if (!(await confirmarApagar(pergunta, { sessaoIds: [...marcadas] }))) return;
     await gravar(() => pedir('arquivarSessoes', { ids: [...marcadas] }));
     setMarcadas(new Set());
   }
@@ -367,7 +369,7 @@ export function FinanceiroPaciente({
       </section>
 
       {(selecionadas.length > 0 || documento) && (
-        <div className="sticky bottom-3 z-10 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui">
+        <div className="sticky bottom-[calc(var(--barra-baixo)+0.75rem)] z-10 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui">
           {selecionadas.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="mr-auto text-sm font-semibold tabular-nums">

@@ -1,13 +1,15 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { codigoPix, hojeLocal, paletaClinica, type RecebedorPix, recebedorPix } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
-import { valoresDeSessao, valoresDoPaciente } from '../app/variaveisSessao';
+import { valoresDeSessao, valoresDoConsultorio, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { Parcela } from '../banco/pacotes';
 import type { OpcoesRelatorio } from '../banco/relatorio';
 import type { SessaoCompleta } from '../banco/sessoes';
+import { montarCfp, type RascunhoCfp } from './cfp';
+import { MODELOS_PRONTOS, type TipoPronto } from './prontos';
 import {
   declaracao,
   documentoDoModelo,
@@ -19,8 +21,13 @@ import {
   type TipoDocumento,
 } from './textos';
 
-const valoresFicha = (ficha: FichaPaciente, hoje: string, pix: RecebedorPix | null = null) => ({
+const valoresFicha = async (
+  ficha: FichaPaciente,
+  hoje: string,
+  pix: RecebedorPix | null = null,
+) => ({
   ...valoresDeSessao(ficha.sessoes, hoje, pix),
+  ...valoresDoConsultorio(await pedir('obterPreferencias', {})),
   ...valoresDoPaciente(
     {
       nome: ficha.nome,
@@ -79,7 +86,7 @@ export async function emitirDocumento(
   const paciente = {
     nome: ficha.nome,
     cpf: ficha.cpf,
-    variaveisSessao: valoresFicha(ficha, hoje, pix.recebedor),
+    variaveisSessao: await valoresFicha(ficha, hoje, pix.recebedor),
   };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
@@ -163,6 +170,7 @@ export async function emitirDoModelo(
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const modelo = await pedir('obterModeloDocumento', { id: modeloId });
   if (!modelo) throw new Error('Modelo não encontrado.');
+  const variaveisSessao = await valoresFicha(ficha, hojeLocal());
   const dados = {
     ...documentoDoModelo(
       'documento',
@@ -172,7 +180,7 @@ export async function emitirDoModelo(
         nome: ficha.nome,
         cpf: ficha.cpf,
         nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
-        variaveisSessao: valoresFicha(ficha, hojeLocal()),
+        variaveisSessao,
       },
       [],
       hojeLocal(),
@@ -191,6 +199,116 @@ export async function emitirDoModelo(
   });
   const nome = nomeArquivo(`${modelo.nome} ${numero} ${ficha.codigo}.pdf`);
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** Os dados do paciente que os modelos usam (nome, CPF, nascimento, valor, contato). */
+const pacienteCampos = async (ficha: FichaPaciente) => ({
+  nome: ficha.nome,
+  cpf: ficha.cpf,
+  nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
+  valor_sessao_centavos: ficha.valor_sessao_centavos,
+  contato: [ficha.contato_nome, ficha.contato_telefone].filter(Boolean).join(', ') || null,
+  variaveisSessao: await valoresFicha(ficha, hojeLocal()),
+});
+
+/**
+ * Um modelo pronto do Psixia (contrato, termos, encaminhamento) para o paciente, em PDF: o texto da
+ * psicóloga, se ela personalizou; senão, o padrão. `extras`: responsável, destino, motivo…
+ */
+export async function emitirPronto(
+  tipo: TipoPronto,
+  ficha: FichaPaciente,
+  extras: Record<string, string> = {},
+): Promise<{ numero: string; arquivo: File }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const pronto = MODELOS_PRONTOS[tipo];
+  const proprio = await pedir('modeloDocumentoAtivo', { tipo });
+  const modelo = {
+    titulo: proprio?.titulo ?? pronto.titulo,
+    texto: proprio?.texto ?? pronto.texto,
+    assinantes: pronto.assinantes,
+  };
+  const dados = {
+    ...documentoDoModelo(
+      tipo,
+      modelo,
+      profissional,
+      await pacienteCampos(ficha),
+      [],
+      hojeLocal(),
+      extras,
+    ),
+    ...(await corDocumento()),
+  };
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
+  const pdf = await gerarPdf(dados, imagens);
+  const destinatario =
+    tipo === 'encaminhamento'
+      ? extras.destino
+      : tipo === 'consentimento_menor'
+        ? extras.responsavel || 'Responsável legal'
+        : ficha.nome;
+  const numero = await pedir('registrarDocumento', {
+    pacienteId: ficha.id,
+    dados,
+    ...(proprio ? { modelo: { id: proprio.id, versao: proprio.versao } } : {}),
+    registro: {
+      finalidade:
+        tipo === 'encaminhamento' && extras.motivo?.trim()
+          ? `Encaminhamento: ${extras.motivo.trim()}`
+          : pronto.finalidade,
+      destinatario: destinatario?.trim() || null,
+    },
+  });
+  const nome = nomeArquivo(`${pronto.nome} ${numero} ${ficha.codigo}.pdf`);
+  return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** Um documento do assistente da Resolução CFP 06/2019, já conferido, em PDF e no registro. */
+export async function emitirCfp(
+  r: RascunhoCfp,
+  ficha: FichaPaciente,
+): Promise<{ numero: string; arquivo: File }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const base = documentoDoModelo(
+    'documento',
+    { titulo: '', texto: '' },
+    profissional,
+    await pacienteCampos(ficha),
+    [],
+    hojeLocal(),
+  );
+  const dados = {
+    ...montarCfp(r, base.profissional, base.localData),
+    ...(await corDocumento()),
+  };
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
+  const pdf = await gerarPdf(dados, imagens);
+  const numero = await pedir('registrarDocumento', {
+    pacienteId: ficha.id,
+    dados,
+    registro: {
+      finalidade: r.finalidade,
+      destinatario: r.destinatario.trim() || r.solicitante.trim() || null,
+    },
+  });
+  const nome = nomeArquivo(`${dados.titulo} ${numero} ${ficha.codigo}.pdf`);
+  return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** O PDF assinado que a psicóloga anexou ao documento. */
+export async function baixarAssinado(id: string): Promise<File> {
+  const a = await pedir('obterAssinado', { id });
+  if (!a) throw new Error('Esse documento não tem PDF assinado anexado.');
+  return new File([a.bytes as BlobPart], nomeArquivo(a.nome), { type: 'application/pdf' });
 }
 
 /** Relatório do formulário em PDF, registrado em documentos_emitidos como os outros. */

@@ -66,7 +66,31 @@ export type CompromissoExterno = {
   eventoId: string;
   /** A agenda deixa a psicóloga mudar (não é feriados, aniversários ou agenda só de leitura). */
   podeCancelar: boolean;
+  /**
+   * Grupo F (06/11): os convidados (sem a própria psicóloga), para "Transformar em sessão" achar o
+   * paciente pelo e-mail. Quem marca pela página de agendamento entra como convidado.
+   */
+  convidados?: { email: string; nome: string | null }[];
 };
+
+/** Os convidados de um evento, sem a dona da agenda nem o organizador. */
+export function convidadosDe(
+  lista: readonly {
+    email?: string;
+    displayName?: string;
+    self?: boolean;
+    organizer?: boolean;
+    emailAddress?: { address?: string; name?: string };
+  }[] = [],
+): { email: string; nome: string | null }[] {
+  return lista
+    .filter((x) => !x.self && !x.organizer)
+    .map((x) => ({
+      email: (x.email ?? x.emailAddress?.address ?? '').trim().toLowerCase(),
+      nome: (x.displayName ?? x.emailAddress?.name ?? '').trim() || null,
+    }))
+    .filter((x) => x.email.includes('@'));
+}
 
 export type Plano = {
   criar: EventoDesejado[];
@@ -431,7 +455,7 @@ function google(token: string): Calendario {
             // Só os campos que a Agenda usa: a resposta fica bem menor (menos dados trafegando).
             u.searchParams.set(
               'fields',
-              'items(id,status,summary,transparency,start,end,attendees(self,responseStatus),extendedProperties/private),nextPageToken',
+              'items(id,status,summary,transparency,start,end,attendees(email,displayName,self,organizer,responseStatus),extendedProperties/private),nextPageToken',
             );
             if (pagina) u.searchParams.set('pageToken', pagina);
             const resp = await chamar(token, u.toString());
@@ -444,7 +468,13 @@ function google(token: string): Calendario {
                 transparency?: string;
                 start?: { dateTime?: string; date?: string };
                 end?: { dateTime?: string; date?: string };
-                attendees?: { self?: boolean; responseStatus?: string }[];
+                attendees?: {
+                  email?: string;
+                  displayName?: string;
+                  self?: boolean;
+                  organizer?: boolean;
+                  responseStatus?: string;
+                }[];
                 extendedProperties?: { private?: Record<string, string> };
               }[];
               nextPageToken?: string;
@@ -468,6 +498,7 @@ function google(token: string): Calendario {
                 agendaId: a.id,
                 eventoId: it.id,
                 podeCancelar: a.accessRole === 'owner' || a.accessRole === 'writer',
+                convidados: convidadosDe(it.attendees),
               });
             }
             pagina = j.nextPageToken;
@@ -604,7 +635,10 @@ function microsoft(token: string): Calendario {
           u.searchParams.set('startDateTime', deLocal(de).toISOString());
           u.searchParams.set('endDateTime', deLocal(ate).toISOString());
           u.searchParams.set('$top', '500');
-          u.searchParams.set('$select', 'id,subject,start,end,isAllDay,showAs,isCancelled');
+          u.searchParams.set(
+            '$select',
+            'id,subject,start,end,isAllDay,showAs,isCancelled,attendees',
+          );
           let proxima: string | undefined = u.toString();
           while (proxima) {
             const resp = await chamar(token, proxima);
@@ -618,6 +652,7 @@ function microsoft(token: string): Calendario {
                 showAs?: string;
                 start?: { dateTime?: string };
                 end?: { dateTime?: string };
+                attendees?: { emailAddress?: { address?: string; name?: string } }[];
               }[];
               '@odata.nextLink'?: string;
             };
@@ -639,6 +674,7 @@ function microsoft(token: string): Calendario {
                 agendaId: a.id,
                 eventoId: it.id,
                 podeCancelar: a.canEdit !== false,
+                convidados: convidadosDe(it.attendees),
               });
             }
             proxima = j['@odata.nextLink'];

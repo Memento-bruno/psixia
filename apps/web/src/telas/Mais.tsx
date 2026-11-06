@@ -14,8 +14,10 @@ import {
   type LucideIcon,
   Mic,
   MonitorX,
+  Network,
   Palette,
   RefreshCw,
+  Scale,
   ShieldCheck,
   SunMoon,
   TextSearch,
@@ -64,7 +66,7 @@ export function TelaMais() {
             icone={CalendarSync}
             titulo="Google Agenda e Outlook"
           >
-            As sessões da Agenda também na agenda do celular
+            As sessões na agenda do celular, horário de atendimento e link para agendar
           </ItemConfig>
           <ItemConfig
             to="/configuracoes/convenios"
@@ -76,7 +78,10 @@ export function TelaMais() {
         </Grupo>
         <Grupo titulo="Documentos">
           <ItemConfig to="/configuracoes/documentos" icone={FileText} titulo="Modelos de documento">
-            O texto do recibo e da declaração, e documentos novos como atestado
+            Recibo, declaração, contrato, termos de consentimento e modelos seus
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/rede" icone={Network} titulo="Rede de encaminhamento">
+            Psiquiatras, CAPS e outros contatos usados na carta de encaminhamento
           </ItemConfig>
           <ItemConfig to="/configuracoes/formularios" icone={ClipboardList} titulo="Formulários">
             Montar a anamnese, o histórico e formulários novos do seu jeito
@@ -106,6 +111,9 @@ export function TelaMais() {
           <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
             Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
             {BLOQUEIO_MINUTOS} minutos sem uso.
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/lgpd" icone={Scale} titulo="Prontuário e LGPD">
+            Guarda de 5 anos, aviso de privacidade e destino dos arquivos
           </ItemConfig>
           <ItemConfig
             to="/configuracoes/sair"
@@ -141,7 +149,7 @@ export function TelaMais() {
             Dúvidas comuns e como pedir ajuda sem mandar dado de paciente
           </ItemConfig>
           <ItemConfig to="/configuracoes/lixeira" icone={Trash2} titulo="Lixeira">
-            Pacientes e sessões apagados, para restaurar
+            Pacientes, sessões e anexos apagados, para restaurar ou apagar de vez
           </ItemConfig>
         </Grupo>
       </div>

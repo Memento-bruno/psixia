@@ -23,7 +23,7 @@ test('primeira abertura: entra pela conta e cai na lista vazia, com a importaç�
     'aria-current',
     'page',
   );
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
 });
 
 test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar', async ({
@@ -150,6 +150,9 @@ test('cadastra um paciente, com erro de CPF primeiro, e abre a ficha', async ({ 
   await expect(page.getByRole('heading', { name: 'Novo paciente' })).toBeVisible();
   await page.getByLabel('Nome completo').fill('Teresa Inventada Silva');
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
+  await page.getByLabel('E-mail').fill('teresa@exemplo.com');
+  // O valor da sessão fica em "Mais dados", fechado no cadastro rápido.
+  await page.getByRole('button', { name: /Mais dados/ }).click();
   // O campo só aceita números e monta a máscara sozinho.
   await page.getByLabel('CPF').pressSequentially('5a2-9982247259');
   await expect(page.getByLabel('CPF')).toHaveValue('529.982.247-25');
@@ -387,6 +390,8 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Feito Depois Do Backup');
+  await page.getByLabel('E-mail').fill('backup@exemplo.com');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Feito Depois Do Backup' })).toBeVisible();
@@ -417,7 +422,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
-  await novo.getByText('Começar a partir de um backup').click();
+  await novo.getByText('Já tenho uma cópia de segurança do Psixia').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByText(/Entendi: os dados de todos/).click();
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
@@ -798,8 +803,10 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   ).toBeGreaterThan(cofresAntes);
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
   // Depois de recarregar, continua aberto e vazio.
   await page.reload();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible({
+    timeout: 20_000,
+  });
 });

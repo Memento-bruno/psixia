@@ -58,6 +58,8 @@ import {
 } from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+// Grupo F (06/11).
+import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
   apagarCampanha,
   definirNaoContatar,
@@ -71,11 +73,19 @@ import {
 import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
+import * as despesas from './despesas';
 import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
+import {
+  excluirEspera,
+  listarEspera,
+  marcarAvisado,
+  resolverEspera,
+  salvarEspera,
+} from './listaEspera';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -91,6 +101,7 @@ import {
   criarPaciente,
   ErroValidacao,
   editarPaciente,
+  exigirContato,
   exigirCpf,
   obterPaciente,
   validarPaciente,
@@ -105,14 +116,21 @@ import {
 } from './pacotes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
+import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
+  anexarAssinado,
   listarDocumentosEmitidos,
+  obterAssinado,
   obterDocumentoEmitido,
   obterImagens,
   obterPix,
   obterProfissional,
+  registrarDevolutiva,
   registrarDocumento,
+  registrarEntrega,
+  removerAssinado,
   removerImagem,
   salvarImagem,
   salvarPix,
@@ -130,6 +148,7 @@ import type {
 } from './protocolo';
 import * as questionarios from './questionarios';
 import { lerRascunho, salvarRascunho } from './rascunhos';
+import * as rede from './rede';
 import { conteudoRelatorio } from './relatorio';
 import {
   arquivarSessoes,
@@ -137,6 +156,7 @@ import {
   definirValor,
   editarSessao,
   guardarLinksReuniao,
+  marcarConfirmada,
   marcarPagas,
   marcarPresenca,
   moverSessao,
@@ -597,6 +617,8 @@ function comTodosOsErros<T>(
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
+  // Prontuário e LGPD (grupo G).
+  ...tratadoresConformidade(aberto),
   situacao: async () => situacao(),
   modoDeEntrada: async () => {
     const c = lerCofre();
@@ -1021,14 +1043,17 @@ const tratadores: {
   },
   obterPaciente: async ({ id }) => obterPaciente(aberto(), id),
   criarPaciente: async ({ dados, errosExtras }) =>
-    comTodosOsErros(errosExtras, [() => exigirCpf(dados), () => validarPaciente(dados)], () =>
-      criarPaciente(aberto(), dados),
+    comTodosOsErros(
+      errosExtras,
+      [() => exigirCpf(dados), () => exigirContato(dados), () => validarPaciente(dados)],
+      () => criarPaciente(aberto(), dados),
     ),
   editarPaciente: async ({ id, dados, errosExtras }) => {
     comTodosOsErros(
       errosExtras,
       [
         () => exigirCpf(dados, obterPaciente(aberto(), id)?.cpf ?? null),
+        () => exigirContato(dados, obterPaciente(aberto(), id) ?? { email: null, celular: null }),
         () => validarPaciente(dados, cadastroGravado(aberto(), id)),
       ],
       () => editarPaciente(aberto(), id, dados),
@@ -1235,7 +1260,7 @@ const tratadores: {
     marcarPresenca(aberto(), ids, presenca);
     return true;
   },
-  listarLixeira: async () => listarLixeira(aberto()),
+  listarLixeira: async () => listarLixeira(aberto(), hojeLocal()),
   restaurarDaLixeira: async (item) => {
     restaurarDaLixeira(aberto(), item);
     return true;
@@ -1277,6 +1302,31 @@ const tratadores: {
     salvarIdentidade(aberto(), id);
     return true;
   },
+  // ─── Despesas, impostos e formação (grupo B, 06/11/2026) ───
+  listarDespesas: async ({ ano }) => despesas.listarDespesas(aberto(), ano),
+  salvarDespesa: async (pedido) => despesas.salvarDespesa(aberto(), pedido),
+  excluirDespesa: async ({ id }) => {
+    despesas.excluirDespesa(aberto(), id);
+    return true;
+  },
+  lancarRecorrentes: async ({ mes }) => despesas.lancarRecorrentes(aberto(), mes),
+  obterArquivo: async ({ id }) => despesas.obterArquivo(aberto(), id),
+  listarFormacoes: async () => despesas.listarFormacoes(aberto()),
+  salvarFormacao: async (pedido) => despesas.salvarFormacao(aberto(), pedido),
+  excluirFormacao: async ({ id }) => {
+    despesas.excluirFormacao(aberto(), id);
+    return true;
+  },
+  obterFiscal: async () => despesas.obterFiscal(aberto()),
+  salvarFiscal: async ({ config }) => {
+    despesas.salvarFiscal(aberto(), config);
+    return true;
+  },
+  tiposForaDoCarneLeao: async () => {
+    const b = aberto();
+    return [...despesas.tiposForaDoCarneLeao(b, despesas.obterFiscal(b))];
+  },
+  pacoteContador: async ({ ano, mes }) => despesas.pacoteContador(aberto(), ano, mes),
   obterImagens: async () => obterImagens(aberto()),
   salvarImagem: async ({ tipo, imagem }) => {
     await salvarImagem(aberto(), tipo, imagem);
@@ -1286,11 +1336,40 @@ const tratadores: {
     removerImagem(aberto(), tipo);
     return true;
   },
-  registrarDocumento: async ({ pacienteId, dados, modelo }) =>
-    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo),
+  registrarDocumento: async ({ pacienteId, dados, modelo, registro }) =>
+    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo, registro),
   listarDocumentosEmitidos: async ({ pacienteId }) =>
     listarDocumentosEmitidos(aberto(), pacienteId),
   obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
+  // ─── Documentos no padrão do CFP: registro, assinatura e rede (grupo C) ───
+  registrarEntrega: async ({ id, entrega }) => {
+    registrarEntrega(aberto(), id, entrega);
+    return true;
+  },
+  registrarDevolutiva: async ({ id, devolutiva }) => {
+    registrarDevolutiva(aberto(), id, devolutiva);
+    return true;
+  },
+  anexarAssinado: async ({ id, pdf }) => {
+    await anexarAssinado(aberto(), id, pdf);
+    return true;
+  },
+  removerAssinado: async ({ id }) => {
+    removerAssinado(aberto(), id);
+    return true;
+  },
+  obterAssinado: async ({ id }) => obterAssinado(aberto(), id),
+  listarRede: async () => rede.listarRede(aberto()),
+  obterContatoRede: async ({ id }) => rede.obterContatoRede(aberto(), id),
+  salvarContatoRede: async ({ dados, id }) => rede.salvarContatoRede(aberto(), dados, id),
+  arquivarContatoRede: async ({ id, arquivar }) => {
+    rede.arquivarContatoRede(aberto(), id, arquivar);
+    return true;
+  },
+  excluirContatoRede: async ({ id }) => {
+    rede.excluirContatoRede(aberto(), id);
+    return true;
+  },
   syncSituacao: async () => situacaoSync(aberto()),
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,
@@ -1346,6 +1425,33 @@ const tratadores: {
     resolverConflito(b, eu.id, { tabela, registro, campo }, texto);
     return true;
   },
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  marcarConfirmada: async ({ ids, confirmada }) => {
+    marcarConfirmada(aberto(), ids, confirmada);
+    return true;
+  },
+  listarEspera: async () => listarEspera(aberto()),
+  salvarEspera: async ({ id, dados }) => salvarEspera(aberto(), id, dados),
+  resolverEspera: async ({ id, dia, pacienteId }) => {
+    resolverEspera(aberto(), id, dia, pacienteId);
+    return true;
+  },
+  marcarAvisadoEspera: async ({ id, dia }) => {
+    marcarAvisado(aberto(), id, dia);
+    return true;
+  },
+  excluirEspera: async ({ id }) => {
+    excluirEspera(aberto(), id);
+    return true;
+  },
+  listarAutorizacoes: async ({ pacienteId }) => listarAutorizacoes(aberto(), pacienteId),
+  salvarAutorizacao: async ({ id, dados }) => salvarAutorizacao(aberto(), id, dados),
+  excluirAutorizacao: async ({ id }) => {
+    excluirAutorizacao(aberto(), id);
+    return true;
+  },
+  obterPreferencias: async () => obterPreferencias(aberto()),
+  salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
