@@ -27,6 +27,7 @@ import { Atalhos } from './telas/Atalhos';
 import { TelaBancoDeDados } from './telas/BancoDeDados';
 import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
+import { ABAS_DESPESAS, type AbaDespesas, TelaDespesas } from './telas/Despesas';
 import { TelaDocumentoCfp } from './telas/DocumentoCfp';
 import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
@@ -36,6 +37,9 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaKitWhatsApp } from './telas/KitWhatsApp';
+import { TelaLgpd } from './telas/Lgpd';
+import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -266,7 +270,19 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/novo',
-    component: TelaNovoPaciente,
+    // Grupo F (06/11): vindo da lista de espera (`espera`) ou de um compromisso de fora (nome e
+    // e-mail de quem marcou), o cadastro já vem preenchido.
+    validateSearch: (
+      s: Record<string, unknown>,
+    ): { espera?: string; nome?: string; email?: string } => ({
+      ...(typeof s.espera === 'string' ? { espera: s.espera } : {}),
+      ...(typeof s.nome === 'string' ? { nome: s.nome } : {}),
+      ...(typeof s.email === 'string' ? { email: s.email } : {}),
+    }),
+    component: function NovoPaciente() {
+      const busca = useSearch({ from: '/pacientes/novo' });
+      return <TelaNovoPaciente {...busca} />;
+    },
   }),
   createRoute({
     getParentRoute: () => raiz,
@@ -354,6 +370,17 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  // Despesas e impostos (grupo B, 06/11/2026): `aba` abre numa das seções.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/despesas',
+    validateSearch: (s: Record<string, unknown>): { aba?: AbaDespesas } =>
+      ABAS_DESPESAS.includes(s.aba as AbaDespesas) ? { aba: s.aba as AbaDespesas } : {},
+    component: function Despesas() {
+      const { aba } = useSearch({ from: '/financeiro/despesas' });
+      return <TelaDespesas aba={aba} />;
+    },
+  }),
   // Grupo fiscal (06/11): Receita Saúde (arquivo em lote) e NFS-e (dados para copiar) do mês.
   createRoute({
     getParentRoute: () => raiz,
@@ -404,6 +431,8 @@ const rotas = [
       return <TelaEditarModeloDocumento key={id} id={id} />;
     },
   }),
+  // Prontuário e LGPD (grupo G).
+  createRoute({ getParentRoute: () => raiz, path: '/configuracoes/lgpd', component: TelaLgpd }),
   // Documentos no padrão do CFP (grupo C): a rede de encaminhamento.
   createRoute({
     getParentRoute: () => raiz,
@@ -519,6 +548,17 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/tarefas',
     component: TelaTarefas,
+  }),
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/espera',
+    component: TelaListaEspera,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas/whatsapp-business',
+    component: TelaKitWhatsApp,
   }),
 ];
 

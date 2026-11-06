@@ -12,6 +12,7 @@ import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { SessaoCompleta } from '../banco/sessoes';
+import { LembreteOnline } from './ConformidadePaciente';
 import type { Campos } from './FormSessao';
 
 /** O Google Agenda está ligado e copiando as sessões: é ele quem cria o Meet e manda o convite. */
@@ -63,6 +64,7 @@ export function CamposOnline({
       </label>
       {online && (
         <>
+          <LembreteOnline ficha={ficha} sessaoId={sessao?.id} />
           {google === false && (
             <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-xs text-primaria">
               Para o Psixia criar o link do Google Meet e mandar o convite, ligue o Google Agenda

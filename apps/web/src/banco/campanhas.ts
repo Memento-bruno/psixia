@@ -13,6 +13,7 @@ import {
 import { MAX_BYTES_IMAGEM, problemasDoVisual } from '../app/emailVisual';
 import { type ConfigWhatsApp, nomeDeModeloValido, problemasDaConfig } from '../app/whatsappApi';
 import { ErroValidacao } from './pacientes';
+import { obterPreferencias } from './preferenciasAtendimento';
 
 const CHAVE_LISTA = 'campanhas.lista';
 const CHAVE_CONTATOS = 'campanhas.contatos';
@@ -69,6 +70,7 @@ export function obterCampanhas(banco: Banco): EstadoCampanhas {
     naoContatar: ler<Record<string, string>>(banco, CHAVE_NAO_CONTATAR, {}),
     categorias: ler<Categoria[]>(banco, CHAVE_CATEGORIAS, [...CATEGORIAS_PADRAO]),
     whatsappApi: ler<ConfigWhatsApp | null>(banco, CHAVE_WHATSAPP, null),
+    linkAgendamento: obterPreferencias(banco).linkAgendamento,
   };
 }
 

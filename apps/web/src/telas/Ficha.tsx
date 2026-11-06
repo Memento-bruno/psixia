@@ -28,6 +28,7 @@ import {
   Clock,
   FileText,
   FolderOpen,
+  HeartHandshake,
   History,
   Inbox,
   type LucideIcon,
@@ -35,6 +36,7 @@ import {
   Minus,
   NotebookPen,
   Pencil,
+  ShieldCheck,
   Target,
   UserRound,
   Wallet,
@@ -50,7 +52,9 @@ import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import { AntesDaSessao } from './AntesDaSessao';
+import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
+import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
 import { AbaDeCasa } from './EnvelopePaciente';
@@ -73,7 +77,10 @@ type Secao =
   | 'questionarios'
   | 'documentos'
   | 'casa'
-  | 'cadastro';
+  | 'prontuario'
+  | 'cadastro'
+  // Grupo F (06/11): autorizações do convênio.
+  | 'convenio';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 const MESES_CURTOS = [
@@ -154,7 +161,9 @@ const SECOES: readonly Secao[] = [
   'questionarios',
   'documentos',
   'casa',
+  'prontuario',
   'cadastro',
+  'convenio',
 ];
 
 export function TelaFicha({
@@ -214,6 +223,10 @@ export function TelaFicha({
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
           { valor: 'casa', rotulo: 'De casa', icone: Inbox },
+          { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
+          ...(temSecaoConvenio(ficha)
+            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
+            : []),
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -238,7 +251,9 @@ export function TelaFicha({
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
         {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
+        {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
+        {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
       </div>
     </div>
   );
@@ -314,6 +329,7 @@ function CabecalhoFicha({
               Aniversário hoje
             </Etiqueta>
           )}
+          <EtiquetaExclusao pacienteId={ficha.id} />
           {daLista?.alertas.map((a) => (
             <Etiqueta key={a.campoId} tom="info">
               <IconeAlerta alerta={a.alerta} />

@@ -89,8 +89,29 @@
     {
       "idx": 12,
       "version": "6",
-      "when": 1793951444691,
-      "tag": "0012_envelope_paciente",
+      "when": 1793951454066,
+      "tag": "0012_conformidade",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1793952027154,
+      "tag": "0013_despesas",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1793952232336,
+      "tag": "0014_agenda_whatsapp_convenios",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1793952548863,
+      "tag": "0015_envelope_paciente",
       "breakpoints": true
     }
   ]
