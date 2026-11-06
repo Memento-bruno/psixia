@@ -1,7 +1,7 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
 import { hojeLocal, paletaClinica } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
-import { valoresDeSessao, valoresDoPaciente } from '../app/variaveisSessao';
+import { valoresDeSessao, valoresDoConsultorio, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -16,8 +16,9 @@ import {
   type TipoDocumento,
 } from './textos';
 
-const valoresFicha = (ficha: FichaPaciente, hoje: string) => ({
+const valoresFicha = async (ficha: FichaPaciente, hoje: string) => ({
   ...valoresDeSessao(ficha.sessoes, hoje),
+  ...valoresDoConsultorio(await pedir('obterPreferencias', {})),
   ...valoresDoPaciente(
     {
       nome: ficha.nome,
@@ -57,7 +58,7 @@ export async function emitirDocumento(
   const paciente = {
     nome: ficha.nome,
     cpf: ficha.cpf,
-    variaveisSessao: valoresFicha(ficha, hoje),
+    variaveisSessao: await valoresFicha(ficha, hoje),
   };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
@@ -99,6 +100,7 @@ export async function emitirDoModelo(
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const modelo = await pedir('obterModeloDocumento', { id: modeloId });
   if (!modelo) throw new Error('Modelo não encontrado.');
+  const variaveisSessao = await valoresFicha(ficha, hojeLocal());
   const dados = {
     ...documentoDoModelo(
       'documento',
@@ -108,7 +110,7 @@ export async function emitirDoModelo(
         nome: ficha.nome,
         cpf: ficha.cpf,
         nascimento: ficha.nascimento_confirmado ? ficha.nascimento : null,
-        variaveisSessao: valoresFicha(ficha, hojeLocal()),
+        variaveisSessao,
       },
       [],
       hojeLocal(),

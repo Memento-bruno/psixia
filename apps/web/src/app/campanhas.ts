@@ -25,6 +25,7 @@ import {
   aplicarVariaveisSessao,
   VARIAVEIS_SESSAO,
   valoresDeSessao,
+  valoresDoConsultorio,
   valoresDoPaciente,
 } from './variaveisSessao';
 import type { ConfigWhatsApp, ModeloMeta } from './whatsappApi';
@@ -165,6 +166,8 @@ export type EstadoCampanhas = {
   categorias: Categoria[];
   /** A conta da Meta para o WhatsApp automático; sem ela, só a fila grátis. */
   whatsappApi?: ConfigWhatsApp | null;
+  /** Grupo F (06/11): a página de agendamento da psicóloga, para {link_agendamento}. */
+  linkAgendamento?: string | null;
 };
 
 export const PUBLICOS: Record<
@@ -833,9 +836,10 @@ export function listaDaCampanha(
   campanha: Campanha,
   pacientes: readonly PacienteLista[],
   estado: Pick<EstadoCampanhas, 'contatos' | 'naoContatar'> &
-    Partial<Pick<EstadoCampanhas, 'campanhas'>>,
+    Partial<Pick<EstadoCampanhas, 'campanhas' | 'linkAgendamento'>>,
   hoje: string,
 ): Lista {
+  const doConsultorio = valoresDoConsultorio(estado);
   const ultimo = ultimos(estado.contatos, campanha.id);
   const pausa = somarDias(hoje, -PUBLICOS[campanha.publico].pausa);
   const r: Lista = { contatar: [], contatados: [], naoQuerem: [] };
@@ -860,6 +864,7 @@ export function listaDaCampanha(
       vars: {
         ...valoresDeSessao(p.sessoes, hoje),
         ...valoresDoPaciente(p, hoje),
+        ...doConsultorio,
       },
       id: p.id,
       nome: p.nome,

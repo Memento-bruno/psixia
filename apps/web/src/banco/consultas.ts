@@ -21,6 +21,8 @@ export type SessaoResumo = {
   online?: boolean;
   link_reuniao?: string | null;
   convite_email?: string | null;
+  /** Grupo F (06/11): quando o paciente confirmou a sessão a marcar (vazio = não confirmou). */
+  confirmada_em?: string | null;
 };
 
 export type PacienteLista = {
@@ -90,9 +92,10 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     online: number | null;
     link_reuniao: string | null;
     convite_email: string | null;
+    confirmada_em: string | null;
   }>(
     `SELECT id, paciente_id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos,
-            tipo, convenio_id, online, link_reuniao, convite_email
+            tipo, convenio_id, online, link_reuniao, convite_email, confirmada_em
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
   // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
@@ -156,6 +159,7 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       ...(Number(s.online) === 1
         ? { online: true, link_reuniao: s.link_reuniao, convite_email: s.convite_email }
         : {}),
+      ...(s.confirmada_em ? { confirmada_em: s.confirmada_em } : {}),
     });
   }
   for (const a of alertas) {

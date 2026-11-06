@@ -59,7 +59,7 @@ export function TelaMais() {
           icone={CalendarSync}
           titulo="Google Agenda e Outlook"
         >
-          As sessões da Agenda também na agenda do celular
+          As sessões na agenda do celular, horário de atendimento e link para agendar
         </ItemConfig>
         <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
           A cor e o logo da clínica no app e nos documentos

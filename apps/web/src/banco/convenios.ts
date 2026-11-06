@@ -38,6 +38,9 @@ export type DadosConvenio = {
   /** `AAAA-MM-DD` */
   inicio: string;
   fim: string | null;
+  /** Grupo F (06/11), para a guia TISS: registro da operadora na ANS e o código do prestador. */
+  registro_ans?: string | null;
+  codigo_prestador?: string | null;
 };
 
 export type Convenio = DadosConvenio & {
@@ -90,9 +93,12 @@ export function listarConvenios(banco: Banco): Convenio[] {
       desconto_percentual: number | null;
       inicio: string;
       fim: string | null;
+      registro_ans: string | null;
+      codigo_prestador: string | null;
       pacientes: number;
     }>(
       `SELECT c.id, c.nome, c.tipo, c.mensalidade_centavos, c.desconto_percentual, c.inicio, c.fim,
+              c.registro_ans, c.codigo_prestador,
               (SELECT count(*) FROM pacientes p
                 WHERE p.convenio_id = c.id AND p.excluido_em IS NULL) AS pacientes
          FROM convenios c WHERE c.excluido_em IS NULL
@@ -172,6 +178,9 @@ export function validarConvenio(banco: Banco, d: DadosConvenio): DadosConvenio {
   if (!DATA.test(d.inicio)) erros.inicio = 'Diga desde quando.';
   if (d.fim && !DATA.test(d.fim)) erros.fim = 'Data inválida.';
   else if (d.fim && d.fim < d.inicio) erros.fim = 'Termina antes de começar.';
+  const ans = d.registro_ans?.replace(/\D/g, '') || null;
+  if (ans && ans.length !== 6) erros.registro_ans = 'O registro na ANS tem 6 números.';
+  const prestador = d.codigo_prestador?.trim() || null;
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   return {
     nome,
@@ -180,6 +189,8 @@ export function validarConvenio(banco: Banco, d: DadosConvenio): DadosConvenio {
     desconto_percentual: p ? Math.round(p * 100) / 100 : null,
     inicio: d.inicio,
     fim: d.fim || null,
+    registro_ans: ans,
+    codigo_prestador: prestador,
   };
 }
 
@@ -195,8 +206,20 @@ export function salvarConvenio(
   if (id) {
     banco.run(
       `UPDATE convenios SET nome = ?, tipo = ?, mensalidade_centavos = ?, desconto_percentual = ?,
-         inicio = ?, fim = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL`,
-      [d.nome, d.tipo, d.mensalidade_centavos, d.desconto_percentual, d.inicio, d.fim, iso, id],
+         inicio = ?, fim = ?, registro_ans = ?, codigo_prestador = ?, atualizado_em = ?
+       WHERE id = ? AND excluido_em IS NULL`,
+      [
+        d.nome,
+        d.tipo,
+        d.mensalidade_centavos,
+        d.desconto_percentual,
+        d.inicio,
+        d.fim,
+        d.registro_ans ?? null,
+        d.codigo_prestador ?? null,
+        iso,
+        id,
+      ],
     );
     // Mudou de tipo (ex.: era Convênio, é Plataforma): os pacientes ligados acompanham.
     banco.run(

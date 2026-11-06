@@ -61,6 +61,12 @@ export const VARIAVEIS_SESSAO: readonly VariavelSessao[] = [
   { chave: 'email_paciente', rotulo: 'E-mail do paciente', exemplo: 'maria@exemplo.com' },
   { chave: 'celular_paciente', rotulo: 'Celular do paciente', exemplo: '(11) 99999-0000' },
   { chave: 'codigo_paciente', rotulo: 'Código do paciente', exemplo: 'P0001' },
+  // Grupo F (06/11): a página de agendamento da psicóloga (Configurações › Google Agenda e Outlook).
+  {
+    chave: 'link_agendamento',
+    rotulo: 'Link para o paciente marcar horário',
+    exemplo: 'https://calendar.app.google/exemplo',
+  },
 ];
 
 export const CHAVES_SESSAO = VARIAVEIS_SESSAO.map((v) => v.chave);
@@ -211,6 +217,13 @@ export function valoresDoPaciente(
     celular_paciente: celular,
     codigo_paciente: p.codigo ?? '',
   };
+}
+
+/** Os dados do consultório que as mensagens podem citar (Grupo F, 06/11). */
+export function valoresDoConsultorio(p: {
+  linkAgendamento?: string | null;
+}): Record<string, string> {
+  return { link_agendamento: p.linkAgendamento?.trim() ?? '' };
 }
 
 /** Troca cada `{chave}` conhecida pelo valor; o que não for variável de sessão fica como está. */

@@ -4,6 +4,7 @@ import {
   filtrarNome,
   filtrarTexto,
   formatarCpf,
+  hojeLocal,
   juntarNaturalidade,
   LIMITES,
   lerNaturalidade,
@@ -15,7 +16,7 @@ import {
 } from '@psixia/core';
 import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useFicha } from '../app/ficha';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -413,14 +414,51 @@ export function CampoCadastro({
   }
 }
 
-export function TelaNovoPaciente() {
+export function TelaNovoPaciente({
+  espera,
+  nome,
+  email,
+}: {
+  /** Grupo F (06/11): a pessoa da lista de espera que vira paciente. */
+  espera?: string | undefined;
+  /** Grupo F (06/11): quem marcou pela página de agendamento. */
+  nome?: string | undefined;
+  email?: string | undefined;
+} = {}) {
+  const [inicial, setInicial] = useState<Partial<Campos> | null>(
+    espera ? null : { nome: nome ?? '', email: email ?? '' },
+  );
+  useEffect(() => {
+    if (!espera) return;
+    void pedir('listarEspera', {}).then((l) => {
+      const e = l.find((x) => x.id === espera);
+      setInicial(
+        e ? { nome: e.nome, celular: e.celular ?? '', email: e.email ?? '' } : { nome: '' },
+      );
+    });
+  }, [espera]);
   return (
     <>
       <CabecalhoInterno
-        voltar={{ rotulo: 'Pacientes', link: { to: '/pacientes' } }}
+        voltar={
+          espera
+            ? { rotulo: 'Lista de espera', link: { to: '/pacientes/espera' } }
+            : { rotulo: 'Pacientes', link: { to: '/pacientes' } }
+        }
         titulo="Novo paciente"
       />
-      <FormPaciente />
+      {inicial ? (
+        <FormPaciente
+          inicial={inicial}
+          aoCriar={
+            espera
+              ? (id) => pedir('resolverEspera', { id: espera, dia: hojeLocal(), pacienteId: id })
+              : undefined
+          }
+        />
+      ) : (
+        <Carregando />
+      )}
     </>
   );
 }
@@ -440,10 +478,19 @@ export function TelaEditarPaciente({ id }: { id: string }) {
   );
 }
 
-function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
+function FormPaciente({
+  ficha,
+  inicial,
+  aoCriar,
+}: {
+  ficha?: FichaPaciente;
+  /** Grupo F (06/11): campos já preenchidos no cadastro novo. */
+  inicial?: Partial<Campos> | undefined;
+  aoCriar?: ((id: string) => Promise<unknown>) | undefined;
+}) {
   const navegar = useNavigate();
   const sessao = useSessao();
-  const [c, setC] = useState<Campos>(() => camposDe(ficha));
+  const [c, setC] = useState<Campos>(() => ({ ...camposDe(ficha), ...inicial }));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [gravando, setGravando] = useState(false);
 
@@ -459,7 +506,10 @@ function FormPaciente({ ficha }: { ficha?: FichaPaciente }) {
     try {
       let id = ficha?.id;
       if (id) await pedir('editarPaciente', { id, dados: paraGravar, errosExtras });
-      else id = await pedir('criarPaciente', { dados: paraGravar, errosExtras });
+      else {
+        id = await pedir('criarPaciente', { dados: paraGravar, errosExtras });
+        await aoCriar?.(id);
+      }
       await sessao.recarregar();
       await navegar({ to: '/pacientes/$id', params: { id } });
     } catch (erro) {

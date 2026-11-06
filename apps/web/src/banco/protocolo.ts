@@ -20,16 +20,20 @@ export type ProntoParaSair = {
   cofrePendente: boolean;
 };
 
+// Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
+import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
+import type { DadosEspera, Espera } from './listaEspera';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
+import type { PreferenciasAtendimento } from './preferenciasAtendimento';
 import type { DadosProfissional, DocumentoEmitido, Imagem, TipoImagem } from './profissional';
 import type {
   Aplicacao,
@@ -295,6 +299,26 @@ export type Pedidos = {
   resolverConflito: {
     pedido: { tabela: string; registro: string; campo: string; texto: string | null };
     resposta: true;
+  };
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  /** O paciente confirmou a sessão a marcar (ou desfez). */
+  marcarConfirmada: { pedido: { ids: string[]; confirmada: boolean }; resposta: true };
+  listarEspera: { pedido: Record<string, never>; resposta: Espera[] };
+  salvarEspera: { pedido: { id: string | null; dados: DadosEspera }; resposta: string };
+  /** `dia` nulo: volta para a lista. `pacienteId`: a pessoa virou paciente. */
+  resolverEspera: {
+    pedido: { id: string; dia: string | null; pacienteId?: string | null };
+    resposta: true;
+  };
+  marcarAvisadoEspera: { pedido: { id: string; dia: string }; resposta: true };
+  excluirEspera: { pedido: { id: string }; resposta: true };
+  listarAutorizacoes: { pedido: { pacienteId?: string }; resposta: Autorizacao[] };
+  salvarAutorizacao: { pedido: { id: string | null; dados: DadosAutorizacao }; resposta: string };
+  excluirAutorizacao: { pedido: { id: string }; resposta: true };
+  obterPreferencias: { pedido: Record<string, never>; resposta: PreferenciasAtendimento };
+  salvarPreferencias: {
+    pedido: { mudancas: Partial<PreferenciasAtendimento> };
+    resposta: PreferenciasAtendimento;
   };
 };
 

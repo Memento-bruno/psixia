@@ -93,6 +93,7 @@ export function AgendarSessao({
   hora,
   pacienteId,
   naAgenda = false,
+  aoAgendado,
   aoFechar,
 }: {
   data: string;
@@ -101,6 +102,8 @@ export function AgendarSessao({
   pacienteId?: string | undefined;
   /** Aberto na própria Agenda: depois de agendar não precisa do "Ver na agenda". */
   naAgenda?: boolean;
+  /** Grupo F (06/11): avisa quem abriu (lista de espera, compromisso de fora) que agendou. */
+  aoAgendado?: ((a: { sessaoId: string; pacienteId: string }) => void) | undefined;
   aoFechar: () => void;
 }) {
   const { pacientes } = useSessao();
@@ -168,7 +171,10 @@ export function AgendarSessao({
         data={d}
         hora={hora}
         aoTrocar={pacienteId ? undefined : () => setEscolhido(undefined)}
-        aoAgendar={setAgendada}
+        aoAgendar={(a) => {
+          setAgendada(a);
+          aoAgendado?.({ sessaoId: a.id, pacienteId: escolhido });
+        }}
       />
     );
   }

@@ -34,6 +34,7 @@ import {
   Minus,
   NotebookPen,
   Pencil,
+  ShieldCheck,
   UserRound,
   Wallet,
   X,
@@ -47,6 +48,7 @@ import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
+import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
@@ -66,7 +68,9 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
-  | 'cadastro';
+  | 'cadastro'
+  // Grupo F (06/11): autorizações do convênio.
+  | 'convenio';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 const MESES_CURTOS = [
@@ -146,6 +150,7 @@ const SECOES: readonly Secao[] = [
   'questionarios',
   'documentos',
   'cadastro',
+  'convenio',
 ];
 
 export function TelaFicha({
@@ -203,6 +208,9 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          ...(temSecaoConvenio(ficha)
+            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: ShieldCheck }]
+            : []),
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -226,6 +234,7 @@ export function TelaFicha({
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
+        {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
       </div>
     </div>
   );
