@@ -15,6 +15,7 @@ import {
   Stethoscope,
   Trash2,
   UserRound,
+  Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
 import { confirmarApagar } from '../app/guarda';
@@ -42,6 +43,7 @@ const ICONE: Record<Bloco['id'], LucideIcon> = {
   contato: Phone,
   emergencia: Siren,
   atendimento: Stethoscope,
+  pagador: Wallet,
 };
 
 const NOME_STATUS: Record<StatusPaciente, string> = {
@@ -101,6 +103,11 @@ function linhas(b: Bloco, f: FichaPaciente, a: Atendimento): [string, string | n
           'Valor da sessão',
           f.valor_sessao_centavos !== null ? formatarReais(f.valor_sessao_centavos) : null,
         ],
+      ];
+    case 'pagador':
+      return [
+        ['Nome', f.pagador_nome ?? null],
+        ['CPF', f.pagador_cpf ? formatarCpf(f.pagador_cpf) : null],
       ];
   }
 }

@@ -33,15 +33,23 @@ import type {
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
+import type { IdsPagamento } from './fiscal';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
+import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { PedidosConformidade } from './pedidosConformidade';
 import type { ResultadoPlanilha } from './planilhaPacientes';
-import type { DadosProfissional, DocumentoEmitido, Imagem, TipoImagem } from './profissional';
+import type {
+  DadosPix,
+  DadosProfissional,
+  DocumentoEmitido,
+  Imagem,
+  TipoImagem,
+} from './profissional';
 import type {
   Aplicacao,
   DadosAplicacao,
@@ -173,7 +181,24 @@ export type Pedidos = PedidosConformidade & {
     resposta: number;
   };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
-  marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  marcarPagas: {
+    pedido: { ids: string[]; paga: boolean; pagoEm?: string | null };
+    resposta: true;
+  };
+  // ─── Grupo fiscal (06/11): pacotes, Pix e Receita Saúde ───
+  listarPacotes: { pedido: { pacienteId: string }; resposta: Pacote[] };
+  criarPacote: { pedido: { pacienteId: string; dados: NovoPacote }; resposta: string };
+  encerrarPacote: { pedido: { id: string; encerrado: boolean }; resposta: true };
+  apagarPacote: { pedido: { id: string }; resposta: true };
+  marcarParcelas: {
+    pedido: { ids: string[]; paga: boolean; pagoEm?: string | null };
+    resposta: true;
+  };
+  obterParcela: { pedido: { id: string }; resposta: Parcela | null };
+  obterPix: { pedido: Record<string, never>; resposta: DadosPix };
+  salvarPix: { pedido: { dados: DadosPix }; resposta: true };
+  marcarLancadoReceitaSaude: { pedido: { ids: IdsPagamento; em: string | null }; resposta: true };
+  definirDataPagamento: { pedido: { ids: IdsPagamento; data: string }; resposta: true };
   definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };
   obterFormulario: {
     pedido: { pacienteId: string; modelo: QualModelo };

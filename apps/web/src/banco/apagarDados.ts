@@ -10,6 +10,8 @@ export const TABELAS_DE_PACIENTES = [
   'anexos_restritos',
   'conformidade_pacientes',
   'registros_apagados',
+  'parcelas_pacote',
+  'pacotes',
   'progresso_metas',
   'aliancas_sessao',
   'metas_terapeuticas',
