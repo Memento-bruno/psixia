@@ -46,6 +46,7 @@ import {
   type Alvo,
   agruparPorCategoria,
   alertaEtico,
+  assuntoPreenchido,
   CAMPANHAS_PADRAO,
   CATEGORIA_COBRANCA,
   type Campanha,
@@ -68,7 +69,7 @@ import {
 import {
   type DadosEnvio,
   type EmailVisual,
-  montarHtml,
+  montarHtmlDaSessao,
   textoDoVisual,
   visualInicial,
 } from '../app/emailVisual';
@@ -769,7 +770,11 @@ function LinhaAlvo({
           </button>
         ) : a.email ? (
           <a
-            href={linkEmail(a.email, campanha.assunto, texto)}
+            href={linkEmail(
+              a.email,
+              assuntoPreenchido(campanha.assunto, a.nome, profissional, a.sessao, a.vars),
+              texto,
+            )}
             onClick={() => registrar('email')}
             aria-label={`E-mail para ${a.nome}`}
             className={estiloBotao({ tamanho: 'medio' })}
@@ -1182,21 +1187,9 @@ function EnvioEmail({
 
   const profissional = marca.profissional;
   const visual = campanha.visual;
-  const html = (alvo: Alvo) => {
-    if (!visual) return undefined;
-    const r = montarHtml(visual, { ...marca, nome: primeiroNome(alvo.nome), vars: alvo.vars });
-    // No lembrete de sessão, o dia, o horário e o link também valem no e-mail com visual.
-    const s = alvo.sessao;
-    if (!s) return r;
-    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return {
-      ...r,
-      html: r.html
-        .replaceAll('{data}', s.data)
-        .replaceAll('{horario}', esc(s.horario))
-        .replaceAll('{link}', esc(s.link)),
-    };
-  };
+  const dadosDe = (alvo: Alvo) => ({ ...marca, nome: primeiroNome(alvo.nome), vars: alvo.vars });
+  const html = (alvo: Alvo) =>
+    visual ? montarHtmlDaSessao(visual, dadosDe(alvo), alvo.sessao) : undefined;
   const escolhidos = fixos.filter((a) => marcados.has(a.id) && situacao[a.id] !== 'enviado');
   const enviados = fixos.filter((a) => situacao[a.id] === 'enviado').length;
 
@@ -1226,7 +1219,7 @@ function EnvioEmail({
           await enviarEmail(
             a,
             alvo.email ?? '',
-            campanha.assunto,
+            assuntoPreenchido(campanha.assunto, alvo.nome, profissional, alvo.sessao, alvo.vars),
             preencher(campanha.texto, alvo.nome, profissional, alvo.sessao, alvo.vars),
             html(alvo),
           );
@@ -1285,13 +1278,7 @@ function EnvioEmail({
           <iframe
             title="E-mail que será enviado"
             sandbox=""
-            srcDoc={
-              montarHtml(
-                visual,
-                { ...marca, nome: primeiroNome(fixos[0].nome), vars: fixos[0].vars },
-                true,
-              ).html
-            }
+            srcDoc={montarHtmlDaSessao(visual, dadosDe(fixos[0]), fixos[0].sessao, true).html}
             className="mt-2 h-[480px] w-full rounded-ui border border-borda bg-white"
           />
         </details>

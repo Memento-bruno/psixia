@@ -174,3 +174,26 @@ export function montarHtml(v: EmailVisual, d: DadosEnvio, previa = false): HtmlP
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:0;background:#f3f4f6"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6"><tr><td align="center" style="padding:16px 8px"><table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:12px;border-top:6px solid ${cor}">${linhas.join('')}</table></td></tr></table></body></html>`;
   return { html, anexos };
 }
+
+/**
+ * O HTML de um lembrete de sessão: o mesmo para a prévia e para o envio, com o dia, o horário e o
+ * link da chamada trocados (sem `sessao`, é só o `montarHtml`).
+ */
+export function montarHtmlDaSessao(
+  v: EmailVisual,
+  d: DadosEnvio,
+  sessao: { data: string; horario: string; link: string } | undefined,
+  previa = false,
+): HtmlPronto {
+  const r = montarHtml(v, d, previa);
+  if (!sessao) return r;
+  const escapar = (t: string) =>
+    t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return {
+    ...r,
+    html: r.html
+      .replaceAll('{data}', sessao.data)
+      .replaceAll('{horario}', escapar(sessao.horario))
+      .replaceAll('{link}', escapar(sessao.link)),
+  };
+}
