@@ -32,7 +32,7 @@ import {
   textoRateio,
   valorDedutivel,
 } from '../app/despesas';
-import { avisarMudancaFiscal, type DadosFiscais, useFiscal } from '../app/fiscal';
+import { avisarMudancaFiscal, type DadosFiscais, useFiscal } from '../app/fiscalDoAno';
 import { nomeDoMes } from '../app/obrigacoes';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';

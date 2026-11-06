@@ -16,7 +16,7 @@ import {
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { sincronizarAgenda } from '../app/agendaExterna';
 import { custoSalaNoMes, type ModoSala, origemSala, TIPOS_FORMACAO } from '../app/despesas';
-import { avisarMudancaFiscal, type DadosFiscais } from '../app/fiscal';
+import { avisarMudancaFiscal, type DadosFiscais } from '../app/fiscalDoAno';
 import { nomeDoMes, obrigacoesEntre, quandoVence } from '../app/obrigacoes';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';

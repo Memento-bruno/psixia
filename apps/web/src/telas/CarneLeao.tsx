@@ -12,7 +12,7 @@ import { CampoTexto, Info } from '@psixia/ui';
 import { Calculator, Scale } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { type InssPf, mediaUltimos12, simularPfPj } from '../app/despesas';
-import { avisarMudancaFiscal, type DadosFiscais } from '../app/fiscal';
+import { avisarMudancaFiscal, type DadosFiscais } from '../app/fiscalDoAno';
 import { nomeDoMes, quandoVence } from '../app/obrigacoes';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
@@ -23,7 +23,7 @@ const porcento = (a: number) =>
   `${(a * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 const ESTIMATIVA =
-  'Estimativa feita pelo Psixia com as sessões pagas (pela data da sessão) e o seu livro-caixa. Confira com seu contador antes de pagar: o valor oficial sai no Carnê-Leão Web, no e-CAC.';
+  'Estimativa feita pelo Psixia com as sessões e parcelas de pacote pagas (pelo dia do pagamento; nas mais antigas, pelo dia da sessão) e o seu livro-caixa. Confira com seu contador antes de pagar: o valor oficial sai no Carnê-Leão Web, no e-CAC.';
 
 /** O mês do DARF que vence agora: o anterior ao de hoje. */
 const mesDoProximoDarf = (hoje: string) => {

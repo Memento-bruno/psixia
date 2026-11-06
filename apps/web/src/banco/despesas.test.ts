@@ -62,6 +62,7 @@ const SESSAO: DadosSessao = {
   duracao_min: 50,
   presenca: 'presente',
   paga: true,
+  pago_em: '2026-03-12',
   valor_centavos: 800_000,
   objetivo: null,
   evolucao: 'Texto clínico inventado que nunca vai para o contador.',

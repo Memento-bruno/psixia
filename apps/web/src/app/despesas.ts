@@ -166,10 +166,11 @@ export function recorrentesPendentes(despesas: readonly Despesa[], mes: string):
 // ─── Receitas ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A data em que a receita entrou. ÚNICO ponto que decide isso: quando a sessão ganhar a data do
- * pagamento (grupo A), troque aqui para `s.pago_em ?? s.data`.
+ * A data em que a receita entrou. ÚNICO ponto que decide isso: o dia do pagamento (`pago_em`) e,
+ * nas sessões pagas antes de o app guardar esse dia, a data da própria sessão (como no Receita
+ * Saúde).
  */
-export const dataDaReceita = (s: SessaoResumo): string | null => s.data;
+export const dataDaReceita = (s: SessaoResumo): string | null => s.pago_em ?? s.data;
 
 /** Tipo de atendimento que vale para a sessão (o dela ou, vazio, o do paciente). */
 const tipoDaSessao = (p: PacienteLista, s: SessaoResumo) => s.tipo ?? p.tipo ?? 'particular';
@@ -187,12 +188,21 @@ export function receitasPorMes(
   for (const p of pacientes)
     for (const s of p.sessoes) {
       if (situacaoFinanceira(s) !== 'recebido' || !s.valor_centavos) continue;
-      if (excluirTipos.has(tipoDaSessao(p, s))) continue;
+      // Sessão de pacote: o dinheiro é a parcela, contada abaixo.
+      if (s.pacote_id || excluirTipos.has(tipoDaSessao(p, s))) continue;
       const d = dataDaReceita(s);
       if (!d) continue;
       const m = d.slice(0, 7);
       r.set(m, (r.get(m) ?? 0) + s.valor_centavos);
     }
+  for (const p of pacientes) {
+    if (excluirTipos.has(p.tipo ?? 'particular')) continue;
+    for (const x of p.parcelas ?? []) {
+      if (!x.paga || !x.valor_centavos) continue;
+      const m = (x.pago_em ?? x.vencimento).slice(0, 7);
+      r.set(m, (r.get(m) ?? 0) + x.valor_centavos);
+    }
+  }
   return r;
 }
 

@@ -99,6 +99,12 @@ export const pacientes = sqliteTable(
     tipo: text(),
     /** O convênio ou a plataforma por onde o paciente chegou, quando o tipo tem cadastro. */
     convenio_id: text(),
+    /**
+     * Quem paga as sessões, quando não é o próprio paciente (o responsável de uma criança, por
+     * exemplo): vai no recibo do Receita Saúde como pagador (grupo fiscal, 06/11). CPF só dígitos.
+     */
+    pagador_nome: text(),
+    pagador_cpf: text(),
   },
   (t) => [
     index('pacientes_codigo').on(t.codigo),
@@ -156,6 +162,12 @@ export const profissionais = sqliteTable('profissionais', {
   endereco_cidade: text(),
   endereco_uf: text(),
   endereco_cep: text(),
+  /** Pix (grupo fiscal, 06/11): a chave, o nome e a cidade do recebedor que vão no BR Code. */
+  pix_chave: text(),
+  pix_nome: text(),
+  pix_cidade: text(),
+  /** 1 = o recibo em PDF leva o QR do Pix (sem valor) para os próximos pagamentos. */
+  pix_no_recibo: booleano('pix_no_recibo'),
 });
 
 // ─── Atendimento ─────────────────────────────────────────────────────────────────────────────
@@ -219,12 +231,76 @@ export const sessoes = sqliteTable(
      */
     tipo: text(),
     convenio_id: text(),
+    /**
+     * Grupo fiscal (06/11). `pago_em`: o dia em que o dinheiro entrou (`AAAA-MM-DD`), preenchido ao
+     * marcar paga e editável; vazio nas sessões antigas, que usam a data da sessão.
+     * `receita_saude_em`: quando o recibo deste pagamento foi lançado no Receita Saúde.
+     * `pacote_id`: a sessão consome um pacote; o dinheiro dela está nas parcelas do pacote.
+     */
+    pago_em: text(),
+    receita_saude_em: text(),
+    pacote_id: text(),
   },
   (t) => [
     index('sessoes_paciente_data').on(t.paciente_id, t.data),
     index('sessoes_data').on(t.data),
     checarBooleano('sessoes', 'paga'),
     checarLista('sessoes', 'presenca', PRESENCA),
+  ],
+);
+
+// ─── Pacotes e mensalidades (grupo fiscal, 06/11) ────────────────────────────────────────────
+
+export const TIPOS_PACOTE = ['sessoes', 'mensal'] as const;
+
+/**
+ * Um pacote do paciente: N sessões por um valor fechado, ou uma mensalidade por alguns meses. O
+ * dinheiro fica nas parcelas; as sessões que consomem o pacote (`sessoes.pacote_id`) não somam o
+ * próprio valor, para a receita não contar duas vezes.
+ */
+export const pacotes = sqliteTable(
+  'pacotes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    tipo: text({ enum: TIPOS_PACOTE }).notNull(),
+    descricao: text(),
+    /** Quantas sessões o pacote cobre (tipo `sessoes`). */
+    sessoes_total: integer(),
+    /** `AAAA-MM-DD`: a partir de quando as sessões consomem o pacote. */
+    inicio: text().notNull(),
+    /** `AAAA-MM-DD`: até quando (tipo `mensal`, o fim do último mês). */
+    fim: text(),
+    valor_total_centavos: integer().notNull(),
+    encerrado_em: text(),
+  },
+  (t) => [
+    index('pacotes_paciente').on(t.paciente_id, t.inicio),
+    checarLista('pacotes', 'tipo', TIPOS_PACOTE),
+  ],
+);
+
+/** As parcelas de um pacote: cada uma é um pagamento (e um recibo). */
+export const parcelas_pacote = sqliteTable(
+  'parcelas_pacote',
+  {
+    ...controle,
+    pacote_id: text()
+      .notNull()
+      .references(() => pacotes.id, { onDelete: 'cascade' }),
+    numero: integer().notNull(),
+    /** `AAAA-MM-DD`. */
+    vencimento: text().notNull(),
+    valor_centavos: integer().notNull(),
+    paga: booleano('paga').notNull().default(false),
+    pago_em: text(),
+    receita_saude_em: text(),
+  },
+  (t) => [
+    index('parcelas_pacote_pacote').on(t.pacote_id, t.numero),
+    checarBooleano('parcelas_pacote', 'paga', false),
   ],
 );
 

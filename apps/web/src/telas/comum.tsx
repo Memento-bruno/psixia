@@ -39,6 +39,7 @@ const SITUACAO: Record<
   a_receber: { texto: 'A receber', tom: 'perigo' },
   nao_cobrada: { texto: 'Não cobrada', tom: 'neutro' },
   a_marcar: { texto: 'A marcar', tom: 'aviso' },
+  pacote: { texto: 'No pacote', tom: 'neutro' },
 };
 
 export function EtiquetaSituacao({ situacao }: { situacao: SituacaoFinanceira }) {

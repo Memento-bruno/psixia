@@ -112,6 +112,45 @@ describe('receitas', () => {
       ['2026-04', 20_000],
     ]);
   });
+
+  it('usa o dia do pagamento e conta as parcelas de pacote no lugar das sessões do pacote', () => {
+    const p = paciente([
+      sessao({ data: '2026-03-30', pago_em: '2026-04-02' }),
+      sessao({ data: '2026-03-10', pacote_id: 'pc1' }),
+    ]);
+    p.parcelas = [
+      {
+        id: 'x1',
+        pacote_id: 'pc1',
+        numero: 1,
+        vencimento: '2026-03-05',
+        valor_centavos: 80_000,
+        paga: true,
+        pago_em: '2026-03-06',
+        receita_saude_em: null,
+        paciente_id: p.id,
+        pacote_nome: 'Pacote de 4 sessões',
+        de: 2,
+      },
+      {
+        id: 'x2',
+        pacote_id: 'pc1',
+        numero: 2,
+        vencimento: '2026-04-05',
+        valor_centavos: 80_000,
+        paga: false,
+        pago_em: null,
+        receita_saude_em: null,
+        paciente_id: p.id,
+        pacote_nome: 'Pacote de 4 sessões',
+        de: 2,
+      },
+    ];
+    expect([...receitasPorMes([p])].sort()).toEqual([
+      ['2026-03', 80_000],
+      ['2026-04', 20_000],
+    ]);
+  });
 });
 
 describe('prévia do Carnê-Leão', () => {

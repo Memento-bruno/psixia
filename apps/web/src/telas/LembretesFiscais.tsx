@@ -7,7 +7,7 @@ import { Link } from '@tanstack/react-router';
 import { BellRing, ChevronRight, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { diasDaSemana, type Visao } from '../app/agenda';
-import { useFiscal } from '../app/fiscal';
+import { useFiscal } from '../app/fiscalDoAno';
 import { diasAte, type Obrigacao, obrigacoesEntre, quandoVence } from '../app/obrigacoes';
 
 const CHAVE_VISTOS = 'psixia.lembretes.vistos';

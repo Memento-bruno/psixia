@@ -6,5 +6,8 @@ export * from './dinheiro';
 export * from './financeiro';
 export * from './importarQuestionario';
 export * from './impostos';
+export * from './pacotes';
+export * from './pix';
 export * from './questionarios';
+export * from './receitaSaude';
 export * from './validacao';
