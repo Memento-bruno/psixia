@@ -42,6 +42,7 @@ import {
 import { somarDias } from './analises';
 import { acessoDaConta } from './conta';
 import { eventosDasObrigacoes } from './obrigacoesNaAgenda';
+import { usePreferencias } from './preferencias';
 import { useSessao } from './sessao';
 
 const ESPERA_MS = 4_000;
@@ -380,7 +381,9 @@ export function useCompromissosExternos(de: string, ate: string): CompromissoExt
       window.removeEventListener('focus', aoVoltar);
     };
   }, [chave, de, ate, conectadas]);
-  return itens;
+  // Grupo F (06/11): o compromisso que virou sessão sai da Agenda (a sessão já ocupa o horário).
+  const { convertidos } = usePreferencias();
+  return convertidos.length ? itens.filter((e) => !convertidos.includes(e.id)) : itens;
 }
 
 /** A última leitura das outras agendas de cada conta, para a psicóloga conferir o que o app enxerga. */

@@ -424,7 +424,7 @@ export function FormularioClinico({
           </details>
         )}
         {editando === 'tudo' && form.secoes.length > 0 && (
-          <div className="sticky bottom-3 z-10 flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada/95 px-4 py-3 shadow-lg backdrop-blur">
+          <div className="sticky bottom-[calc(var(--barra-baixo)+0.75rem)] z-10 flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada/95 px-4 py-3 shadow-lg backdrop-blur">
             <span className="flex-1">
               <Info rotulo="Sobre o rascunho">
                 O rascunho é guardado sozinho enquanto você escreve.

@@ -24,6 +24,7 @@ import {
   temLista,
 } from './itensConfig';
 import { ErroValidacao } from './pacientes';
+import { obterPreferencias } from './preferenciasAtendimento';
 
 const CHAVE_LISTA = 'campanhas.lista';
 const CHAVE_CONTATOS = 'campanhas.contatos';
@@ -133,6 +134,7 @@ export function obterCampanhas(banco: Banco): EstadoCampanhas {
     naoContatar: Object.fromEntries(lerItens(banco, NAO_CONTATAR)) as Record<string, string>,
     categorias: lerCategorias(banco),
     whatsappApi: ler<ConfigWhatsApp | null>(banco, CHAVE_WHATSAPP, null),
+    linkAgendamento: obterPreferencias(banco).linkAgendamento,
   };
 }
 

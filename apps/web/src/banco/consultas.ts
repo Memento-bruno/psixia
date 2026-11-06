@@ -22,6 +22,8 @@ export type SessaoResumo = {
   online?: boolean;
   link_reuniao?: string | null;
   convite_email?: string | null;
+  /** Grupo F (06/11): quando o paciente confirmou a sessão a marcar (vazio = não confirmou). */
+  confirmada_em?: string | null;
   /** Grupo fiscal: o dia em que o dinheiro entrou, o lançamento no Receita Saúde e o pacote. */
   pago_em?: string | null;
   receita_saude_em?: string | null;
@@ -102,13 +104,14 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     online: number | null;
     link_reuniao: string | null;
     convite_email: string | null;
+    confirmada_em: string | null;
     pago_em: string | null;
     receita_saude_em: string | null;
     pacote_id: string | null;
   }>(
     `SELECT id, paciente_id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos,
             tipo, convenio_id, online, link_reuniao, convite_email, pago_em, receita_saude_em,
-            pacote_id
+            pacote_id, confirmada_em
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
   // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
@@ -174,6 +177,7 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       ...(Number(s.online) === 1
         ? { online: true, link_reuniao: s.link_reuniao, convite_email: s.convite_email }
         : {}),
+      ...(s.confirmada_em ? { confirmada_em: s.confirmada_em } : {}),
       ...(s.pago_em ? { pago_em: s.pago_em } : {}),
       ...(s.receita_saude_em ? { receita_saude_em: s.receita_saude_em } : {}),
       ...(s.pacote_id ? { pacote_id: s.pacote_id } : {}),

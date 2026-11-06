@@ -37,7 +37,9 @@ import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaKitWhatsApp } from './telas/KitWhatsApp';
 import { TelaLgpd } from './telas/Lgpd';
+import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
@@ -48,13 +50,16 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { TelaReceber } from './telas/ReceberRespostas';
 import { type AbaFiscal, TelaRecibosFiscais } from './telas/RecibosFiscais';
 import { TelaEditarContatoRede, TelaRede } from './telas/Rede';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
 import { TelaSupervisao } from './telas/Supervisao';
+import { TelaTarefas } from './telas/TarefasCasa';
 import { TelaTranscricao } from './telas/Transcricao';
+import { Tutorial } from './telas/Tutorial';
 
 // Redesign (2026-10-23): o Início (painel) abre o app. Mesmas abas no PC e no celular (31/10).
 const NAVEGACAO = [
@@ -175,7 +180,7 @@ function Perfil({ caminho }: { caminho: string }) {
       to="/configuracoes/profissional"
       aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
       title={nome || 'Seus dados profissionais'}
-      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline max-md:size-11 ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
         ativo
           ? 'bg-primaria text-sobre-primaria ring-primaria'
           : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'
@@ -234,6 +239,7 @@ function AppAberto() {
       <div key={caminho} className="anim-tela">
         <Outlet />
       </div>
+      <Tutorial />
     </Shell>
   );
 }
@@ -266,7 +272,19 @@ const rotas = [
   createRoute({
     getParentRoute: () => raiz,
     path: '/pacientes/novo',
-    component: TelaNovoPaciente,
+    // Grupo F (06/11): vindo da lista de espera (`espera`) ou de um compromisso de fora (nome e
+    // e-mail de quem marcou), o cadastro já vem preenchido.
+    validateSearch: (
+      s: Record<string, unknown>,
+    ): { espera?: string; nome?: string; email?: string } => ({
+      ...(typeof s.espera === 'string' ? { espera: s.espera } : {}),
+      ...(typeof s.nome === 'string' ? { nome: s.nome } : {}),
+      ...(typeof s.email === 'string' ? { email: s.email } : {}),
+    }),
+    component: function NovoPaciente() {
+      const busca = useSearch({ from: '/pacientes/novo' });
+      return <TelaNovoPaciente {...busca} />;
+    },
   }),
   createRoute({
     getParentRoute: () => raiz,
@@ -516,6 +534,33 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/conflitos',
     component: TelaConflitos,
+  }),
+  // ─── Envelope cifrado: o paciente responde de casa (ADR 0026) ───
+  createRoute({ getParentRoute: () => raiz, path: '/receber', component: () => <TelaReceber /> }),
+  createRoute({
+    getParentRoute: () => raiz,
+    // O link de volta que o paciente manda: a resposta (cifrada) vem no fragmento do endereço.
+    path: '/receber/$envelope',
+    component: function Receber() {
+      const { envelope } = useParams({ from: '/receber/$envelope' });
+      return <TelaReceber envelope={envelope} />;
+    },
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/tarefas',
+    component: TelaTarefas,
+  }),
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/espera',
+    component: TelaListaEspera,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas/whatsapp-business',
+    component: TelaKitWhatsApp,
   }),
 ];
 

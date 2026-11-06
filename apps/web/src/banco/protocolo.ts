@@ -1,7 +1,7 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
-import type { Presenca } from '@psixia/core';
+import type { DiaDiario, ModeloTarefa, Presenca } from '@psixia/core';
 import type { Previa } from '@psixia/legacy-import';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
@@ -10,6 +10,7 @@ import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { TipoPronto } from '../documentos/prontos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
+import type { Decisao, NovoPedido, PedidoPaciente, ResultadoRecebimento } from './envelope';
 
 /** O que falta ir para a nuvem antes de apagar este navegador. */
 export type ProntoParaSair = {
@@ -23,6 +24,8 @@ export type ProntoParaSair = {
 };
 
 import type { PreferenciasEvolucao } from '../app/evolucao';
+// Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
+import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
 import type {
   Acompanhamento,
   DadosAlianca,
@@ -39,6 +42,7 @@ import type { FiltroPlanilha, TipoPlanilha } from './exportar';
 import type { IdsPagamento } from './fiscal';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
+import type { DadosEspera, Espera } from './listaEspera';
 import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
@@ -46,6 +50,7 @@ import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { PedidosConformidade } from './pedidosConformidade';
 import type { ResultadoPlanilha } from './planilhaPacientes';
+import type { PreferenciasAtendimento } from './preferenciasAtendimento';
 import type {
   DadosEmitidos,
   DadosPix,
@@ -276,6 +281,26 @@ export type Pedidos = PedidosConformidade & {
     resposta: string;
   };
   excluirAplicacao: { pedido: { id: string }; resposta: true };
+  // Envelope cifrado (ADR 0026): o paciente responde de casa pelo link.
+  criarPedidoPaciente: {
+    pedido: NovoPedido;
+    resposta: { id: string; fragmento: string; expiraEm: string; para: string; de: string };
+  };
+  linkDoPedido: {
+    pedido: { id: string };
+    resposta: { fragmento: string; para: string; de: string; expiraEm: string };
+  };
+  listarPedidosPaciente: { pedido: { pacienteId: string }; resposta: PedidoPaciente[] };
+  cancelarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  apagarPedidoPaciente: { pedido: { id: string }; resposta: true };
+  receberRespostas: { pedido: { texto: string }; resposta: ResultadoRecebimento[] };
+  decidirCampos: {
+    pedido: { pedidoId: string; decisoes: Record<string, Decisao> };
+    resposta: true;
+  };
+  diarioDoPaciente: { pedido: { pacienteId: string }; resposta: DiaDiario[] };
+  tarefasDaBiblioteca: { pedido: Record<string, never>; resposta: ModeloTarefa[] };
+  salvarTarefas: { pedido: { tarefas: ModeloTarefa[] }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
   // Clínico (06/11): metas do plano, nota por sessão, aliança, supervisão e modelo de evolução.
   listarMetas: { pedido: { pacienteId: string }; resposta: Meta[] };
@@ -419,6 +444,26 @@ export type Pedidos = PedidosConformidade & {
   resolverConflito: {
     pedido: { tabela: string; registro: string; campo: string; texto: string | null };
     resposta: true;
+  };
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  /** O paciente confirmou a sessão a marcar (ou desfez). */
+  marcarConfirmada: { pedido: { ids: string[]; confirmada: boolean }; resposta: true };
+  listarEspera: { pedido: Record<string, never>; resposta: Espera[] };
+  salvarEspera: { pedido: { id: string | null; dados: DadosEspera }; resposta: string };
+  /** `dia` nulo: volta para a lista. `pacienteId`: a pessoa virou paciente. */
+  resolverEspera: {
+    pedido: { id: string; dia: string | null; pacienteId?: string | null };
+    resposta: true;
+  };
+  marcarAvisadoEspera: { pedido: { id: string; dia: string }; resposta: true };
+  excluirEspera: { pedido: { id: string }; resposta: true };
+  listarAutorizacoes: { pedido: { pacienteId?: string }; resposta: Autorizacao[] };
+  salvarAutorizacao: { pedido: { id: string | null; dados: DadosAutorizacao }; resposta: string };
+  excluirAutorizacao: { pedido: { id: string }; resposta: true };
+  obterPreferencias: { pedido: Record<string, never>; resposta: PreferenciasAtendimento };
+  salvarPreferencias: {
+    pedido: { mudancas: Partial<PreferenciasAtendimento> };
+    resposta: PreferenciasAtendimento;
   };
 };
 

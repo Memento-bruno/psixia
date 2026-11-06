@@ -213,3 +213,40 @@ export function externosNoHorario(
     ...comHora.filter((x) => !x.e.livre && x.inicio < fim && ini < x.fim).map((x) => x.e),
   ];
 }
+
+// ─── Grupo F (06/11): "Transformar em sessão" num compromisso de fora ──────────────────────
+
+const normalizar = (t: string) =>
+  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * O paciente de um compromisso do Google ou do Outlook (marcado pela página de agendamento, por
+ * exemplo): primeiro pelo e-mail de um convidado; senão, pelo nome completo no título ou no nome do
+ * convidado. Só devolve quando há um paciente só (na dúvida, a psicóloga escolhe).
+ */
+export function pacienteDoCompromisso(
+  e: Pick<CompromissoExterno, 'titulo' | 'convidados'>,
+  pacientes: readonly PacienteLista[],
+): { paciente: PacienteLista; por: 'email' | 'nome' } | null {
+  const emails = new Set((e.convidados ?? []).map((c) => c.email.toLowerCase()));
+  const porEmail = pacientes.filter((p) => p.email && emails.has(p.email.trim().toLowerCase()));
+  if (porEmail.length === 1 && porEmail[0]) return { paciente: porEmail[0], por: 'email' };
+  const textos = [e.titulo, ...(e.convidados ?? []).map((c) => c.nome ?? '')]
+    .map(normalizar)
+    .filter(Boolean);
+  const porNome = pacientes.filter((p) => {
+    const nome = normalizar(p.nome);
+    return nome.includes(' ') && textos.some((t) => t.includes(nome));
+  });
+  if (porNome.length === 1 && porNome[0]) return { paciente: porNome[0], por: 'nome' };
+  return null;
+}
+
+/** Nome e e-mail para cadastrar a pessoa nova que marcou pela página de agendamento. */
+export function pessoaDoCompromisso(e: Pick<CompromissoExterno, 'convidados'>): {
+  nome: string;
+  email: string;
+} {
+  const c = e.convidados?.[0];
+  return { nome: c?.nome ?? '', email: c?.email ?? '' };
+}

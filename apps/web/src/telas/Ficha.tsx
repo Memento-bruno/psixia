@@ -28,7 +28,9 @@ import {
   Clock,
   FileText,
   FolderOpen,
+  HeartHandshake,
   History,
+  Inbox,
   type LucideIcon,
   MessageCircle,
   Minus,
@@ -50,10 +52,12 @@ import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import { AntesDaSessao } from './AntesDaSessao';
+import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
 import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { NovaSessaoNaFicha } from './NovaSessao';
@@ -72,8 +76,11 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'casa'
   | 'prontuario'
-  | 'cadastro';
+  | 'cadastro'
+  // Grupo F (06/11): autorizações do convênio.
+  | 'convenio';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
 const MESES_CURTOS = [
@@ -153,8 +160,10 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'casa',
   'prontuario',
   'cadastro',
+  'convenio',
 ];
 
 export function TelaFicha({
@@ -182,7 +191,7 @@ export function TelaFicha({
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
       <Link
         to="/pacientes"
-        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 text-sm text-primaria no-underline hover:bg-superficie"
+        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
       >
         <ChevronRight size={18} aria-hidden className="rotate-180" />
         Pacientes
@@ -213,7 +222,11 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
           { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
+          ...(temSecaoConvenio(ficha)
+            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
+            : []),
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -237,8 +250,10 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'casa' && <AbaDeCasa ficha={ficha} aoMudarFicha={() => void recarregar()} />}
         {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
+        {secao === 'convenio' && <AbaConvenio ficha={ficha} />}
       </div>
     </div>
   );
@@ -369,7 +384,7 @@ function CabecalhoFicha({
         <button
           type="button"
           onClick={abrirCadastro}
-          className="col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
+          className="alvo-toque col-span-2 w-fit self-end text-sm font-semibold text-primaria sm:col-span-3 lg:col-span-1 lg:justify-self-end"
         >
           Ver cadastro completo
         </button>
@@ -581,7 +596,7 @@ function Plano({
         <button
           type="button"
           onClick={() => abrir('anamnese')}
-          className="text-sm font-semibold text-primaria"
+          className="alvo-toque text-sm font-semibold text-primaria"
         >
           {ficha.planoTerapeutico ? 'Editar' : 'Escrever'}
         </button>
@@ -770,7 +785,7 @@ function LinhaDoTempo({
         <button
           type="button"
           onClick={() => abrir('sessoes')}
-          className="ml-auto text-sm font-semibold text-primaria"
+          className="alvo-toque ml-auto text-sm font-semibold text-primaria"
         >
           Ver todas
         </button>

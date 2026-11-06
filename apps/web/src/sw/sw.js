@@ -117,6 +117,9 @@ self.addEventListener('message', (e) => {
   // E só as páginas do app (/app/...): as provas e o site, no mesmo endereço, não falam com a chave.
   const de = e.source && 'url' in e.source ? new URL(e.source.url).pathname : '';
   if (!de.startsWith(new URL(self.registration.scope).pathname)) return;
+  // A página do paciente (responder/, ADR 0026) mostra conteúdo que veio de fora pelo link: mesmo
+  // sendo do mesmo endereço, ela nunca fala com a chave.
+  if (de.startsWith(new URL('./responder/', self.registration.scope).pathname)) return;
   const r = e.data ?? {};
   const responder = (chave) => e.ports[0]?.postMessage({ chave }, chave ? [chave] : []);
   switch (r.tipo) {

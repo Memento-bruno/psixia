@@ -1012,7 +1012,7 @@ export function TelaFinanceiro() {
                                   to="/financeiro/$mes"
                                   params={{ mes: m.chave }}
                                   aria-label={`Abrir ${m.nome} de ${ano}`}
-                                  className="inline-flex items-center gap-0.5 text-inherit no-underline hover:text-primaria"
+                                  className="alvo-toque inline-flex items-center gap-0.5 text-inherit no-underline hover:text-primaria"
                                 >
                                   {m.nome}
                                   <ChevronRight
@@ -1189,7 +1189,7 @@ function ConteudoMes({
       to="/financeiro/$mes"
       params={{ mes }}
       aria-label={rotulo}
-      className={`${classe} text-inherit no-underline`}
+      className={`${classe} alvo-toque text-inherit no-underline`}
     >
       {children}
     </Link>

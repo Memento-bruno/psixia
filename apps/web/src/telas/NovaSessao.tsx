@@ -13,6 +13,7 @@ import { AntesDaSessao } from './AntesDaSessao';
 import { MINUTOS_PADRAO, TempoDaSessao, useCronometro } from './Cronometro';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AnotacoesDestacadas, AvisoDestaque, BotaoDestacar, useDestaque } from './Destacar';
+import { DeCasaNaSessao } from './EnvelopePaciente';
 import { EvolucaoEstruturada } from './EvolucaoEstruturada';
 import { CampoOrigemSessao, codificarOrigem, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro, ResumoIA } from './IA';
@@ -94,6 +95,7 @@ export function NovaSessaoNaFicha({
         <TempoDaSessao cronometro={cronometro} minutos={minutos} />
         {!destaque && <BotaoDestacar aoTocar={() => void abrir()} />}
       </header>
+      <DeCasaNaSessao ficha={ficha} />
       <form onSubmit={(e) => void registrar(e)} noValidate className="flex flex-col gap-4">
         <AvisoRascunho rascunho={rascunho} />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,2fr)]">

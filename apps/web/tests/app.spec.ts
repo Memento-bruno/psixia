@@ -23,7 +23,7 @@ test('primeira abertura: entra pela conta e cai na lista vazia, com a importaç�
     'aria-current',
     'page',
   );
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
 });
 
 test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar', async ({
@@ -422,7 +422,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
-  await novo.getByText('Começar a partir de um backup').click();
+  await novo.getByText('Já tenho uma cópia de segurança do Psixia').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByText(/Entendi: os dados de todos/).click();
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
@@ -779,8 +779,8 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   await apagar.getByText(/Entendi: os pacientes somem/).click();
   await expect(definitivo).toBeDisabled();
   await apagar.getByLabel('Para confirmar, digite APAGAR').fill('apagar');
-  // Os pacientes de exemplo têm sessões recentes: estão no prazo de guarda de 5 anos (CFP) e a
-  // tela pede para confirmar também isso.
+  // O exemplo tem sessões recentes: a trava dos 5 anos pede a caixa do prazo de guarda.
+  await expect(apagar).toContainText('Prazo de guarda do prontuário');
   await expect(definitivo).toBeDisabled();
   await apagar.getByText(/Sei do prazo de guarda/).click();
   await definitivo.click();
@@ -807,8 +807,10 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   ).toBeGreaterThan(cofresAntes);
 
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible();
   // Depois de recarregar, continua aberto e vazio.
   await page.reload();
-  await expect(page.getByText('Importar da versão antiga')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible({
+    timeout: 20_000,
+  });
 });

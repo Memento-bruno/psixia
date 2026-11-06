@@ -61,6 +61,8 @@ import {
 } from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+// Grupo F (06/11).
+import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
   apagarCampanha,
   definirNaoContatar,
@@ -75,11 +77,19 @@ import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import * as despesas from './despesas';
+import * as envelope from './envelope';
 import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
+import {
+  excluirEspera,
+  listarEspera,
+  marcarAvisado,
+  resolverEspera,
+  salvarEspera,
+} from './listaEspera';
 import { migrarListasPorItem } from './listasPorItem';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
@@ -113,6 +123,7 @@ import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
+import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
   anexarAssinado,
   listarDocumentosEmitidos,
@@ -150,6 +161,7 @@ import {
   definirValor,
   editarSessao,
   guardarLinksReuniao,
+  marcarConfirmada,
   marcarPagas,
   marcarPresenca,
   moverSessao,
@@ -1333,6 +1345,28 @@ const tratadores: {
     questionarios.excluirAplicacao(aberto(), id);
     return true;
   },
+  criarPedidoPaciente: async (pedido) => envelope.criarPedido(aberto(), pedido),
+  linkDoPedido: async ({ id }) => envelope.linkDoPedido(aberto(), id),
+  listarPedidosPaciente: async ({ pacienteId }) => envelope.listarPedidos(aberto(), pacienteId),
+  cancelarPedidoPaciente: async ({ id }) => {
+    envelope.cancelarPedido(aberto(), id);
+    return true;
+  },
+  apagarPedidoPaciente: async ({ id }) => {
+    envelope.apagarPedido(aberto(), id);
+    return true;
+  },
+  receberRespostas: async ({ texto }) => envelope.receberRespostas(aberto(), texto),
+  decidirCampos: async ({ pedidoId, decisoes }) => {
+    envelope.decidirCampos(aberto(), pedidoId, decisoes);
+    return true;
+  },
+  diarioDoPaciente: async ({ pacienteId }) => envelope.diarioDoPaciente(aberto(), pacienteId),
+  tarefasDaBiblioteca: async () => envelope.tarefasDaBiblioteca(aberto()),
+  salvarTarefas: async ({ tarefas }) => {
+    envelope.salvarTarefas(aberto(), tarefas);
+    return true;
+  },
   listarMetas: async ({ pacienteId }) => clinico.listarMetas(aberto(), pacienteId),
   salvarMeta: async (pedido) => clinico.salvarMeta(aberto(), pedido),
   criarMetas: async ({ pacienteId, metas, origem }) =>
@@ -1581,6 +1615,33 @@ const tratadores: {
     resolverConflito(b, eu.id, { tabela, registro, campo }, texto);
     return true;
   },
+  // ─── Grupo F: agenda, WhatsApp e convênios (06/11) ───
+  marcarConfirmada: async ({ ids, confirmada }) => {
+    marcarConfirmada(aberto(), ids, confirmada);
+    return true;
+  },
+  listarEspera: async () => listarEspera(aberto()),
+  salvarEspera: async ({ id, dados }) => salvarEspera(aberto(), id, dados),
+  resolverEspera: async ({ id, dia, pacienteId }) => {
+    resolverEspera(aberto(), id, dia, pacienteId);
+    return true;
+  },
+  marcarAvisadoEspera: async ({ id, dia }) => {
+    marcarAvisado(aberto(), id, dia);
+    return true;
+  },
+  excluirEspera: async ({ id }) => {
+    excluirEspera(aberto(), id);
+    return true;
+  },
+  listarAutorizacoes: async ({ pacienteId }) => listarAutorizacoes(aberto(), pacienteId),
+  salvarAutorizacao: async ({ id, dados }) => salvarAutorizacao(aberto(), id, dados),
+  excluirAutorizacao: async ({ id }) => {
+    excluirAutorizacao(aberto(), id);
+    return true;
+  },
+  obterPreferencias: async () => obterPreferencias(aberto()),
+  salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {
