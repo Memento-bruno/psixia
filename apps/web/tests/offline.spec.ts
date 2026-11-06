@@ -22,6 +22,8 @@ test('sem internet, o app recarrega, abre com a digital e salva', async ({ page,
   await nav(page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Cadastrado Sem Internet');
+  await page.getByLabel('E-mail').fill('sem.internet@exemplo.com');
+  await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await expect(page.getByRole('heading', { name: 'Cadastrado Sem Internet' })).toBeVisible();
