@@ -14,6 +14,7 @@ import type { SessaoCompleta } from '../banco/sessoes';
 import { AvisoRascunho, dataComDia, EtiquetaSituacao, NOME_PRESENCA } from './comum';
 import { DocumentosSessao, type Pago, useCamposSessao } from './FormSessao';
 import { IANoRegistro } from './IA';
+import { LembrarNoWhatsApp, lembravel } from './LembrarWhatsApp';
 
 type Filtro = 'todas' | 'sem' | 'faltas';
 
@@ -481,6 +482,17 @@ function SessaoAberta({
           <ChevronRight size={18} aria-hidden />
         </button>
       </header>
+      {ficha.celular_e164 && lembravel(sessao) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-ui bg-superficie px-3 py-2">
+          <span className="min-w-40 flex-1 text-sm text-texto-suave">
+            Sessão marcada. Quer lembrar o paciente?
+          </span>
+          <LembrarNoWhatsApp
+            paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+            sessao={sessao}
+          />
+        </div>
+      )}
       <AvisoRascunho rascunho={rascunho} />
       <form
         noValidate
