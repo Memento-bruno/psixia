@@ -19,3 +19,6 @@ spikes/**/out/
 apps/verificador/bancos-teste/
 apps/web/bancos-teste/
 .wrangler/
+
+# Config local do Playwright (caminho do Chromium da máquina); nunca vai para o git.
+playwright.local.config.ts
