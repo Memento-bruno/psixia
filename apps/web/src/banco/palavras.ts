@@ -1,7 +1,8 @@
 // Palavras mais frequentes nas evoluções e objetivos (a "nuvem de palavras" do app antigo, §9.6).
 // Cada palavra conta uma vez por sessão. Diferente do antigo, já vem com uma lista de palavras comuns
 // do português para "que", "com" e "para" não dominarem; a psicóloga ainda pode ignorar outras.
-import { type Banco, uuidv7, valor } from '@psixia/db';
+import type { Banco } from '@psixia/db';
+import { deLista, diferencas, gravarItens, type ListaPorItem, lerItens } from './itensConfig';
 
 const COMUNS = new Set(
   `que com para não nao uma uns umas por mais mas como dos das nos nas pelo pela pelos pelas
@@ -19,13 +20,21 @@ const COMUNS = new Set(
 /** Chave em `configuracoes` com as palavras que a psicóloga mandou ignorar (lista em JSON). */
 export const CHAVE_IGNORADAS = 'palavras.ignoradas';
 
+const emOrdem = (palavras: Iterable<string>) =>
+  [...palavras].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+/** Uma palavra por linha (ver itensConfig.ts): as ignoradas em dois aparelhos ficam todas. */
+export const IGNORADAS: ListaPorItem = {
+  chave: CHAVE_IGNORADAS,
+  doLegado: deLista(
+    (p: string) => p,
+    () => true,
+  ),
+  paraLegado: (itens) => emOrdem(itens.keys()),
+};
+
 export function palavrasIgnoradas(banco: Banco): string[] {
-  const v = valor<string>(
-    banco,
-    'SELECT valor FROM configuracoes WHERE chave = ? AND excluido_em IS NULL',
-    [CHAVE_IGNORADAS],
-  );
-  return v ? (JSON.parse(v) as string[]) : [];
+  return emOrdem(lerItens(banco, IGNORADAS).keys());
 }
 
 export function salvarPalavrasIgnoradas(
@@ -33,15 +42,10 @@ export function salvarPalavrasIgnoradas(
   palavras: readonly string[],
   agora = new Date(),
 ) {
-  const limpas = [
-    ...new Set(palavras.map((p) => p.toLocaleLowerCase('pt-BR').trim()).filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const iso = agora.toISOString();
-  banco.run(
-    `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em`,
-    [uuidv7(), iso, iso, CHAVE_IGNORADAS, JSON.stringify(limpas)],
-  );
+  const limpas = new Set(palavras.map((p) => p.toLocaleLowerCase('pt-BR').trim()).filter(Boolean));
+  // Só as que entraram e as que saíram.
+  const nova = new Map<string, unknown>([...limpas].map((p) => [p, true]));
+  gravarItens(banco, IGNORADAS, diferencas(lerItens(banco, IGNORADAS), nova), agora);
 }
 
 export function contarPalavras(
