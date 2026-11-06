@@ -3,8 +3,9 @@
 // Só sai "Sessão" e, se ela quiser, as iniciais do paciente; a agenda de fora não é cifrada.
 
 import { hojeLocal } from '@psixia/core';
-import { Botao, Info, Segmentado } from '@psixia/ui';
-import { CalendarDays, RefreshCw } from 'lucide-react';
+import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
+import { Link } from '@tanstack/react-router';
+import { CalendarDays, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
   esquecerCompromissos,
@@ -15,6 +16,7 @@ import {
   useSituacaoAgenda,
 } from '../app/agendaExterna';
 import { somarDias } from '../app/analises';
+import { dispensarAvisoAgenda, useAvisoAgendaLigada } from '../app/conta';
 import { useSessao } from '../app/sessao';
 import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
@@ -37,6 +39,8 @@ export function TelaAgendaExterna() {
   useEffect(() => {
     void recarregar();
   }, [recarregar]);
+  // Chegou aqui: já vê o que sai no evento, o aviso do login não precisa mais aparecer.
+  useEffect(() => dispensarAvisoAgenda(), []);
 
   /** Entra na conta (e liga a agenda dela, se ainda não estava ligada). */
   async function entrar(p: Provedor) {
@@ -50,7 +54,8 @@ export function TelaAgendaExterna() {
       const nova: AgendaExterna = {
         provedor: p,
         calendarioId: null,
-        titulo: configs?.[0]?.titulo ?? 'iniciais',
+        // A agenda de fora não é cifrada: começa sem as iniciais (06/11).
+        titulo: configs?.[0]?.titulo ?? 'sessao',
         sessoes: true,
         compromissos: true,
       };
@@ -323,5 +328,37 @@ function LeituraCompromissos({ provedor }: { provedor: Provedor }) {
       {l.agendas.length > 0 &&
         `${l.total} ${l.total === 1 ? 'compromisso' : 'compromissos'} entre ${diaCurto(l.de)} e ${diaCurto(l.ate)}.`}
     </p>
+  );
+}
+
+/**
+ * Uma vez só, depois do login que ligou a agenda sozinho (06/11): o que vai aparecer lá e onde
+ * mudar. Segue o aviso de baixo da Agenda (MoverNaAgenda.tsx).
+ */
+export function AvisoAgendaLigada() {
+  const provedor = useAvisoAgendaLigada();
+  if (!provedor) return null;
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 text-sm text-texto shadow-ui lg:bottom-6"
+    >
+      <span className="min-w-0 flex-1">
+        As suas sessões vão aparecer na agenda do {provedor === 'google' ? 'Google' : 'Outlook'}{' '}
+        como “Sessão”, sem o nome do paciente. Para mostrar as iniciais, vá em{' '}
+        <Link to="/configuracoes/agenda" className="font-medium text-primaria underline">
+          Configurações › Google Agenda e Outlook
+        </Link>
+        .
+      </span>
+      <button
+        type="button"
+        onClick={dispensarAvisoAgenda}
+        aria-label="Fechar o aviso"
+        className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
+      >
+        <X size={14} aria-hidden />
+      </button>
+    </div>
   );
 }

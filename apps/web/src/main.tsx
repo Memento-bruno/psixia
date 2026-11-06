@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { ProvedorSessao } from './app/sessao';
 import { ProvedorSincronia } from './app/sincronia';
 import { pedir } from './banco/cliente';
-import { retomarLogins } from './nuvem/conta';
+import { acessoGuardado, esquecerAcesso, retomarLogins } from './nuvem/conta';
 import { roteador } from './rotas';
 import { PedirCodigoDoLogin } from './telas/CodigoDoLogin';
 import './estilo.css';
@@ -16,7 +16,14 @@ aplicarCorClinica(lerCorClinicaGuardada());
 // Um login que voltou no Safari em vez do Psixia instalado (iPhone) deixou recado na ponte.
 void retomarLogins();
 // Testes de tela: o atalho para montar um aparelho de antes de 28/10 (com senha).
-if (__TESTE__) (window as unknown as { pedirAoBanco: typeof pedir }).pedirAoBanco = pedir;
+if (__TESTE__) {
+  (window as unknown as { pedirAoBanco: typeof pedir }).pedirAoBanco = pedir;
+  // O acesso à nuvem fica só na memória (06/11): os testes o leem e o vencem por aqui.
+  (window as unknown as { acessoParaTeste: object }).acessoParaTeste = {
+    nuvem: () => acessoGuardado('nuvem'),
+    vencer: () => esquecerAcesso('nuvem'),
+  };
+}
 
 // Sem internet, o app abre do cache do service worker (src/sw/sw.js). Só no build.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

@@ -5,6 +5,8 @@ import { nav, pularDigital, reabrir, tocarEntrarComGoogle } from './apoio';
 import { abrirSincronizacao, aparelho, Contas, cadastrar, sincronizarAgora } from './contas';
 
 const RECUSA = /Esta conta não é a do seu consultório/;
+/** O acesso à nuvem, que só fica na memória da aba (main.tsx, só nos testes). */
+type TesteAcesso = { acessoParaTeste: { nuvem: () => unknown; vencer: () => void } };
 
 test('outra conta no login é recusada: nada vai para ela e Sair e limpar não perde dados', async ({
   browser,
@@ -21,7 +23,7 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
   await sincronizarAgora(pc.page);
 
   // O acesso de 1 hora venceu (sem a ponte, o Google não renova sozinho).
-  await pc.page.evaluate(() => sessionStorage.removeItem('psixia.nuvem.acesso'));
+  await pc.page.evaluate(() => (window as unknown as TesteAcesso).acessoParaTeste.vencer());
   await cadastrar(pc.page, 'Depois Da Troca', '111.444.777-35');
   await abrirSincronizacao(pc.page);
   await pc.page.getByRole('button', { name: 'Sincronizar agora' }).click();
@@ -34,7 +36,9 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
   // Ela continua com o botão para entrar na conta certa, e o acesso da outra não fica na aba.
   await expect(pc.page.getByRole('button', { name: 'Entrar com Google' })).toBeVisible();
   expect(
-    await pc.page.evaluate(() => sessionStorage.getItem('psixia.nuvem.acesso') ?? ''),
+    await pc.page.evaluate(() =>
+      JSON.stringify((window as unknown as TesteAcesso).acessoParaTeste.nuvem() ?? ''),
+    ),
   ).not.toContain('conta-b');
   expect(contas.nomes('conta-b'), 'nada foi para a conta errada').toEqual([]);
 
@@ -74,7 +78,9 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
     timeout: 20_000,
   });
   expect(
-    await cel.page.evaluate(() => sessionStorage.getItem('psixia.nuvem.acesso') ?? ''),
+    await cel.page.evaluate(() =>
+      JSON.stringify((window as unknown as TesteAcesso).acessoParaTeste.nuvem() ?? ''),
+    ),
   ).not.toContain('conta-b');
   expect(contas.nomes('conta-b')).toEqual([]);
   await pc.contexto.close();

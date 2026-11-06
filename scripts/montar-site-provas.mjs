@@ -88,7 +88,12 @@ ${itens}
 // a API da Meta do WhatsApp automático até 01/11).
 const csp = (extra, conexoes = '') =>
   `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
-const regra = (caminho, politica) => `${caminho}
+// A CSP padrão vale para TODO caminho (/*, 06/11): antes ia só em "/" exato, e /manifesto e
+// qualquer página nova saíam sem CSP e sem frame-ancestors. As pastas que precisam de outra tiram a
+// padrão com "! Content-Security-Policy" (senão o Cloudflare manda as duas, e o navegador aplica
+// as duas juntas) e põem a delas.
+const trocar = (caminho, politica) => `${caminho}
+  ! Content-Security-Policy
   Content-Security-Policy: ${politica}
 `;
 writeFileSync(
@@ -99,22 +104,18 @@ writeFileSync(
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   X-Robots-Tag: noindex
+  Content-Security-Policy: ${csp('')}
 
-${regra('/', csp(''))}
-${regra('/provas/*', csp(''))}
-${regra('/prova-1/*', csp(''))}
-${regra('/prova-2/*', csp('', ' https:'))}
-${regra('/prova-3/*', csp(" 'unsafe-eval'"))}
-${regra('/prova-4/*', csp(''))}
-${regra('/verificador/*', csp(''))}
-${regra('/sobre/*', csp(''))}
-${regra('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}
-${regra(
+${trocar('/prova-2/*', csp('', ' https:'))}
+${trocar('/prova-3/*', csp(" 'unsafe-eval'"))}
+${trocar('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}
+${trocar(
   '/app/assets/transcricao/*',
-  // O worker do Whisper (ADR 0025): o motor ONNX monta funções a partir de texto (embind), então
+  // O worker do Whisper (ADR 0025): só o próprio site (o motor ONNX) e o Hugging Face (os pesos do
+  // modelo); nada da nuvem, da Meta ou do e-mail (06/11). O motor monta funções a partir de texto
+  // (embind, new Function no .mjs do onnxruntime-web), o que 'wasm-unsafe-eval' não cobre: por isso
   // só esta pasta recebe 'unsafe-eval'. O worker só recebe áudio e devolve texto (não vê o banco).
-  // "! Content-Security-Policy" tira a política de /app/*, senão o navegador aplicaria as duas.
-  csp(" 'unsafe-eval'", ` ${conexoes.nuvem.join(' ')}`),
-).replace('\n', '\n  ! Content-Security-Policy\n')}`,
+  csp(" 'unsafe-eval'", ` ${conexoes.transcricao.join(' ')}`),
+)}`,
 );
 console.log(`site/ montado com ${PROVAS.length} provas`);
