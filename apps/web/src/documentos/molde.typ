@@ -50,6 +50,18 @@
 #v(1.2cm)
 #align(right, d.localData)
 
+// Pix (grupo fiscal, 06/11): o QR estático (sem valor) e a chave, para os próximos pagamentos.
+#if d.at("pix", default: none) != none and sys.inputs.at("pix", default: "") != "" {
+  v(0.6cm)
+  grid(
+    columns: (2.8cm, 1fr),
+    column-gutter: 0.5cm,
+    align: horizon,
+    image(sys.inputs.pix, width: 2.8cm),
+    text(size: 10pt)[*Pague pelo Pix* \ Chave: #d.pix.chave \ #text(fill: rgb("#555a66"))[Aponte a câmera do app do banco para o código.]],
+  )
+}
+
 #let assinantes = d.at("assinantes", default: ())
 #let da-psicologa = [
   #if tem-assinatura {

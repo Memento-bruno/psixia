@@ -133,7 +133,26 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
   },
   {
     "versao": 11,
-    "nome": "0010_documentos_cfp",
+    "nome": "0010_fiscal_pix_pacotes",
+    "comandos": [
+      "CREATE TABLE `pacotes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`descricao` text,\n\t`sessoes_total` integer,\n\t`inicio` text NOT NULL,\n\t`fim` text,\n\t`valor_total_centavos` integer NOT NULL,\n\t`encerrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"pacotes_tipo_valido\" CHECK(\"tipo\" IS NULL OR \"tipo\" IN ('sessoes', 'mensal'))\n);",
+      "CREATE INDEX `pacotes_paciente` ON `pacotes` (`paciente_id`,`inicio`);",
+      "CREATE TABLE `parcelas_pacote` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`pacote_id` text NOT NULL,\n\t`numero` integer NOT NULL,\n\t`vencimento` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`paga` integer DEFAULT false NOT NULL,\n\t`pago_em` text,\n\t`receita_saude_em` text,\n\tFOREIGN KEY (`pacote_id`) REFERENCES `pacotes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"parcelas_pacote_paga_booleano\" CHECK(\"paga\" IN (0, 1))\n);",
+      "CREATE INDEX `parcelas_pacote_pacote` ON `parcelas_pacote` (`pacote_id`,`numero`);",
+      "ALTER TABLE `pacientes` ADD `pagador_nome` text;",
+      "ALTER TABLE `pacientes` ADD `pagador_cpf` text;",
+      "ALTER TABLE `profissionais` ADD `pix_chave` text;",
+      "ALTER TABLE `profissionais` ADD `pix_nome` text;",
+      "ALTER TABLE `profissionais` ADD `pix_cidade` text;",
+      "ALTER TABLE `profissionais` ADD `pix_no_recibo` integer;",
+      "ALTER TABLE `sessoes` ADD `pago_em` text;",
+      "ALTER TABLE `sessoes` ADD `receita_saude_em` text;",
+      "ALTER TABLE `sessoes` ADD `pacote_id` text;"
+    ]
+  },
+  {
+    "versao": 12,
+    "nome": "0011_documentos_cfp",
     "comandos": [
       "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
       "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
