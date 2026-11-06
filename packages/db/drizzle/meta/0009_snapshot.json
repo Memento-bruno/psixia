@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d8ad0cf1-9884-4f1f-8cb7-e924ff0adafa",
+  "id": "983f9fb7-9651-44e0-8d29-48fb95e85948",
   "prevId": "2040a584-8123-4c85-951e-4c24dd62c4e9",
   "tables": {
     "agenda_eventos": {
@@ -126,6 +126,142 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "aliancas_sessao": {
+      "name": "aliancas_sessao",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "excluido_em": {
+          "name": "excluido_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paciente_id": {
+          "name": "paciente_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sessao_id": {
+          "name": "sessao_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "versao": {
+          "name": "versao",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "respostas": {
+          "name": "respostas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "media": {
+          "name": "media",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "respondido_por": {
+          "name": "respondido_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "aliancas_sessao_sessao": {
+          "name": "aliancas_sessao_sessao",
+          "columns": [
+            "sessao_id"
+          ],
+          "isUnique": true
+        },
+        "aliancas_sessao_paciente": {
+          "name": "aliancas_sessao_paciente",
+          "columns": [
+            "paciente_id",
+            "data"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "aliancas_sessao_paciente_id_pacientes_id_fk": {
+          "name": "aliancas_sessao_paciente_id_pacientes_id_fk",
+          "tableFrom": "aliancas_sessao",
+          "tableTo": "pacientes",
+          "columnsFrom": [
+            "paciente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "aliancas_sessao_sessao_id_sessoes_id_fk": {
+          "name": "aliancas_sessao_sessao_id_sessoes_id_fk",
+          "tableFrom": "aliancas_sessao",
+          "tableTo": "sessoes",
+          "columnsFrom": [
+            "sessao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "aliancas_sessao_respondido_por_valido": {
+          "name": "aliancas_sessao_respondido_por_valido",
+          "value": "\"respondido_por\" IS NULL OR \"respondido_por\" IN ('psicologa', 'paciente')"
+        }
+      }
     },
     "alteracoes": {
       "name": "alteracoes",
@@ -266,116 +402,6 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "anexos_restritos": {
-      "name": "anexos_restritos",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "excluido_em": {
-          "name": "excluido_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paciente_id": {
-          "name": "paciente_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "titulo": {
-          "name": "titulo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "data": {
-          "name": "data",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "observacoes": {
-          "name": "observacoes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "nome_arquivo": {
-          "name": "nome_arquivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "conteudo": {
-          "name": "conteudo",
-          "type": "blob",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "anexos_restritos_paciente": {
-          "name": "anexos_restritos_paciente",
-          "columns": [
-            "paciente_id",
-            "data"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "anexos_restritos_paciente_id_pacientes_id_fk": {
-          "name": "anexos_restritos_paciente_id_pacientes_id_fk",
-          "tableFrom": "anexos_restritos",
-          "tableTo": "pacientes",
-          "columnsFrom": [
-            "paciente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -843,113 +869,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "conformidade_pacientes": {
-      "name": "conformidade_pacientes",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "excluido_em": {
-          "name": "excluido_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paciente_id": {
-          "name": "paciente_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "exclusao_pedida_em": {
-          "name": "exclusao_pedida_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "exclusao_a_partir_de": {
-          "name": "exclusao_a_partir_de",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_justificativa": {
-          "name": "online_justificativa",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_responsavel": {
-          "name": "online_responsavel",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_registrado_em": {
-          "name": "online_registrado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "conformidade_pacientes_paciente": {
-          "name": "conformidade_pacientes_paciente",
-          "columns": [
-            "paciente_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "conformidade_pacientes_paciente_id_pacientes_id_fk": {
-          "name": "conformidade_pacientes_paciente_id_pacientes_id_fk",
-          "tableFrom": "conformidade_pacientes",
-          "tableTo": "pacientes",
-          "columnsFrom": [
-            "paciente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "conformidade_pacientes_online_responsavel_booleano": {
-          "name": "conformidade_pacientes_online_responsavel_booleano",
-          "value": "\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1)"
-        }
-      }
-    },
     "contatos_emergencia": {
       "name": "contatos_emergencia",
       "columns": {
@@ -1313,6 +1232,87 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "horas_supervisao": {
+      "name": "horas_supervisao",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "excluido_em": {
+          "name": "excluido_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "duracao_min": {
+          "name": "duracao_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "supervisora": {
+          "name": "supervisora",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "modalidade": {
+          "name": "modalidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "temas": {
+          "name": "temas",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "horas_supervisao_data": {
+          "name": "horas_supervisao_data",
+          "columns": [
+            "data"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "importacoes_legado": {
       "name": "importacoes_legado",
       "columns": {
@@ -1511,6 +1511,121 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "metas_terapeuticas": {
+      "name": "metas_terapeuticas",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "excluido_em": {
+          "name": "excluido_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paciente_id": {
+          "name": "paciente_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "prazo": {
+          "name": "prazo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "indicador": {
+          "name": "indicador",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'ativa'"
+        },
+        "ordem": {
+          "name": "ordem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "metas_terapeuticas_paciente": {
+          "name": "metas_terapeuticas_paciente",
+          "columns": [
+            "paciente_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "metas_terapeuticas_paciente_id_pacientes_id_fk": {
+          "name": "metas_terapeuticas_paciente_id_pacientes_id_fk",
+          "tableFrom": "metas_terapeuticas",
+          "tableTo": "pacientes",
+          "columnsFrom": [
+            "paciente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "metas_terapeuticas_status_valido": {
+          "name": "metas_terapeuticas_status_valido",
+          "value": "\"status\" IS NULL OR \"status\" IN ('ativa', 'alcancada', 'pausada', 'encerrada')"
+        }
+      }
     },
     "modelos_documento": {
       "name": "modelos_documento",
@@ -2068,6 +2183,113 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "progresso_metas": {
+      "name": "progresso_metas",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "excluido_em": {
+          "name": "excluido_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "meta_id": {
+          "name": "meta_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sessao_id": {
+          "name": "sessao_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "data": {
+          "name": "data",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "nota": {
+          "name": "nota",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "progresso_metas_meta_sessao": {
+          "name": "progresso_metas_meta_sessao",
+          "columns": [
+            "meta_id",
+            "sessao_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "progresso_metas_meta_id_metas_terapeuticas_id_fk": {
+          "name": "progresso_metas_meta_id_metas_terapeuticas_id_fk",
+          "tableFrom": "progresso_metas",
+          "tableTo": "metas_terapeuticas",
+          "columnsFrom": [
+            "meta_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "progresso_metas_sessao_id_sessoes_id_fk": {
+          "name": "progresso_metas_sessao_id_sessoes_id_fk",
+          "tableFrom": "progresso_metas",
+          "tableTo": "sessoes",
+          "columnsFrom": [
+            "sessao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "progresso_metas_nota_valida": {
+          "name": "progresso_metas_nota_valida",
+          "value": "nota BETWEEN 0 AND 10"
+        }
+      }
+    },
     "questionarios": {
       "name": "questionarios",
       "columns": {
@@ -2144,74 +2366,6 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "registros_apagados": {
-      "name": "registros_apagados",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "excluido_em": {
-          "name": "excluido_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "tabela": {
-          "name": "tabela",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "registro_id": {
-          "name": "registro_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "apagado_em": {
-          "name": "apagado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "registros_apagados_registro": {
-          "name": "registros_apagados_registro",
-          "columns": [
-            "tabela",
-            "registro_id"
-          ],
-          "isUnique": true
-        }
-      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

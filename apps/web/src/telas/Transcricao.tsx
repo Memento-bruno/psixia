@@ -29,6 +29,7 @@ import {
 import { pedir } from '../banco/cliente';
 import type { VozesTranscricao } from '../banco/transcricao';
 import { CabecalhoInterno, Carregando } from './comum';
+import { ConfigModeloEvolucao } from './EvolucaoEstruturada';
 
 export const FRASE_AVISO =
   'Vou transcrever a nossa sessão para me ajudar com as anotações depois. O áudio não é gravado e nada sai deste aparelho.';
@@ -454,7 +455,7 @@ export function PainelTranscricao({ t }: { t: Transcricao }) {
         <Info rotulo="Sobre a transcrição">
           O que for dito entra direto na evolução, para você conferir e corrigir. Feita pelo
           navegador no próprio aparelho: o áudio não é gravado e não sai daqui. De quem é a voz:
-          Configurações › Transcrição da sessão.
+          Configurações › Transcrição e IA.
         </Info>
         <div className="min-w-0 flex-1">
           <Situacao t={t} />
@@ -538,7 +539,7 @@ export function TranscricaoAntiga({
   );
 }
 
-/** Configurações › Transcrição da sessão: de quem é a voz. */
+/** Configurações › Transcrição e IA: de quem é a voz e o modelo de evolução (06/11). */
 export function TelaTranscricao() {
   const [vozes, setVozes] = useState<VozesTranscricao>();
   const [salvo, setSalvo] = useState(false);
@@ -555,8 +556,8 @@ export function TelaTranscricao() {
     <>
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
-        titulo="Transcrição da sessão"
-        info="O botão Transcrever fica no registro da sessão e na janelinha destacada."
+        titulo="Transcrição e IA"
+        info="O botão Transcrever e a Evolução estruturada ficam no registro da sessão."
       />
       <div className="flex max-w-2xl flex-col gap-4 p-4">
         <section className="flex flex-col gap-3 rounded-2xl border border-borda/60 bg-superficie-elevada p-4">
@@ -590,6 +591,7 @@ export function TelaTranscricao() {
             </li>
           </ul>
         </section>
+        <ConfigModeloEvolucao />
         <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
           <h2 className="m-0 text-base font-bold">Passo a passo</h2>
           <h3 className="m-0 text-sm font-semibold">Sessão online, no computador</h3>

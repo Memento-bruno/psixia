@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "6",
-      "when": 1793933310414,
-      "tag": "0009_conformidade",
+      "when": 1793933164207,
+      "tag": "0009_clinico_metas_alianca",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793949866158,
+      "tag": "0010_conformidade",
       "breakpoints": true
     }
   ]
