@@ -74,6 +74,7 @@ import { exportarPlanilha } from './exportar';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
+import { migrarListasPorItem } from './listasPorItem';
 import { listarLixeira, restaurarDaLixeira } from './lixeira';
 import * as modelos from './modelos';
 import {
@@ -252,6 +253,7 @@ function abrirBancoCifrado(chave: Uint8Array, preparar?: (db: BancoBruto) => voi
   const b = adaptarBancoWasm(db);
   aplicarMigracoes(b);
   instalarCaptura(b);
+  migrarListasPorItem(b);
   return b;
 }
 
