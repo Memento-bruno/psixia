@@ -13,7 +13,7 @@ import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Check, ChevronLeft, ChevronRight, Mail, Megaphone, MessageCircle } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { devedoresDoMes } from '../app/analises';
+import { devedoresDoMes, jaAconteceu } from '../app/analises';
 import { nomeDoMes } from '../app/campanhas';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
@@ -54,15 +54,17 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
   const linhas = useMemo<Linha[]>(() => {
     const r: Linha[] = [];
     for (const p of pacientes)
-      for (const s of p.sessoes) if (s.data?.startsWith(mes)) r.push({ sessao: s, paciente: p });
+      for (const s of p.sessoes)
+        if (s.data?.startsWith(mes) && jaAconteceu(s.data, hoje))
+          r.push({ sessao: s, paciente: p });
     return r.sort(
       (a, b) =>
         (a.sessao.data ?? '').localeCompare(b.sessao.data ?? '') ||
         (a.sessao.hora_inicio ?? '').localeCompare(b.sessao.hora_inicio ?? '') ||
         a.paciente.nome.localeCompare(b.paciente.nome, 'pt-BR'),
     );
-  }, [pacientes, mes]);
-  const devedores = useMemo(() => devedoresDoMes(pacientes, mes), [pacientes, mes]);
+  }, [pacientes, mes, hoje]);
+  const devedores = useMemo(() => devedoresDoMes(pacientes, mes, hoje), [pacientes, mes, hoje]);
   const resumo = useMemo(() => resumoFinanceiro(linhas.map((l) => l.sessao)), [linhas]);
   const temDivida = resumo.sessoesAReceber > 0;
   const [filtro, setFiltro] = useState<Filtro>(temDivida ? 'a_receber' : 'todas');

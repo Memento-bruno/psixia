@@ -57,9 +57,12 @@ describe('painel novo × dashboard da versão antiga', () => {
   const [ano, mes] = ref.split('-') as [string, string];
   const doMes = sessoes.filter((s) => mesAno(s.data)?.ano === ano && mesAno(s.data)?.mes === mes);
   const doAno = sessoes.filter((s) => mesAno(s.data)?.ano === ano);
-  const tudo = numerosPainel(pacientes, { ano: null, mes: null, pacienteId: null });
-  const nMes = numerosPainel(pacientes, { ano, mes, pacienteId: null });
-  const nAno = numerosPainel(pacientes, { ano, mes: null, pacienteId: null });
+  // O app antigo contava todas as sessões, até as marcadas para o futuro. O novo ignora as
+  // posteriores a hoje (app/analises.ts, `jaAconteceu`); o confronto usa um "hoje" depois de todas.
+  const DEPOIS_DE_TUDO = '9999-12-31';
+  const tudo = numerosPainel(pacientes, { ano: null, mes: null, pacienteId: null }, DEPOIS_DE_TUDO);
+  const nMes = numerosPainel(pacientes, { ano, mes, pacienteId: null }, DEPOIS_DE_TUDO);
+  const nAno = numerosPainel(pacientes, { ano, mes: null, pacienteId: null }, DEPOIS_DE_TUDO);
 
   it('Total de pacientes e Pacientes ativos (o migrador cria um cadastro para sessão sem paciente)', () => {
     const semCadastro = pacientes.filter((p) => p.nome.startsWith('Paciente sem cadastro')).length;

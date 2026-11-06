@@ -35,6 +35,11 @@ export type SessaoDocumento = {
   hora_inicio: string | null;
   duracao_min: number | null;
   valor_centavos: number | null;
+  /**
+   * A sessão foi falta (cobrada). O recibo não pode dizer que ela foi "realizada": diz que estava
+   * agendada.
+   */
+  falta?: boolean;
 };
 
 export type PacienteDocumento = { nome: string; cpf: string | null };
@@ -163,6 +168,13 @@ export const MODELOS_PADRAO: Record<TipoDocumento, { titulo: string; texto: stri
   },
 };
 
+/** O recibo padrão quando há falta cobrada entre as sessões: "agendada para", não "realizada". */
+export const RECIBO_COM_FALTA = {
+  titulo: 'Recibo',
+  texto:
+    'Eu, {profissional}, psicólogo(a), CRP {crp}, declaro que recebi de {paciente_e_cpf} a quantia de {valor} ({valor_extenso}), referente {as_sessoes} de psicoterapia {realizadas} para {datas}.',
+};
+
 export type PacienteCampos = PacienteDocumento & {
   nascimento?: string | null;
   /** Valores prontos de valoresDeSessao (próxima sessão, dias desde a última…); sem eles, vazios. */
@@ -205,7 +217,16 @@ export function valoresCampos(
     quando,
     quantidade: n ? String(n) : '',
     as_sessoes: n === 1 ? 'à sessão' : n > 1 ? `às ${n} sessões` : '',
-    realizadas: n === 1 ? 'realizada' : n > 1 ? 'realizadas' : '',
+    // Com falta entre as sessões, ninguém "realizou": o campo vira "agendada(s)".
+    realizadas: todas.some((s) => s.falta)
+      ? n === 1
+        ? 'agendada'
+        : 'agendadas'
+      : n === 1
+        ? 'realizada'
+        : n > 1
+          ? 'realizadas'
+          : '',
     hora: n === 1 && primeira?.hora_inicio ? primeira.hora_inicio.replace(':', 'h') : '',
     duracao: n === 1 && primeira?.duracao_min ? `${primeira.duracao_min} minutos` : '',
     valor: n ? formatarReais(total) : '',
@@ -250,10 +271,11 @@ export function recibo(
   paciente: PacienteDocumento,
   sessoes: readonly SessaoDocumento[],
   emissao: string,
-  modelo: { titulo: string; texto: string } = MODELOS_PADRAO.recibo,
+  modelo?: { titulo: string; texto: string },
 ): DadosDocumento {
   if (sessoes.length === 0) throw new Error('Escolha ao menos uma sessão.');
-  return documentoDoModelo('recibo', modelo, profissional, paciente, sessoes, emissao);
+  const padrao = sessoes.some((s) => s.falta) ? RECIBO_COM_FALTA : MODELOS_PADRAO.recibo;
+  return documentoDoModelo('recibo', modelo ?? padrao, profissional, paciente, sessoes, emissao);
 }
 
 export function declaracao(

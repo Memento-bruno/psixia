@@ -52,7 +52,9 @@ export async function emitirDocumento(
 ): Promise<{ numero: string; arquivo: File }> {
   const profissional = await pedir('obterProfissional', {});
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
-  const comData = sessoes.filter((s): s is SessaoCompleta & { data: string } => s.data !== null);
+  const comData = sessoes
+    .filter((s): s is SessaoCompleta & { data: string } => s.data !== null)
+    .map((s) => ({ ...s, falta: s.presenca === 'falta' || s.presenca === 'falta_justificada' }));
   if (comData.length === 0) throw new Error('A sessão precisa ter data.');
   const hoje = hojeLocal();
   const paciente = {
