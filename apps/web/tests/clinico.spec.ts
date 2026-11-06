@@ -65,7 +65,10 @@ async function abrirJuliana(page: Page) {
 async function registrar(page: Page, evolucao: string) {
   const nova = page.getByRole('region', { name: 'Nova sessão' });
   await nova.getByLabel('Evolução', { exact: true }).fill(evolucao);
-  await nova.getByRole('radiogroup', { name: 'Presença' }).getByRole('radio', { name: 'Presente' }).click();
+  await nova
+    .getByRole('radiogroup', { name: 'Presença' })
+    .getByRole('radio', { name: 'Presente' })
+    .click();
   await nova.getByRole('button', { name: 'Registrar sessão' }).click();
   await expect(nova.getByText('Sessão registrada.')).toBeVisible();
 }
@@ -77,7 +80,9 @@ test('evolução estruturada: a IA propõe no modelo CFP, a psicóloga revisa e 
   await usarExemplo(page);
   await abrirJuliana(page);
   const nova = page.getByRole('region', { name: 'Nova sessão' });
-  await nova.getByLabel('Evolução', { exact: true }).fill('anotacoes soltas inventadas sobre prova');
+  await nova
+    .getByLabel('Evolução', { exact: true })
+    .fill('anotacoes soltas inventadas sobre prova');
   await nova.getByRole('button', { name: 'Evolução estruturada' }).click();
   const painel = page.getByRole('region', { name: 'Evolução estruturada' });
   await expect(painel.getByLabel('Modelo', { exact: true })).toHaveValue('cfp');
@@ -87,7 +92,9 @@ test('evolução estruturada: a IA propõe no modelo CFP, a psicóloga revisa e 
   );
   await expect(painel.getByLabel('Observações', { exact: true })).toHaveValue('');
   // Nada muda no registro antes de usar.
-  await expect(nova.getByLabel('Evolução', { exact: true })).toHaveValue('anotacoes soltas inventadas sobre prova');
+  await expect(nova.getByLabel('Evolução', { exact: true })).toHaveValue(
+    'anotacoes soltas inventadas sobre prova',
+  );
   await painel.getByLabel('Observações', { exact: true }).fill('Chegou agitada.');
   await print(page, '1-evolucao-estruturada', info);
   await painel.getByRole('button', { name: 'Usar na evolução' }).click();
@@ -100,7 +107,9 @@ test('evolução estruturada: a IA propõe no modelo CFP, a psicóloga revisa e 
     ].join('\n\n'),
   );
   await nova.getByRole('button', { name: 'Desfazer evolução estruturada' }).click();
-  await expect(nova.getByLabel('Evolução', { exact: true })).toHaveValue('anotacoes soltas inventadas sobre prova');
+  await expect(nova.getByLabel('Evolução', { exact: true })).toHaveValue(
+    'anotacoes soltas inventadas sobre prova',
+  );
 });
 
 test('sem IA: a evolução estruturada fica para preencher à mão, no modelo das Configurações', async ({
@@ -144,7 +153,9 @@ test('metas com nota por sessão, aliança pelo paciente e gráficos na ficha', 
   await page.getByLabel('Meta', { exact: true }).fill('Dormir melhor (inventada)');
   await page.getByLabel('Indicador').fill('7 h por noite');
   await page.getByRole('button', { name: 'Adicionar meta' }).click();
-  await expect(page.getByRole('listitem', { name: 'Meta: Dormir melhor (inventada)' })).toBeVisible();
+  await expect(
+    page.getByRole('listitem', { name: 'Meta: Dormir melhor (inventada)' }),
+  ).toBeVisible();
 
   await page.getByRole('tab', { name: 'Atendimento' }).click();
   const nova = page.getByRole('region', { name: 'Nova sessão' });
@@ -166,7 +177,9 @@ test('metas com nota por sessão, aliança pelo paciente e gráficos na ficha', 
   await registrar(page, 'Sessão inventada com metas.');
 
   await page.getByRole('tab', { name: 'Plano e metas' }).click();
-  await expect(page.getByRole('img', { name: /^Progresso: Dormir melhor \(inventada\): .* 6$/ })).toBeVisible();
+  await expect(
+    page.getByRole('img', { name: /^Progresso: Dormir melhor \(inventada\): .* 6$/ }),
+  ).toBeVisible();
   await expect(page.getByRole('img', { name: /^Aliança: .* 8$/ })).toBeVisible();
   await print(page, '2-plano-e-metas', info);
 });
