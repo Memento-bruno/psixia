@@ -9,6 +9,7 @@ import {
 } from '@myriaddreamin/typst.ts/compiler';
 import type { BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
 import wasmUrl from '@myriaddreamin/typst-ts-web-compiler/pkg/typst_ts_web_compiler_bg.wasm?url';
+import { svgQr } from '../app/qr';
 import type { Imagem, TipoImagem } from '../banco/profissional';
 import molde from './molde.typ?raw';
 import moldeRelatorio from './relatorio.typ?raw';
@@ -119,6 +120,11 @@ export async function gerarPdf(
     const caminho = `/${tipo}.${EXTENSAO[img.mime] ?? 'png'}`;
     c.mapShadow(caminho, img.bytes);
     inputs[tipo] = caminho;
+  }
+  // O QR do Pix (grupo fiscal, 06/11), desenhado aqui mesmo em SVG.
+  if ('pix' in dados && dados.pix) {
+    c.mapShadow('/pix.svg', new TextEncoder().encode(svgQr(dados.pix.codigo)));
+    inputs.pix = '/pix.svg';
   }
   const r = await c.compile({
     mainFilePath: dados.tipo === 'relatorio' ? '/relatorio.typ' : '/main.typ',
