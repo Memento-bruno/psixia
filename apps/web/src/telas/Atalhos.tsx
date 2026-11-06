@@ -23,7 +23,7 @@ export function Atalhos() {
         to="/pacientes/novo"
         aria-label="Novo paciente"
         title="Cadastrar um paciente"
-        className={`${estiloBotao({ variante: 'pontilhado', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0`}
+        className={`${estiloBotao({ variante: 'pontilhado', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0 max-md:w-11`}
       >
         <UserPlus size={17} aria-hidden />
         <span className="hidden 2xl:inline">Novo paciente</span>
@@ -33,7 +33,7 @@ export function Atalhos() {
         aria-label="Agendar nova sessão"
         title="Reservar um horário na agenda"
         onClick={() => setAgendar(true)}
-        className={`${estiloBotao({ variante: 'pontilhado', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0`}
+        className={`${estiloBotao({ variante: 'pontilhado', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0 max-md:w-11`}
       >
         <CalendarClock size={17} aria-hidden />
         <span className="hidden 2xl:inline">Agendar nova sessão</span>
@@ -43,7 +43,7 @@ export function Atalhos() {
         aria-label="Nova sessão"
         title="Marcar uma sessão"
         onClick={() => setEscolher(true)}
-        className={`${estiloBotao({ variante: 'primaria', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0`}
+        className={`${estiloBotao({ variante: 'primaria', tamanho: 'medio', redondo: true })} max-2xl:w-9 max-2xl:px-0 max-md:w-11`}
       >
         <CalendarPlus size={17} aria-hidden />
         <span className="hidden 2xl:inline">Nova sessão</span>

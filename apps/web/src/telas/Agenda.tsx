@@ -548,7 +548,7 @@ function LinhaSessao({
                 'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
               }
             : {})}
-          className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-texto no-underline"
         >
           <span className="flex w-14 shrink-0 flex-col tabular-nums">
             <span className="text-base leading-5 font-bold">{s.hora_inicio ?? '–'}</span>
