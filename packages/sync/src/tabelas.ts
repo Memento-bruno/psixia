@@ -32,7 +32,9 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   questionarios: {},
   aplicacoes_questionario: { clinicas: ['observacoes'] },
   modelos_documento: {},
-  documentos_emitidos: {},
+  // A observação da devolutiva é texto clínico (grupo C, documentos do CFP).
+  documentos_emitidos: { clinicas: ['devolutiva_obs'] },
+  rede_contatos: {},
   arquivos: {},
   configuracoes: {
     chave: ['chave'],

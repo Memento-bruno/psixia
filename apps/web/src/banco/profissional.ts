@@ -2,6 +2,8 @@
 // documento emitido, com a "foto" do texto para reimprimir igual.
 import { cpfValido, digitos } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
+import { type DadosCfp, ESPECIES, ehEspecieCfp } from '../documentos/cfp';
+import { ehPronto, MODELOS_PRONTOS } from '../documentos/prontos';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import { ErroValidacao } from './pacientes';
 
@@ -169,59 +171,122 @@ export function removerImagem(banco: Banco, tipo: TipoImagem, agora = new Date()
   );
 }
 
-/** Guarda o documento emitido e devolve o número, `2026-0001`, sequencial no ano. */
+export type DadosEmitidos = DadosDocumento | DadosRelatorio | DadosCfp;
+
+/** Para que serve e para quem vai: entra no registro do documento (Res. CFP 06/2019). */
+export type RegistroDocumento = { finalidade?: string | null; destinatario?: string | null };
+
+/** O tipo na coluna `tipo`: os do CFP levam o prefixo, para não se confundir com o recibo etc. */
+export const tipoDaColuna = (d: DadosEmitidos) => (d.tipo === 'cfp' ? `cfp_${d.especie}` : d.tipo);
+
+/** A finalidade de quando a tela não diz: a do modelo pronto, a do recibo e a da declaração. */
+function finalidadePadrao(d: DadosEmitidos): string | null {
+  if (d.tipo === 'recibo') return 'Comprovante de pagamento';
+  if (d.tipo === 'declaracao') return 'Comprovar o comparecimento';
+  if (ehPronto(d.tipo)) return MODELOS_PRONTOS[d.tipo].finalidade;
+  return null;
+}
+
+/**
+ * Guarda o documento emitido e devolve o número, `2026-0001`, sequencial no ano (os do CFP numa
+ * sequência só). O registro no prontuário (data, tipo, finalidade, destinatário) sai junto.
+ */
 export function registrarDocumento(
   banco: Banco,
   pacienteId: string,
-  dados: DadosDocumento | DadosRelatorio,
+  dados: DadosEmitidos,
   agora = new Date(),
   modelo?: { id: string; versao: number },
+  registro: RegistroDocumento = {},
 ): string {
   const iso = agora.toISOString();
   const ano = iso.slice(0, 4);
+  const tipo = tipoDaColuna(dados);
   let numero = '';
   emTransacao(banco, () => {
-    const ultimo = valor<string>(
-      banco,
-      `SELECT max(numero) FROM documentos_emitidos WHERE tipo = ? AND numero LIKE ?`,
-      [dados.tipo, `${ano}-%`],
-    );
+    const ultimo =
+      dados.tipo === 'cfp'
+        ? valor<string>(
+            banco,
+            "SELECT max(numero) FROM documentos_emitidos WHERE substr(tipo, 1, 4) = 'cfp_' AND numero LIKE ?",
+            [`${ano}-%`],
+          )
+        : valor<string>(
+            banco,
+            'SELECT max(numero) FROM documentos_emitidos WHERE tipo = ? AND numero LIKE ?',
+            [tipo, `${ano}-%`],
+          );
     const seq = ultimo ? Number(ultimo.slice(5)) + 1 : 1;
     numero = `${ano}-${String(seq).padStart(4, '0')}`;
+    const finalidade = registro.finalidade?.trim() || finalidadePadrao(dados);
+    const destinatario = registro.destinatario?.trim() || null;
     inserir(banco, schema.documentos_emitidos, {
       id: uuidv7(),
       criado_em: iso,
       atualizado_em: iso,
       paciente_id: pacienteId,
-      tipo: dados.tipo,
+      tipo,
       numero,
       emitido_em: iso,
       dados: JSON.stringify(dados),
       ...(modelo ? { modelo_documento_id: modelo.id, modelo_versao: modelo.versao } : {}),
+      ...(finalidade ? { finalidade } : {}),
+      ...(destinatario ? { destinatario } : {}),
     });
   });
   return numero;
 }
+
+export const FORMAS_ENTREGA = {
+  maos: 'Em mãos',
+  email: 'Por e-mail',
+  whatsapp: 'Por WhatsApp',
+  correio: 'Pelo correio',
+  outro: 'Outra forma',
+} as const;
+export type FormaEntrega = keyof typeof FORMAS_ENTREGA;
 
 export type DocumentoEmitido = {
   id: string;
   /** `null` nos recibos que vieram do app antigo. */
   numero: string | null;
   tipo: string;
+  /** O nome do tipo ("Laudo psicológico", "Recibo"…). */
+  nomeTipo: string;
   titulo: string;
   emitido_em: string | null;
   /** Uma linha sobre o conteúdo: as sessões, o formulário… */
   detalhe: string;
   /** Falso nos do app antigo, que não guardavam o texto: não dá para refazer o PDF igual. */
   podeBaixar: boolean;
+  finalidade: string | null;
+  destinatario: string | null;
+  entrega: { em: string; a: string; forma: FormaEntrega } | null;
+  /** Relatório, relatório multiprofissional e laudo: a devolutiva é obrigatória (art. 18). */
+  pedeDevolutiva: boolean;
+  devolutiva: { em: string | null; obs: string | null } | null;
+  /** A psicóloga anexou o PDF assinado (gov.br). */
+  assinado: boolean;
 };
 
 const TITULO_TIPO: Record<string, string> = {
   recibo: 'Recibo',
   declaracao: 'Declaração de comparecimento',
-  relatorio: 'Relatório',
+  relatorio: 'Relatório do prontuário',
   documento: 'Documento',
 };
+
+export function nomeDoTipo(tipo: string): string {
+  if (tipo.startsWith('cfp_')) {
+    const e = tipo.slice(4);
+    return ehEspecieCfp(e) ? ESPECIES[e].nome : 'Documento psicológico';
+  }
+  if (ehPronto(tipo)) return MODELOS_PRONTOS[tipo].nome;
+  return TITULO_TIPO[tipo] ?? tipo;
+}
+
+const pedeDevolutiva = (tipo: string) =>
+  tipo === 'cfp_relatorio' || tipo === 'cfp_relatorio_multiprofissional' || tipo === 'cfp_laudo';
 
 /** O texto numa linha só, cortado se for comprido. */
 function linhaDoTexto(texto: string): string {
@@ -229,19 +294,33 @@ function linhaDoTexto(texto: string): string {
   return t.length > 110 ? `${t.slice(0, 107).trimEnd()}…` : t;
 }
 
+type LinhaEmitido = {
+  id: string;
+  numero: string | null;
+  tipo: string;
+  emitido_em: string | null;
+  dados: string;
+  finalidade: string | null;
+  destinatario: string | null;
+  entregue_em: string | null;
+  entregue_a: string | null;
+  entrega_forma: string | null;
+  devolutiva_em: string | null;
+  devolutiva_obs: string | null;
+  assinado: number;
+};
+
 /** Os documentos emitidos para o paciente, do mais novo para o mais antigo. */
 export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): DocumentoEmitido[] {
   return banco
-    .all<{
-      id: string;
-      numero: string | null;
-      tipo: string;
-      emitido_em: string | null;
-      dados: string;
-    }>(
-      `SELECT id, numero, tipo, emitido_em, dados FROM documentos_emitidos
-        WHERE paciente_id = ? AND excluido_em IS NULL
-        ORDER BY emitido_em DESC, numero DESC`,
+    .all<LinhaEmitido>(
+      `SELECT d.id, d.numero, d.tipo, d.emitido_em, d.dados, d.finalidade, d.destinatario,
+              d.entregue_em, d.entregue_a, d.entrega_forma, d.devolutiva_em, d.devolutiva_obs,
+              (a.id IS NOT NULL) AS assinado
+         FROM documentos_emitidos d
+         LEFT JOIN arquivos a ON a.id = d.assinado_arquivo_id AND a.excluido_em IS NULL
+        WHERE d.paciente_id = ? AND d.excluido_em IS NULL
+        ORDER BY d.emitido_em DESC, d.numero DESC`,
       [pacienteId],
     )
     .map((d) => {
@@ -263,24 +342,168 @@ export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): Docu
         id: d.id,
         numero: d.numero,
         tipo: d.tipo,
-        titulo: podeBaixar ? String(dados.titulo) : (TITULO_TIPO[d.tipo] ?? d.tipo),
+        nomeTipo: nomeDoTipo(d.tipo),
+        titulo: podeBaixar ? String(dados.titulo) : nomeDoTipo(d.tipo),
         emitido_em: d.emitido_em,
         detalhe,
         podeBaixar,
+        finalidade: d.finalidade,
+        destinatario: d.destinatario,
+        entrega:
+          d.entregue_em && d.entregue_a
+            ? {
+                em: d.entregue_em,
+                a: d.entregue_a,
+                forma: (d.entrega_forma ?? 'outro') as FormaEntrega,
+              }
+            : null,
+        pedeDevolutiva: pedeDevolutiva(d.tipo),
+        devolutiva:
+          d.devolutiva_em || d.devolutiva_obs
+            ? { em: d.devolutiva_em, obs: d.devolutiva_obs }
+            : null,
+        assinado: Number(d.assinado) === 1,
       };
     });
+}
+
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Registra (ou apaga, com `null`) a entrega do documento: quando, a quem e como (art. 16). */
+export function registrarEntrega(
+  banco: Banco,
+  id: string,
+  entrega: { em: string; a: string; forma: FormaEntrega } | null,
+  agora = new Date(),
+): void {
+  if (entrega) {
+    const erros: Record<string, string> = {};
+    if (!DATA.test(entrega.em)) erros.em = 'Escolha a data da entrega.';
+    if (!entrega.a.trim()) erros.a = 'Diga a quem foi entregue.';
+    if (!(entrega.forma in FORMAS_ENTREGA)) erros.forma = 'Escolha como foi entregue.';
+    if (Object.keys(erros).length) throw new ErroValidacao(erros);
+  }
+  banco.run(
+    `UPDATE documentos_emitidos SET entregue_em = ?, entregue_a = ?, entrega_forma = ?,
+       atualizado_em = ? WHERE id = ?`,
+    [
+      entrega?.em ?? null,
+      entrega?.a.trim() ?? null,
+      entrega?.forma ?? null,
+      agora.toISOString(),
+      id,
+    ],
+  );
+}
+
+/**
+ * Registra a entrevista devolutiva (art. 18): a data e o que se conversou. Sem devolutiva, a
+ * observação diz por quê (a Resolução pede o motivo). `null` apaga.
+ */
+export function registrarDevolutiva(
+  banco: Banco,
+  id: string,
+  devolutiva: { em: string | null; obs: string } | null,
+  agora = new Date(),
+): void {
+  if (devolutiva) {
+    if (devolutiva.em && !DATA.test(devolutiva.em))
+      throw new ErroValidacao({ em: 'Data inválida.' });
+    if (!devolutiva.em && !devolutiva.obs.trim())
+      throw new ErroValidacao({
+        obs: 'Sem a data da devolutiva, escreva por que ela não aconteceu.',
+      });
+  }
+  banco.run(
+    'UPDATE documentos_emitidos SET devolutiva_em = ?, devolutiva_obs = ?, atualizado_em = ? WHERE id = ?',
+    [devolutiva?.em || null, devolutiva?.obs.trim() || null, agora.toISOString(), id],
+  );
+}
+
+/** Maior PDF assinado aceito: os do assinador do gov.br têm poucas centenas de KB. */
+export const ASSINADO_MAX_MB = 5;
+
+/** Guarda o PDF assinado (gov.br) junto do documento. O anterior, se havia, vai para a lixeira. */
+export async function anexarAssinado(
+  banco: Banco,
+  id: string,
+  pdf: Uint8Array,
+  agora = new Date(),
+): Promise<void> {
+  const cabeca = new TextDecoder().decode(pdf.slice(0, 5));
+  if (cabeca !== '%PDF-') throw new Error('Escolha o arquivo PDF assinado.');
+  if (pdf.byteLength > ASSINADO_MAX_MB * 1024 * 1024)
+    throw new Error(`PDF grande demais (máx. ${ASSINADO_MAX_MB} MB).`);
+  const hash = await sha256(pdf);
+  const iso = agora.toISOString();
+  emTransacao(banco, () => {
+    removerAssinado(banco, id, agora);
+    const arquivo = uuidv7();
+    inserir(banco, schema.arquivos, {
+      id: arquivo,
+      criado_em: iso,
+      atualizado_em: iso,
+      tipo: 'documento_assinado',
+      mime: 'application/pdf',
+      conteudo: pdf as never,
+      hash,
+    });
+    banco.run(
+      'UPDATE documentos_emitidos SET assinado_arquivo_id = ?, atualizado_em = ? WHERE id = ?',
+      [arquivo, iso, id],
+    );
+  });
+}
+
+export function removerAssinado(banco: Banco, id: string, agora = new Date()): void {
+  const iso = agora.toISOString();
+  banco.run(
+    `UPDATE arquivos SET excluido_em = ?, atualizado_em = ? WHERE excluido_em IS NULL
+       AND id = (SELECT assinado_arquivo_id FROM documentos_emitidos WHERE id = ?)`,
+    [iso, iso, id],
+  );
+  banco.run(
+    `UPDATE documentos_emitidos SET assinado_arquivo_id = NULL, atualizado_em = ?
+      WHERE id = ? AND assinado_arquivo_id IS NOT NULL`,
+    [iso, id],
+  );
+}
+
+/** O PDF assinado de um documento, com um nome de arquivo. */
+export function obterAssinado(
+  banco: Banco,
+  id: string,
+): { nome: string; bytes: Uint8Array } | null {
+  const l = banco.all<{ numero: string | null; dados: string; conteudo: Uint8Array }>(
+    `SELECT d.numero, d.dados, a.conteudo FROM documentos_emitidos d
+       JOIN arquivos a ON a.id = d.assinado_arquivo_id AND a.excluido_em IS NULL
+      WHERE d.id = ?`,
+    [id],
+  )[0];
+  if (!l) return null;
+  let titulo = 'Documento';
+  try {
+    const t = (JSON.parse(l.dados) as { titulo?: unknown }).titulo;
+    if (typeof t === 'string') titulo = t;
+  } catch {
+    // sem título: fica "Documento"
+  }
+  return {
+    nome: `${[titulo, l.numero, 'assinado'].filter(Boolean).join(' ')}.pdf`,
+    bytes: new Uint8Array(l.conteudo),
+  };
 }
 
 /** A "foto" guardada de um documento, para gerar o mesmo PDF de novo. */
 export function obterDocumentoEmitido(
   banco: Banco,
   id: string,
-): { numero: string | null; dados: DadosDocumento | DadosRelatorio } | null {
+): { numero: string | null; dados: DadosEmitidos } | null {
   const d = banco.all<{ numero: string | null; dados: string }>(
     'SELECT numero, dados FROM documentos_emitidos WHERE id = ? AND excluido_em IS NULL',
     [id],
   )[0];
   if (!d) return null;
-  const dados = JSON.parse(d.dados) as DadosDocumento | DadosRelatorio;
+  const dados = JSON.parse(d.dados) as DadosEmitidos;
   return typeof dados.titulo === 'string' ? { numero: d.numero, dados } : null;
 }

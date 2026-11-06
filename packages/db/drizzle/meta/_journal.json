@@ -64,6 +64,13 @@
       "when": 1793632941809,
       "tag": "0008_transcricao_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793933156399,
+      "tag": "0009_documentos_cfp",
+      "breakpoints": true
     }
   ]
 }

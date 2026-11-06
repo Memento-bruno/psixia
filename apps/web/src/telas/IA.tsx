@@ -53,7 +53,7 @@ function Andamento({ estado }: { estado: Extract<Estado, { tipo: 'pensando' }> }
 }
 
 /** Explica, em uma linha que abre, por que não há IA aqui e onde ela funciona. */
-function SemIA() {
+export function SemIA() {
   return (
     <details className="text-xs text-texto-fraco">
       <summary className="cursor-pointer">IA: não disponível neste navegador</summary>

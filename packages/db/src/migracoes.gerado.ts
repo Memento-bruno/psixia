@@ -115,5 +115,20 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
     "comandos": [
       "ALTER TABLE `sessoes` ADD `transcricao` text;"
     ]
+  },
+  {
+    "versao": 10,
+    "nome": "0009_documentos_cfp",
+    "comandos": [
+      "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
+      "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `destinatario` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_a` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entrega_forma` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_obs` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `assinado_arquivo_id` text REFERENCES arquivos(id);"
+    ]
   }
 ];
