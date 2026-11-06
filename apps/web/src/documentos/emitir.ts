@@ -1,23 +1,30 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
-import { hojeLocal, paletaClinica } from '@psixia/core';
+import { codigoPix, hojeLocal, paletaClinica, type RecebedorPix, recebedorPix } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
 import { valoresDeSessao, valoresDoConsultorio, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
 import type { QualModelo } from '../banco/formularios';
 import type { FichaPaciente } from '../banco/pacientes';
+import type { Parcela } from '../banco/pacotes';
 import type { OpcoesRelatorio } from '../banco/relatorio';
 import type { SessaoCompleta } from '../banco/sessoes';
 import {
   declaracao,
   documentoDoModelo,
+  pacoteSupervisao,
   recibo,
+  reciboParcela,
   relatorio,
   resultadoQuestionario,
   type TipoDocumento,
 } from './textos';
 
-const valoresFicha = async (ficha: FichaPaciente, hoje: string) => ({
-  ...valoresDeSessao(ficha.sessoes, hoje),
+const valoresFicha = async (
+  ficha: FichaPaciente,
+  hoje: string,
+  pix: RecebedorPix | null = null,
+) => ({
+  ...valoresDeSessao(ficha.sessoes, hoje, pix),
   ...valoresDoConsultorio(await pedir('obterPreferencias', {})),
   ...valoresDoPaciente(
     {
@@ -30,6 +37,24 @@ const valoresFicha = async (ficha: FichaPaciente, hoje: string) => ({
     hoje,
   ),
 });
+
+/**
+ * O Pix da psicóloga (grupo fiscal, 06/11): o recebedor, para a variável {pix}, e o que vai no
+ * recibo quando ela escolheu pôr o QR (o código sem valor, para os próximos pagamentos).
+ */
+async function pixDoDocumento(): Promise<{
+  recebedor: RecebedorPix | null;
+  noRecibo: { codigo: string; chave: string } | null;
+}> {
+  const p = await pedir('obterPix', {});
+  const recebedor = recebedorPix({ pix_chave: p.chave, pix_nome: p.nome, pix_cidade: p.cidade });
+  if (!recebedor || !p.noRecibo) return { recebedor, noRecibo: null };
+  try {
+    return { recebedor, noRecibo: { codigo: codigoPix(recebedor), chave: recebedor.chave } };
+  } catch {
+    return { recebedor, noRecibo: null };
+  }
+}
 
 export class FaltaProfissional extends Error {
   constructor() {
@@ -55,10 +80,11 @@ export async function emitirDocumento(
   const comData = sessoes.filter((s): s is SessaoCompleta & { data: string } => s.data !== null);
   if (comData.length === 0) throw new Error('A sessão precisa ter data.');
   const hoje = hojeLocal();
+  const pix = await pixDoDocumento();
   const paciente = {
     nome: ficha.nome,
     cpf: ficha.cpf,
-    variaveisSessao: await valoresFicha(ficha, hoje),
+    variaveisSessao: await valoresFicha(ficha, hoje, pix.recebedor),
   };
   // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
@@ -68,6 +94,7 @@ export async function emitirDocumento(
       ? recibo(profissional, paciente, comData, hoje, texto)
       : declaracao(profissional, paciente, comData, hoje, texto)),
     ...(await corDocumento()),
+    ...(tipo === 'recibo' && pix.noRecibo ? { pix: pix.noRecibo } : {}),
   };
 
   const [{ gerarPdf }, imagens] = await Promise.all([
@@ -81,6 +108,47 @@ export async function emitirDocumento(
     ...(modelo ? { modelo: { id: modelo.id, versao: modelo.versao } } : {}),
   });
   const nome = `${tipo === 'recibo' ? 'Recibo' : 'Declaracao'} ${numero} ${ficha.codigo}.pdf`;
+  return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/** O recibo de uma parcela de pacote paga (grupo fiscal, 06/11): um recibo por pagamento. */
+export async function emitirReciboParcela(
+  ficha: FichaPaciente,
+  parcela: Parcela,
+  pacote: { nome: string; de: number },
+): Promise<{ numero: string; arquivo: File }> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  if (!parcela.paga) throw new Error('Recibo só de parcela paga.');
+  const pix = await pixDoDocumento();
+  const dados = {
+    ...reciboParcela(
+      profissional,
+      {
+        nome: ficha.nome,
+        cpf: ficha.cpf,
+        pagadorNome: ficha.pagador_nome ?? null,
+        pagadorCpf: ficha.pagador_cpf ?? null,
+      },
+      {
+        numero: parcela.numero,
+        de: pacote.de,
+        valor_centavos: parcela.valor_centavos,
+        pacote: pacote.nome,
+        pago_em: parcela.pago_em ?? parcela.vencimento,
+      },
+      hojeLocal(),
+    ),
+    ...(await corDocumento()),
+    ...(pix.noRecibo ? { pix: pix.noRecibo } : {}),
+  };
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
+  const pdf = await gerarPdf(dados, imagens);
+  const numero = await pedir('registrarDocumento', { pacienteId: ficha.id, dados });
+  const nome = `Recibo ${numero} ${ficha.codigo}.pdf`;
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
 }
 
@@ -182,6 +250,23 @@ export async function emitirQuestionario(
   const numero = await pedir('registrarDocumento', { pacienteId: paciente.id, dados });
   const nome = nomeArquivo(`${a.sigla || a.nome} ${paciente.codigo} ${a.aplicadoEm} ${numero}.pdf`);
   return { numero, arquivo: new File([pdf as BlobPart], nome, { type: 'application/pdf' }) };
+}
+
+/**
+ * O pacote para supervisão em PDF (06/11). Não é registrado nos documentos do paciente: o conteúdo
+ * já vem pseudonimizado e revisado pela psicóloga.
+ */
+export async function pdfSupervisao(p: Parameters<typeof pacoteSupervisao>[1]): Promise<File> {
+  const profissional = await pedir('obterProfissional', {});
+  if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
+  const hoje = hojeLocal();
+  const dados = { ...pacoteSupervisao(profissional, p, hoje), ...(await corDocumento()) };
+  const [{ gerarPdf }, imagens] = await Promise.all([
+    carregarModulo(() => import('./pdf')),
+    pedir('obterImagens', {}),
+  ]);
+  const pdf = await gerarPdf(dados, imagens);
+  return new File([pdf as BlobPart], `Supervisao ${hoje}.pdf`, { type: 'application/pdf' });
 }
 
 /** O mesmo documento de antes, com o texto guardado na hora da emissão (logo e assinatura de hoje). */

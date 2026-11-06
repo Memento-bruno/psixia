@@ -6,6 +6,11 @@ import { type Banco, emTransacao, valor } from '@psixia/db';
 
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */
 export const TABELAS_DE_PACIENTES = [
+  'parcelas_pacote',
+  'pacotes',
+  'progresso_metas',
+  'aliancas_sessao',
+  'metas_terapeuticas',
   'aplicacoes_questionario',
   // Grupo F (06/11).
   'autorizacoes_convenio',

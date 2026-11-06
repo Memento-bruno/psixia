@@ -20,11 +20,22 @@ export type ProntoParaSair = {
   cofrePendente: boolean;
 };
 
+import type { PreferenciasEvolucao } from '../app/evolucao';
 // Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
 import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
+import type {
+  Acompanhamento,
+  DadosAlianca,
+  DadosHoraSupervisao,
+  DadosMeta,
+  HoraSupervisao,
+  Meta,
+  PontoAlianca,
+} from './clinico';
 import type { PacienteExemplo, PacienteLista } from './consultas';
 import type { Atendimento, DadosConvenio, TipoPaciente } from './convenios';
 import type { FiltroPlanilha, TipoPlanilha } from './exportar';
+import type { IdsPagamento } from './fiscal';
 import type { Formulario, QualModelo, ValorCampo } from './formularios';
 import type { Identidade } from './identidade';
 import type { DadosEspera, Espera } from './listaEspera';
@@ -32,9 +43,16 @@ import type { ItemLixeira } from './lixeira';
 import type { DadosCampo, ModeloEditor, ResumoModelo } from './modelos';
 import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
+import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { PreferenciasAtendimento } from './preferenciasAtendimento';
-import type { DadosProfissional, DocumentoEmitido, Imagem, TipoImagem } from './profissional';
+import type {
+  DadosPix,
+  DadosProfissional,
+  DocumentoEmitido,
+  Imagem,
+  TipoImagem,
+} from './profissional';
 import type {
   Aplicacao,
   DadosAplicacao,
@@ -165,7 +183,24 @@ export type Pedidos = {
     resposta: number;
   };
   arquivarSessoes: { pedido: { ids: string[] }; resposta: true };
-  marcarPagas: { pedido: { ids: string[]; paga: boolean }; resposta: true };
+  marcarPagas: {
+    pedido: { ids: string[]; paga: boolean; pagoEm?: string | null };
+    resposta: true;
+  };
+  // ─── Grupo fiscal (06/11): pacotes, Pix e Receita Saúde ───
+  listarPacotes: { pedido: { pacienteId: string }; resposta: Pacote[] };
+  criarPacote: { pedido: { pacienteId: string; dados: NovoPacote }; resposta: string };
+  encerrarPacote: { pedido: { id: string; encerrado: boolean }; resposta: true };
+  apagarPacote: { pedido: { id: string }; resposta: true };
+  marcarParcelas: {
+    pedido: { ids: string[]; paga: boolean; pagoEm?: string | null };
+    resposta: true;
+  };
+  obterParcela: { pedido: { id: string }; resposta: Parcela | null };
+  obterPix: { pedido: Record<string, never>; resposta: DadosPix };
+  salvarPix: { pedido: { dados: DadosPix }; resposta: true };
+  marcarLancadoReceitaSaude: { pedido: { ids: IdsPagamento; em: string | null }; resposta: true };
+  definirDataPagamento: { pedido: { ids: IdsPagamento; data: string }; resposta: true };
   definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };
   obterFormulario: {
     pedido: { pacienteId: string; modelo: QualModelo };
@@ -229,6 +264,35 @@ export type Pedidos = {
   };
   excluirAplicacao: { pedido: { id: string }; resposta: true };
   salvarPalavrasIgnoradas: { pedido: { palavras: string[] }; resposta: true };
+  // Clínico (06/11): metas do plano, nota por sessão, aliança, supervisão e modelo de evolução.
+  listarMetas: { pedido: { pacienteId: string }; resposta: Meta[] };
+  salvarMeta: {
+    pedido: { id: string | null; pacienteId: string; dados: DadosMeta; origem?: string };
+    resposta: string;
+  };
+  criarMetas: {
+    pedido: { pacienteId: string; metas: DadosMeta[]; origem: string };
+    resposta: string[];
+  };
+  excluirMeta: { pedido: { id: string }; resposta: true };
+  acompanhamentoDaSessao: { pedido: { sessaoId: string }; resposta: Acompanhamento };
+  salvarAcompanhamento: {
+    pedido: {
+      sessaoId: string;
+      notas: Record<string, number | null>;
+      alianca?: DadosAlianca | null;
+    };
+    resposta: true;
+  };
+  listarAliancas: { pedido: { pacienteId: string }; resposta: PontoAlianca[] };
+  listarHorasSupervisao: { pedido: Record<string, never>; resposta: HoraSupervisao[] };
+  salvarHoraSupervisao: {
+    pedido: { id: string | null; dados: DadosHoraSupervisao };
+    resposta: string;
+  };
+  excluirHoraSupervisao: { pedido: { id: string }; resposta: true };
+  preferenciasEvolucao: { pedido: Record<string, never>; resposta: PreferenciasEvolucao };
+  salvarPreferenciasEvolucao: { pedido: { preferencias: PreferenciasEvolucao }; resposta: true };
   /** Campanhas: textos, contatos feitos e quem pediu para não receber mensagens. */
   obterCampanhas: { pedido: Record<string, never>; resposta: EstadoCampanhas };
   salvarCampanha: { pedido: { campanha: Campanha }; resposta: string };

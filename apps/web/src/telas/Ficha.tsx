@@ -35,6 +35,7 @@ import {
   NotebookPen,
   Pencil,
   ShieldCheck,
+  Target,
   UserRound,
   Wallet,
   X,
@@ -48,6 +49,7 @@ import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
+import { AntesDaSessao } from './AntesDaSessao';
 import { AbaConvenio, temSecaoConvenio } from './AutorizacoesConvenio';
 import { AbaCadastro } from './CadastroPaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
@@ -55,6 +57,7 @@ import { AbaDocumentos } from './DocumentosPaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
 import { NovaSessaoNaFicha } from './NovaSessao';
+import { AbaPlano, MetasResumidas, useMetas } from './PlanoMetas';
 import { FormularioClinico } from './Prontuario';
 import { AbaQuestionarios } from './QuestionariosPaciente';
 import { AbaSessoes } from './SessoesPaciente';
@@ -62,6 +65,7 @@ import { AbaSessoes } from './SessoesPaciente';
 type Secao =
   | 'atendimento'
   | 'sessoes'
+  | 'plano'
   | 'financeiro'
   | 'anamnese'
   | 'historico'
@@ -143,6 +147,7 @@ type Contas = ReturnType<typeof contas>;
 const SECOES: readonly Secao[] = [
   'atendimento',
   'sessoes',
+  'plano',
   'financeiro',
   'anamnese',
   'historico',
@@ -200,6 +205,7 @@ export function TelaFicha({
             icone: CalendarDays,
             contagem: ficha.sessoes.length,
           },
+          { valor: 'plano', rotulo: 'Plano e metas', icone: Target },
           { valor: 'financeiro', rotulo: 'Financeiro', icone: Wallet },
           { valor: 'anamnese', rotulo: 'Anamnese', icone: ClipboardList },
           { valor: 'historico', rotulo: 'Histórico', icone: History },
@@ -225,6 +231,7 @@ export function TelaFicha({
           />
         )}
         {secao === 'sessoes' && <AbaSessoes ficha={ficha} hoje={hoje} recarregar={recarregar} />}
+        {secao === 'plano' && <AbaPlano ficha={ficha} editarPlano={() => setSecao('anamnese')} />}
         {secao === 'financeiro' && <FinanceiroPaciente ficha={ficha} recarregar={recarregar} />}
         {secao === 'anamnese' && (
           <FormularioClinico pacienteId={id} modelo="anamnese" aoSalvar={() => void recarregar()} />
@@ -505,6 +512,7 @@ function Atendimento({
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <AntesDaSessao pacienteId={ficha.id} ficha={ficha} className="lg:col-span-3" />
       <UltimoRegistro ficha={ficha} contas={c} hoje={hoje} />
       <Plano ficha={ficha} contas={c} abrir={abrir} />
       <RiscoDoPaciente ficha={ficha} hoje={hoje} />
@@ -566,6 +574,7 @@ function Plano({
   contas: Contas;
   abrir: (s: Secao) => void;
 }) {
+  const { metas } = useMetas(ficha.id, ficha.sessoes);
   return (
     <Cartao
       titulo="Plano terapêutico"
@@ -596,6 +605,7 @@ function Plano({
           Ainda sem plano. Ele fica na anamnese e aparece aqui.
         </p>
       )}
+      {metas && <MetasResumidas metas={metas} abrir={() => abrir('plano')} />}
     </Cartao>
   );
 }

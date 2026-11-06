@@ -2,6 +2,7 @@
 // iguais no Web Worker do navegador e nos testes em Node.
 import type { Presenca } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
+import { type ParcelaResumo, todasAsParcelas } from './pacotes';
 
 export type StatusPaciente = 'ativo' | 'inativo' | 'alta';
 
@@ -23,6 +24,10 @@ export type SessaoResumo = {
   convite_email?: string | null;
   /** Grupo F (06/11): quando o paciente confirmou a sessão a marcar (vazio = não confirmou). */
   confirmada_em?: string | null;
+  /** Grupo fiscal: o dia em que o dinheiro entrou, o lançamento no Receita Saúde e o pacote. */
+  pago_em?: string | null;
+  receita_saude_em?: string | null;
+  pacote_id?: string | null;
 };
 
 export type PacienteLista = {
@@ -42,6 +47,11 @@ export type PacienteLista = {
   /** Campos marcados como alerta que estão preenchidos (ou "sim"), na ordem dos formulários. */
   alertas: AlertaPaciente[];
   sessoes: SessaoResumo[];
+  /** Quem paga, quando não é o paciente (vai no recibo do Receita Saúde). */
+  pagador_nome?: string | null;
+  pagador_cpf?: string | null;
+  /** As parcelas dos pacotes do paciente: o dinheiro das sessões que consomem pacote. */
+  parcelas?: ParcelaResumo[];
 };
 
 export type AlertaPaciente = {
@@ -73,9 +83,11 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     convenio_id: string | null;
     celular_e164: string | null;
     email: string | null;
+    pagador_nome: string | null;
+    pagador_cpf: string | null;
   }>(
     `SELECT id, codigo, nome, cpf, status, nascimento, nascimento_confirmado, tipo, convenio_id,
-            celular_e164, email
+            celular_e164, email, pagador_nome, pagador_cpf
        FROM pacientes WHERE excluido_em IS NULL`,
   );
   const sessoes = banco.all<{
@@ -93,9 +105,13 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
     link_reuniao: string | null;
     convite_email: string | null;
     confirmada_em: string | null;
+    pago_em: string | null;
+    receita_saude_em: string | null;
+    pacote_id: string | null;
   }>(
     `SELECT id, paciente_id, data, hora_inicio, duracao_min, presenca, paga, valor_centavos,
-            tipo, convenio_id, online, link_reuniao, convite_email, confirmada_em
+            tipo, convenio_id, online, link_reuniao, convite_email, pago_em, receita_saude_em,
+            pacote_id, confirmada_em
        FROM sessoes WHERE excluido_em IS NULL ORDER BY data, hora_inicio`,
   );
   // Só a resposta mais recente de cada paciente em cada formulário (o app antigo podia ter mais de
@@ -143,6 +159,8 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
       nascimento: Number(p.nascimento_confirmado) === 1 ? p.nascimento : null,
       alertas: [],
       sessoes: [],
+      ...(p.pagador_nome ? { pagador_nome: p.pagador_nome } : {}),
+      ...(p.pagador_cpf ? { pagador_cpf: p.pagador_cpf } : {}),
     });
   }
   for (const s of sessoes) {
@@ -160,7 +178,16 @@ export function listarPacientes(banco: Banco): PacienteLista[] {
         ? { online: true, link_reuniao: s.link_reuniao, convite_email: s.convite_email }
         : {}),
       ...(s.confirmada_em ? { confirmada_em: s.confirmada_em } : {}),
+      ...(s.pago_em ? { pago_em: s.pago_em } : {}),
+      ...(s.receita_saude_em ? { receita_saude_em: s.receita_saude_em } : {}),
+      ...(s.pacote_id ? { pacote_id: s.pacote_id } : {}),
     });
+  }
+  for (const x of todasAsParcelas(banco)) {
+    const p = porPaciente.get(x.paciente_id);
+    if (!p) continue;
+    if (p.parcelas) p.parcelas.push(x);
+    else p.parcelas = [x];
   }
   for (const a of alertas) {
     const p = porPaciente.get(a.paciente_id);

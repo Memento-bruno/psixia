@@ -13,6 +13,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  NotebookText,
   Plus,
   UserPlus,
   Video,
@@ -54,6 +55,7 @@ import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendari
 import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
+import { AntesDaSessao } from './AntesDaSessao';
 import { BotoesConfirmar, EtiquetaConfirmada } from './Confirmar';
 import { NOME_PRESENCA } from './comum';
 import { HorarioLivre, useListaEspera } from './ListaEspera';
@@ -489,6 +491,9 @@ function LinhaSessao({
 }) {
   const { recarregar } = useSessao();
   const [gravando, setGravando] = useState(false);
+  // "Antes da sessão" (06/11): o que relembrar, aberto aqui mesmo, só nas sessões que vêm.
+  const [antes, setAntes] = useState(false);
+  const vem = s.presenca === null && !!s.data && s.data >= hojeLocal();
 
   async function marcar(presenca: Presenca) {
     setGravando(true);
@@ -521,113 +526,133 @@ function LinhaSessao({
 
   return (
     <li
-      className={`group flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-borda-suave px-4 py-3 first:border-t-0 sm:flex-nowrap ${apagado ? 'opacity-40' : ''}`}
+      className={`group flex flex-col gap-3 border-t border-borda-suave px-4 py-3 first:border-t-0 ${apagado ? 'opacity-40' : ''}`}
     >
-      <Link
-        to="/pacientes/$id/sessoes/$sessao"
-        params={{ id: s.paciente.id, sessao: s.id }}
-        {...(aoSegurar && podeArrastar({ tipo: 'sessao', c: s })
-          ? {
-              onPointerDown: (ev: React.PointerEvent<HTMLElement>) =>
-                aoSegurar(ev, { tipo: 'sessao', c: s }),
-              draggable: false,
-              style: ESTILO_ARRASTAVEL,
-            }
-          : {})}
-        {...(rotular
-          ? {
-              'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
-            }
-          : {})}
-        className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
-      >
-        <span className="flex w-14 shrink-0 flex-col tabular-nums">
-          <span className="text-base leading-5 font-bold">{s.hora_inicio ?? '–'}</span>
-          {fim && <span className="text-[11px] whitespace-nowrap text-texto-fraco">até {fim}</span>}
-        </span>
-        <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${COR_AVATAR[s.presenca ?? 'marcar']}`}
-          aria-hidden
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap">
+        <Link
+          to="/pacientes/$id/sessoes/$sessao"
+          params={{ id: s.paciente.id, sessao: s.id }}
+          {...(aoSegurar && podeArrastar({ tipo: 'sessao', c: s })
+            ? {
+                onPointerDown: (ev: React.PointerEvent<HTMLElement>) =>
+                  aoSegurar(ev, { tipo: 'sessao', c: s }),
+                draggable: false,
+                style: ESTILO_ARRASTAVEL,
+              }
+            : {})}
+          {...(rotular
+            ? {
+                'aria-label': `${s.hora_inicio ?? 'Sem hora'}, ${s.paciente.nome}, ${(s.presenca ? NOME_PRESENCA[s.presenca] : 'presença a marcar').toLowerCase()}`,
+              }
+            : {})}
+          className="flex min-w-0 flex-1 items-center gap-3 text-texto no-underline"
         >
-          {iniciais(s.paciente.nome)}
-        </span>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[15px] font-semibold group-hover:text-primaria">
-            {s.paciente.nome}
-          </span>
-          <span className="flex flex-wrap items-center gap-1.5 text-xs text-texto-suave tabular-nums">
-            {mostrarData && s.data && <span>{dataBr(s.data)}</span>}
-            <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[11px] font-semibold ${COR_SITUACAO[s.presenca ?? 'marcar']}`}
-            >
-              <span className="size-1.5 rounded-full bg-current" aria-hidden />
-              {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
-            </span>
-            {s.presenca === null && s.confirmada_em && <EtiquetaConfirmada />}
-            {s.online && (
-              <span className="inline-flex items-center gap-1">
-                <Video size={12} aria-hidden />
-                Online
-              </span>
+          <span className="flex w-14 shrink-0 flex-col tabular-nums">
+            <span className="text-base leading-5 font-bold">{s.hora_inicio ?? '–'}</span>
+            {fim && (
+              <span className="text-[11px] whitespace-nowrap text-texto-fraco">até {fim}</span>
             )}
           </span>
-        </span>
-      </Link>
-      {(s.presenca === null || (s.online && linkHttps(s.link_reuniao))) && (
-        <div className="flex shrink-0 flex-wrap gap-1.5 max-sm:w-full max-sm:justify-end">
-          {confirmavel(s, hojeLocal()) && (
-            <BotoesConfirmar sessao={s} paciente={s.paciente} compacto={marcavel} />
-          )}
-          {s.online && linkHttps(s.link_reuniao) && (
-            <a
-              href={linkHttps(s.link_reuniao) ?? undefined}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${s.paciente.nome}: entrar na chamada`}
-              title="Entrar na chamada"
-              className={estiloBotao({ variante: 'suave', tamanho: 'medio' })}
-            >
-              <Video size={16} aria-hidden />
-              Entrar
-            </a>
-          )}
-          {marcavel && (
-            <>
-              <Botao
-                variante="sucesso"
-                tamanho="medio"
-                disabled={gravando}
-                onClick={() => void marcar('presente')}
-                aria-label={`${s.paciente.nome}: presente`}
+          <span
+            className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-bold ${COR_AVATAR[s.presenca ?? 'marcar']}`}
+            aria-hidden
+          >
+            {iniciais(s.paciente.nome)}
+          </span>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-[15px] font-semibold group-hover:text-primaria">
+              {s.paciente.nome}
+            </span>
+            <span className="flex flex-wrap items-center gap-1.5 text-xs text-texto-suave tabular-nums">
+              {mostrarData && s.data && <span>{dataBr(s.data)}</span>}
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-px text-[11px] font-semibold ${COR_SITUACAO[s.presenca ?? 'marcar']}`}
               >
-                <Check size={15} strokeWidth={2.6} aria-hidden />
-                Veio
-              </Botao>
+                <span className="size-1.5 rounded-full bg-current" aria-hidden />
+                {s.presenca ? NOME_PRESENCA[s.presenca] : 'Presença a marcar'}
+              </span>
+              {s.presenca === null && s.confirmada_em && <EtiquetaConfirmada />}
+              {s.online && (
+                <span className="inline-flex items-center gap-1">
+                  <Video size={12} aria-hidden />
+                  Online
+                </span>
+              )}
+            </span>
+          </span>
+        </Link>
+        {(s.presenca === null || (s.online && linkHttps(s.link_reuniao))) && (
+          <div className="flex shrink-0 flex-wrap gap-1.5 max-sm:w-full max-sm:justify-end">
+            {confirmavel(s, hojeLocal()) && (
+              <BotoesConfirmar sessao={s} paciente={s.paciente} compacto={marcavel} />
+            )}
+            {vem && (
               <Botao
+                variante={antes ? 'suave' : 'fantasma'}
                 tamanho="medio"
-                disabled={gravando}
-                onClick={() => void marcar('falta')}
-                aria-label={`${s.paciente.nome}: faltou`}
+                icone
+                aria-expanded={antes}
+                onClick={() => setAntes((v) => !v)}
+                aria-label={`${s.paciente.nome}: antes da sessão`}
+                title="Antes da sessão"
               >
-                <X size={15} aria-hidden />
-                Faltou
+                <NotebookText size={16} aria-hidden />
               </Botao>
-            </>
-          )}
-          {cancelavel && (
-            <Botao
-              variante="apagar"
-              tamanho="medio"
-              icone
-              disabled={gravando}
-              onClick={() => void cancelar()}
-              aria-label={`${s.paciente.nome}: cancelar sessão`}
-              title="Cancelar sessão"
-            >
-              <CalendarX size={16} aria-hidden />
-            </Botao>
-          )}
-        </div>
+            )}
+            {s.online && linkHttps(s.link_reuniao) && (
+              <a
+                href={linkHttps(s.link_reuniao) ?? undefined}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`${s.paciente.nome}: entrar na chamada`}
+                title="Entrar na chamada"
+                className={estiloBotao({ variante: 'suave', tamanho: 'medio' })}
+              >
+                <Video size={16} aria-hidden />
+                Entrar
+              </a>
+            )}
+            {marcavel && (
+              <>
+                <Botao
+                  variante="sucesso"
+                  tamanho="medio"
+                  disabled={gravando}
+                  onClick={() => void marcar('presente')}
+                  aria-label={`${s.paciente.nome}: presente`}
+                >
+                  <Check size={15} strokeWidth={2.6} aria-hidden />
+                  Veio
+                </Botao>
+                <Botao
+                  tamanho="medio"
+                  disabled={gravando}
+                  onClick={() => void marcar('falta')}
+                  aria-label={`${s.paciente.nome}: faltou`}
+                >
+                  <X size={15} aria-hidden />
+                  Faltou
+                </Botao>
+              </>
+            )}
+            {cancelavel && (
+              <Botao
+                variante="apagar"
+                tamanho="medio"
+                icone
+                disabled={gravando}
+                onClick={() => void cancelar()}
+                aria-label={`${s.paciente.nome}: cancelar sessão`}
+                title="Cancelar sessão"
+              >
+                <CalendarX size={16} aria-hidden />
+              </Botao>
+            )}
+          </div>
+        )}
+      </div>
+      {antes && (
+        <AntesDaSessao pacienteId={s.paciente.id} titulo={`Antes da sessão: ${s.paciente.nome}`} />
       )}
     </li>
   );
