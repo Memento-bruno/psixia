@@ -74,6 +74,7 @@ import {
   textoDoVisual,
   visualInicial,
 } from '../app/emailVisual';
+import { semMetadados } from '../app/imagens';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
 import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
@@ -128,14 +129,16 @@ function useEstado() {
       pedir('obterProfissional', {}),
       pedir('obterIdentidade', {}),
       pedir('obterImagens', {}),
-    ]).then(([p, i, imgs]) =>
+    ]).then(async ([p, i, imgs]) => {
+      // A logo vai dentro de cada e-mail: sem o EXIF da foto (06/11).
+      const logo = imgs.logo && (await semMetadados(imgs.logo));
       setMarca({
         profissional: p?.nome ?? '',
         crp: p?.crp ?? '',
         corClinica: i.cor ?? COR_PADRAO,
-        logo: imgs.logo ? { mime: imgs.logo.mime, base64: paraBase64(imgs.logo.bytes) } : null,
-      }),
-    );
+        logo: logo ? { mime: logo.mime, base64: paraBase64(logo.bytes) } : null,
+      });
+    });
   }, [recarregar]);
   return { estado, setEstado, marca, profissional: marca.profissional, recarregar };
 }

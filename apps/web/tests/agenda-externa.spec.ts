@@ -3,7 +3,7 @@
 // sem o nome do paciente, e acompanha as mudanças. E o caminho contrário: os compromissos das
 // outras agendas da conta aparecem na Agenda do Psixia.
 import { expect, type Page, test } from '@playwright/test';
-import { nav, usarExemplo } from './apoio';
+import { nav, pularDigital, simularGoogle, tocarEntrarComGoogle, usarExemplo } from './apoio';
 
 type Evento = {
   id: string;
@@ -118,7 +118,7 @@ class GoogleAgendaFalsa {
   }
 }
 
-async function simular(page: Page, falsa: GoogleAgendaFalsa) {
+async function simular(page: Page, falsa: GoogleAgendaFalsa, token = 'token-agenda') {
   const cors = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': '*',
@@ -135,7 +135,7 @@ async function simular(page: Page, falsa: GoogleAgendaFalsa) {
   await page.context().route('https://www.googleapis.com/calendar/**', (route) => {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    expect(req.headers().authorization).toBe('Bearer token-agenda');
+    expect(req.headers().authorization).toBe(`Bearer ${token}`);
     const r = falsa.atender(req.method(), new URL(req.url()), req.postData() ?? '');
     return route.fulfill({
       status: r.status,
@@ -167,9 +167,8 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   expect(falsa.agendas.size).toBe(2);
   const antes = falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia);
   expect(antes.length).toBeGreaterThan(0);
-  // Só "Sessão" e as iniciais: o nome nunca vai para a agenda de fora.
-  for (const e of antes) expect(e.summary).toMatch(/^Sessão · ([A-Z]\. ?)+$/);
-  expect(antes.some((e) => e.summary === 'Sessão · A. B. L.')).toBe(true);
+  // Começa só com "Sessão" (06/11): nada do paciente vai para a agenda de fora sem ela escolher.
+  for (const e of antes) expect(e.summary).toBe('Sessão');
 
   // Os compromissos da agenda pessoal aparecem na Agenda do Psixia; o marcado como livre também,
   // sem as listras de ocupado.
@@ -193,24 +192,63 @@ test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e aco
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByLabel(/ocupado: Sessão/)).toHaveCount(0);
 
-  // Só "Sessão": todos os eventos mudam.
+  // Com as iniciais, se ela escolher: todos os eventos mudam, e o nome nunca vai.
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
-  await page.getByRole('radio', { name: 'Só “Sessão”' }).click();
+  await expect(page.getByRole('radio', { name: 'Só “Sessão”' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Sessão · iniciais' }).click();
   await expect
     .poll(
       () =>
         falsa
           .eventos()
           .filter((e) => e.extendedProperties?.private?.psixia)
-          .every((e) => e.summary === 'Sessão'),
+          .every((e) => /^Sessão · ([A-Z]\. ?)+$/.test(e.summary)),
       { timeout: 20_000 },
     )
     .toBe(true);
+  expect(falsa.eventos().some((e) => e.summary === 'Sessão · A. B. L.')).toBe(true);
   expect(falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia)).toHaveLength(
     antes.length + 1,
   );
   expect(falsa.agendas.size).toBe(2);
+});
+
+// Entrar pela conta já liga a agenda (pedido do Bruno), mas só com "Sessão" e um aviso de uma vez
+// dizendo onde pôr as iniciais (06/11).
+test('entrar pela conta com a agenda: só "Sessão" e um aviso de uma vez só', async ({ page }) => {
+  const falsa = new GoogleAgendaFalsa();
+  await simular(page, falsa, 'token-de-teste');
+  await simularGoogle(
+    page.context(),
+    undefined,
+    'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
+  );
+  await page.goto('/');
+  await tocarEntrarComGoogle(page);
+  await pularDigital(page, 'Pacientes');
+  const aviso = page.getByRole('status').filter({ hasText: 'sem o nome do paciente' });
+  await expect(aviso).toHaveText(
+    'As suas sessões vão aparecer na agenda do Google como “Sessão”, sem o nome do paciente. Para mostrar as iniciais, vá em Configurações › Google Agenda e Outlook.',
+  );
+  await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
+  await expect
+    .poll(() => falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia).length, {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(0);
+  for (const e of falsa.eventos().filter((e) => e.extendedProperties?.private?.psixia))
+    expect(e.summary).toBe('Sessão');
+
+  // Fechou: não volta mais.
+  await aviso.getByRole('button', { name: 'Fechar o aviso' }).click();
+  await expect(aviso).toHaveCount(0);
+  await page.reload();
+  await expect(nav(page)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('sem o nome do paciente. Para mostrar')).toHaveCount(0);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  await expect(page.getByRole('radio', { name: 'Só “Sessão”' })).toBeChecked();
 });
 
 test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsApp abre pronto', async ({
@@ -266,7 +304,7 @@ test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsA
   ).toBeVisible();
 
   const evento = falsa.eventos().find((e) => e.start.dateTime.includes('T10:30'));
-  expect(evento?.summary).toBe('Sessão online · T. I. S.');
+  expect(evento?.summary).toBe('Sessão online');
   expect(evento?.attendees).toEqual([{ email: 'teresa@exemplo.com' }]);
   expect(evento?.hangoutLink).toBe(meet);
   expect(falsa.avisos.every((a) => a === 'all')).toBe(true);

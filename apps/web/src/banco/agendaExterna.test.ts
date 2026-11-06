@@ -84,4 +84,22 @@ describe('agendas de fora', () => {
     salvarAgendaExterna(b, { ...google, renovacao: null });
     expect(obterAgendaExterna(b, 'google')?.renovacao).toBeUndefined();
   });
+
+  it('mantém as iniciais de quem escolheu; sem título gravado, só "Sessão" (06/11)', () => {
+    const b = banco();
+    salvarAgendaExterna(b, google);
+    expect(obterAgendaExterna(b, 'google')?.titulo).toBe('iniciais');
+    const agora = new Date().toISOString();
+    b.run(
+      'INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)',
+      [
+        uuidv7(),
+        agora,
+        agora,
+        'agenda.externa.microsoft',
+        JSON.stringify({ provedor: 'microsoft', calendarioId: null }),
+      ],
+    );
+    expect(obterAgendaExterna(b, 'microsoft')?.titulo).toBe('sessao');
+  });
 });
