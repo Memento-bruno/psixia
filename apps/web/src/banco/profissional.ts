@@ -1,6 +1,6 @@
 // Dados do profissional (vão no recibo e na declaração), logo e assinatura, e o registro de cada
 // documento emitido, com a "foto" do texto para reimprimir igual.
-import { cpfValido, digitos } from '@psixia/core';
+import { cpfValido, digitos, normalizarChavePix } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
 import { ErroValidacao } from './pacientes';
@@ -283,4 +283,67 @@ export function obterDocumentoEmitido(
   if (!d) return null;
   const dados = JSON.parse(d.dados) as DadosDocumento | DadosRelatorio;
   return typeof dados.titulo === 'string' ? { numero: d.numero, dados } : null;
+}
+
+// ─── Pix (grupo fiscal, 06/11) ───────────────────────────────────────────────────────────────
+
+/** A chave Pix e o recebedor que vão no BR Code (copia e cola e QR), gravados com os dados profissionais. */
+export type DadosPix = {
+  chave: string | null;
+  nome: string | null;
+  cidade: string | null;
+  /** O recibo em PDF leva o QR do Pix (sem valor). */
+  noRecibo: boolean;
+};
+
+export function obterPix(banco: Banco): DadosPix {
+  const [p] = banco.all<{
+    pix_chave: string | null;
+    pix_nome: string | null;
+    pix_cidade: string | null;
+    pix_no_recibo: number | null;
+  }>(
+    `SELECT pix_chave, pix_nome, pix_cidade, pix_no_recibo
+       FROM profissionais WHERE excluido_em IS NULL ORDER BY criado_em LIMIT 1`,
+  );
+  return {
+    chave: p?.pix_chave ?? null,
+    nome: p?.pix_nome ?? null,
+    cidade: p?.pix_cidade ?? null,
+    noRecibo: Number(p?.pix_no_recibo) === 1,
+  };
+}
+
+export function salvarPix(banco: Banco, d: DadosPix, agora = new Date()): void {
+  const chave = limpo(d.chave);
+  const nome = limpo(d.nome);
+  const cidade = limpo(d.cidade);
+  const erros: Record<string, string> = {};
+  if (chave && !normalizarChavePix(chave))
+    erros.chave = 'Chave inválida. Use CPF, CNPJ, celular, e-mail ou a chave aleatória.';
+  if (chave && !nome) erros.nome = 'Digite o nome de quem recebe, como está no banco.';
+  if (chave && !cidade) erros.cidade = 'Digite a cidade de quem recebe.';
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
+  const iso = agora.toISOString();
+  const valores = [chave, nome, cidade, d.noRecibo && chave ? 1 : 0, iso];
+  const id = valor<string>(
+    banco,
+    'SELECT id FROM profissionais WHERE excluido_em IS NULL ORDER BY criado_em LIMIT 1',
+  );
+  if (id)
+    banco.run(
+      `UPDATE profissionais SET pix_chave = ?, pix_nome = ?, pix_cidade = ?, pix_no_recibo = ?,
+         atualizado_em = ? WHERE id = ?`,
+      [...valores, id],
+    );
+  else
+    inserir(banco, schema.profissionais, {
+      id: uuidv7(),
+      criado_em: iso,
+      atualizado_em: iso,
+      pix_chave: chave,
+      pix_nome: nome,
+      pix_cidade: cidade,
+      pix_no_recibo: !!(d.noRecibo && chave),
+    });
 }

@@ -68,9 +68,11 @@ import {
   salvarCategorias,
   salvarWhatsAppApi,
 } from './campanhas';
+import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import { exportarPlanilha } from './exportar';
+import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
@@ -93,6 +95,14 @@ import {
   obterPaciente,
   validarPaciente,
 } from './pacientes';
+import {
+  apagarPacote,
+  criarPacote,
+  encerrarPacote,
+  listarPacotes,
+  marcarParcelas,
+  obterParcela,
+} from './pacotes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
@@ -100,10 +110,12 @@ import {
   listarDocumentosEmitidos,
   obterDocumentoEmitido,
   obterImagens,
+  obterPix,
   obterProfissional,
   registrarDocumento,
   removerImagem,
   salvarImagem,
+  salvarPix,
   salvarProfissional,
 } from './profissional';
 import type {
@@ -1041,8 +1053,36 @@ const tratadores: {
     definirValor(aberto(), ids, centavos);
     return true;
   },
-  marcarPagas: async ({ ids, paga }) => {
-    marcarPagas(aberto(), ids, paga);
+  marcarPagas: async ({ ids, paga, pagoEm }) => {
+    marcarPagas(aberto(), ids, paga, new Date(), pagoEm);
+    return true;
+  },
+  listarPacotes: async ({ pacienteId }) => listarPacotes(aberto(), pacienteId),
+  criarPacote: async ({ pacienteId, dados }) => criarPacote(aberto(), pacienteId, dados),
+  encerrarPacote: async ({ id, encerrado }) => {
+    encerrarPacote(aberto(), id, encerrado);
+    return true;
+  },
+  apagarPacote: async ({ id }) => {
+    apagarPacote(aberto(), id);
+    return true;
+  },
+  marcarParcelas: async ({ ids, paga, pagoEm }) => {
+    marcarParcelas(aberto(), ids, paga, new Date(), pagoEm);
+    return true;
+  },
+  obterParcela: async ({ id }) => obterParcela(aberto(), id),
+  obterPix: async () => obterPix(aberto()),
+  salvarPix: async ({ dados }) => {
+    salvarPix(aberto(), dados);
+    return true;
+  },
+  marcarLancadoReceitaSaude: async ({ ids, em }) => {
+    marcarLancadoReceitaSaude(aberto(), ids, em);
+    return true;
+  },
+  definirDataPagamento: async ({ ids, data }) => {
+    definirDataPagamento(aberto(), ids, data);
     return true;
   },
   obterFormulario: async ({ pacienteId, modelo }) => obterFormulario(aberto(), pacienteId, modelo),
@@ -1130,6 +1170,32 @@ const tratadores: {
   salvarAplicacao: async (pedido) => questionarios.salvarAplicacao(aberto(), pedido),
   excluirAplicacao: async ({ id }) => {
     questionarios.excluirAplicacao(aberto(), id);
+    return true;
+  },
+  listarMetas: async ({ pacienteId }) => clinico.listarMetas(aberto(), pacienteId),
+  salvarMeta: async (pedido) => clinico.salvarMeta(aberto(), pedido),
+  criarMetas: async ({ pacienteId, metas, origem }) =>
+    clinico.criarMetas(aberto(), pacienteId, metas, origem),
+  excluirMeta: async ({ id }) => {
+    clinico.excluirMeta(aberto(), id);
+    return true;
+  },
+  acompanhamentoDaSessao: async ({ sessaoId }) =>
+    clinico.acompanhamentoDaSessao(aberto(), sessaoId),
+  salvarAcompanhamento: async (pedido) => {
+    clinico.salvarAcompanhamento(aberto(), pedido);
+    return true;
+  },
+  listarAliancas: async ({ pacienteId }) => clinico.listarAliancas(aberto(), pacienteId),
+  listarHorasSupervisao: async () => clinico.listarHorasSupervisao(aberto()),
+  salvarHoraSupervisao: async ({ id, dados }) => clinico.salvarHoraSupervisao(aberto(), id, dados),
+  excluirHoraSupervisao: async ({ id }) => {
+    clinico.excluirHoraSupervisao(aberto(), id);
+    return true;
+  },
+  preferenciasEvolucao: async () => clinico.preferenciasEvolucao(aberto()),
+  salvarPreferenciasEvolucao: async ({ preferencias }) => {
+    clinico.salvarPreferenciasEvolucao(aberto(), preferencias);
     return true;
   },
   salvarPalavrasIgnoradas: async ({ palavras }) => {

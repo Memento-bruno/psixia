@@ -74,6 +74,7 @@ import {
   visualInicial,
 } from '../app/emailVisual';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
+import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
 import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -146,6 +147,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
   const { pacientes } = useSessao();
   const navegar = useNavigate();
   const { estado, setEstado, marca, profissional, recarregar } = useEstado();
+  const pix = usePix();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
   useEffect(() => {
@@ -199,9 +201,9 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
   const listas = useMemo(
     () =>
       estado
-        ? new Map(campanhas.map((c) => [c.id, listaDaCampanha(c, pacientes, estado, hoje)]))
+        ? new Map(campanhas.map((c) => [c.id, listaDaCampanha(c, pacientes, estado, hoje, pix)]))
         : new Map<string, Lista>(),
-    [estado, campanhas, pacientes, hoje],
+    [estado, campanhas, pacientes, hoje, pix],
   );
 
   if (!estado) return null;
