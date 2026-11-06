@@ -15,8 +15,9 @@ import conexoes from './conexoes.json' with { type: 'json' };
 // - nuvem: a API do Google Drive, a do OneDrive, o login da Microsoft (troca do código pelo
 //   acesso) e os endereços de download do OneDrive (sincronização, tudo já sai cifrado); a Gmail
 //   API (e-mail das campanhas) e a API oficial da Meta (WhatsApp automático, opcional);
-// - os pesos do Whisper (transcrição da sessão, ADR 0025): Hugging Face (huggingface.co e os
-//   servidores de arquivos dele em *.hf.co), só dados, numa versão fixa. O programa vai no app.
+// - transcricao (06/11): os pesos do Whisper (ADR 0025), do Hugging Face (huggingface.co e os
+//   servidores de arquivos dele em *.hf.co). Quem baixa é só o worker do Whisper, que tem a CSP
+//   dele (scripts/montar-site-provas.mjs): a página não fala com o Hugging Face.
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
 export const CONEXOES_NUVEM: readonly string[] = conexoes.nuvem;
 const CSP = [

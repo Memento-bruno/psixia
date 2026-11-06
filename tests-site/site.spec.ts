@@ -1,5 +1,6 @@
 // Confere o site montado (pnpm build:provas) com os cabeçalhos de segurança do Cloudflare.
 
+import { readdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
   cifrado,
@@ -73,6 +74,53 @@ test('o manifesto abre pela página inicial, sem erro e sem rolar para o lado no
     await page.evaluate(() => window.innerWidth),
   );
   expect(erros).toEqual([]);
+});
+
+// Toda página sai com uma CSP só e com frame-ancestors (06/11): antes, /manifesto saía sem nenhuma.
+// O worker do Whisper só fala com o próprio site e o Hugging Face; a página do app, com o Hugging
+// Face não.
+test('cada caminho do site tem uma CSP, com frame-ancestors, e o worker do Whisper a dele', async ({
+  request,
+}) => {
+  const politica = async (caminho: string) => {
+    const r = await request.get(caminho);
+    expect(r.status(), caminho).toBe(200);
+    const csp = r.headers()['content-security-policy'] ?? '';
+    // Duas políticas viriam juntas, separadas por vírgula (o navegador aplicaria as duas).
+    expect(csp, caminho).not.toContain(',');
+    expect(csp, caminho).toContain("frame-ancestors 'none'");
+    return Object.fromEntries(
+      csp.split(';').map((d) => {
+        const [nome = '', ...valores] = d.trim().split(/\s+/);
+        return [nome, valores.join(' ')];
+      }),
+    );
+  };
+  for (const caminho of [
+    '/',
+    '/manifesto.html',
+    '/sobre/',
+    '/sobre/privacidade.html',
+    '/provas/',
+    '/prova-1/',
+    '/verificador/',
+    '/app/',
+    '/app/entrar/',
+  ])
+    expect((await politica(caminho))['script-src'], caminho).toBe("'self' 'wasm-unsafe-eval'");
+
+  const app = await politica('/app/');
+  expect(app['connect-src']).toContain('https://www.googleapis.com');
+  expect(app['connect-src']).not.toMatch(/huggingface|hf\.co/);
+
+  const pasta = 'site/app/assets/transcricao';
+  const worker = readdirSync(pasta).find((f) => /^whisper\.worker.*\.js$/.test(f));
+  expect(worker).toBeTruthy();
+  const doWorker = await politica(`/app/assets/transcricao/${worker}`);
+  expect(doWorker['connect-src']).toBe(
+    "'self' https://huggingface.co https://*.huggingface.co https://*.hf.co",
+  );
+  expect(doWorker['script-src']).toBe("'self' 'wasm-unsafe-eval' 'unsafe-eval'");
 });
 
 test('as quatro provas do site funcionam no site publicado, com CSP e isolamento', async ({

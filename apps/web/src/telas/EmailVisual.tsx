@@ -25,6 +25,7 @@ import {
   montarHtml,
   problemasDoVisual,
 } from '../app/emailVisual';
+import { temMetadados } from '../app/imagens';
 import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { BotaoVariaveis } from './BotaoVariaveis';
 
@@ -61,11 +62,12 @@ export function paraBase64(bytes: Uint8Array): string {
  * cai no spam. GIF (pode ser animado) e PNG pequenos vão como estão.
  */
 export async function reduzirImagem(arquivo: File): Promise<ImagemEmail> {
-  if ((arquivo.type === 'image/gif' || arquivo.type === 'image/png') && arquivo.size <= 300_000)
-    return {
-      mime: arquivo.type,
-      base64: paraBase64(new Uint8Array(await arquivo.arrayBuffer())),
-    };
+  if ((arquivo.type === 'image/gif' || arquivo.type === 'image/png') && arquivo.size <= 300_000) {
+    const bytes = new Uint8Array(await arquivo.arrayBuffer());
+    // PNG com EXIF ou textos (06/11) é redesenhado abaixo, como as fotos.
+    if (!temMetadados(bytes, arquivo.type))
+      return { mime: arquivo.type, base64: paraBase64(bytes) };
+  }
   const bitmap = await createImageBitmap(arquivo);
   const escala = Math.min(1, LARGURA_MAX / bitmap.width);
   const canvas = document.createElement('canvas');
