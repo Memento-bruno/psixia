@@ -1,8 +1,9 @@
 // O acesso à conta Google ou Microsoft por onde o Psixia entra (ADR 0018). O acesso dura 1 hora e
-// fica só na aba; a renovação fica no banco cifrado, para o app (aberto pela digital, por exemplo)
-// sincronizar sem pedir o login de novo.
+// fica só na memória da aba (some no F5 e no bloqueio); a renovação fica só no banco cifrado, para o
+// app (aberto pela digital, ou depois do F5) sincronizar sem pedir o login de novo.
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
+import type { Provedor } from '../banco/protocolo';
 import {
   type Acesso,
   acessoValido,
@@ -30,8 +31,19 @@ export async function depoisDeEntrar(acesso: Acesso): Promise<void> {
   await pedir('salvarAgendaExterna', { agenda: nova });
 }
 
-/** O acesso à conta: o desta aba ou, sem ele, um novo pela renovação guardada no banco. */
-export async function acessoDaConta(): Promise<Acesso | null> {
+let renovando: Promise<Acesso | null> | null = null;
+/**
+ * O acesso à conta: o desta aba ou, sem ele, um novo pela renovação guardada no banco. Depois do F5
+ * a sincronização e a agenda pedem juntas: uma renovação só serve às duas.
+ */
+export function acessoDaConta(): Promise<Acesso | null> {
+  renovando ??= buscarAcessoDaConta().finally(() => {
+    renovando = null;
+  });
+  return renovando;
+}
+
+async function buscarAcessoDaConta(): Promise<Acesso | null> {
   const desta = await acessoValido('nuvem');
   if (desta) return desta;
   const modo = await pedir('modoDeEntrada', {});
@@ -57,4 +69,29 @@ export async function acessoDaConta(): Promise<Acesso | null> {
     await pedir('guardarRenovacaoDaConta', { renovacao: novo.renovacao });
   }
   return novo;
+}
+
+/**
+ * O acesso de enviar e-mail das campanhas: o desta aba ou, sem ele, um novo pela renovação guardada
+ * no banco cifrado (assim o F5 e o bloqueio não pedem o login de novo).
+ */
+export async function acessoDoEmail(provedor: Provedor): Promise<Acesso | null> {
+  let acesso = await acessoValido('email', provedor);
+  const guardada = await pedir('renovacaoDoEmail', { provedor });
+  if (!acesso && guardada) {
+    try {
+      acesso =
+        provedor === 'google'
+          ? await renovarGoogle(guardada)
+          : await renovarMicrosoft(guardada, 'email');
+    } catch {
+      return null; // Sem internet: tenta de novo depois.
+    }
+    if (acesso) guardarAcesso(acesso, 'email');
+    // A conta recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
+    else await pedir('guardarRenovacaoDoEmail', { provedor, renovacao: null });
+  }
+  if (acesso?.renovacao && acesso.renovacao !== guardada)
+    await pedir('guardarRenovacaoDoEmail', { provedor, renovacao: acesso.renovacao });
+  return acesso;
 }

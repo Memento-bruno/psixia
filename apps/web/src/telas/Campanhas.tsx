@@ -65,6 +65,7 @@ import {
   resultado,
   SESSAO_EXEMPLO,
 } from '../app/campanhas';
+import { acessoDoEmail } from '../app/conta';
 import {
   type DadosEnvio,
   type EmailVisual,
@@ -77,7 +78,7 @@ import { useSessao } from '../app/sessao';
 import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
-import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
+import { type Acesso, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { ENDERECO_INVALIDO, enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
 import { EditorVisual, paraBase64 } from './EmailVisual';
@@ -1174,7 +1175,7 @@ function EnvioEmail({
   useEffect(() => {
     let vivo = true;
     setAcesso(null);
-    void acessoValido('email', provedor).then((a) => vivo && setAcesso(a));
+    void acessoDoEmail(provedor).then((a) => vivo && setAcesso(a));
     return () => {
       vivo = false;
     };
@@ -1208,6 +1209,9 @@ function EnvioEmail({
         // Direto do toque: o navegador só deixa abrir a janela do login assim.
         a = await entrarNaNuvem(provedor, false, 'email');
         setAcesso(a);
+        // A renovação fica no banco cifrado: o próximo envio, mesmo depois do F5, não pede o login.
+        if (a.renovacao)
+          await pedir('guardarRenovacaoDoEmail', { provedor: a.provedor, renovacao: a.renovacao });
       } catch (e) {
         setErro(
           (e as Error).message === 'janela_bloqueada'

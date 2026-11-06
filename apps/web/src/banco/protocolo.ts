@@ -80,6 +80,15 @@ export type Pedidos = {
   renovacaoDaConta: { pedido: Record<string, never>; resposta: string | null };
   guardarRenovacaoDaConta: { pedido: { renovacao: string | null }; resposta: true };
   /**
+   * A renovação do acesso de enviar e-mail das campanhas (06/11: saiu do sessionStorage), só neste
+   * aparelho, no banco cifrado.
+   */
+  renovacaoDoEmail: { pedido: { provedor: Provedor }; resposta: string | null };
+  guardarRenovacaoDoEmail: {
+    pedido: { provedor: Provedor; renovacao: string | null };
+    resposta: true;
+  };
+  /**
    * Só no build dos testes de tela: monta um aparelho como os de antes de 28/10 (banco com senha
    * e, com `token`, o consultório na nuvem também com senha).
    */
