@@ -108,12 +108,17 @@ import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from '
 import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
+  anexarAssinado,
   listarDocumentosEmitidos,
+  obterAssinado,
   obterDocumentoEmitido,
   obterImagens,
   obterPix,
   obterProfissional,
+  registrarDevolutiva,
   registrarDocumento,
+  registrarEntrega,
+  removerAssinado,
   removerImagem,
   salvarImagem,
   salvarPix,
@@ -131,6 +136,7 @@ import type {
 } from './protocolo';
 import * as questionarios from './questionarios';
 import { lerRascunho, salvarRascunho } from './rascunhos';
+import * as rede from './rede';
 import { conteudoRelatorio } from './relatorio';
 import {
   arquivarSessoes,
@@ -1277,11 +1283,40 @@ const tratadores: {
     removerImagem(aberto(), tipo);
     return true;
   },
-  registrarDocumento: async ({ pacienteId, dados, modelo }) =>
-    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo),
+  registrarDocumento: async ({ pacienteId, dados, modelo, registro }) =>
+    registrarDocumento(aberto(), pacienteId, dados, new Date(), modelo, registro),
   listarDocumentosEmitidos: async ({ pacienteId }) =>
     listarDocumentosEmitidos(aberto(), pacienteId),
   obterDocumentoEmitido: async ({ id }) => obterDocumentoEmitido(aberto(), id),
+  // ─── Documentos no padrão do CFP: registro, assinatura e rede (grupo C) ───
+  registrarEntrega: async ({ id, entrega }) => {
+    registrarEntrega(aberto(), id, entrega);
+    return true;
+  },
+  registrarDevolutiva: async ({ id, devolutiva }) => {
+    registrarDevolutiva(aberto(), id, devolutiva);
+    return true;
+  },
+  anexarAssinado: async ({ id, pdf }) => {
+    await anexarAssinado(aberto(), id, pdf);
+    return true;
+  },
+  removerAssinado: async ({ id }) => {
+    removerAssinado(aberto(), id);
+    return true;
+  },
+  obterAssinado: async ({ id }) => obterAssinado(aberto(), id),
+  listarRede: async () => rede.listarRede(aberto()),
+  obterContatoRede: async ({ id }) => rede.obterContatoRede(aberto(), id),
+  salvarContatoRede: async ({ dados, id }) => rede.salvarContatoRede(aberto(), dados, id),
+  arquivarContatoRede: async ({ id, arquivar }) => {
+    rede.arquivarContatoRede(aberto(), id, arquivar);
+    return true;
+  },
+  excluirContatoRede: async ({ id }) => {
+    rede.excluirContatoRede(aberto(), id);
+    return true;
+  },
   syncSituacao: async () => situacaoSync(aberto()),
   syncNuvemTemConsultorio: async ({ provedor, token }) =>
     (await pastaDaNuvem(provedor, token).listar(PASTA.cofres)).length > 0,

@@ -5,7 +5,7 @@ import type { Presenca } from '@psixia/core';
 import type { Resumo } from '@psixia/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
-import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
+import type { TipoPronto } from '../documentos/prontos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
 
@@ -44,10 +44,13 @@ import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { PedidosConformidade } from './pedidosConformidade';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type {
+  DadosEmitidos,
   DadosPix,
   DadosProfissional,
   DocumentoEmitido,
+  FormaEntrega,
   Imagem,
+  RegistroDocumento,
   TipoImagem,
 } from './profissional';
 import type {
@@ -57,6 +60,7 @@ import type {
   Questionario,
   ResumoQuestionario,
 } from './questionarios';
+import type { ContatoRede, DadosContatoRede } from './rede';
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
@@ -319,7 +323,7 @@ export type Pedidos = PedidosConformidade & {
   listarModelosDocumento: { pedido: Record<string, never>; resposta: ModeloDocumento[] };
   obterModeloDocumento: { pedido: { id: string }; resposta: ModeloDocumento | null };
   modeloDocumentoAtivo: {
-    pedido: { tipo: 'recibo' | 'declaracao' };
+    pedido: { tipo: 'recibo' | 'declaracao' | TipoPronto };
     resposta: ModeloDocumento | null;
   };
   salvarModeloDocumento: { pedido: { dados: DadosModeloDocumento; id?: string }; resposta: string };
@@ -335,16 +339,37 @@ export type Pedidos = PedidosConformidade & {
   registrarDocumento: {
     pedido: {
       pacienteId: string;
-      dados: DadosDocumento | DadosRelatorio;
+      dados: DadosEmitidos;
       modelo?: { id: string; versao: number };
+      registro?: RegistroDocumento;
     };
     resposta: string;
   };
   listarDocumentosEmitidos: { pedido: { pacienteId: string }; resposta: DocumentoEmitido[] };
   obterDocumentoEmitido: {
     pedido: { id: string };
-    resposta: { numero: string | null; dados: DadosDocumento | DadosRelatorio } | null;
+    resposta: { numero: string | null; dados: DadosEmitidos } | null;
   };
+  // ─── Documentos no padrão do CFP: registro, assinatura e rede (grupo C) ───
+  registrarEntrega: {
+    pedido: { id: string; entrega: { em: string; a: string; forma: FormaEntrega } | null };
+    resposta: true;
+  };
+  registrarDevolutiva: {
+    pedido: { id: string; devolutiva: { em: string | null; obs: string } | null };
+    resposta: true;
+  };
+  anexarAssinado: { pedido: { id: string; pdf: Uint8Array }; resposta: true };
+  removerAssinado: { pedido: { id: string }; resposta: true };
+  obterAssinado: {
+    pedido: { id: string };
+    resposta: { nome: string; bytes: Uint8Array } | null;
+  };
+  listarRede: { pedido: Record<string, never>; resposta: ContatoRede[] };
+  obterContatoRede: { pedido: { id: string }; resposta: ContatoRede | null };
+  salvarContatoRede: { pedido: { dados: DadosContatoRede; id?: string }; resposta: string };
+  arquivarContatoRede: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  excluirContatoRede: { pedido: { id: string }; resposta: true };
   conteudoRelatorio: {
     pedido: { pacienteId: string; modelo: QualModelo; opcoes: OpcoesRelatorio };
     resposta: ConteudoRelatorio;

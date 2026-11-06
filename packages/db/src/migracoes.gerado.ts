@@ -152,7 +152,22 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
   },
   {
     "versao": 12,
-    "nome": "0011_conformidade",
+    "nome": "0011_documentos_cfp",
+    "comandos": [
+      "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
+      "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `destinatario` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_a` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entrega_forma` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_obs` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `assinado_arquivo_id` text REFERENCES arquivos(id);"
+    ]
+  },
+  {
+    "versao": 13,
+    "nome": "0012_conformidade",
     "comandos": [
       "CREATE TABLE `anexos_restritos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`data` text,\n\t`observacoes` text,\n\t`nome_arquivo` text,\n\t`mime` text,\n\t`conteudo` blob,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
       "CREATE INDEX `anexos_restritos_paciente` ON `anexos_restritos` (`paciente_id`,`data`);",

@@ -607,6 +607,23 @@ export const documentos_emitidos = sqliteTable(
     emitido_em: text(),
     /** JSON: foto do conteúdo na hora da emissão, para reimprimir igual. */
     dados: text().notNull(),
+    // Registro no prontuário (Res. CFP 06/2019, art. 16 e 18; grupo C, 06/11/2026).
+    /** Para que serve o documento (ex.: "Apresentar à escola"). */
+    finalidade: text(),
+    /** Para quem vai (ex.: "Escola Estadual Inventada", "o próprio paciente"). */
+    destinatario: text(),
+    /** `AAAA-MM-DD`: quando foi entregue. */
+    entregue_em: text(),
+    /** A quem foi entregue (paciente, responsável legal, solicitante…). */
+    entregue_a: text(),
+    /** Como foi entregue: `maos`, `email`, `whatsapp`, `correio`, `outro`. */
+    entrega_forma: text(),
+    /** `AAAA-MM-DD`: entrevista devolutiva (obrigatória no relatório e no laudo). */
+    devolutiva_em: text(),
+    /** O que se conversou na devolutiva, ou por que não houve. */
+    devolutiva_obs: text(),
+    /** O PDF assinado (gov.br) que a psicóloga anexou de volta, em `arquivos`. */
+    assinado_arquivo_id: text().references(() => arquivos.id),
   },
   (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
 );
@@ -687,6 +704,25 @@ export const registros_apagados = sqliteTable(
   },
   (t) => [uniqueIndex('registros_apagados_registro').on(t.tabela, t.registro_id)],
 );
+
+// ─── Documentos no padrão do CFP: rede de encaminhamento (grupo C, 06/11/2026) ──────────────
+
+/** Contatos profissionais para onde a psicóloga encaminha (psiquiatra, CAPS…). Sem paciente. */
+export const rede_contatos = sqliteTable('rede_contatos', {
+  ...controle,
+  nome: text().notNull(),
+  /** `psiquiatra`, `caps`, `neurologista`, `psicologo`, `nutricionista`, `clinico`, `outro`… */
+  categoria: text().notNull(),
+  /** Registro profissional (CRM, CRP…), quando houver. */
+  registro: text(),
+  /** Clínica, serviço ou instituição. */
+  servico: text(),
+  telefone: text(),
+  email: text(),
+  endereco: text(),
+  observacoes: text(),
+  arquivado_em: text(),
+});
 
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
 

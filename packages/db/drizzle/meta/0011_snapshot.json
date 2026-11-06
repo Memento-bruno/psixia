@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70f98843-f758-43cd-aff7-2d8769d3dcaa",
+  "id": "695f0360-b460-4e10-aa0c-2319279adb11",
   "prevId": "6d249b43-50a5-4939-88a6-0db85e990300",
   "tables": {
     "agenda_eventos": {
@@ -402,116 +402,6 @@
       },
       "indexes": {},
       "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "anexos_restritos": {
-      "name": "anexos_restritos",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "excluido_em": {
-          "name": "excluido_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paciente_id": {
-          "name": "paciente_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "titulo": {
-          "name": "titulo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "data": {
-          "name": "data",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "observacoes": {
-          "name": "observacoes",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "nome_arquivo": {
-          "name": "nome_arquivo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "mime": {
-          "name": "mime",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "conteudo": {
-          "name": "conteudo",
-          "type": "blob",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "anexos_restritos_paciente": {
-          "name": "anexos_restritos_paciente",
-          "columns": [
-            "paciente_id",
-            "data"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "anexos_restritos_paciente_id_pacientes_id_fk": {
-          "name": "anexos_restritos_paciente_id_pacientes_id_fk",
-          "tableFrom": "anexos_restritos",
-          "tableTo": "pacientes",
-          "columnsFrom": [
-            "paciente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -979,113 +869,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "conformidade_pacientes": {
-      "name": "conformidade_pacientes",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "criado_em": {
-          "name": "criado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "atualizado_em": {
-          "name": "atualizado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "excluido_em": {
-          "name": "excluido_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paciente_id": {
-          "name": "paciente_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "exclusao_pedida_em": {
-          "name": "exclusao_pedida_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "exclusao_a_partir_de": {
-          "name": "exclusao_a_partir_de",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_justificativa": {
-          "name": "online_justificativa",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_responsavel": {
-          "name": "online_responsavel",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "online_registrado_em": {
-          "name": "online_registrado_em",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "conformidade_pacientes_paciente": {
-          "name": "conformidade_pacientes_paciente",
-          "columns": [
-            "paciente_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "conformidade_pacientes_paciente_id_pacientes_id_fk": {
-          "name": "conformidade_pacientes_paciente_id_pacientes_id_fk",
-          "tableFrom": "conformidade_pacientes",
-          "tableTo": "pacientes",
-          "columnsFrom": [
-            "paciente_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "conformidade_pacientes_online_responsavel_booleano": {
-          "name": "conformidade_pacientes_online_responsavel_booleano",
-          "value": "\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1)"
-        }
-      }
-    },
     "contatos_emergencia": {
       "name": "contatos_emergencia",
       "columns": {
@@ -1406,6 +1189,62 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "finalidade": {
+          "name": "finalidade",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "destinatario": {
+          "name": "destinatario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entregue_em": {
+          "name": "entregue_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entregue_a": {
+          "name": "entregue_a",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "entrega_forma": {
+          "name": "entrega_forma",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "devolutiva_em": {
+          "name": "devolutiva_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "devolutiva_obs": {
+          "name": "devolutiva_obs",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "assinado_arquivo_id": {
+          "name": "assinado_arquivo_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1437,6 +1276,19 @@
           "tableTo": "modelos_documento",
           "columnsFrom": [
             "modelo_documento_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "documentos_emitidos_assinado_arquivo_id_arquivos_id_fk": {
+          "name": "documentos_emitidos_assinado_arquivo_id_arquivos_id_fk",
+          "tableFrom": "documentos_emitidos",
+          "tableTo": "arquivos",
+          "columnsFrom": [
+            "assinado_arquivo_id"
           ],
           "columnsTo": [
             "id"
@@ -2868,8 +2720,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "registros_apagados": {
-      "name": "registros_apagados",
+    "rede_contatos": {
+      "name": "rede_contatos",
       "columns": {
         "id": {
           "name": "id",
@@ -2899,38 +2751,71 @@
           "notNull": false,
           "autoincrement": false
         },
-        "tabela": {
-          "name": "tabela",
+        "nome": {
+          "name": "nome",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "registro_id": {
-          "name": "registro_id",
+        "categoria": {
+          "name": "categoria",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
-        "apagado_em": {
-          "name": "apagado_em",
+        "registro": {
+          "name": "registro",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "servico": {
+          "name": "servico",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "telefone": {
+          "name": "telefone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "endereco": {
+          "name": "endereco",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "observacoes": {
+          "name": "observacoes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "arquivado_em": {
+          "name": "arquivado_em",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
-      "indexes": {
-        "registros_apagados_registro": {
-          "name": "registros_apagados_registro",
-          "columns": [
-            "tabela",
-            "registro_id"
-          ],
-          "isUnique": true
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

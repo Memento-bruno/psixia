@@ -58,7 +58,12 @@ export function TelaBancoDeDados() {
           </details>
         </Cartao>
         <Cartao icone={History} titulo="Importar da versão antiga">
-          <ImportarDados mostrarExemplo={false} className="" aoImportar={contar} />
+          <ImportarDados
+            mostrarExemplo={false}
+            className=""
+            rotulo="Escolher o arquivo minhaclinica.db"
+            aoImportar={contar}
+          />
         </Cartao>
         <Cartao icone={Sparkles} titulo="Banco de exemplo">
           <BancoDeExemplo dados={dados} aoCarregar={contar} />
@@ -80,6 +85,13 @@ export function TelaBancoDeDados() {
             className="text-texto-fraco group-hover:text-primaria"
           />
         </Link>
+      </div>
+      {/* Separado de tudo, no fim da tela e em vermelho (relatório de usabilidade, item 12): o
+          único botão daqui que não tem volta não fica ao lado do backup. */}
+      <section aria-label="Zona de perigo" className="flex flex-col gap-2 px-4 pb-6">
+        <h2 className="m-0 px-1 text-xs font-semibold tracking-wide text-perigo uppercase">
+          Zona de perigo
+        </h2>
         <ApagarBanco
           dados={dados}
           aoApagar={() => {
@@ -87,7 +99,7 @@ export function TelaBancoDeDados() {
             contar();
           }}
         />
-      </div>
+      </section>
     </>
   );
 }
@@ -171,7 +183,7 @@ function BancoDeExemplo({
       {temDados && (
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
           Os pacientes de exemplo se somam aos {dados?.pacientes} que já estão aqui. Para ver só o
-          exemplo, apague o banco atual antes (logo abaixo).
+          exemplo, apague o banco atual antes (no fim desta tela).
         </p>
       )}
       <Botao
@@ -226,6 +238,8 @@ function ApagarBanco({
     !apagando &&
     protegidos !== undefined &&
     (protegidos === 0 || guardaOk);
+  /** Segundo passo: depois da caixa e da palavra, uma última pergunta com o número de pacientes. */
+  const [ultimoPasso, setUltimoPasso] = useState(false);
 
   async function apagar(acesso: Acesso) {
     setApagando(true);
@@ -242,6 +256,7 @@ function ApagarBanco({
       setEntendi(false);
       setPalavra('');
       setEntrar(false);
+      setUltimoPasso(false);
       aoApagar();
     } catch (falha) {
       setErro((falha as Error).message);
@@ -326,7 +341,10 @@ function ApagarBanco({
             <input
               type="checkbox"
               checked={entendi}
-              onChange={(e) => setEntendi(e.target.checked)}
+              onChange={(e) => {
+                setEntendi(e.target.checked);
+                setUltimoPasso(false);
+              }}
             />
             <span>
               Entendi: os pacientes somem deste e de todos os aparelhos da conta, e só voltam por um
@@ -337,9 +355,37 @@ function ApagarBanco({
             rotulo={`Para confirmar, digite ${PALAVRA}`}
             value={palavra}
             autoComplete="off"
-            onChange={(e) => setPalavra(e.target.value)}
+            onChange={(e) => {
+              setPalavra(e.target.value);
+              setUltimoPasso(false);
+            }}
           />
-          {entrar ? (
+          {ultimoPasso && !entrar ? (
+            <div
+              role="alertdialog"
+              aria-label="Última confirmação"
+              className="flex flex-col gap-3 rounded-ui border-2 border-perigo bg-superficie-elevada p-3"
+            >
+              <p className="m-0 text-sm font-semibold text-perigo">
+                Última confirmação: apagar agora
+                {dados ? ` ${dados.pacientes} pacientes e ${dados.sessoes} sessões` : ' o banco'}{' '}
+                deste e de todos os aparelhos da conta?
+              </p>
+              <p className="m-0 text-xs text-texto-suave">Isso não pode ser desfeito.</p>
+              <div className="flex flex-wrap gap-2">
+                <Botao variante="perigo" disabled={apagando} onClick={() => void comecar()}>
+                  {apagando ? 'Apagando…' : 'Sim, apagar tudo'}
+                </Botao>
+                <Botao
+                  variante="secundaria"
+                  disabled={apagando}
+                  onClick={() => setUltimoPasso(false)}
+                >
+                  Não, voltar
+                </Botao>
+              </div>
+            </div>
+          ) : entrar ? (
             <>
               <p className="m-0 text-sm text-texto-suave">
                 Entre na conta deste consultório para trocar a cópia da nuvem:
@@ -348,8 +394,8 @@ function ApagarBanco({
             </>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <Botao variante="perigo" disabled={!pronto} onClick={() => void comecar()}>
-                {apagando ? 'Apagando…' : 'Apagar definitivamente'}
+              <Botao variante="perigo" disabled={!pronto} onClick={() => setUltimoPasso(true)}>
+                Apagar definitivamente
               </Botao>
               <Botao
                 variante="fantasma"
@@ -358,6 +404,7 @@ function ApagarBanco({
                   setAberto(false);
                   setEntendi(false);
                   setPalavra('');
+                  setUltimoPasso(false);
                   setErro(undefined);
                 }}
               >
