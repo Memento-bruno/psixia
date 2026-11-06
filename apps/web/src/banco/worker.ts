@@ -74,6 +74,7 @@ import * as clinico from './clinico';
 import { bancoVazio, gravarExemplo, listarPacientes } from './consultas';
 import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from './convenios';
 import * as despesas from './despesas';
+import * as envelope from './envelope';
 import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
@@ -1183,6 +1184,28 @@ const tratadores: {
   salvarAplicacao: async (pedido) => questionarios.salvarAplicacao(aberto(), pedido),
   excluirAplicacao: async ({ id }) => {
     questionarios.excluirAplicacao(aberto(), id);
+    return true;
+  },
+  criarPedidoPaciente: async (pedido) => envelope.criarPedido(aberto(), pedido),
+  linkDoPedido: async ({ id }) => envelope.linkDoPedido(aberto(), id),
+  listarPedidosPaciente: async ({ pacienteId }) => envelope.listarPedidos(aberto(), pacienteId),
+  cancelarPedidoPaciente: async ({ id }) => {
+    envelope.cancelarPedido(aberto(), id);
+    return true;
+  },
+  apagarPedidoPaciente: async ({ id }) => {
+    envelope.apagarPedido(aberto(), id);
+    return true;
+  },
+  receberRespostas: async ({ texto }) => envelope.receberRespostas(aberto(), texto),
+  decidirCampos: async ({ pedidoId, decisoes }) => {
+    envelope.decidirCampos(aberto(), pedidoId, decisoes);
+    return true;
+  },
+  diarioDoPaciente: async ({ pacienteId }) => envelope.diarioDoPaciente(aberto(), pacienteId),
+  tarefasDaBiblioteca: async () => envelope.tarefasDaBiblioteca(aberto()),
+  salvarTarefas: async ({ tarefas }) => {
+    envelope.salvarTarefas(aberto(), tarefas);
     return true;
   },
   listarMetas: async ({ pacienteId }) => clinico.listarMetas(aberto(), pacienteId),

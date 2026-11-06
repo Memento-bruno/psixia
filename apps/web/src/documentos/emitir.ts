@@ -161,11 +161,8 @@ const nomeArquivo = (s: string) =>
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\\/:*?"<>|]/g, '');
 
-/** Um documento de modelo novo (atestado, encaminhamento…) para o paciente, em PDF. */
-export async function emitirDoModelo(
-  modeloId: string,
-  ficha: FichaPaciente,
-): Promise<{ numero: string; arquivo: File }> {
+/** O texto de um modelo da psicóloga já preenchido para o paciente (sem gerar o PDF). */
+export async function dadosDoModelo(modeloId: string, ficha: FichaPaciente) {
   const profissional = await pedir('obterProfissional', {});
   if (!profissional?.nome || !profissional.crp) throw new FaltaProfissional();
   const modelo = await pedir('obterModeloDocumento', { id: modeloId });
@@ -187,6 +184,15 @@ export async function emitirDoModelo(
     ),
     ...(await corDocumento()),
   };
+  return { dados, modelo };
+}
+
+/** Um documento de modelo novo (atestado, encaminhamento…) para o paciente, em PDF. */
+export async function emitirDoModelo(
+  modeloId: string,
+  ficha: FichaPaciente,
+): Promise<{ numero: string; arquivo: File }> {
+  const { dados, modelo } = await dadosDoModelo(modeloId, ficha);
   const [{ gerarPdf }, imagens] = await Promise.all([
     carregarModulo(() => import('./pdf')),
     pedir('obterImagens', {}),

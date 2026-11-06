@@ -41,6 +41,8 @@ describe('migrações', () => {
         'convenios',
         'questionarios',
         'aplicacoes_questionario',
+        'pedidos_paciente',
+        'diario_humor',
         'anexos_restritos',
         'conformidade_pacientes',
         'registros_apagados',
@@ -221,5 +223,34 @@ describe('UUIDv7', () => {
     const ms = Date.UTC(2030, 0, 1);
     const id = uuidv7(ms);
     expect(Number.parseInt(id.replaceAll('-', '').slice(0, 12), 16)).toBeGreaterThanOrEqual(ms);
+  });
+});
+
+describe('transação dentro de transação', () => {
+  it('a de dentro vira savepoint: falhou, só ela volta; a de fora decide o resto', () => {
+    const banco = abrirBancoNode();
+    aplicarMigracoes(banco);
+    emTransacao(banco, () => {
+      inserir(banco, pacientes, novoPaciente('P1'));
+      expect(() =>
+        emTransacao(banco, () => {
+          inserir(banco, pacientes, novoPaciente('P2'));
+          throw new Error('falhou');
+        }),
+      ).toThrow('falhou');
+      emTransacao(banco, () => inserir(banco, pacientes, novoPaciente('P3')));
+    });
+    expect(
+      banco
+        .all<{ codigo: string }>('SELECT codigo FROM pacientes ORDER BY codigo')
+        .map((p) => p.codigo),
+    ).toEqual(['P1', 'P3']);
+    expect(() =>
+      emTransacao(banco, () => {
+        emTransacao(banco, () => inserir(banco, pacientes, novoPaciente('P4')));
+        throw new Error('fora');
+      }),
+    ).toThrow('fora');
+    expect(valor(banco, 'SELECT count(*) FROM pacientes')).toBe(2);
   });
 });
