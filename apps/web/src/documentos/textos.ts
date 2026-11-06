@@ -386,3 +386,42 @@ export function resultadoQuestionario(
     localData: localData(profissional, emissao),
   };
 }
+
+/**
+ * O pacote para supervisão (06/11), já pseudonimizado, no mesmo molde do relatório. Não entra nos
+ * documentos do paciente: é material de estudo da psicóloga.
+ */
+export function pacoteSupervisao(
+  profissional: Profissional,
+  p: {
+    titulo: string;
+    paciente: string;
+    contexto: string;
+    sessoes: readonly { rotulo: string; texto: string }[];
+  },
+  emissao: string,
+): DadosRelatorio {
+  const n = p.sessoes.length;
+  return {
+    tipo: 'relatorio',
+    titulo: p.titulo,
+    paciente: { nome: p.paciente, codigo: '', nascimento: null },
+    sobre: `${n} ${n === 1 ? 'sessão' : 'sessões'} · nomes, lugares, datas e contatos trocados por marcadores`,
+    secoes: [
+      ...(p.contexto.trim()
+        ? [
+            {
+              titulo: 'Para a supervisão',
+              itens: [{ pergunta: 'Contexto e dúvidas', resposta: p.contexto.trim() }],
+            },
+          ]
+        : []),
+      {
+        titulo: 'Registros das sessões',
+        itens: p.sessoes.map((s) => ({ pergunta: s.rotulo, resposta: s.texto })),
+      },
+    ],
+    profissional: base(profissional),
+    localData: localData(profissional, emissao),
+  };
+}
