@@ -70,6 +70,8 @@ export function camposDe(f?: FichaPaciente): Campos {
     contato_telefone: f?.contato_telefone ?? '',
     tipo: f?.tipo ?? '',
     convenio_id: f?.convenio_id ?? '',
+    pagador_nome: f?.pagador_nome ?? '',
+    pagador_cpf: f?.pagador_cpf ? formatarCpf(f.pagador_cpf) : '',
   };
 }
 
@@ -112,10 +114,14 @@ export const BLOCOS_CADASTRO = [
     titulo: 'Atendimento',
     campos: ['status', 'tipo', 'convenio_id', 'valor'],
   },
+  // Grupo fiscal (06/11): o responsável que paga, para o recibo do Receita Saúde.
+  { id: 'pagador', titulo: 'Quem paga', campos: ['pagador_nome', 'pagador_cpf'] },
 ] as const satisfies readonly { id: string; titulo: string; campos: readonly (keyof Campos)[] }[];
 
 /** O convênio só aparece quando o tipo escolhido tem cadastro (Convênio, Plataforma). */
 export function campoVisivel(k: keyof Campos, c: Campos, tipos: readonly TipoPaciente[]) {
+  // O CPF de quem paga só aparece depois do nome: na maioria dos cadastros quem paga é o paciente.
+  if (k === 'pagador_cpf') return !!(c.pagador_nome.trim() || c.pagador_cpf);
   if (k !== 'convenio_id') return true;
   return tipos.find((t) => t.id === (c.tipo || TIPO_PADRAO))?.cadastro === true;
 }
@@ -391,6 +397,30 @@ export function CampoCadastro({
           erro={erros.valor_sessao_centavos}
           placeholder="150,00"
           ajuda="Já vem preenchido em cada sessão nova."
+        />
+      );
+    case 'pagador_nome':
+      return (
+        <CampoTexto
+          rotulo="Nome de quem paga"
+          value={c.pagador_nome}
+          onChange={filtrado((t) => filtrarNome(t))}
+          maxLength={LIMITES.nome}
+          erro={erros.pagador_nome}
+          placeholder="Só se não for o paciente"
+          ajuda="Preencha só quando outra pessoa paga as sessões (o responsável de uma criança, por exemplo). Ela sai como pagadora no recibo do Receita Saúde; o paciente continua como quem recebeu o atendimento. O campo do CPF aparece depois do nome."
+        />
+      );
+    case 'pagador_cpf':
+      return (
+        <CampoTexto
+          rotulo="CPF de quem paga"
+          inputMode="numeric"
+          autoComplete="off"
+          value={c.pagador_cpf}
+          onChange={(e) => mudar({ target: { value: mascararCpf(e.target.value) } })}
+          erro={erros.pagador_cpf}
+          placeholder="000.000.000-00"
         />
       );
     case 'tipo':
