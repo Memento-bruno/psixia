@@ -7,6 +7,12 @@ import { condicaoDaLista } from './itensConfig';
 
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */
 export const TABELAS_DE_PACIENTES = [
+  // Conformidade (grupo G): pasta restrita, pedido de exclusão/atendimento online e as lápides.
+  'anexos_restritos',
+  'conformidade_pacientes',
+  'registros_apagados',
+  'parcelas_pacote',
+  'pacotes',
   'progresso_metas',
   'aliancas_sessao',
   'metas_terapeuticas',
@@ -48,6 +54,8 @@ export function apagarDadosDePacientes(banco: Banco): ApagadoDoBanco {
   const antes = contarDadosDePacientes(banco);
   emTransacao(banco, () => {
     for (const t of TABELAS_DE_PACIENTES) banco.run(`DELETE FROM ${t}`);
+    // Os PDFs assinados que a psicóloga anexou aos documentos emitidos (grupo C).
+    banco.run("DELETE FROM arquivos WHERE tipo = 'documento_assinado'");
     banco.run(`DELETE FROM configuracoes WHERE ${CONFIGURACOES_DE_PACIENTES}`);
   });
   return antes;

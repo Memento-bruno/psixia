@@ -12,9 +12,12 @@ import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 export function ImportarDados({
   mostrarExemplo = true,
   className = 'px-4 py-6',
+  rotulo = 'Importar da versão antiga',
   aoImportar,
 }: {
   mostrarExemplo?: boolean;
+  /** O texto do botão; em Configurações o card já se chama "Importar da versão antiga". */
+  rotulo?: string;
   /** Depois de importar (para a tela atualizar as contagens). */
   aoImportar?: () => void;
   /** Espaçamento em volta; em Configurações o card já dá o seu. */
@@ -77,7 +80,7 @@ export function ImportarDados({
         }`}
       >
         <FileUp size={18} aria-hidden />
-        {ocupado ? 'Importando…' : 'Importar da versão antiga'}
+        {ocupado ? 'Importando…' : rotulo}
       </label>
       <input
         id={idArquivo}

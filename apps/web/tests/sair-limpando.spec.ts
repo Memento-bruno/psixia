@@ -7,9 +7,9 @@ import { NuvemFalsa } from './nuvem-falsa';
 
 async function abrirSairLimpando(page: Page) {
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Sair e limpar este navegador/ }).click();
+  await page.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'Sair e limpar este navegador', level: 1 }),
+    page.getByRole('heading', { name: 'Sair e apagar o Psixia deste aparelho', level: 1 }),
   ).toBeVisible();
 }
 

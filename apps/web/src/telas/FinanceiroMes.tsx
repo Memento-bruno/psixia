@@ -11,14 +11,25 @@ import {
 } from '@psixia/core';
 import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Check, ChevronLeft, ChevronRight, Mail, Megaphone, MessageCircle } from 'lucide-react';
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Mail,
+  Megaphone,
+  MessageCircle,
+  ReceiptText,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { devedoresDoMes, jaAconteceu } from '../app/analises';
+import { devedoresDoMes, jaAconteceu, somaParcelas } from '../app/analises';
 import { nomeDoMes } from '../app/campanhas';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
+import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import type { ParcelaResumo } from '../banco/pacotes';
+import { BotaoPix } from './Copiar';
 import { CabecalhoInterno, dataComDia, NOME_PRESENCA } from './comum';
 
 type Filtro = 'a_receber' | 'pagas' | 'todas';
@@ -28,6 +39,7 @@ const PAGAMENTO: Record<SituacaoFinanceira, { texto: string; classe: string }> =
   a_receber: { texto: 'A receber', classe: 'bg-perigo-fundo text-perigo' },
   nao_cobrada: { texto: 'Não cobrada', classe: 'bg-superficie text-texto-suave' },
   a_marcar: { texto: 'A marcar', classe: 'bg-aviso-fundo text-aviso' },
+  pacote: { texto: 'No pacote', classe: 'bg-info-fundo text-info' },
 };
 
 const MES_VALIDO = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -50,6 +62,7 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
   const hoje = hojeLocal();
   const [gravando, setGravando] = useState(false);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const pix = usePix();
 
   const linhas = useMemo<Linha[]>(() => {
     const r: Linha[] = [];
@@ -66,6 +79,23 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
   }, [pacientes, mes, hoje]);
   const devedores = useMemo(() => devedoresDoMes(pacientes, mes, hoje), [pacientes, mes, hoje]);
   const resumo = useMemo(() => resumoFinanceiro(linhas.map((l) => l.sessao)), [linhas]);
+  // Parcelas de pacote que vencem no mês (grupo fiscal, 06/11): somam no faturado do mês.
+  const parcelas = useMemo(() => {
+    const r: { parcela: ParcelaResumo; paciente: PacienteLista }[] = [];
+    for (const p of pacientes)
+      for (const x of p.parcelas ?? [])
+        if (x.vencimento.startsWith(mes)) r.push({ parcela: x, paciente: p });
+    return r.sort((a, b) => a.parcela.vencimento.localeCompare(b.parcela.vencimento));
+  }, [pacientes, mes]);
+  const somaPac = useMemo(() => {
+    const t = { recebido: 0, aReceber: 0 };
+    for (const p of pacientes) {
+      const x = somaParcelas(p, (d) => !!d?.startsWith(mes), hoje);
+      t.recebido += x.recebido;
+      t.aReceber += x.aReceber;
+    }
+    return t;
+  }, [pacientes, mes, hoje]);
   const temDivida = resumo.sessoesAReceber > 0;
   const [filtro, setFiltro] = useState<Filtro>(temDivida ? 'a_receber' : 'todas');
 
@@ -88,10 +118,22 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
   const selecionadas = linhas.filter((l) => marcadas.has(l.sessao.id));
   const totalMarcado = selecionadas.reduce((t, l) => t + (l.sessao.valor_centavos ?? 0), 0);
   const todasMarcadas = visiveis.length > 0 && visiveis.every((l) => marcadas.has(l.sessao.id));
-  const faturado = resumo.recebidoCentavos + resumo.aReceberCentavos;
+  const recebido = resumo.recebidoCentavos + somaPac.recebido;
+  const aReceber = resumo.aReceberCentavos + somaPac.aReceber;
+  const faturado = recebido + aReceber;
   const anterior = somarMes(mes, -1);
   const seguinte = somarMes(mes, 1);
   const temSeguinte = seguinte <= hoje.slice(0, 7);
+
+  async function marcarParcelas(ids: string[], paga: boolean) {
+    setGravando(true);
+    try {
+      await pedir('marcarParcelas', { ids, paga });
+      await app.recarregar();
+    } finally {
+      setGravando(false);
+    }
+  }
 
   async function marcarPagas(ids: string[], paga: boolean) {
     if (!ids.length) return;
@@ -129,6 +171,16 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
         acao={
           <>
             <Link
+              to="/financeiro/recibos"
+              search={{ mes }}
+              aria-label={`Receita Saúde e NFS-e de ${nome}`}
+              title="Receita Saúde e NFS-e deste mês"
+              className={estiloBotao({ tamanho: 'medio', variante: 'suave' })}
+            >
+              <ReceiptText size={16} aria-hidden />
+              <span className="hidden sm:inline">Receita Saúde</span>
+            </Link>
+            <Link
               to="/financeiro/$mes"
               params={{ mes: anterior }}
               aria-label={`Mês anterior: ${nomeDoMes(anterior)}`}
@@ -159,11 +211,11 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Numero rotulo="Sessões" valor={String(linhas.length)} />
           <Numero rotulo="Faturado" valor={formatarReais(faturado)} />
-          <Numero rotulo="Recebido" valor={formatarReais(resumo.recebidoCentavos)} />
+          <Numero rotulo="Recebido" valor={formatarReais(recebido)} />
           <Numero
             rotulo="A receber"
-            valor={formatarReais(resumo.aReceberCentavos)}
-            perigo={resumo.aReceberCentavos > 0}
+            valor={formatarReais(aReceber)}
+            perigo={aReceber > 0}
             detalhe={
               devedores.length
                 ? `${devedores.length} ${devedores.length === 1 ? 'paciente' : 'pacientes'}`
@@ -259,6 +311,7 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
                           Cadastrar celular para cobrar
                         </Link>
                       )}
+                      <BotaoPix pix={pix} centavos={d.centavos} nome={d.paciente.nome} />
                       <Botao
                         tamanho="pequeno"
                         disabled={gravando}
@@ -358,8 +411,8 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
                         </span>
                         <button
                           type="button"
-                          disabled={gravando}
-                          aria-label={`Pagamento de ${p.nome}, ${data}: ${sit.texto.toLowerCase()}. ${s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
+                          disabled={gravando || !!s.pacote_id}
+                          aria-label={`Pagamento de ${p.nome}, ${data}: ${sit.texto.toLowerCase()}. ${s.pacote_id ? 'O pagamento é pelas parcelas do pacote' : s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
                           title={s.paga ? 'Marcar como não paga' : 'Marcar como paga'}
                           onClick={() => void marcarPagas([s.id], !s.paga)}
                           className={`h-8 w-26 cursor-pointer rounded-ui px-2 text-center text-xs font-semibold whitespace-nowrap disabled:cursor-not-allowed ${sit.classe}`}
@@ -374,6 +427,65 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
             </>
           )}
         </section>
+
+        {parcelas.length > 0 && (
+          <section aria-labelledby="parcelas-mes" className={caixa}>
+            <div className="flex items-center gap-2 px-4 pt-4">
+              <h2 id="parcelas-mes" className="m-0 text-base font-semibold">
+                Parcelas de pacotes ({parcelas.length})
+              </h2>
+              <Info rotulo="Sobre as parcelas">
+                O dinheiro de um pacote ou mensalidade entra pelas parcelas, na data de vencimento.
+                As sessões do pacote aparecem como "No pacote" e não somam de novo.
+              </Info>
+            </div>
+            <ul aria-label={`Parcelas de ${soMes}`} className="m-0 mt-2 list-none p-0 pb-2">
+              {parcelas.map(({ parcela: x, paciente: p }) => {
+                const vencida = !x.paga && x.vencimento <= hoje;
+                const sit = x.paga
+                  ? PAGAMENTO.recebido
+                  : vencida
+                    ? PAGAMENTO.a_receber
+                    : { texto: 'A vencer', classe: 'bg-superficie text-texto-suave' };
+                return (
+                  <li
+                    key={x.id}
+                    className="flex items-center gap-3 border-t border-borda-suave px-4 py-2"
+                  >
+                    <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+                      <Link
+                        to="/pacientes/$id"
+                        params={{ id: p.id }}
+                        search={{ secao: 'financeiro' }}
+                        className="truncate text-sm font-semibold text-texto no-underline hover:text-primaria sm:w-64 sm:shrink-0"
+                      >
+                        {p.nome}
+                      </Link>
+                      <span className="text-xs text-texto-suave tabular-nums sm:text-sm">
+                        {x.pacote_nome} · parcela {x.numero} de {x.de} · vence{' '}
+                        {dataCurta(x.vencimento)}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
+                      <span className="text-sm tabular-nums">
+                        {formatarReais(x.valor_centavos)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={gravando}
+                        aria-label={`Parcela ${x.numero} de ${p.nome}: ${sit.texto.toLowerCase()}. ${x.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
+                        onClick={() => void marcarParcelas([x.id], !x.paga)}
+                        className={`h-8 w-26 cursor-pointer rounded-ui px-2 text-center text-xs font-semibold whitespace-nowrap disabled:cursor-not-allowed ${sit.classe}`}
+                      >
+                        {sit.texto}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
 
         {selecionadas.length > 0 && (
           <div

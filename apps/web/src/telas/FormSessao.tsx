@@ -7,6 +7,7 @@ import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { cancelarSessao } from '../app/cancelarSessao';
 import { useFicha } from '../app/ficha';
+import { confirmarApagar } from '../app/guarda';
 import { useRascunho } from '../app/rascunho';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -52,6 +53,8 @@ export type Campos = {
   online?: boolean;
   link?: string;
   convite?: boolean;
+  /** O dia em que o dinheiro entrou (`AAAA-MM-DD`); vazio = hoje, ao marcar paga (grupo fiscal). */
+  pagoEm?: string;
 };
 
 /** O tipo e o convênio gravados viram o valor da lista "Tipo de atendimento". */
@@ -185,6 +188,7 @@ export function useCamposSessao(
     online: sessao?.online ?? false,
     link: sessao?.link_reuniao ?? '',
     convite: !!sessao?.convite_email,
+    pagoEm: sessao?.pago_em ?? '',
   });
   const [campos, setCampos] = useState<Campos>(comeco);
   // O que veio do banco: serve para saber se há mudança sem salvar.
@@ -228,6 +232,8 @@ export function useCamposSessao(
       duracao_min: min,
       presenca,
       paga: paga === null ? null : paga === 'sim',
+      // Vazio: mantém a data que já tinha, ou hoje ao marcar paga agora.
+      ...(paga === 'sim' && campos.pagoEm ? { pago_em: campos.pagoEm } : {}),
       valor_centavos: centavos,
       objetivo,
       evolucao,
@@ -322,7 +328,11 @@ function FormSessao({
   }
 
   async function mandarParaLixeira() {
-    if (!sessao || !window.confirm('Mandar esta sessão para a lixeira?')) return;
+    if (!sessao) return;
+    const ok = await confirmarApagar('Mandar esta sessão para a lixeira?', {
+      sessaoIds: [sessao.id],
+    });
+    if (!ok) return;
     await pedir('arquivarSessoes', { ids: [sessao.id] });
     await app.recarregar();
     await voltar();
@@ -403,6 +413,17 @@ function FormSessao({
           />
         </div>
       </div>
+      {paga === 'sim' && (
+        <CampoTexto
+          rotulo="Pago em"
+          type="date"
+          max={hojeLocal()}
+          value={campos.pagoEm ?? ''}
+          onChange={(e) => mudar('pagoEm')(e.target.value)}
+          ajuda="O dia em que o dinheiro entrou: é a data do recibo no Receita Saúde. Vazio = hoje."
+          className="sm:max-w-56"
+        />
+      )}
       <CampoOrigemSessao
         valor={campos.origem ?? codificarOrigem(ficha.tipo ?? null, ficha.convenio_id ?? null)}
         aoMudar={mudar('origem')}

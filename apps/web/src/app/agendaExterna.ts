@@ -41,6 +41,7 @@ import {
 } from './agendaAssinatura';
 import { somarDias } from './analises';
 import { acessoDaConta } from './conta';
+import { eventosDasObrigacoes } from './obrigacoesNaAgenda';
 import { useSessao } from './sessao';
 
 const ESPERA_MS = 4_000;
@@ -124,10 +125,10 @@ async function rodadaDe(
   const p = config.provedor;
   const hoje = hojeLocal();
   // Nada mudou desde a última vez que deu certo: nem fala com a conta (nem renova o acesso).
-  const assinatura = assinaturaDaAgenda(config, [
-    hoje,
-    config.sessoes ? eventosDesejados(pacientes, config, hoje) : [],
-  ]);
+  // Os lembretes de impostos e do CRP vão junto, se a psicóloga pediu (Despesas e impostos).
+  const lembretes = config.sessoes ? await eventosDasObrigacoes(hoje) : [];
+  const desejados = (c: AgendaExterna) => [...eventosDesejados(pacientes, c, hoje), ...lembretes];
+  const assinatura = assinaturaDaAgenda(config, [hoje, config.sessoes ? desejados(config) : []]);
   const ultima = lerUltima(p);
   if (!precisaRodar(modo, ultima, assinatura)) {
     const s = situacoes[p];
@@ -155,7 +156,7 @@ async function rodadaDe(
       `${somarDias(hoje, -DIAS_ANTES)}T00:00`,
       `${somarDias(hoje, DIAS_DEPOIS + 1)}T00:00`,
     );
-    const plano = planejar(eventosDesejados(pacientes, atual, hoje), existentes);
+    const plano = planejar(desejados(atual), existentes);
     const total = plano.criar.length + plano.atualizar.length + plano.apagar.length;
     if (total) mudar(p, { tipo: 'sincronizando', config: atual, feitos: 0, total });
     const links = await aplicar(cal, id, plano, (feitos, t) =>
@@ -168,7 +169,7 @@ async function rodadaDe(
       assinatura:
         id === config.calendarioId
           ? assinatura
-          : assinaturaDaAgenda(atual, [hoje, eventosDesejados(pacientes, atual, hoje)]),
+          : assinaturaDaAgenda(atual, [hoje, desejados(atual)]),
       quando: Date.now(),
     });
     mudar(p, { tipo: 'ok', config: atual, quando: Date.now(), mudancas: total });

@@ -99,6 +99,12 @@ export const pacientes = sqliteTable(
     tipo: text(),
     /** O convênio ou a plataforma por onde o paciente chegou, quando o tipo tem cadastro. */
     convenio_id: text(),
+    /**
+     * Quem paga as sessões, quando não é o próprio paciente (o responsável de uma criança, por
+     * exemplo): vai no recibo do Receita Saúde como pagador (grupo fiscal, 06/11). CPF só dígitos.
+     */
+    pagador_nome: text(),
+    pagador_cpf: text(),
   },
   (t) => [
     index('pacientes_codigo').on(t.codigo),
@@ -156,6 +162,12 @@ export const profissionais = sqliteTable('profissionais', {
   endereco_cidade: text(),
   endereco_uf: text(),
   endereco_cep: text(),
+  /** Pix (grupo fiscal, 06/11): a chave, o nome e a cidade do recebedor que vão no BR Code. */
+  pix_chave: text(),
+  pix_nome: text(),
+  pix_cidade: text(),
+  /** 1 = o recibo em PDF leva o QR do Pix (sem valor) para os próximos pagamentos. */
+  pix_no_recibo: booleano('pix_no_recibo'),
 });
 
 // ─── Atendimento ─────────────────────────────────────────────────────────────────────────────
@@ -219,12 +231,76 @@ export const sessoes = sqliteTable(
      */
     tipo: text(),
     convenio_id: text(),
+    /**
+     * Grupo fiscal (06/11). `pago_em`: o dia em que o dinheiro entrou (`AAAA-MM-DD`), preenchido ao
+     * marcar paga e editável; vazio nas sessões antigas, que usam a data da sessão.
+     * `receita_saude_em`: quando o recibo deste pagamento foi lançado no Receita Saúde.
+     * `pacote_id`: a sessão consome um pacote; o dinheiro dela está nas parcelas do pacote.
+     */
+    pago_em: text(),
+    receita_saude_em: text(),
+    pacote_id: text(),
   },
   (t) => [
     index('sessoes_paciente_data').on(t.paciente_id, t.data),
     index('sessoes_data').on(t.data),
     checarBooleano('sessoes', 'paga'),
     checarLista('sessoes', 'presenca', PRESENCA),
+  ],
+);
+
+// ─── Pacotes e mensalidades (grupo fiscal, 06/11) ────────────────────────────────────────────
+
+export const TIPOS_PACOTE = ['sessoes', 'mensal'] as const;
+
+/**
+ * Um pacote do paciente: N sessões por um valor fechado, ou uma mensalidade por alguns meses. O
+ * dinheiro fica nas parcelas; as sessões que consomem o pacote (`sessoes.pacote_id`) não somam o
+ * próprio valor, para a receita não contar duas vezes.
+ */
+export const pacotes = sqliteTable(
+  'pacotes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    tipo: text({ enum: TIPOS_PACOTE }).notNull(),
+    descricao: text(),
+    /** Quantas sessões o pacote cobre (tipo `sessoes`). */
+    sessoes_total: integer(),
+    /** `AAAA-MM-DD`: a partir de quando as sessões consomem o pacote. */
+    inicio: text().notNull(),
+    /** `AAAA-MM-DD`: até quando (tipo `mensal`, o fim do último mês). */
+    fim: text(),
+    valor_total_centavos: integer().notNull(),
+    encerrado_em: text(),
+  },
+  (t) => [
+    index('pacotes_paciente').on(t.paciente_id, t.inicio),
+    checarLista('pacotes', 'tipo', TIPOS_PACOTE),
+  ],
+);
+
+/** As parcelas de um pacote: cada uma é um pagamento (e um recibo). */
+export const parcelas_pacote = sqliteTable(
+  'parcelas_pacote',
+  {
+    ...controle,
+    pacote_id: text()
+      .notNull()
+      .references(() => pacotes.id, { onDelete: 'cascade' }),
+    numero: integer().notNull(),
+    /** `AAAA-MM-DD`. */
+    vencimento: text().notNull(),
+    valor_centavos: integer().notNull(),
+    paga: booleano('paga').notNull().default(false),
+    pago_em: text(),
+    receita_saude_em: text(),
+  },
+  (t) => [
+    index('parcelas_pacote_pacote').on(t.pacote_id, t.numero),
+    checarBooleano('parcelas_pacote', 'paga', false),
   ],
 );
 
@@ -531,6 +607,23 @@ export const documentos_emitidos = sqliteTable(
     emitido_em: text(),
     /** JSON: foto do conteúdo na hora da emissão, para reimprimir igual. */
     dados: text().notNull(),
+    // Registro no prontuário (Res. CFP 06/2019, art. 16 e 18; grupo C, 06/11/2026).
+    /** Para que serve o documento (ex.: "Apresentar à escola"). */
+    finalidade: text(),
+    /** Para quem vai (ex.: "Escola Estadual Inventada", "o próprio paciente"). */
+    destinatario: text(),
+    /** `AAAA-MM-DD`: quando foi entregue. */
+    entregue_em: text(),
+    /** A quem foi entregue (paciente, responsável legal, solicitante…). */
+    entregue_a: text(),
+    /** Como foi entregue: `maos`, `email`, `whatsapp`, `correio`, `outro`. */
+    entrega_forma: text(),
+    /** `AAAA-MM-DD`: entrevista devolutiva (obrigatória no relatório e no laudo). */
+    devolutiva_em: text(),
+    /** O que se conversou na devolutiva, ou por que não houve. */
+    devolutiva_obs: text(),
+    /** O PDF assinado (gov.br) que a psicóloga anexou de volta, em `arquivos`. */
+    assinado_arquivo_id: text().references(() => arquivos.id),
   },
   (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
 );
@@ -544,6 +637,151 @@ export const arquivos = sqliteTable('arquivos', {
   /** SHA-256 em hexadecimal. */
   hash: text().notNull(),
 });
+
+// ─── Conformidade: prontuário (CFP 01/2009, 11/2018) e LGPD (grupo G, 06/11) ─────────────────
+
+/**
+ * Pasta restrita da ficha: resultados de testes psicológicos e anexos que só a psicóloga vê. Não sai
+ * na exportação do prontuário para o paciente, a não ser que ela escolha incluir.
+ */
+export const anexos_restritos = sqliteTable(
+  'anexos_restritos',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    titulo: text().notNull(),
+    /** `AAAA-MM-DD`: quando o teste foi aplicado ou o anexo recebido. */
+    data: text(),
+    observacoes: text(),
+    /** O arquivo (PDF, imagem), quando há. */
+    nome_arquivo: text(),
+    mime: text(),
+    conteudo: blob({ mode: 'buffer' }),
+  },
+  (t) => [index('anexos_restritos_paciente').on(t.paciente_id, t.data)],
+);
+
+/**
+ * O que a guarda e a LGPD pedem por paciente: o pedido de exclusão (com a data a partir da qual
+ * pode apagar) e o registro do atendimento online (justificativa e consentimento do responsável).
+ */
+export const conformidade_pacientes = sqliteTable(
+  'conformidade_pacientes',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** `AAAA-MM-DD`: quando o paciente pediu para apagar os dados. */
+    exclusao_pedida_em: text(),
+    /** `AAAA-MM-DD`: fim da guarda de 5 anos; a partir daí pode apagar. */
+    exclusao_a_partir_de: text(),
+    /** Por que a tecnologia (vídeo) serve a este paciente (Res. CFP 11/2018). */
+    online_justificativa: text(),
+    /** Menor de idade: o responsável consentiu com o atendimento online. */
+    online_responsavel: booleano('online_responsavel'),
+    online_registrado_em: text(),
+  },
+  (t) => [
+    uniqueIndex('conformidade_pacientes_paciente').on(t.paciente_id),
+    checarBooleano('conformidade_pacientes', 'online_responsavel'),
+  ],
+);
+
+/**
+ * Itens da lixeira apagados de vez: o texto foi limpo (em todos os aparelhos, pela sincronização)
+ * e a linha some da lixeira. A linha fica só como lápide.
+ */
+export const registros_apagados = sqliteTable(
+  'registros_apagados',
+  {
+    ...controle,
+    tabela: text().notNull(),
+    registro_id: text().notNull(),
+    apagado_em: text().notNull(),
+  },
+  (t) => [uniqueIndex('registros_apagados_registro').on(t.tabela, t.registro_id)],
+);
+
+// ─── Documentos no padrão do CFP: rede de encaminhamento (grupo C, 06/11/2026) ──────────────
+
+/** Contatos profissionais para onde a psicóloga encaminha (psiquiatra, CAPS…). Sem paciente. */
+export const rede_contatos = sqliteTable('rede_contatos', {
+  ...controle,
+  nome: text().notNull(),
+  /** `psiquiatra`, `caps`, `neurologista`, `psicologo`, `nutricionista`, `clinico`, `outro`… */
+  categoria: text().notNull(),
+  /** Registro profissional (CRM, CRP…), quando houver. */
+  registro: text(),
+  /** Clínica, serviço ou instituição. */
+  servico: text(),
+  telefone: text(),
+  email: text(),
+  endereco: text(),
+  observacoes: text(),
+  arquivado_em: text(),
+});
+
+// ─── Despesas, impostos e formação (grupo B, 06/11/2026) ─────────────────────────────────────
+
+/**
+ * Livro-caixa: o que a psicóloga gastou com o consultório. O valor que entra no Carnê-Leão é o
+ * `valor_centavos` × `rateio`, só quando `dedutivel`. Os comprovantes ficam em `arquivos`.
+ */
+export const despesas = sqliteTable(
+  'despesas',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`: quando foi paga (o livro-caixa é pelo pagamento). */
+    data: text().notNull(),
+    valor_centavos: integer().notNull(),
+    /** Id da categoria (app/despesas.ts): `aluguel`, `crp`, `supervisao`… */
+    categoria: text().notNull(),
+    descricao: text(),
+    /** Entra no livro-caixa do Carnê-Leão. Vem sugerido pela categoria; a psicóloga pode mudar. */
+    dedutivel: booleano('dedutivel').notNull().default(false),
+    /** Parte que é do consultório, de 0 a 1 (sala em casa: 0,2 = 1/5). Vazio = tudo. */
+    rateio: real(),
+    /** Repete todo mês: o app oferece lançar a do mês seguinte. */
+    recorrente: booleano('recorrente').notNull().default(false),
+    /** A despesa recorrente de onde esta foi copiada. */
+    origem_id: text(),
+    /** O que gerou esta despesa (`sala:AAAA-MM`, `formacao:<id>`), para não lançar duas vezes. */
+    origem: text(),
+    /** A foto ou o PDF do comprovante (`arquivos.id`). */
+    comprovante_id: text(),
+  },
+  (t) => [
+    index('despesas_data').on(t.data),
+    index('despesas_origem').on(t.origem),
+    checarBooleano('despesas', 'dedutivel', false),
+    checarBooleano('despesas', 'recorrente', false),
+  ],
+);
+
+/** Supervisão, cursos e congressos: as horas, o gasto (que vira despesa) e o certificado. */
+export const formacoes = sqliteTable(
+  'formacoes',
+  {
+    ...controle,
+    /** `AAAA-MM-DD`. */
+    data: text().notNull(),
+    /** `supervisao`, `curso`, `congresso` ou `outro`. */
+    tipo: text().notNull(),
+    titulo: text().notNull(),
+    /** Supervisora, instituição ou evento. */
+    instituicao: text(),
+    horas: real(),
+    valor_centavos: integer(),
+    /** A despesa lançada no livro-caixa por este gasto. */
+    despesa_id: text(),
+    /** O certificado (`arquivos.id`). */
+    certificado_id: text(),
+  },
+  (t) => [index('formacoes_data').on(t.data)],
+);
 
 // ─── Preferências e painéis ──────────────────────────────────────────────────────────────────
 

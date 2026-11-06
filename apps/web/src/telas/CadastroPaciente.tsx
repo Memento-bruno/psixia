@@ -15,8 +15,10 @@ import {
   Stethoscope,
   Trash2,
   UserRound,
+  Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { StatusPaciente } from '../banco/consultas';
@@ -41,6 +43,7 @@ const ICONE: Record<Bloco['id'], LucideIcon> = {
   contato: Phone,
   emergencia: Siren,
   atendimento: Stethoscope,
+  pagador: Wallet,
 };
 
 const NOME_STATUS: Record<StatusPaciente, string> = {
@@ -100,6 +103,11 @@ function linhas(b: Bloco, f: FichaPaciente, a: Atendimento): [string, string | n
           'Valor da sessão',
           f.valor_sessao_centavos !== null ? formatarReais(f.valor_sessao_centavos) : null,
         ],
+      ];
+    case 'pagador':
+      return [
+        ['Nome', f.pagador_nome ?? null],
+        ['CPF', f.pagador_cpf ? formatarCpf(f.pagador_cpf) : null],
       ];
   }
 }
@@ -163,7 +171,8 @@ export function AbaCadastro({
   }
 
   async function mandarParaLixeira() {
-    if (!window.confirm(`Mandar ${ficha.nome} para a lixeira? Nada é apagado de verdade.`)) return;
+    const pergunta = `Mandar ${ficha.nome} para a lixeira? Nada é apagado de verdade.`;
+    if (!(await confirmarApagar(pergunta, { pacienteId: ficha.id }))) return;
     await pedir('arquivarPaciente', { id: ficha.id });
     await sessao.recarregar();
     await navegar({ to: '/pacientes' });

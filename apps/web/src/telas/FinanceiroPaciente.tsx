@@ -17,15 +17,19 @@ import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { ateHoje, recebidoAdiantado } from '../app/analises';
+import { confirmarApagar } from '../app/guarda';
+import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
 import type { SessaoCompleta } from '../banco/sessoes';
 import { emitirDocumento, entregar, FaltaProfissional } from '../documentos/emitir';
 import type { TipoDocumento } from '../documentos/textos';
+import { BotaoPix } from './Copiar';
 import { dataComDia } from './comum';
 import { camposDe, dadosDe } from './FormPaciente';
 import { GraficoMensal, Legenda, marcaBarra, type PontoMensal } from './GraficosPainel';
+import { PacotesPaciente } from './PacotesPaciente';
 import { usePlanilha } from './Planilhas';
 
 type Filtro = 'todas' | 'a_receber' | 'pagas';
@@ -90,6 +94,7 @@ export function FinanceiroPaciente({
   recarregar: () => Promise<void>;
 }) {
   const app = useSessao();
+  const pix = usePix();
   const planilha = usePlanilha();
   const hoje = hojeLocal();
   const anoHoje = hoje.slice(0, 4);
@@ -163,7 +168,8 @@ export function FinanceiroPaciente({
 
   async function lixeira() {
     const n = selecionadas.length;
-    if (!window.confirm(`Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`)) return;
+    const pergunta = `Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`;
+    if (!(await confirmarApagar(pergunta, { sessaoIds: [...marcadas] }))) return;
     await gravar(() => pedir('arquivarSessoes', { ids: [...marcadas] }));
     setMarcadas(new Set());
   }
@@ -207,22 +213,26 @@ export function FinanceiroPaciente({
           </span>
           {/* Sem nada a cobrar, guarda o lugar do botão: os cartões não mudam de altura. */}
           {!mensagem && <span aria-hidden className="mt-1 hidden h-8 sm:block" />}
-          {mensagem &&
-            (ficha.celular_e164 ? (
-              <a
-                href={linkWhatsApp(ficha.celular_e164, mensagem)}
-                target="_blank"
-                rel="noreferrer"
-                className={`${estiloBotao({ tamanho: 'pequeno' })} mt-1 w-fit`}
-              >
-                <MessageCircle size={14} aria-hidden />
-                Cobrar no WhatsApp
-              </a>
-            ) : (
-              <span className="mt-1 flex min-h-8 items-center text-xs text-texto-fraco">
-                Cadastre o celular para cobrar pelo WhatsApp.
-              </span>
-            ))}
+          {mensagem && (
+            <div className="mt-1 flex flex-wrap items-start gap-2">
+              {ficha.celular_e164 ? (
+                <a
+                  href={linkWhatsApp(ficha.celular_e164, mensagem)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`${estiloBotao({ tamanho: 'pequeno' })} w-fit`}
+                >
+                  <MessageCircle size={14} aria-hidden />
+                  Cobrar no WhatsApp
+                </a>
+              ) : (
+                <span className="flex min-h-8 items-center text-xs text-texto-fraco">
+                  Cadastre o celular para cobrar pelo WhatsApp.
+                </span>
+              )}
+              <BotaoPix pix={pix} centavos={resumo.aReceberCentavos} nome={ficha.nome} />
+            </div>
+          )}
         </section>
         <ValorDaSessao ficha={ficha} gravar={gravar} cartao={cartao} />
         <section aria-label="Presença no ano" className={cartao}>
@@ -236,6 +246,8 @@ export function FinanceiroPaciente({
           </span>
         </section>
       </div>
+
+      <PacotesPaciente ficha={ficha} recarregar={recarregar} />
 
       <section
         aria-labelledby="grafico-financeiro"
@@ -548,6 +560,7 @@ const PAGAMENTO: Record<SituacaoFinanceira, { texto: string; classe: string }> =
   a_receber: { texto: 'A receber', classe: 'bg-perigo-fundo text-perigo' },
   nao_cobrada: { texto: 'Não cobrada', classe: 'bg-superficie text-texto-suave' },
   a_marcar: { texto: 'A marcar', classe: 'bg-aviso-fundo text-aviso' },
+  pacote: { texto: 'No pacote', classe: 'bg-info-fundo text-info' },
 };
 
 function LinhaFinanceiro({
@@ -588,8 +601,8 @@ function LinhaFinanceiro({
   const pagamento = (
     <button
       type="button"
-      disabled={bloqueado}
-      aria-label={`Pagamento de ${data}: ${sit.texto.toLowerCase()}. ${s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
+      disabled={bloqueado || !!s.pacote_id}
+      aria-label={`Pagamento de ${data}: ${sit.texto.toLowerCase()}. ${s.pacote_id ? 'O pagamento é pelas parcelas do pacote' : s.paga ? 'Marcar como não paga' : 'Marcar como paga'}`}
       title={s.paga ? 'Marcar como não paga' : 'Marcar como paga'}
       onClick={() => void gravar(() => pedir('marcarPagas', { ids: [s.id], paga: !s.paga }))}
       className={`h-8 w-26 rounded-ui px-2 text-center text-xs font-semibold whitespace-nowrap ${sit.classe}`}
@@ -664,7 +677,7 @@ function LinhaFinanceiro({
       </td>
       <td className="hidden py-1.5 pr-2 sm:table-cell">{pagamento}</td>
       <td className="hidden py-1.5 text-right lg:table-cell">
-        {s.paga && (
+        {s.paga && !s.pacote_id && (
           <button
             type="button"
             onClick={recibo}

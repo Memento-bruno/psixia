@@ -9,7 +9,7 @@
 // - Os textos não levam nada clínico (o WhatsApp e o e-mail podem ser vistos por outra pessoa) nem
 //   preço ou desconto (Código de Ética do psicólogo, art. 20).
 // - Depois de um contato, o paciente sai da lista por um tempo, para não insistir.
-import { formatarReais, linkHttps, situacaoFinanceira } from '@psixia/core';
+import { formatarReais, linkHttps, type RecebedorPix, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {
   dataDeSaida,
@@ -849,6 +849,7 @@ export function listaDaCampanha(
   estado: Pick<EstadoCampanhas, 'contatos' | 'naoContatar'> &
     Partial<Pick<EstadoCampanhas, 'campanhas'>>,
   hoje: string,
+  pix?: RecebedorPix | null,
 ): Lista {
   const ultimo = ultimos(estado.contatos, campanha.id);
   const pausa = somarDias(hoje, -PUBLICOS[campanha.publico].pausa);
@@ -872,7 +873,7 @@ export function listaDaCampanha(
     return {
       ...(sessao ? { sessao } : {}),
       vars: {
-        ...valoresDeSessao(p.sessoes, hoje),
+        ...valoresDeSessao(p.sessoes, hoje, pix),
         ...valoresDoPaciente(p, hoje),
       },
       id: p.id,

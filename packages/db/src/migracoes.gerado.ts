@@ -130,5 +130,62 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE TABLE `progresso_metas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`meta_id` text NOT NULL,\n\t`sessao_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`nota` integer NOT NULL,\n\tFOREIGN KEY (`meta_id`) REFERENCES `metas_terapeuticas`(`id`) ON UPDATE no action ON DELETE cascade,\n\tFOREIGN KEY (`sessao_id`) REFERENCES `sessoes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"progresso_metas_nota_valida\" CHECK(nota BETWEEN 0 AND 10)\n);",
       "CREATE UNIQUE INDEX `progresso_metas_meta_sessao` ON `progresso_metas` (`meta_id`,`sessao_id`);"
     ]
+  },
+  {
+    "versao": 11,
+    "nome": "0010_fiscal_pix_pacotes",
+    "comandos": [
+      "CREATE TABLE `pacotes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`descricao` text,\n\t`sessoes_total` integer,\n\t`inicio` text NOT NULL,\n\t`fim` text,\n\t`valor_total_centavos` integer NOT NULL,\n\t`encerrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"pacotes_tipo_valido\" CHECK(\"tipo\" IS NULL OR \"tipo\" IN ('sessoes', 'mensal'))\n);",
+      "CREATE INDEX `pacotes_paciente` ON `pacotes` (`paciente_id`,`inicio`);",
+      "CREATE TABLE `parcelas_pacote` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`pacote_id` text NOT NULL,\n\t`numero` integer NOT NULL,\n\t`vencimento` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`paga` integer DEFAULT false NOT NULL,\n\t`pago_em` text,\n\t`receita_saude_em` text,\n\tFOREIGN KEY (`pacote_id`) REFERENCES `pacotes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"parcelas_pacote_paga_booleano\" CHECK(\"paga\" IN (0, 1))\n);",
+      "CREATE INDEX `parcelas_pacote_pacote` ON `parcelas_pacote` (`pacote_id`,`numero`);",
+      "ALTER TABLE `pacientes` ADD `pagador_nome` text;",
+      "ALTER TABLE `pacientes` ADD `pagador_cpf` text;",
+      "ALTER TABLE `profissionais` ADD `pix_chave` text;",
+      "ALTER TABLE `profissionais` ADD `pix_nome` text;",
+      "ALTER TABLE `profissionais` ADD `pix_cidade` text;",
+      "ALTER TABLE `profissionais` ADD `pix_no_recibo` integer;",
+      "ALTER TABLE `sessoes` ADD `pago_em` text;",
+      "ALTER TABLE `sessoes` ADD `receita_saude_em` text;",
+      "ALTER TABLE `sessoes` ADD `pacote_id` text;"
+    ]
+  },
+  {
+    "versao": 12,
+    "nome": "0011_documentos_cfp",
+    "comandos": [
+      "CREATE TABLE `rede_contatos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`nome` text NOT NULL,\n\t`categoria` text NOT NULL,\n\t`registro` text,\n\t`servico` text,\n\t`telefone` text,\n\t`email` text,\n\t`endereco` text,\n\t`observacoes` text,\n\t`arquivado_em` text\n);",
+      "ALTER TABLE `documentos_emitidos` ADD `finalidade` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `destinatario` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entregue_a` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `entrega_forma` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_em` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `devolutiva_obs` text;",
+      "ALTER TABLE `documentos_emitidos` ADD `assinado_arquivo_id` text REFERENCES arquivos(id);"
+    ]
+  },
+  {
+    "versao": 13,
+    "nome": "0012_conformidade",
+    "comandos": [
+      "CREATE TABLE `anexos_restritos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`data` text,\n\t`observacoes` text,\n\t`nome_arquivo` text,\n\t`mime` text,\n\t`conteudo` blob,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `anexos_restritos_paciente` ON `anexos_restritos` (`paciente_id`,`data`);",
+      "CREATE TABLE `conformidade_pacientes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`exclusao_pedida_em` text,\n\t`exclusao_a_partir_de` text,\n\t`online_justificativa` text,\n\t`online_responsavel` integer,\n\t`online_registrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"conformidade_pacientes_online_responsavel_booleano\" CHECK(\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1))\n);",
+      "CREATE UNIQUE INDEX `conformidade_pacientes_paciente` ON `conformidade_pacientes` (`paciente_id`);",
+      "CREATE TABLE `registros_apagados` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`apagado_em` text NOT NULL\n);",
+      "CREATE UNIQUE INDEX `registros_apagados_registro` ON `registros_apagados` (`tabela`,`registro_id`);"
+    ]
+  },
+  {
+    "versao": 14,
+    "nome": "0013_despesas",
+    "comandos": [
+      "CREATE TABLE `despesas` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`valor_centavos` integer NOT NULL,\n\t`categoria` text NOT NULL,\n\t`descricao` text,\n\t`dedutivel` integer DEFAULT false NOT NULL,\n\t`rateio` real,\n\t`recorrente` integer DEFAULT false NOT NULL,\n\t`origem_id` text,\n\t`origem` text,\n\t`comprovante_id` text,\n\tCONSTRAINT \"despesas_dedutivel_booleano\" CHECK(\"dedutivel\" IN (0, 1)),\n\tCONSTRAINT \"despesas_recorrente_booleano\" CHECK(\"recorrente\" IN (0, 1))\n);",
+      "CREATE INDEX `despesas_data` ON `despesas` (`data`);",
+      "CREATE INDEX `despesas_origem` ON `despesas` (`origem`);",
+      "CREATE TABLE `formacoes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`data` text NOT NULL,\n\t`tipo` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`instituicao` text,\n\t`horas` real,\n\t`valor_centavos` integer,\n\t`despesa_id` text,\n\t`certificado_id` text\n);",
+      "CREATE INDEX `formacoes_data` ON `formacoes` (`data`);"
+    ]
   }
 ];

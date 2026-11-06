@@ -5,6 +5,30 @@
 import { hojeLocal, resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 
+// ─── Parcelas de pacote (grupo fiscal, 06/11) ──────────────────────────────────────────────
+// O dinheiro de um pacote está nas parcelas, pela data de vencimento: paga = recebido; vencida e
+// não paga = a receber; a vencer e não paga ainda não conta. As sessões do pacote não somam valor
+// (situação `pacote`), então nada conta duas vezes.
+
+export type SomaParcelas = { recebido: number; aReceber: number; nAReceber: number };
+
+export function somaParcelas(
+  p: Pick<PacienteLista, 'parcelas'>,
+  filtro: (data: string | null) => boolean,
+  hoje: string = hojeLocal(),
+): SomaParcelas {
+  const r: SomaParcelas = { recebido: 0, aReceber: 0, nAReceber: 0 };
+  for (const x of p.parcelas ?? []) {
+    if (!filtro(x.vencimento)) continue;
+    if (x.paga) r.recebido += x.valor_centavos;
+    else if (x.vencimento <= hoje) {
+      r.aReceber += x.valor_centavos;
+      r.nAReceber++;
+    }
+  }
+  return r;
+}
+
 // ─── Datas (texto AAAA-MM-DD, sem fuso: o dia é o do consultório) ──────────────────────────
 
 const dia = (d: string) =>
@@ -219,8 +243,15 @@ export function indicadores(
   const atendidos = new Set<string>();
   let novos = 0;
   let faltas = 0;
+  const pac: SomaParcelas = { recebido: 0, aReceber: 0, nAReceber: 0 };
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
+    if (p.parcelas?.length) {
+      const x = somaParcelas(p, filtro, hoje);
+      pac.recebido += x.recebido;
+      pac.aReceber += x.aReceber;
+      pac.nAReceber += x.nAReceber;
+    }
     let primeira: string | null = null;
     for (const s of p.sessoes) {
       if (!jaAconteceu(s.data, hoje)) {
@@ -239,20 +270,22 @@ export function indicadores(
     if (primeira && filtro(primeira)) novos++;
   }
   const r = resumoFinanceiro(ss);
-  const faturado = r.recebidoCentavos + r.aReceberCentavos;
+  const recebido = r.recebidoCentavos + pac.recebido;
+  const aReceber = r.aReceberCentavos + pac.aReceber;
+  const faturado = recebido + aReceber;
   return {
     atendidos: atendidos.size,
     sessoes: ss.length,
     presenca: r.presenca,
-    recebidoCentavos: r.recebidoCentavos,
-    aReceberCentavos: r.aReceberCentavos,
+    recebidoCentavos: recebido,
+    aReceberCentavos: aReceber,
     sessoesAReceber: r.sessoesAReceber,
     faturadoCentavos: faturado,
     ticketMedioCentavos: r.ticketMedioCentavos,
     faltas,
     novos,
     sessoesPorPaciente: atendidos.size ? ss.length / atendidos.size : null,
-    inadimplencia: faturado ? r.aReceberCentavos / faturado : null,
+    inadimplencia: faturado ? aReceber / faturado : null,
     adiantadoCentavos,
     sessoesAdiantadas,
   };
@@ -292,9 +325,19 @@ export function historicoMensal(
   hoje: string,
 ): Mes[] {
   const porMes = new Map<string, SessaoResumo[]>();
+  const parcelas = new Map<string, { recebido: number; aReceber: number }>();
   let primeiro = hoje.slice(0, 7);
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
+    for (const x of p.parcelas ?? []) {
+      if (x.vencimento > hoje && !x.paga) continue;
+      const k = x.vencimento.slice(0, 7);
+      if (k < primeiro) primeiro = k;
+      const m = parcelas.get(k) ?? { recebido: 0, aReceber: 0 };
+      if (x.paga) m.recebido += x.valor_centavos;
+      else m.aReceber += x.valor_centavos;
+      parcelas.set(k, m);
+    }
     for (const s of p.sessoes) {
       if (!s.data || !jaAconteceu(s.data, hoje)) continue;
       const k = s.data.slice(0, 7);
@@ -308,10 +351,11 @@ export function historicoMensal(
   for (let k = primeiro; k <= hoje.slice(0, 7); k = somarMeses(`${k}-01`, 1).slice(0, 7)) {
     const ss = porMes.get(k) ?? [];
     const f = resumoFinanceiro(ss);
+    const x = parcelas.get(k);
     r.push({
       chave: k,
-      faturadoCentavos: f.recebidoCentavos + f.aReceberCentavos,
-      recebidoCentavos: f.recebidoCentavos,
+      faturadoCentavos: f.recebidoCentavos + f.aReceberCentavos + (x ? x.recebido + x.aReceber : 0),
+      recebidoCentavos: f.recebidoCentavos + (x?.recebido ?? 0),
       ticketMedioCentavos: f.ticketMedioCentavos,
       presenca: f.presenca,
       sessoes: ss.length,
@@ -740,7 +784,8 @@ export function concentracao(
   let total = 0;
   for (const p of pacientes) {
     const f = resumoFinanceiro(ateHoje(p.sessoes, hoje).filter((s) => filtro(s.data)));
-    const c = f.recebidoCentavos + f.aReceberCentavos;
+    const x = p.parcelas?.length ? somaParcelas(p, filtro, hoje) : null;
+    const c = f.recebidoCentavos + f.aReceberCentavos + (x ? x.recebido + x.aReceber : 0);
     if (!c) continue;
     total += c;
     porPaciente.push({ id: p.id, nome: p.nome, centavos: c });
@@ -819,6 +864,19 @@ export function dividas(
       sessoes++;
       if (s.data && (!desde || s.data < desde)) desde = s.data;
     }
+    // Parcelas de pacote vencidas e não pagas também são dívida (contam como uma "sessão" cada).
+    for (const x of p.parcelas ?? []) {
+      if (x.paga || x.vencimento > hoje) continue;
+      const dias = Math.max(0, diasEntre(x.vencimento, hoje));
+      const f = faixas[IDADES_DIVIDA.findIndex((i) => dias <= i.ate)];
+      if (f) {
+        f.centavos += x.valor_centavos;
+        f.sessoes++;
+      }
+      centavos += x.valor_centavos;
+      sessoes++;
+      if (!desde || x.vencimento < desde) desde = x.vencimento;
+    }
     if (sessoes)
       devedores.push({ id: p.id, nome: p.nome, codigo: p.codigo, centavos, sessoes, desde });
   }
@@ -866,6 +924,7 @@ export function faltasPorMes(
     for (const s of p.sessoes) {
       if (!s.data?.startsWith(ano) || !jaAconteceu(s.data, hoje)) continue;
       if (s.presenca !== 'falta' && s.presenca !== 'falta_justificada') continue;
+      if (s.pacote_id) continue;
       const m = r[Number(s.data.slice(5, 7)) - 1];
       if (!m) continue;
       m.faltas++;
