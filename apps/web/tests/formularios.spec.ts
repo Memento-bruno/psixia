@@ -98,11 +98,14 @@ test('cria um formulário com escala e alerta, arrasta para reordenar e preenche
   ).toBeVisible();
 });
 
-test('relatório do histórico em PDF, sem o campo sensível, sem sair do site', async ({ page }) => {
+test('relatório do histórico em PDF, sem o campo sensível, sem sair do site', async ({
+  page,
+  baseURL,
+}) => {
   const deFora: string[] = [];
   page.on('request', (r) => {
     if (
-      !r.url().startsWith('http://localhost:4177') &&
+      !r.url().startsWith(baseURL ?? 'http://localhost:4177') &&
       !r.url().startsWith('blob:') &&
       !cifrado(r.url())
     )

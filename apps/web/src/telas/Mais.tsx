@@ -52,7 +52,7 @@ export function TelaMais() {
           icone={BadgeCheck}
           titulo="Dados profissionais"
         >
-          Nome, CRP, logo e assinatura dos documentos
+          Nome, CRP, Pix, logo e assinatura dos documentos
         </ItemConfig>
         <ItemConfig
           to="/configuracoes/agenda"
@@ -73,8 +73,8 @@ export function TelaMais() {
         <ItemConfig to="/configuracoes/questionarios" icone={ClipboardCheck} titulo="Questionários">
           Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
         </ItemConfig>
-        <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição da sessão">
-          De quem é a voz transcrita: paciente e psicóloga, ou só o paciente
+        <ItemConfig to="/configuracoes/transcricao" icone={Mic} titulo="Transcrição e IA">
+          De quem é a voz transcrita e o modelo da evolução (CFP, SOAP, DAP, BIRP ou o seu)
         </ItemConfig>
         <CardSecao>
           <TituloSecao icone={SunMoon}>

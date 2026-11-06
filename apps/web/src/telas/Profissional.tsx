@@ -1,13 +1,16 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura. E a foto
 // do profissional, que aparece no círculo do alto.
-import { formatarCpf, mascararCpf } from '@psixia/core';
+import { codigoPix, formatarCpf, mascararCpf, recebedorPix } from '@psixia/core';
 import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { ImagePlus, QrCode, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { prepararImagem } from '../app/imagens';
+import { EVENTO_PIX } from '../app/pix';
+import { svgQr } from '../app/qr';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
+import { BotaoCopiar } from './Copiar';
 import { CabecalhoInterno, Carregando } from './comum';
 
 type Campos = Record<keyof DadosProfissional, string>;
@@ -133,6 +136,7 @@ export function TelaProfissional() {
           Salvar dados
         </Botao>
       </form>
+      <SecaoPix />
       <section className="flex flex-col gap-4 border-t border-borda px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
         {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
@@ -143,6 +147,148 @@ export function TelaProfissional() {
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * Pix (grupo fiscal, 06/11): a chave e o recebedor do BR Code. O código é montado no aparelho, sem
+ * banco nem API: vale para o "Copiar Pix" das cobranças, a variável {pix} e o QR do recibo.
+ */
+function SecaoPix() {
+  const [c, setC] = useState<{ chave: string; nome: string; cidade: string; noRecibo: boolean }>();
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [gravando, setGravando] = useState(false);
+  const [salvo, setSalvo] = useState(false);
+  useEffect(() => {
+    void Promise.all([pedir('obterPix', {}), pedir('obterProfissional', {})]).then(([p, pro]) =>
+      setC({
+        chave: p.chave ?? '',
+        // Sem nada gravado ainda, sugere o nome e a cidade dos dados profissionais.
+        nome: p.nome ?? (p.chave ? '' : (pro?.nome ?? '')),
+        cidade: p.cidade ?? (p.chave ? '' : (pro?.cidade ?? '')),
+        noRecibo: p.noRecibo,
+      }),
+    );
+  }, []);
+  if (!c) return null;
+  const recebedor = recebedorPix({ pix_chave: c.chave, pix_nome: c.nome, pix_cidade: c.cidade });
+  let codigo = '';
+  try {
+    codigo = recebedor ? codigoPix(recebedor) : '';
+  } catch {
+    codigo = '';
+  }
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (!c) return;
+    setGravando(true);
+    setSalvo(false);
+    try {
+      const nulo = (s: string) => (s.trim() ? s.trim() : null);
+      await pedir('salvarPix', {
+        dados: {
+          chave: nulo(c.chave),
+          nome: nulo(c.nome),
+          cidade: nulo(c.cidade),
+          noRecibo: c.noRecibo,
+        },
+      });
+      setErros({});
+      setSalvo(true);
+      window.dispatchEvent(new Event(EVENTO_PIX));
+    } catch (erro) {
+      if (erro instanceof ErroBanco && erro.codigo === 'invalido') setErros(erro.campos);
+      else throw erro;
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="secao-pix"
+      className="flex flex-col gap-4 border-t border-borda px-4 py-4"
+    >
+      <div className="flex items-center gap-1.5">
+        <h2 id="secao-pix" className="m-0 text-sm font-semibold">
+          Pix
+        </h2>
+        <Info rotulo="Sobre o Pix">
+          Com a chave Pix, as cobranças ganham o botão "Copiar Pix" (o copia e cola já com o valor
+          em aberto), as mensagens podem usar a variável {'{pix}'} e o recibo pode levar o QR Code.
+          O código é montado aqui no aparelho, no padrão do Banco Central; o Psixia não vê nem
+          recebe pagamentos. Confira o nome de quem recebe ao pagar o primeiro teste.
+        </Info>
+      </div>
+      <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <CampoTexto
+            rotulo="Chave Pix"
+            value={c.chave}
+            autoComplete="off"
+            onChange={(e) => setC({ ...c, chave: e.target.value })}
+            erro={erros.chave}
+            placeholder="CPF, celular, e-mail ou aleatória"
+          />
+          {c.chave.trim() && (
+            <>
+              <CampoTexto
+                rotulo="Nome de quem recebe"
+                value={c.nome}
+                maxLength={60}
+                onChange={(e) => setC({ ...c, nome: e.target.value })}
+                erro={erros.nome}
+                ajuda="Como aparece no banco. No código vão até 25 letras, sem acento."
+              />
+              <CampoTexto
+                rotulo="Cidade de quem recebe"
+                value={c.cidade}
+                maxLength={40}
+                onChange={(e) => setC({ ...c, cidade: e.target.value })}
+                erro={erros.cidade}
+              />
+            </>
+          )}
+        </div>
+        <label className="flex w-fit items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-primaria"
+            checked={c.noRecibo}
+            onChange={(e) => setC({ ...c, noRecibo: e.target.checked })}
+          />
+          Pôr o QR do Pix no recibo em PDF
+        </label>
+        {codigo && (
+          <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-superficie p-3">
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(svgQr(codigo))}`}
+              alt="QR Code do Pix, sem valor"
+              className="size-28 rounded-ui bg-white"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <span className="flex items-center gap-1.5 text-xs text-texto-suave">
+                <QrCode size={14} aria-hidden />
+                Prévia, sem valor (quem paga digita o valor)
+              </span>
+              <code className="text-xs break-all text-texto-suave">{codigo}</code>
+              <BotaoCopiar texto={codigo} rotulo="Copiar Pix" icone="pix" />
+            </div>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <Botao type="submit" variante="primaria" disabled={gravando}>
+            Salvar Pix
+          </Botao>
+          {salvo && (
+            <span role="status" className="text-sm text-sucesso">
+              Pix salvo.
+            </span>
+          )}
+        </div>
+      </form>
+    </section>
   );
 }
 
