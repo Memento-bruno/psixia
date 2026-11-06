@@ -204,7 +204,7 @@ function CampoNaturalidade({
     aoMudar({ target: { value: juntarNaturalidade(p.cidade, p.uf) } });
   };
   return (
-    <div className="grid grid-cols-[1fr_7rem] gap-2">
+    <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
       <CampoTexto
         rotulo="Naturalidade (cidade)"
         value={partes.cidade}
