@@ -8,7 +8,7 @@ import {
 } from '@psixia/core';
 import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
-import { ChevronRight, LayoutGrid, List, Plus } from 'lucide-react';
+import { ChevronRight, GraduationCap, LayoutGrid, List, Plus } from 'lucide-react';
 import { memo, type ReactNode, useDeferredValue, useMemo, useState } from 'react';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { useSessao } from '../app/sessao';
@@ -249,6 +249,14 @@ export function ListaPacientes({
         acao={
           <div className="flex items-center gap-2">
             {seletor}
+            <Link
+              to="/pacientes/supervisao"
+              className={estiloBotao({})}
+              title="Pacote para supervisão e horas de supervisão"
+            >
+              <GraduationCap size={16} aria-hidden />
+              <span className="max-sm:sr-only">Supervisão</span>
+            </Link>
             <Link to="/pacientes/novo" className={BOTAO_NOVO}>
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Novo

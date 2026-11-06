@@ -48,6 +48,7 @@ import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
+import { TelaSupervisao } from './telas/Supervisao';
 import { TelaTranscricao } from './telas/Transcricao';
 import { Tutorial } from './telas/Tutorial';
 
@@ -263,6 +264,17 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/pacientes/novo',
     component: TelaNovoPaciente,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/pacientes/supervisao',
+    // `paciente`: veio da ficha, já com o paciente escolhido.
+    validateSearch: (s: Record<string, unknown>): { paciente?: string } =>
+      typeof s.paciente === 'string' ? { paciente: s.paciente } : {},
+    component: function Supervisao() {
+      const { paciente } = useSearch({ from: '/pacientes/supervisao' });
+      return <TelaSupervisao paciente={paciente} />;
+    },
   }),
   createRoute({
     getParentRoute: () => raiz,

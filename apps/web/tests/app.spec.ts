@@ -309,11 +309,12 @@ test('edita o cadastro e manda o paciente para a lixeira', async ({ page }) => {
 
 test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera', async ({
   page,
+  baseURL,
 }) => {
   const deFora: string[] = [];
   page.on('request', (r) => {
     if (
-      !r.url().startsWith('http://localhost:4177') &&
+      !r.url().startsWith(baseURL ?? 'http://localhost:4177') &&
       !r.url().startsWith('blob:') &&
       !cifrado(r.url())
     )
@@ -362,6 +363,7 @@ test('recibo em PDF: pede os dados profissionais, gera sem sair do site e numera
 test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', async ({
   page,
   browser,
+  baseURL,
 }, info) => {
   test.setTimeout(120_000);
   const nuvem = await entrarNoApp(page);
@@ -408,7 +410,10 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   await expect(lista).not.toContainText('Feito Depois Do Backup');
 
   // Aparelho novo (outro navegador, sem nada salvo), na mesma conta: restaura na primeira tela.
-  const outro = await browser.newContext({ baseURL: 'http://localhost:4177', locale: 'pt-BR' });
+  const outro = await browser.newContext({
+    baseURL: baseURL ?? 'http://localhost:4177',
+    locale: 'pt-BR',
+  });
   await simularGoogle(outro, nuvem);
   const novo = await outro.newPage();
   await novo.goto('/');
