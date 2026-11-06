@@ -8,6 +8,7 @@ import type { PacienteLista } from '../banco/consultas';
 import { type Atendimento, TIPOS_PADRAO } from '../banco/convenios';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
 import { esquecerAcesso } from '../nuvem/conta';
+import { esquecerFiscal } from './fiscalDoAno';
 
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
 export const BLOQUEIO_MINUTOS = 10;
@@ -144,6 +145,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setSituacao(await pedir('bloquear', {}));
     setPacientes([]);
     setCarregado(false);
+    esquecerFiscal();
   }, []);
 
   const sair = useCallback(async () => {

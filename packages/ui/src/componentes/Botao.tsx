@@ -74,7 +74,7 @@ export function estiloBotao({
   const t = TAMANHOS[tamanho];
   return `inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 ${
     redondo ? 'rounded-full' : 'rounded-ui'
-  } whitespace-nowrap no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 ${
+  } max-md:min-h-11 ${icone ? 'max-md:min-w-11' : ''} whitespace-nowrap no-underline transition-colors select-none disabled:cursor-not-allowed disabled:opacity-50 ${
     icone ? t.icone : t.texto
   } ${VARIANTES[variante]}`;
 }

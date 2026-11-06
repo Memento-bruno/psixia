@@ -41,7 +41,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { tempoMedioEmTerapia } from '../app/analises';
+import { somarDias, tempoMedioEmTerapia } from '../app/analises';
 import {
   type Alvo,
   agruparPorCategoria,
@@ -65,6 +65,7 @@ import {
   resultado,
   SESSAO_EXEMPLO,
 } from '../app/campanhas';
+import { sessaoDoDia } from '../app/confirmacao';
 import {
   type DadosEnvio,
   type EmailVisual,
@@ -73,6 +74,7 @@ import {
   visualInicial,
 } from '../app/emailVisual';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
+import { usePix } from '../app/pix';
 import { useSessao } from '../app/sessao';
 import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -80,6 +82,7 @@ import type { Provedor } from '../banco/protocolo';
 import { type Acesso, acessoValido, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
 import { ENDERECO_INVALIDO, enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
+import { BotoesConfirmar } from './Confirmar';
 import { EditorVisual, paraBase64 } from './EmailVisual';
 import { PublicoCampanha } from './PublicoCampanha';
 import { CampoModeloMeta, EnvioWhatsAppApi, PainelWhatsAppApi } from './WhatsAppAutomatico';
@@ -145,6 +148,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
   const { pacientes } = useSessao();
   const navegar = useNavigate();
   const { estado, setEstado, marca, profissional, recarregar } = useEstado();
+  const pix = usePix();
   const [escolhida, setEscolhida] = useState<string>();
   const [editando, setEditando] = useState<Campanha | null>(null);
   useEffect(() => {
@@ -198,9 +202,9 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
   const listas = useMemo(
     () =>
       estado
-        ? new Map(campanhas.map((c) => [c.id, listaDaCampanha(c, pacientes, estado, hoje)]))
+        ? new Map(campanhas.map((c) => [c.id, listaDaCampanha(c, pacientes, estado, hoje, pix)]))
         : new Map<string, Lista>(),
-    [estado, campanhas, pacientes, hoje],
+    [estado, campanhas, pacientes, hoje, pix],
   );
 
   if (!estado) return null;
@@ -234,6 +238,11 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
         titulo="Campanhas"
         acao={
           <div className="flex flex-wrap gap-2">
+            {/* Grupo F (06/11): os textos prontos para o WhatsApp Business. */}
+            <Link to="/campanhas/whatsapp-business" className={estiloBotao({})}>
+              <MessageCircle size={16} aria-hidden />
+              Kit WhatsApp Business
+            </Link>
             <Botao onClick={() => setOrganizando((x) => !x)}>
               <FolderTree size={16} aria-hidden />
               Categorias
@@ -727,10 +736,20 @@ function LinhaAlvo({
 }) {
   const texto = preencher(campanha.texto, a.nome, profissional, a.sessao, a.vars);
   const registrar = (canal: Canal) => void registrarContato(a.id, campanha.id, canal).then(aoMudar);
+  // Grupo F (06/11): no lembrete de amanhã, pedir a confirmação e marcar "Confirmada".
+  const { pacientes } = useSessao();
+  const paciente = pacientes.find((p) => p.id === a.id);
+  const aConfirmar =
+    campanha.publico === 'sessao_amanha' && paciente
+      ? sessaoDoDia(paciente, somarDias(hojeLocal(), 1))
+      : null;
   return (
     <li className="flex flex-col gap-2 border-t border-borda-suave py-2.5 sm:flex-row sm:items-center">
       <NomeAlvo alvo={a} />
       <div className="flex flex-wrap items-center gap-1.5">
+        {aConfirmar && (
+          <BotoesConfirmar sessao={aConfirmar} paciente={{ nome: a.nome, celular: a.celular }} />
+        )}
         {a.contato && (
           <span className="text-xs text-texto-suave">
             {CANAL[a.contato.canal]} em {dataBr(a.contato.em)}

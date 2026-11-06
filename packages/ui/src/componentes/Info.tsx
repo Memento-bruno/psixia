@@ -113,7 +113,7 @@ export function Info({
           if (e.currentTarget.matches(':focus-visible')) abrir();
         }}
         onBlur={fecharLogo}
-        className={`relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle text-texto-fraco before:absolute before:-inset-2.5 before:content-[''] hover:text-primaria focus-visible:text-primaria aria-expanded:text-primaria ${className}`}
+        className={`relative inline-flex size-5 shrink-0 items-center justify-center rounded-full align-middle text-texto-fraco alvo-toque before:absolute before:-inset-3 before:content-[''] hover:text-primaria focus-visible:text-primaria aria-expanded:text-primaria ${className}`}
       >
         <IconeInfo size={tamanho} strokeWidth={2.2} aria-hidden />
         <span id={id} className="sr-only">

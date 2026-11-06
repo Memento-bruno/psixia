@@ -21,6 +21,7 @@ import { pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { entrarNaNuvem, entrarNestaJanela, esquecerAcesso } from '../nuvem/conta';
+import { PreferenciasAgenda } from './AgendamentoPaciente';
 import { CabecalhoInterno } from './comum';
 
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -146,6 +147,8 @@ export function TelaAgendaExterna() {
             {erro}
           </p>
         )}
+        {/* Grupo F (06/11): horário de atendimento e link de agendamento. */}
+        <PreferenciasAgenda />
       </div>
     </>
   );

@@ -17,23 +17,41 @@ test('todas as seções do menu abrem pela barra, no computador e no celular', a
   }
 });
 
-// 31/10: no celular o menu virou as mesmas abas do computador, no alto. Elas podem não caber
-// todas na largura: só a fileira de abas rola para o lado, a página nunca.
-test('no celular, as abas rolam na fileira e a página não desliza', async ({ page, isMobile }) => {
+// 06/11 (item 4 da análise de usabilidade): no celular o menu voltou para uma barra fixa embaixo,
+// ao alcance do polegar, com as mesmas seções e os mesmos nomes do computador. Tudo cabe na largura,
+// sem rolar para o lado e sem cortar nome, e cada item tem pelo menos 44 px de altura.
+test('no celular, a barra de baixo mostra todas as seções inteiras', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'só no celular');
   await usarExemplo(page);
   const menu = nav(page);
   const largura = page.viewportSize()?.width ?? 0;
+  const altura = page.viewportSize()?.height ?? 0;
   const caixa = await menu.boundingBox();
-  expect(caixa?.y ?? 999).toBeLessThan(120);
-  expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThanOrEqual(largura);
+  expect(caixa).not.toBeNull();
+  if (!caixa) return;
+  // Presa embaixo da tela.
+  expect(Math.round(caixa.y + caixa.height)).toBe(altura);
+  expect(caixa.x).toBe(0);
+  expect(caixa.width).toBe(largura);
   for (const secao of SECOES) {
-    await menu.getByRole('link', { name: secao, exact: true }).click();
-    const ativa = await menu.getByRole('link', { name: secao, exact: true }).boundingBox();
-    expect(ativa?.x ?? -1).toBeGreaterThanOrEqual(0);
-    expect((ativa?.x ?? 0) + (ativa?.width ?? 0)).toBeLessThanOrEqual(largura);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      largura,
-    );
+    const item = menu.getByRole('link', { name: secao, exact: true });
+    const c = await item.boundingBox();
+    expect(c, secao).not.toBeNull();
+    if (!c) continue;
+    expect(c.x).toBeGreaterThanOrEqual(0);
+    expect(c.x + c.width).toBeLessThanOrEqual(largura);
+    expect(c.height).toBeGreaterThanOrEqual(44);
+    // O nome inteiro à vista, como no computador.
+    expect((await item.innerText()).trim()).toBe(secao);
+    const cortado = await item.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+    expect(cortado, secao).toBe(false);
   }
+  // Rolar até o fim da tela não deixa nada escondido atrás da barra.
+  await menu.getByRole('link', { name: 'Financeiro', exact: true }).click();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const fim = await page.locator('main').evaluate((m) => {
+    const filhos = [...m.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().height > 0);
+    return Math.max(...filhos.map((e) => e.getBoundingClientRect().bottom));
+  });
+  expect(fim).toBeLessThanOrEqual(caixa.y + 1);
 });
