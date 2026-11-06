@@ -45,6 +45,7 @@ import { TelaPalavras } from './telas/Palavras';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
+import { type AbaFiscal, TelaRecibosFiscais } from './telas/RecibosFiscais';
 import { TelaSairLimpando } from './telas/SairLimpando';
 import { TelaSeguranca } from './telas/Seguranca';
 import { TelaConflitos, TelaSincronizacao } from './telas/Sincronizacao';
@@ -340,6 +341,19 @@ const rotas = [
     },
   }),
   createRoute({ getParentRoute: () => raiz, path: '/financeiro', component: TelaFinanceiro }),
+  // Grupo fiscal (06/11): Receita Saúde (arquivo em lote) e NFS-e (dados para copiar) do mês.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/financeiro/recibos',
+    validateSearch: (s: Record<string, unknown>): { mes?: string; aba?: AbaFiscal } => ({
+      ...(typeof s.mes === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(s.mes) ? { mes: s.mes } : {}),
+      ...(s.aba === 'nfse' || s.aba === 'receita' ? { aba: s.aba } : {}),
+    }),
+    component: function RecibosFiscais() {
+      const { mes, aba } = useSearch({ from: '/financeiro/recibos' });
+      return <TelaRecibosFiscais {...(mes ? { mes } : {})} aba={aba ?? 'receita'} />;
+    },
+  }),
   createRoute({
     getParentRoute: () => raiz,
     path: '/financeiro/$mes',
