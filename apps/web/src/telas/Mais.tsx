@@ -54,7 +54,7 @@ export function TelaMais() {
             icone={BadgeCheck}
             titulo="Dados profissionais"
           >
-            Nome, CRP, logo e assinatura dos documentos
+            Nome, CRP, Pix, logo e assinatura dos documentos
           </ItemConfig>
           <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
             A cor e o logo da clínica no app e nos documentos

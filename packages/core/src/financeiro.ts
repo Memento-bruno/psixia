@@ -8,6 +8,8 @@ export type SessaoFinanceira = {
   presenca: Presenca | null;
   paga: boolean | null;
   valor_centavos: number | null;
+  /** A sessão consome um pacote: o dinheiro dela está nas parcelas (pacotes.ts). */
+  pacote_id?: string | null;
 };
 
 export type RegrasFinanceiras = {
@@ -24,14 +26,16 @@ export const REGRAS_PADRAO: RegrasFinanceiras = { cobrarFalta: true };
  * - `recebido`: paga, seja qual for a presença (o dinheiro entrou);
  * - `a_receber`: aconteceu (presente, ou falta cobrada) e não foi paga;
  * - `nao_cobrada`: falta justificada, ou falta quando faltas não são cobradas;
- * - `a_marcar`: presença ainda não marcada, então ainda não conta como dívida.
+ * - `a_marcar`: presença ainda não marcada, então ainda não conta como dívida;
+ * - `pacote`: consome um pacote; o valor está nas parcelas do pacote e não soma de novo aqui.
  */
-export type SituacaoFinanceira = 'recebido' | 'a_receber' | 'nao_cobrada' | 'a_marcar';
+export type SituacaoFinanceira = 'recebido' | 'a_receber' | 'nao_cobrada' | 'a_marcar' | 'pacote';
 
 export function situacaoFinanceira(
   s: SessaoFinanceira,
   regras: RegrasFinanceiras = REGRAS_PADRAO,
 ): SituacaoFinanceira {
+  if (s.pacote_id) return 'pacote';
   if (s.paga === true) return 'recebido';
   if (s.presenca === null) return 'a_marcar';
   if (s.presenca === 'falta_justificada') return 'nao_cobrada';
