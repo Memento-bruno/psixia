@@ -68,8 +68,15 @@
     {
       "idx": 9,
       "version": "6",
-      "when": 1793933339523,
-      "tag": "0009_despesas",
+      "when": 1793933164207,
+      "tag": "0009_clinico_metas_alianca",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1793950374580,
+      "tag": "0010_despesas",
       "breakpoints": true
     }
   ]
