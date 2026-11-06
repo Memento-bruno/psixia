@@ -60,6 +60,7 @@ import { AbaDocumentos } from './DocumentosPaciente';
 import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
+import { LembrarNoWhatsApp, proximaMarcada } from './LembrarWhatsApp';
 import { NovaSessaoNaFicha } from './NovaSessao';
 import { AbaPlano, MetasResumidas, useMetas } from './PlanoMetas';
 import { FormularioClinico } from './Prontuario';
@@ -278,6 +279,7 @@ function CabecalhoFicha({
   const aniversario =
     ficha.nascimento_confirmado && ficha.nascimento && fazAniversario(ficha.nascimento, hoje);
   const cobranca = mensagemCobranca(ficha.nome, ficha.sessoes);
+  const proxima = proximaMarcada(ficha.sessoes, hoje);
   const dados: [string, string | null][] = [
     ['Celular', ficha.celular],
     ['E-mail', ficha.email],
@@ -346,6 +348,12 @@ function CabecalhoFicha({
               <MessageCircle size={16} aria-hidden />
               WhatsApp
             </a>
+          )}
+          {(proxima || ficha.status === 'ativo') && (
+            <LembrarNoWhatsApp
+              paciente={{ id: ficha.id, nome: ficha.nome, celular: ficha.celular_e164 }}
+              sessao={proxima}
+            />
           )}
           {ficha.celular_e164 && cobranca && (
             <a

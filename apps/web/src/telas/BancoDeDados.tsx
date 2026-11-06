@@ -329,7 +329,10 @@ function ApagarBanco({
                 <input
                   type="checkbox"
                   checked={guardaOk}
-                  onChange={(e) => setGuardaOk(e.target.checked)}
+                  onChange={(e) => {
+                    setGuardaOk(e.target.checked);
+                    setUltimoPasso(false);
+                  }}
                 />
                 <span>
                   Sei do prazo de guarda e tenho um backup (ou são dados de exemplo): apagar mesmo
