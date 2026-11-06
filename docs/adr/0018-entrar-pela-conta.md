@@ -46,3 +46,32 @@ Escolha do Bruno (28/10, opção "Entrar com Google ou Outlook"):
 - O Google em modo de teste dá acesso por 7 dias: depois disso o app pede o login de novo. Cada
   pessoa precisa estar na lista de usuários de teste do projeto no Google.
 - A chave mestra (0011) continua rejeitada.
+
+## Atualização de 06/11: o recado só sai com o código que o Safari mostra
+
+A revisão de segurança (06/11) achou um golpe com a tela verdadeira do Google: quem começa o login
+escolhe o `state` e guarda o verificador PKCE. Um golpista começava um login dele, com o endereço
+de volta do Psixia, e mandava o link para a psicóloga ("reconecte sua conta"). Ela autorizava, o
+navegador dela não tinha o pedido e deixava o código no recado, e o golpista, que sabia o `state`,
+lia o recado e trocava o código pelo acesso (o Google pela própria ponte; a Microsoft direto). A
+frase acima, "o código sozinho não vale nada sem o verificador", só vale se quem começou o login for
+a própria psicóloga.
+
+- A página de volta sem o pedido não manda mais nada sozinha. Fora do iPhone e do iPad (o iPad
+  que se apresenta como Mac conta, pela tela de toque), recusa: "Este login não foi começado neste
+  navegador. Feche esta página. Se alguém lhe mandou este link, não continue."
+- No iPhone e no iPad, avisa ("Só continue se você acabou de tocar em Entrar no Psixia instalado
+  neste iPhone. Nunca passe o código abaixo para ninguém, nem por WhatsApp.") e espera o toque em
+  "Fui eu, continuar". Aí sorteia um código de 6 números, manda ao recado o código do login junto
+  com SHA-256(`state:código`) e mostra o código grande: "Volte ao Psixia e digite este código".
+- O Psixia instalado só pergunta à ponte se o recado chegou; quando chega, pede o código
+  (teclado numérico, aceita colar "123 456", Cancelar). O Worker entrega o recado só a quem manda o
+  código certo (no corpo, não no endereço, que vai para os logs) e o apaga depois de 5 erros.
+  Continuam: formato do `state`, primeira gravação vale, primeira leitura certa apaga, 10 minutos,
+  nunca guarda tokens, limites por endereço.
+- O código nasce no aparelho da psicóloga, então quem está longe não tem como saber (1 chance em
+  200 mil com 5 tentativas). Fica o risco de ela ditar o código ao golpista; por isso os avisos.
+- Junto (item 12 da revisão): sem a ponte, o Google só devolve o acesso no próprio endereço
+  (`#access_token=`), que fica no histórico do navegador. No app publicado, sem a ponte o login do
+  Google mostra "O login está fora do ar agora. Tente de novo em alguns minutos."; o atalho antigo
+  fica só no servidor de desenvolvimento e no build dos testes de tela.

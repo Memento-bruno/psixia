@@ -8,6 +8,7 @@ import { ProvedorSincronia } from './app/sincronia';
 import { pedir } from './banco/cliente';
 import { acessoGuardado, esquecerAcesso, retomarLogins } from './nuvem/conta';
 import { roteador } from './rotas';
+import { PedirCodigoDoLogin } from './telas/CodigoDoLogin';
 import './estilo.css';
 
 aplicarTema(lerTema());
@@ -36,6 +37,8 @@ createRoot(raiz).render(
     <ProvedorSessao>
       <ProvedorSincronia>
         <RouterProvider router={roteador} />
+        {/* O código do login que voltou no Safari (iPhone): pode ter começado em qualquer tela. */}
+        <PedirCodigoDoLogin />
       </ProvedorSincronia>
     </ProvedorSessao>
   </StrictMode>,

@@ -137,7 +137,11 @@ export function TelaAgendaExterna() {
             </p>
             <Botao
               className="w-fit"
-              onClick={() => void entrarNestaJanela(bloqueada, false, 'agenda')}
+              onClick={() =>
+                entrarNestaJanela(bloqueada, false, 'agenda').catch((e: Error) =>
+                  setErro(e.message),
+                )
+              }
             >
               Entrar nesta janela
             </Botao>
