@@ -16,6 +16,7 @@ import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { confirmarApagar } from '../app/guarda';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { FichaPaciente } from '../banco/pacientes';
@@ -160,7 +161,8 @@ export function FinanceiroPaciente({
 
   async function lixeira() {
     const n = selecionadas.length;
-    if (!window.confirm(`Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`)) return;
+    const pergunta = `Mandar ${n} ${n === 1 ? 'sessão' : 'sessões'} para a lixeira?`;
+    if (!(await confirmarApagar(pergunta, { sessaoIds: [...marcadas] }))) return;
     await gravar(() => pedir('arquivarSessoes', { ids: [...marcadas] }));
     setMarcadas(new Set());
   }

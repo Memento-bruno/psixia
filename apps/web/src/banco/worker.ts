@@ -95,6 +95,7 @@ import {
 } from './pacientes';
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
+import { tratadoresConformidade } from './pedidosConformidade';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import {
   listarDocumentosEmitidos,
@@ -585,6 +586,8 @@ function comTodosOsErros<T>(
 const tratadores: {
   [T in TipoPedido]: (d: Pedidos[T]['pedido']) => Promise<Pedidos[T]['resposta']>;
 } = {
+  // Prontuário e LGPD (grupo G).
+  ...tratadoresConformidade(aberto),
   situacao: async () => situacao(),
   modoDeEntrada: async () => {
     const c = lerCofre();
@@ -1157,7 +1160,7 @@ const tratadores: {
     marcarPresenca(aberto(), ids, presenca);
     return true;
   },
-  listarLixeira: async () => listarLixeira(aberto()),
+  listarLixeira: async () => listarLixeira(aberto(), hojeLocal()),
   restaurarDaLixeira: async (item) => {
     restaurarDaLixeira(aberto(), item);
     return true;

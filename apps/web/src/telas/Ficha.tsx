@@ -34,6 +34,7 @@ import {
   Minus,
   NotebookPen,
   Pencil,
+  ShieldCheck,
   UserRound,
   Wallet,
   X,
@@ -48,6 +49,7 @@ import { pedir } from '../banco/cliente';
 import type { ResumoModelo } from '../banco/modelos';
 import type { FichaPaciente } from '../banco/pacientes';
 import { AbaCadastro } from './CadastroPaciente';
+import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
@@ -66,6 +68,7 @@ type Secao =
   | 'outros'
   | 'questionarios'
   | 'documentos'
+  | 'prontuario'
   | 'cadastro';
 
 const NOME_STATUS = { ativo: 'Ativo', inativo: 'Inativo', alta: 'Alta' } as const;
@@ -145,6 +148,7 @@ const SECOES: readonly Secao[] = [
   'outros',
   'questionarios',
   'documentos',
+  'prontuario',
   'cadastro',
 ];
 
@@ -203,6 +207,7 @@ export function TelaFicha({
             : []),
           { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
           { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
+          { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
           { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
         ]}
       />
@@ -225,6 +230,7 @@ export function TelaFicha({
         {secao === 'outros' && <AbaOutros pacienteId={id} modelos={outros} />}
         {secao === 'questionarios' && <AbaQuestionarios ficha={ficha} aplicarInicial={aplicar} />}
         {secao === 'documentos' && <AbaDocumentos ficha={ficha} />}
+        {secao === 'prontuario' && <AbaConformidade ficha={ficha} />}
         {secao === 'cadastro' && <AbaCadastro ficha={ficha} recarregar={recarregar} />}
       </div>
     </div>
@@ -301,6 +307,7 @@ function CabecalhoFicha({
               Aniversário hoje
             </Etiqueta>
           )}
+          <EtiquetaExclusao pacienteId={ficha.id} />
           {daLista?.alertas.map((a) => (
             <Etiqueta key={a.campoId} tom="info">
               <IconeAlerta alerta={a.alerta} />

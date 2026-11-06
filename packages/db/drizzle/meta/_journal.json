@@ -64,6 +64,13 @@
       "when": 1793632941809,
       "tag": "0008_transcricao_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793933310414,
+      "tag": "0009_conformidade",
+      "breakpoints": true
     }
   ]
 }

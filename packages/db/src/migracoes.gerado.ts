@@ -115,5 +115,17 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
     "comandos": [
       "ALTER TABLE `sessoes` ADD `transcricao` text;"
     ]
+  },
+  {
+    "versao": 10,
+    "nome": "0009_conformidade",
+    "comandos": [
+      "CREATE TABLE `anexos_restritos` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`titulo` text NOT NULL,\n\t`data` text,\n\t`observacoes` text,\n\t`nome_arquivo` text,\n\t`mime` text,\n\t`conteudo` blob,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `anexos_restritos_paciente` ON `anexos_restritos` (`paciente_id`,`data`);",
+      "CREATE TABLE `conformidade_pacientes` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`exclusao_pedida_em` text,\n\t`exclusao_a_partir_de` text,\n\t`online_justificativa` text,\n\t`online_responsavel` integer,\n\t`online_registrado_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade,\n\tCONSTRAINT \"conformidade_pacientes_online_responsavel_booleano\" CHECK(\"online_responsavel\" IS NULL OR \"online_responsavel\" IN (0, 1))\n);",
+      "CREATE UNIQUE INDEX `conformidade_pacientes_paciente` ON `conformidade_pacientes` (`paciente_id`);",
+      "CREATE TABLE `registros_apagados` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`tabela` text NOT NULL,\n\t`registro_id` text NOT NULL,\n\t`apagado_em` text NOT NULL\n);",
+      "CREATE UNIQUE INDEX `registros_apagados_registro` ON `registros_apagados` (`tabela`,`registro_id`);"
+    ]
   }
 ];
