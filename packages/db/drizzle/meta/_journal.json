@@ -64,6 +64,13 @@
       "when": 1793632941809,
       "tag": "0008_transcricao_sessao",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1793933164207,
+      "tag": "0009_clinico_metas_alianca",
+      "breakpoints": true
     }
   ]
 }
