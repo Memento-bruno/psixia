@@ -746,7 +746,7 @@ function PrimeiraVezNfse({ pagamentos }: { pagamentos: Pagamento[] }) {
               className={`${estiloBotao()} w-fit`}
             >
               <ExternalLink size={16} aria-hidden />
-              Abrir o Emissor Nacional
+              Entrar no site do Emissor
             </a>
           </li>
           <li className={passo}>
