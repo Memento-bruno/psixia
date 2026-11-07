@@ -23,6 +23,7 @@ import {
   FolderTree,
   ListOrdered,
   Mail,
+  MapPin,
   Megaphone,
   MessageCircle,
   Plus,
@@ -247,6 +248,11 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
             <Link to="/campanhas/whatsapp-business" className={estiloBotao({})}>
               <MessageCircle size={16} aria-hidden />
               Kit WhatsApp Business
+            </Link>
+            {/* Perfil no Google (briefing 2, 06/11): os textos para o Perfil da Empresa. */}
+            <Link to="/campanhas/perfil-google" className={estiloBotao({})}>
+              <MapPin size={16} aria-hidden />
+              Perfil no Google
             </Link>
             <Botao onClick={() => setOrganizando((x) => !x)}>
               <FolderTree size={16} aria-hidden />
