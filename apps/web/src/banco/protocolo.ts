@@ -238,6 +238,11 @@ export type Pedidos = PedidosConformidade & {
   salvarPix: { pedido: { dados: DadosPix }; resposta: true };
   marcarLancadoReceitaSaude: { pedido: { ids: IdsPagamento; em: string | null }; resposta: true };
   definirDataPagamento: { pedido: { ids: IdsPagamento; data: string }; resposta: true };
+  // NFS-e emitida (grupo meet-nfse): o número da nota; vazio desmarca.
+  marcarNfseEmitida: {
+    pedido: { ids: IdsPagamento; numero: string | null; em: string };
+    resposta: true;
+  };
   definirValor: { pedido: { ids: string[]; centavos: number | null }; resposta: true };
   obterFormulario: {
     pedido: { pacienteId: string; modelo: QualModelo };

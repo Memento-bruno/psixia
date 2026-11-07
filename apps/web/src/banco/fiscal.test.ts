@@ -14,7 +14,7 @@ import {
 import { indicadores } from '../app/analises';
 import { pagamentosDoMes } from '../app/fiscal';
 import { listarPacientes } from './consultas';
-import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
+import { definirDataPagamento, marcarLancadoReceitaSaude, marcarNfseEmitida } from './fiscal';
 import {
   criarPaciente,
   type DadosPaciente,
@@ -240,6 +240,50 @@ describe('Receita Saúde', () => {
     expect(pg[0]?.descricao).toBe('Sessões de psicologia em 02/10 e 09/10/2026');
     marcarLancadoReceitaSaude(b, pg[0]?.ids ?? { sessoes: [], parcelas: [] }, '2026-11-02');
     expect(pagamentosDoMes(listarPacientes(b), '2026-10')[0]?.lancadoEm).toBe('2026-11-02');
+  });
+});
+
+describe('NFS-e emitida', () => {
+  it('marca com o número em todas as partes do pagamento, recusa letras e desmarca', () => {
+    const b = novo();
+    const p = criarPaciente(b, PACIENTE);
+    const a = criarSessao(b, p, sessao('2026-10-02', { presenca: 'presente' }));
+    const c = criarSessao(b, p, sessao('2026-10-09', { presenca: 'presente' }));
+    marcarPagas(b, [a, c], true, new Date(), '2026-10-10');
+    criarPacote(b, p, { ...PACOTE, inicio: '2026-11-01', primeiro_vencimento: '2026-11-05' });
+    const parcela = listarPacotes(b, p)[0]?.parcelas[0];
+    marcarParcelas(b, [parcela?.id ?? ''], true, new Date(), '2026-10-05');
+    const mes = () => pagamentosDoMes(listarPacientes(b), '2026-10');
+    const [pgParcela, pgSessoes] = mes();
+    expect(pgSessoes?.nfse).toBeNull();
+    expect(() =>
+      marcarNfseEmitida(b, pgSessoes?.ids ?? { sessoes: [], parcelas: [] }, 'abc', '2026-11-03'),
+    ).toThrow(/algarismos/);
+    marcarNfseEmitida(b, pgSessoes?.ids ?? { sessoes: [], parcelas: [] }, ' 1.234 ', '2026-11-03');
+    marcarNfseEmitida(b, pgParcela?.ids ?? { sessoes: [], parcelas: [] }, '1235', '2026-11-04');
+    expect(mes().map((x) => x.nfse)).toEqual([
+      { numero: '1235', em: '2026-11-04' },
+      { numero: '1234', em: '2026-11-03' },
+    ]);
+    marcarNfseEmitida(b, pgSessoes?.ids ?? { sessoes: [], parcelas: [] }, null, '2026-11-05');
+    expect(mes()[1]?.nfse).toBeNull();
+  });
+
+  it('o número chega ao outro aparelho', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    await pc.sync.criarConsultorio('senha de teste 123', 'PC');
+    const cel = await entrar('Celular', nuvem, 'senha de teste 123');
+    const p = criarPaciente(pc.banco, PACIENTE);
+    const s = criarSessao(pc.banco, p, sessao('2026-09-20', { presenca: 'presente' }));
+    marcarPagas(pc.banco, [s], true, new Date(), '2026-09-21');
+    await sincronizarTodos([pc, cel]);
+    marcarNfseEmitida(pc.banco, { sessoes: [s], parcelas: [] }, '987', '2026-10-01');
+    await sincronizarTodos([pc, cel]);
+    expect(pagamentosDoMes(listarPacientes(cel.banco), '2026-09')[0]?.nfse).toEqual({
+      numero: '987',
+      em: '2026-10-01',
+    });
   });
 });
 

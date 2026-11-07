@@ -81,6 +81,7 @@ import {
   reaisCurtos,
   textoDelta,
 } from './Blocos';
+import { CartaoProximaOnline } from './EntrarNoMeet';
 import { Colunas } from './Graficos';
 import {
   BarrasDeitadas,
@@ -1561,6 +1562,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Contando os números do consultório…
           </p>
         )}
+        {/* Entrar no Meet rápido (grupo meet-nfse): a sessão online de hoje que está na hora. */}
+        {carregado && <CartaoProximaOnline />}
         {/* Impostos e CRP que vencem nos próximos dias (grupo B, 06/11/2026). */}
         {carregado && <LembretesInicio />}
         {/* No computador os números ficam numa linha só (pedido do Bruno); no celular, em duas colunas

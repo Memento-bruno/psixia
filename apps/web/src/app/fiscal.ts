@@ -35,8 +35,12 @@ export type Pagamento = {
   descricao: string;
   /** Quando foi lançado no Receita Saúde (todas as partes lançadas), ou `null`. */
   lancadoEm: string | null;
+  /** A NFS-e emitida (todas as partes com número), ou `null` = falta emitir. */
+  nfse: NfseEmitida | null;
   ids: IdsPagamento;
 };
+
+export type NfseEmitida = { numero: string; em: string | null };
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
@@ -78,6 +82,7 @@ export function pagamentosDoMes(pacientes: readonly PacienteLista[], mes: string
     }
     for (const [dia, ss] of grupos) {
       const lancados = ss.map((s) => s.receita_saude_em ?? null);
+      const notas = ss.map((s) => s.nfse_numero ?? null);
       r.push({
         chave: `s:${p.id}:${dia}`,
         paciente: p,
@@ -88,6 +93,9 @@ export function pagamentosDoMes(pacientes: readonly PacienteLista[], mes: string
         parcela: null,
         descricao: descricaoSessoes(ss.map((s) => s.data ?? dia)),
         lancadoEm: lancados.every(Boolean) ? (lancados.sort()[0] ?? null) : null,
+        nfse: notas.every(Boolean)
+          ? { numero: notas[0] as string, em: ss[0]?.nfse_em ?? null }
+          : null,
         ids: { sessoes: ss.map((s) => s.id), parcelas: [] },
       });
     }
@@ -105,6 +113,7 @@ export function pagamentosDoMes(pacientes: readonly PacienteLista[], mes: string
         parcela: x,
         descricao: descricaoParcela(x),
         lancadoEm: x.receita_saude_em,
+        nfse: x.nfse_numero ? { numero: x.nfse_numero, em: x.nfse_em ?? null } : null,
         ids: { sessoes: [], parcelas: [x.id] },
       });
     }
@@ -186,6 +195,75 @@ export function dadosNfse(pg: Pagamento): CampoNfse[] {
     { rotulo: 'Descrição do serviço', valor: descricao },
     { rotulo: 'Código do serviço (a confirmar)', valor: CODIGO_SERVICO_SUGERIDO },
   ];
+}
+
+// ─── NFS-e: primeira vez, tomadores e o que falta emitir (grupo meet-nfse, 06/11) ─────────────
+
+export type FiltroNfse = 'falta' | 'emitidas' | 'todas';
+
+export function filtrarNfse(pagamentos: readonly Pagamento[], filtro: FiltroNfse): Pagamento[] {
+  if (filtro === 'todas') return [...pagamentos];
+  return pagamentos.filter((p) => (filtro === 'falta' ? !p.nfse : !!p.nfse));
+}
+
+export type ContagemNfse = {
+  total: number;
+  emitidas: number;
+  falta: number;
+  faltaCentavos: number;
+};
+
+export function contarNfse(pagamentos: readonly Pagamento[]): ContagemNfse {
+  const falta = pagamentos.filter((p) => !p.nfse);
+  return {
+    total: pagamentos.length,
+    emitidas: pagamentos.length - falta.length,
+    falta: falta.length,
+    faltaCentavos: falta.reduce((t, p) => t + p.valorCentavos, 0),
+  };
+}
+
+/**
+ * O "serviço favorito" para cadastrar uma vez no Emissor Nacional: assim cada nota só pede o
+ * tomador, o valor e a data. Os códigos são sugestão: confirmar com o contador e a prefeitura.
+ */
+export function servicoFavoritoNfse(): CampoNfse[] {
+  return [
+    { rotulo: 'Nome do favorito', valor: 'Sessão de psicologia' },
+    { rotulo: 'Código de tributação nacional', valor: CODIGO_SERVICO_SUGERIDO },
+    { rotulo: 'Descrição do serviço', valor: 'Atendimento psicológico (sessão de psicologia).' },
+  ];
+}
+
+export type TomadorNfse = {
+  chave: string;
+  nome: string;
+  cpf: string;
+  email: string;
+  paciente: string;
+};
+
+/**
+ * Quem recebe as notas do mês (o paciente, ou quem paga por ele), um por CPF, para cadastrar como
+ * cliente no Emissor Nacional. Sem CPF no cadastro, o CPF vem vazio (a tela avisa).
+ */
+export function tomadoresNfse(pagamentos: readonly Pagamento[]): TomadorNfse[] {
+  const vistos = new Map<string, TomadorNfse>();
+  for (const pg of pagamentos) {
+    const p = pg.paciente;
+    const pagador = cpfPagador(p);
+    const cpf = pagador ?? (p.cpf ? digitos(p.cpf) : '');
+    const chave = cpf || `p:${p.id}`;
+    if (vistos.has(chave)) continue;
+    vistos.set(chave, {
+      chave,
+      nome: pagador ? (p.pagador_nome ?? '') : p.nome,
+      cpf: cpf ? formatarCpf(cpf) : '',
+      email: pagador ? '' : (p.email ?? ''),
+      paciente: p.nome,
+    });
+  }
+  return [...vistos.values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 // ─── Pix da cobrança ──────────────────────────────────────────────────────────────────────────

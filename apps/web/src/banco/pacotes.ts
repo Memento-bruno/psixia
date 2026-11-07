@@ -24,6 +24,9 @@ export type Parcela = {
   paga: boolean;
   pago_em: string | null;
   receita_saude_em: string | null;
+  /** NFS-e emitida para esta parcela: o número e o dia em que marcou (vazios = falta emitir). */
+  nfse_numero?: string | null;
+  nfse_em?: string | null;
 };
 
 export type Pacote = {
@@ -146,10 +149,13 @@ const lerParcela = (r: Record<string, string | number | null>): Parcela => ({
   paga: Number(r.paga) === 1,
   pago_em: (r.pago_em as string | null) ?? null,
   receita_saude_em: (r.receita_saude_em as string | null) ?? null,
+  ...(r.nfse_numero
+    ? { nfse_numero: String(r.nfse_numero), nfse_em: (r.nfse_em as string) ?? null }
+    : {}),
 });
 
 const COLUNAS_PARCELA =
-  'id, pacote_id, numero, vencimento, valor_centavos, paga, pago_em, receita_saude_em';
+  'id, pacote_id, numero, vencimento, valor_centavos, paga, pago_em, receita_saude_em, nfse_numero, nfse_em';
 
 /** Os pacotes de um paciente, do mais novo para o mais antigo, com parcelas e sessões. */
 export function listarPacotes(banco: Banco, pacienteId: string): Pacote[] {
@@ -188,7 +194,7 @@ export function todasAsParcelas(banco: Banco): ParcelaResumo[] {
   return banco
     .all<Record<string, string | number | null>>(
       `SELECT x.id, x.pacote_id, x.numero, x.vencimento, x.valor_centavos, x.paga, x.pago_em,
-              x.receita_saude_em, p.paciente_id, p.tipo, p.descricao, p.sessoes_total,
+              x.receita_saude_em, x.nfse_numero, x.nfse_em, p.paciente_id, p.tipo, p.descricao, p.sessoes_total,
               (SELECT count(*) FROM parcelas_pacote y
                 WHERE y.pacote_id = x.pacote_id AND y.excluido_em IS NULL) AS de
          FROM parcelas_pacote x

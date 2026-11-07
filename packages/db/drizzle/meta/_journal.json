@@ -120,6 +120,13 @@
       "when": 1794009428950,
       "tag": "0016_assinatura_govbr",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1794013773727,
+      "tag": "0017_nfse_emitida",
+      "breakpoints": true
     }
   ]
 }
