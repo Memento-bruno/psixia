@@ -2,6 +2,7 @@
 // documento emitido, com a "foto" do texto para reimprimir igual.
 import { cpfValido, digitos, normalizarChavePix } from '@psixia/core';
 import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
+import { conferirPdfAssinado } from '../app/assinaturaPdf';
 import { type DadosCfp, ESPECIES, ehEspecieCfp } from '../documentos/cfp';
 import { ehPronto, MODELOS_PRONTOS } from '../documentos/prontos';
 import type { DadosDocumento, DadosRelatorio } from '../documentos/textos';
@@ -267,7 +268,32 @@ export type DocumentoEmitido = {
   devolutiva: { em: string | null; obs: string | null } | null;
   /** A psicóloga anexou o PDF assinado (gov.br). */
   assinado: boolean;
+  /**
+   * Quem assinou o PDF anexado e quando, lido do PDF na hora de anexar. Vazio nos anexados antes
+   * da conferência (mostram só "Assinado").
+   */
+  assinaturas: AssinaturaGuardada[];
 };
+
+/** O que fica guardado de cada assinatura do PDF (sem o CPF que o certificado pode trazer). */
+export type AssinaturaGuardada = { nome: string; em: string | null; govbr: boolean };
+
+function lerAssinaturas(json: string | null): AssinaturaGuardada[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json) as unknown;
+    if (!Array.isArray(v)) return [];
+    return v
+      .filter((a): a is Record<string, unknown> => typeof a === 'object' && a !== null)
+      .map((a) => ({
+        nome: typeof a.nome === 'string' ? a.nome : '',
+        em: typeof a.em === 'string' ? a.em : null,
+        govbr: a.govbr === true,
+      }));
+  } catch {
+    return [];
+  }
+}
 
 const TITULO_TIPO: Record<string, string> = {
   recibo: 'Recibo',
@@ -308,6 +334,7 @@ type LinhaEmitido = {
   devolutiva_em: string | null;
   devolutiva_obs: string | null;
   assinado: number;
+  assinaturas: string | null;
 };
 
 /** Os documentos emitidos para o paciente, do mais novo para o mais antigo. */
@@ -316,7 +343,7 @@ export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): Docu
     .all<LinhaEmitido>(
       `SELECT d.id, d.numero, d.tipo, d.emitido_em, d.dados, d.finalidade, d.destinatario,
               d.entregue_em, d.entregue_a, d.entrega_forma, d.devolutiva_em, d.devolutiva_obs,
-              (a.id IS NOT NULL) AS assinado
+              (a.id IS NOT NULL) AS assinado, d.assinaturas
          FROM documentos_emitidos d
          LEFT JOIN arquivos a ON a.id = d.assinado_arquivo_id AND a.excluido_em IS NULL
         WHERE d.paciente_id = ? AND d.excluido_em IS NULL
@@ -363,6 +390,7 @@ export function listarDocumentosEmitidos(banco: Banco, pacienteId: string): Docu
             ? { em: d.devolutiva_em, obs: d.devolutiva_obs }
             : null,
         assinado: Number(d.assinado) === 1,
+        assinaturas: Number(d.assinado) === 1 ? lerAssinaturas(d.assinaturas) : [],
       };
     });
 }
@@ -423,17 +451,26 @@ export function registrarDevolutiva(
 /** Maior PDF assinado aceito: os do assinador do gov.br têm poucas centenas de KB. */
 export const ASSINADO_MAX_MB = 5;
 
-/** Guarda o PDF assinado (gov.br) junto do documento. O anterior, se havia, vai para a lixeira. */
+/**
+ * Guarda o PDF assinado (gov.br) junto do documento. O anterior, se havia, vai para a lixeira.
+ * Antes, confere no aparelho que o PDF tem assinatura digital e que não mudou depois de assinado,
+ * e guarda quem assinou e quando (para o selo na lista). Devolve as assinaturas achadas.
+ */
 export async function anexarAssinado(
   banco: Banco,
   id: string,
   pdf: Uint8Array,
   agora = new Date(),
-): Promise<void> {
+): Promise<AssinaturaGuardada[]> {
   const cabeca = new TextDecoder().decode(pdf.slice(0, 5));
   if (cabeca !== '%PDF-') throw new Error('Escolha o arquivo PDF assinado.');
   if (pdf.byteLength > ASSINADO_MAX_MB * 1024 * 1024)
     throw new Error(`PDF grande demais (máx. ${ASSINADO_MAX_MB} MB).`);
+  const assinaturas: AssinaturaGuardada[] = (await conferirPdfAssinado(pdf)).map((a) => ({
+    nome: a.nome,
+    em: a.em,
+    govbr: a.govbr,
+  }));
   const hash = await sha256(pdf);
   const iso = agora.toISOString();
   emTransacao(banco, () => {
@@ -449,10 +486,11 @@ export async function anexarAssinado(
       hash,
     });
     banco.run(
-      'UPDATE documentos_emitidos SET assinado_arquivo_id = ?, atualizado_em = ? WHERE id = ?',
-      [arquivo, iso, id],
+      'UPDATE documentos_emitidos SET assinado_arquivo_id = ?, assinaturas = ?, atualizado_em = ? WHERE id = ?',
+      [arquivo, JSON.stringify(assinaturas), iso, id],
     );
   });
+  return assinaturas;
 }
 
 export function removerAssinado(banco: Banco, id: string, agora = new Date()): void {
@@ -463,8 +501,8 @@ export function removerAssinado(banco: Banco, id: string, agora = new Date()): v
     [iso, iso, id],
   );
   banco.run(
-    `UPDATE documentos_emitidos SET assinado_arquivo_id = NULL, atualizado_em = ?
-      WHERE id = ? AND assinado_arquivo_id IS NOT NULL`,
+    `UPDATE documentos_emitidos SET assinado_arquivo_id = NULL, assinaturas = NULL,
+       atualizado_em = ? WHERE id = ? AND assinado_arquivo_id IS NOT NULL`,
     [iso, id],
   );
 }

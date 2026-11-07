@@ -2,7 +2,8 @@
 // declaração, relatório do prontuário, os documentos da Resolução CFP 06/2019, contrato e termos,
 // carta de encaminhamento e os modelos da psicóloga); embaixo, tudo o que já saiu para o paciente,
 // com o número, um botão para baixar o mesmo PDF de novo e o registro de cada um (finalidade,
-// destinatário, entrega, devolutiva e o PDF assinado anexado; grupo C, 06/11/2026).
+// destinatário, entrega, devolutiva e o PDF assinado anexado; grupo C, 06/11/2026). A assinatura
+// gov.br assistida (baixar, assinar, anexar e o selo) fica em AssinaturaGovBr.tsx.
 import { dataBr, formatarReais, hojeLocal } from '@psixia/core';
 import {
   Botao,
@@ -20,7 +21,6 @@ import {
   ChevronDown,
   ClipboardList,
   Download,
-  ExternalLink,
   FilePen,
   FilePlus2,
   FileSignature,
@@ -30,8 +30,6 @@ import {
   Receipt,
   Scale,
   Send,
-  Trash2,
-  Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -52,6 +50,7 @@ import {
 } from '../documentos/emitir';
 import { extrasDo, MODELOS_PRONTOS, type TipoPronto } from '../documentos/prontos';
 import { camposDoContato } from '../documentos/rede';
+import { assinarNoGovBr, ComoAssinar, PainelAssinatura, SeloAssinatura } from './AssinaturaGovBr';
 import { dataComDia } from './comum';
 import { RelatorioPdf } from './Prontuario';
 
@@ -574,30 +573,6 @@ function Encaminhar({
   );
 }
 
-/** Como assinar grátis pelo gov.br e anexar o PDF assinado de volta. */
-export function ComoAssinar() {
-  return (
-    <span className="inline-flex items-center gap-1">
-      <a
-        href="https://assinador.iti.br"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={estiloBotao({ variante: 'link', tamanho: 'medio' })}
-      >
-        <ExternalLink size={14} aria-hidden />
-        Assinar no gov.br
-      </a>
-      <Info rotulo="Como assinar grátis pelo gov.br">
-        1. Baixe o PDF. 2. Abra o assinador do gov.br (assinador.iti.br) e entre com a sua conta
-        gov.br (nível prata ou ouro). 3. Envie o PDF, escolha onde vai a assinatura e assine; baixe
-        o PDF assinado. 4. Se o paciente também assina, mande o arquivo para ele fazer o mesmo com a
-        conta gov.br dele. 5. Volte aqui e, na lista de emitidos, toque em "Registro" e em "Anexar o
-        PDF assinado". A assinatura do gov.br tem validade jurídica e é gratuita.
-      </Info>
-    </span>
-  );
-}
-
 function MostrarResultado({ resultado }: { resultado: Resultado | undefined }) {
   if (!resultado) return null;
   if ('gerando' in resultado)
@@ -623,7 +598,7 @@ function MostrarResultado({ resultado }: { resultado: Resultado | undefined }) {
       <Botao variante="primaria" onClick={() => void entregar(resultado.arquivo)}>
         Abrir o PDF
       </Botao>
-      {resultado.assinar && <ComoAssinar />}
+      {resultado.assinar && <ComoAssinar arquivo={resultado.arquivo} />}
     </div>
   );
 }
@@ -638,19 +613,30 @@ function Emitidos({
   recarregar: () => void;
 }) {
   const [baixando, setBaixando] = useState<string>();
-  const [aberto, setAberto] = useState<string>();
+  const [aberto, setAberto] = useState<{ id: string; painel: 'registro' | 'assinatura' }>();
   const [erro, setErro] = useState<string>();
 
+  /** Com o PDF assinado anexado, é ele que sai: fica no lugar do documento. */
   async function baixar(d: DocumentoEmitido) {
     setBaixando(d.id);
     setErro(undefined);
     try {
-      await entregar(await baixarDeNovo(d.id));
+      await entregar(await (d.assinado ? baixarAssinado(d.id) : baixarDeNovo(d.id)));
     } catch (e) {
       setErro((e as Error).message);
     } finally {
       setBaixando(undefined);
     }
+  }
+
+  function alternar(id: string, painel: 'registro' | 'assinatura') {
+    setAberto(aberto?.id === id && aberto.painel === painel ? undefined : { id, painel });
+  }
+
+  function assinar(d: DocumentoEmitido) {
+    setErro(undefined);
+    setAberto({ id: d.id, painel: 'assinatura' });
+    assinarNoGovBr(d).catch((e: Error) => setErro(e.message));
   }
 
   return (
@@ -663,8 +649,9 @@ function Emitidos({
           Emitidos para o paciente
           <Info rotulo="Sobre o registro dos documentos">
             Todo documento emitido fica registrado aqui, no prontuário: data, tipo, finalidade e
-            destinatário. Em "Registro" você anota a entrega (quando, a quem e como), a entrevista
-            devolutiva (obrigatória no relatório e no laudo) e anexa o PDF assinado.
+            destinatário. Em "Registro" você anota a entrega (quando, a quem e como) e a entrevista
+            devolutiva (obrigatória no relatório e no laudo). Em "Assinar no gov.br" você assina de
+            graça e anexa o PDF assinado, que passa a sair no lugar do documento.
           </Info>
         </h3>
         {emitidos && emitidos.length > 0 && (
@@ -685,7 +672,9 @@ function Emitidos({
         <ul aria-label="Documentos emitidos" className="m-0 list-none p-0">
           {emitidos.map((d) => {
             const Icone = iconeDo(d.tipo);
-            const expandido = aberto === d.id;
+            const expandido = aberto?.id === d.id && aberto.painel === 'registro';
+            const assinatura = aberto?.id === d.id && aberto.painel === 'assinatura';
+            const nome = `${d.titulo}${d.numero ? ` nº ${d.numero}` : ''}`;
             const pendente = d.pedeDevolutiva && !d.devolutiva;
             return (
               <li
@@ -706,16 +695,22 @@ function Emitidos({
                       {d.detalhe}
                     </span>
                   </div>
-                  {d.podeBaixar && (
+                  {(d.podeBaixar || d.assinado) && (
                     <Botao
                       variante="fantasma"
                       disabled={baixando !== undefined}
                       onClick={() => void baixar(d)}
-                      aria-label={`Baixar de novo ${d.titulo}${d.numero ? ` nº ${d.numero}` : ''}`}
+                      aria-label={
+                        d.assinado ? `Baixar o PDF assinado de ${nome}` : `Baixar de novo ${nome}`
+                      }
                     >
                       <Download size={16} aria-hidden />
                       <span className="hidden md:inline">
-                        {baixando === d.id ? 'Gerando…' : 'Baixar de novo'}
+                        {baixando === d.id
+                          ? 'Gerando…'
+                          : d.assinado
+                            ? 'Baixar assinado'
+                            : 'Baixar de novo'}
                       </span>
                     </Botao>
                   )}
@@ -741,12 +736,38 @@ function Emitidos({
                           : 'Sem devolutiva (motivo anotado)'}
                       </Etiqueta>
                     ))}
-                  {d.assinado && <Etiqueta tom="sucesso">Assinado</Etiqueta>}
+                  <SeloAssinatura d={d} />
+                  {d.assinado ? (
+                    <Botao
+                      tamanho="pequeno"
+                      variante="link"
+                      aria-expanded={assinatura}
+                      aria-label={`Assinatura de ${nome}`}
+                      onClick={() => alternar(d.id, 'assinatura')}
+                    >
+                      Assinatura
+                      <ChevronDown
+                        size={14}
+                        aria-hidden
+                        className={assinatura ? 'rotate-180' : undefined}
+                      />
+                    </Botao>
+                  ) : (
+                    <Botao
+                      tamanho="pequeno"
+                      variante="suave"
+                      aria-expanded={assinatura}
+                      onClick={() => (assinatura ? setAberto(undefined) : assinar(d))}
+                    >
+                      <FileSignature size={14} aria-hidden />
+                      Assinar no gov.br
+                    </Botao>
+                  )}
                   <button
                     type="button"
                     aria-expanded={expandido}
-                    aria-label={`Registro de ${d.titulo}${d.numero ? ` nº ${d.numero}` : ''}`}
-                    onClick={() => setAberto(expandido ? undefined : d.id)}
+                    aria-label={`Registro de ${nome}`}
+                    onClick={() => alternar(d.id, 'registro')}
                     className="inline-flex h-8 items-center gap-1 rounded-ui px-1.5 text-xs font-semibold text-primaria hover:bg-superficie"
                   >
                     Registro
@@ -758,6 +779,7 @@ function Emitidos({
                   </button>
                 </div>
                 {expandido && <RegistroDoDocumento d={d} ficha={ficha} aoMudar={recarregar} />}
+                {assinatura && <PainelAssinatura d={d} nome={nome} aoMudar={recarregar} />}
               </li>
             );
           })}
@@ -775,7 +797,7 @@ const FORMAS: { valor: FormaEntrega; rotulo: string }[] = [
   { valor: 'outro', rotulo: 'Outra forma' },
 ];
 
-/** Entrega, devolutiva e PDF assinado de um documento emitido. */
+/** Entrega e devolutiva de um documento emitido (a assinatura tem o painel dela). */
 function RegistroDoDocumento({
   d,
   ficha,
@@ -809,12 +831,6 @@ function RegistroDoDocumento({
       if (e instanceof ErroBanco && e.codigo === 'invalido') setErros(e.campos);
       else setAviso((e as Error).message);
     }
-  }
-
-  async function anexar(arquivo: File | undefined) {
-    if (!arquivo) return;
-    const pdf = new Uint8Array(await arquivo.arrayBuffer());
-    await fazer(() => pedir('anexarAssinado', { id: d.id, pdf }), 'PDF assinado anexado.');
   }
 
   const nome = `${d.titulo}${d.numero ? ` nº ${d.numero}` : ''}`;
@@ -931,49 +947,6 @@ function RegistroDoDocumento({
         </fieldset>
       )}
 
-      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-        <legend className="mb-2 flex items-center gap-1.5 p-0 text-sm font-semibold">
-          PDF assinado
-        </legend>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className={`${estiloBotao({ tamanho: 'medio' })} w-fit cursor-pointer`}>
-            <Upload size={16} aria-hidden />
-            {d.assinado ? 'Trocar o PDF assinado' : 'Anexar o PDF assinado'}
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              className="sr-only"
-              aria-label={`Anexar o PDF assinado de ${nome}`}
-              onChange={(e) => void anexar(e.target.files?.[0])}
-            />
-          </label>
-          {d.assinado && (
-            <>
-              <Botao
-                tamanho="medio"
-                variante="suave"
-                onClick={() =>
-                  void baixarAssinado(d.id).then(entregar, (e: Error) => setAviso(e.message))
-                }
-              >
-                <Download size={16} aria-hidden />
-                Baixar o PDF assinado
-              </Botao>
-              <Botao
-                tamanho="medio"
-                variante="apagar"
-                aria-label="Tirar o PDF assinado"
-                onClick={() =>
-                  void fazer(() => pedir('removerAssinado', { id: d.id }), 'PDF assinado tirado.')
-                }
-              >
-                <Trash2 size={16} aria-hidden />
-              </Botao>
-            </>
-          )}
-          <ComoAssinar />
-        </div>
-      </fieldset>
       {aviso && (
         <p className="m-0 text-sm text-texto-suave" role="status">
           {aviso}

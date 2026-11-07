@@ -102,14 +102,14 @@ test('laudo pelo assistente do CFP: checagens, IA, PDF, entrega, devolutiva e PD
   await expect(laudo).toContainText('Devolutiva em 06/11/2026');
   await expect(laudo).not.toContainText('Devolutiva pendente');
 
-  await registro.getByLabel(/^Anexar o PDF assinado de/).setInputFiles({
-    name: 'laudo-assinado.pdf',
-    mimeType: 'application/pdf',
-    buffer: Buffer.from('%PDF-1.4\n% PDF inventado para o teste\n'),
-  });
-  await expect(laudo.getByText('Assinado', { exact: true })).toBeVisible();
+  // O PDF assinado (gov.br) vai pelo painel de assinatura (assinatura.spec.ts testa o resto).
+  await laudo.getByRole('button', { name: 'Assinar no gov.br' }).click();
+  await laudo
+    .getByLabel(/^Anexar o PDF assinado de/)
+    .setInputFiles('tests/arquivos/assinado-govbr-inventado.pdf');
+  await expect(laudo).toContainText('Assinado no gov.br por Joana Inventada Araújo');
   const assinado = page.waitForEvent('download');
-  await registro.getByRole('button', { name: 'Baixar o PDF assinado' }).click();
+  await laudo.getByRole('button', { name: /^Baixar o PDF assinado de Laudo/ }).click();
   expect((await assinado).suggestedFilename()).toBe('Laudo Psicologico 2026-0001 assinado.pdf');
 });
 
