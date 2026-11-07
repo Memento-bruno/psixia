@@ -1,5 +1,8 @@
 // Grupo C: registro dos documentos emitidos (finalidade, destinatário, entrega, devolutiva, PDF
 // assinado), modelos prontos e rede de encaminhamento. Pessoas e textos INVENTADOS.
+
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
 import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
@@ -26,6 +29,10 @@ import {
   obterContatoRede,
   salvarContatoRede,
 } from './rede';
+
+/** PDFs assinados INVENTADOS (scripts/gerar-pdf-assinado-teste.ts). */
+const pdfTeste = (nome: string) =>
+  new Uint8Array(readFileSync(join(import.meta.dirname, '..', '..', 'tests', 'arquivos', nome)));
 
 function novo(): Banco {
   const b = abrirBancoNode();
@@ -128,34 +135,48 @@ describe('registro dos documentos emitidos', () => {
     });
   });
 
-  it('PDF assinado: só PDF, troca o anterior, baixa e tira', async () => {
+  it('PDF assinado: só PDF com assinatura, troca o anterior, baixa e tira', async () => {
     const b = novo();
     const id = laudo(b);
     await expect(anexarAssinado(b, id, new TextEncoder().encode('não é pdf'))).rejects.toThrow(
       /PDF/,
     );
-    const pdf = new TextEncoder().encode('%PDF-1.7 inventado');
-    await anexarAssinado(b, id, pdf);
-    await anexarAssinado(b, id, new TextEncoder().encode('%PDF-1.7 outro'));
+    await expect(
+      anexarAssinado(b, id, new TextEncoder().encode('%PDF-1.7 sem assinatura')),
+    ).rejects.toThrow(/não tem assinatura digital/);
+    expect(listarDocumentosEmitidos(b, 'p')[0]?.assinado).toBe(false);
+    const govbr = pdfTeste('assinado-govbr-inventado.pdf');
+    const duas = pdfTeste('assinado-duas-pessoas-inventado.pdf');
+    expect(await anexarAssinado(b, id, govbr)).toEqual([
+      { nome: 'Joana Inventada Araújo', em: expect.any(String), govbr: true },
+    ]);
+    await anexarAssinado(b, id, duas);
     expect(
       valor(
         b,
         "SELECT count(*) FROM arquivos WHERE tipo = 'documento_assinado' AND excluido_em IS NULL",
       ),
     ).toBe(1);
-    expect(listarDocumentosEmitidos(b, 'p')[0]?.assinado).toBe(true);
+    const emitido = listarDocumentosEmitidos(b, 'p')[0];
+    expect(emitido?.assinado).toBe(true);
+    expect(emitido?.assinaturas.map((a) => [a.nome, a.govbr])).toEqual([
+      ['Joana Inventada Araújo', true],
+      ['Paciente Inventado de Souza', false],
+    ]);
     const a = obterAssinado(b, id);
     expect(a?.nome).toBe('Laudo Psicológico 2026-0001 assinado.pdf');
-    expect(new TextDecoder().decode(a?.bytes)).toBe('%PDF-1.7 outro');
+    expect(a?.bytes).toEqual(duas);
     removerAssinado(b, id);
     expect(listarDocumentosEmitidos(b, 'p')[0]?.assinado).toBe(false);
+    expect(listarDocumentosEmitidos(b, 'p')[0]?.assinaturas).toEqual([]);
+    expect(valor(b, 'SELECT assinaturas FROM documentos_emitidos WHERE id = ?', [id])).toBeNull();
     expect(obterAssinado(b, id)).toBeNull();
   });
 
   it('apagar os dados de pacientes leva os PDFs assinados junto', async () => {
     const b = novo();
     const id = laudo(b);
-    await anexarAssinado(b, id, new TextEncoder().encode('%PDF-1.7'));
+    await anexarAssinado(b, id, pdfTeste('assinado-govbr-inventado.pdf'));
     apagarDadosDePacientes(b);
     expect(valor(b, "SELECT count(*) FROM arquivos WHERE tipo = 'documento_assinado'")).toBe(0);
   });

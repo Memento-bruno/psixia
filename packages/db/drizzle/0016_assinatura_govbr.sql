@@ -1,0 +1,1 @@
+ALTER TABLE `documentos_emitidos` ADD `assinaturas` text;

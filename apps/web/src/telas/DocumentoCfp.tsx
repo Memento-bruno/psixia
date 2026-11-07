@@ -43,8 +43,8 @@ import {
   textoDeclaracao,
 } from '../documentos/cfp';
 import { emitirCfp, entregar, FaltaProfissional } from '../documentos/emitir';
+import { ComoAssinar } from './AssinaturaGovBr';
 import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado } from './comum';
-import { ComoAssinar } from './DocumentosPaciente';
 import { SemIA } from './IA';
 
 export function TelaDocumentoCfp({ id, especie }: { id: string; especie: string }) {
@@ -612,7 +612,7 @@ function Resultado({
         <Botao variante="primaria" onClick={() => void entregar(resultado.arquivo)}>
           Abrir o PDF
         </Botao>
-        <ComoAssinar />
+        <ComoAssinar arquivo={resultado.arquivo} />
       </div>
       <p className="m-0 text-xs text-texto-suave">
         Na aba Documentos do paciente você registra a entrega
