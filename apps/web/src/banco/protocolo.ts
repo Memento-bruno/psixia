@@ -49,6 +49,7 @@ import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { PedidosConformidade } from './pedidosConformidade';
+import type { PerfilGoogle } from './perfilGoogle';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { PreferenciasAtendimento } from './preferenciasAtendimento';
 import type {
@@ -488,6 +489,9 @@ export type Pedidos = PedidosConformidade & {
     pedido: { mudancas: Partial<PreferenciasAtendimento> };
     resposta: PreferenciasAtendimento;
   };
+  // ─── Perfil no Google (briefing 2, 06/11) ───
+  obterPerfilGoogle: { pedido: Record<string, never>; resposta: PerfilGoogle };
+  salvarPerfilGoogle: { pedido: { mudancas: Partial<PerfilGoogle> }; resposta: PerfilGoogle };
 };
 
 export type TipoPedido = keyof Pedidos;

@@ -123,6 +123,7 @@ import {
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { tratadoresConformidade } from './pedidosConformidade';
+import { obterPerfilGoogle, salvarPerfilGoogle } from './perfilGoogle';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
 import {
@@ -1976,6 +1977,9 @@ const tratadores: {
   },
   obterPreferencias: async () => obterPreferencias(aberto()),
   salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
+  // ─── Perfil no Google (briefing 2, 06/11) ───
+  obterPerfilGoogle: async () => obterPerfilGoogle(aberto()),
+  salvarPerfilGoogle: async ({ mudancas }) => salvarPerfilGoogle(aberto(), mudancas),
 };
 
 self.onmessage = async (ev: MessageEvent<Mensagem>) => {

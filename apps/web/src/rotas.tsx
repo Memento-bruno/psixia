@@ -47,6 +47,7 @@ import { TelaNovaSessao } from './telas/NovaSessao';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
+import { TelaPerfilGoogle } from './telas/PerfilGoogle';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
 import { TelaEditarQuestionario, TelaQuestionarios } from './telas/Questionarios';
@@ -562,6 +563,12 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/campanhas/whatsapp-business',
     component: TelaKitWhatsApp,
+  }),
+  // ─── Perfil no Google (briefing 2, 06/11) ───
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/campanhas/perfil-google',
+    component: TelaPerfilGoogle,
   }),
 ];
 
