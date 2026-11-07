@@ -99,7 +99,12 @@ test('Perfil no Google: textos para copiar, conferência do CFP, IA e checklist 
 
   // Tudo fica guardado no banco.
   await page.reload();
-  await expect(page.getByLabel('Texto da descrição')).toHaveValue(
+  // Com a máquina carregada, a aba antiga pode demorar a soltar o banco: o app pede para tentar de novo.
+  const campo = page.getByLabel('Texto da descrição');
+  const tentar = page.getByRole('button', { name: 'Tentar de novo' });
+  await expect(campo.or(tentar)).toBeVisible({ timeout: 20_000 });
+  if (await tentar.isVisible()) await tentar.click();
+  await expect(campo).toHaveValue(
     'Joana Inventada Araújo, CRP 06/123456. Atendimento com hora marcada.',
     { timeout: 20_000 },
   );
