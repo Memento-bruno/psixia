@@ -710,6 +710,12 @@ export const documentos_emitidos = sqliteTable(
     devolutiva_obs: text(),
     /** O PDF assinado (gov.br) que a psicóloga anexou de volta, em `arquivos`. */
     assinado_arquivo_id: text().references(() => arquivos.id),
+    // ─── Assinatura gov.br assistida (grupo assinatura, 06/11/2026) ───
+    /**
+     * JSON: quem assinou o PDF anexado e quando, lido do próprio PDF no aparelho
+     * (`[{ nome, em, govbr }]`). `null` quando não há PDF assinado ou ele veio de antes disso.
+     */
+    assinaturas: text(),
   },
   (t) => [index('documentos_emitidos_paciente').on(t.paciente_id)],
 );

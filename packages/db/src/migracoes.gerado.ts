@@ -213,7 +213,14 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
   },
   {
     "versao": 17,
-    "nome": "0016_nfse_emitida",
+    "nome": "0016_assinatura_govbr",
+    "comandos": [
+      "ALTER TABLE `documentos_emitidos` ADD `assinaturas` text;"
+    ]
+  },
+  {
+    "versao": 18,
+    "nome": "0017_nfse_emitida",
     "comandos": [
       "ALTER TABLE `parcelas_pacote` ADD `nfse_numero` text;",
       "ALTER TABLE `parcelas_pacote` ADD `nfse_em` text;",

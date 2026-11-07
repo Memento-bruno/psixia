@@ -414,6 +414,11 @@ export async function entregar(arquivo: File): Promise<void> {
       // Sem permissão para compartilhar: cai no download.
     }
   }
+  baixarArquivo(arquivo);
+}
+
+/** Sempre baixa o arquivo (sem a tela de compartilhar do celular): para levar ao assinador. */
+export function baixarArquivo(arquivo: File): void {
   const url = URL.createObjectURL(arquivo);
   const a = document.createElement('a');
   a.href = url;
