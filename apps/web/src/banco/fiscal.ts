@@ -52,3 +52,39 @@ export function definirDataPagamento(
       );
   });
 }
+
+// ─── NFS-e emitida (grupo meet-nfse, 06/11) ──────────────────────────────────────────────────
+
+/** O número da NFS-e: só algarismos (o Emissor Nacional numera as notas; a chave de acesso tem 50). */
+export const NUMERO_NFSE = /^\d{1,50}$/;
+
+/**
+ * Marca o pagamento como "NFS-e emitida" com o número da nota, no dia `em`; com `numero` vazio,
+ * desmarca. Fica no banco e sincroniza com os outros aparelhos (colunas de `sessoes` e
+ * `parcelas_pacote`).
+ */
+export function marcarNfseEmitida(
+  banco: Banco,
+  ids: IdsPagamento,
+  numero: string | null,
+  em: string,
+  agora = new Date(),
+) {
+  const n = numero?.replace(/[\s.-]/g, '') || null;
+  if (n && !NUMERO_NFSE.test(n)) throw new Error('O número da NFS-e tem só algarismos.');
+  if (n && !DATA.test(em)) throw new Error('Data inválida.');
+  const iso = agora.toISOString();
+  const dia = n ? em : null;
+  emTransacao(banco, () => {
+    for (const id of ids.sessoes)
+      banco.run(
+        'UPDATE sessoes SET nfse_numero = ?, nfse_em = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+        [n, dia, iso, id],
+      );
+    for (const id of ids.parcelas)
+      banco.run(
+        'UPDATE parcelas_pacote SET nfse_numero = ?, nfse_em = ?, atualizado_em = ? WHERE id = ? AND excluido_em IS NULL',
+        [n, dia, iso, id],
+      );
+  });
+}

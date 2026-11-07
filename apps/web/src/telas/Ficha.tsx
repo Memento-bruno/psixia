@@ -57,6 +57,7 @@ import { AbaCadastro } from './CadastroPaciente';
 import { AbaConformidade, EtiquetaExclusao } from './ConformidadePaciente';
 import { Carregando, dataComDia, IconeAlerta, NaoEncontrado, NOME_PRESENCA } from './comum';
 import { AbaDocumentos } from './DocumentosPaciente';
+import { BotaoMeetFicha } from './EntrarNoMeet';
 import { AbaDeCasa } from './EnvelopePaciente';
 import { FinanceiroPaciente } from './FinanceiroPaciente';
 import { IANaFicha } from './IA';
@@ -338,6 +339,7 @@ function CabecalhoFicha({
               {a.rotulo}
             </Etiqueta>
           ))}
+          <BotaoMeetFicha pacienteId={ficha.id} />
           {ficha.celular_e164 && (
             <a
               href={linkWhatsApp(ficha.celular_e164)}

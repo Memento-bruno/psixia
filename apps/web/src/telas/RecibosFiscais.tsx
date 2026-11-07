@@ -3,7 +3,8 @@
 //   Web, um recibo por pagamento, com a conferência do que falta corrigir antes e a marca de
 //   "lançado" em cada pagamento. O formato do arquivo está em @psixia/core › receitaSaude.
 // - NFS-e (quem atende como PJ): os dados de cada pagamento prontos para copiar no Emissor Nacional
-//   gratuito. Nada é enviado pelo Psixia: ela confere e emite no site do governo.
+//   gratuito, o passo a passo da primeira vez e a marca "NFS-e emitida" com o número. Nada é
+//   enviado pelo Psixia: ela confere e emite no site do governo.
 import {
   arquivosReceitaSaude,
   dataBr,
@@ -12,7 +13,7 @@ import {
   prazoCancelamento,
   prazoRetroativo,
 } from '@psixia/core';
-import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
+import { Botao, CampoTexto, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   AlertTriangle,
@@ -21,17 +22,23 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
+  ListChecks,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { nomeDoMes } from '../app/campanhas';
 import {
   CODIGO_SERVICO_SUGERIDO,
   conferirReceitaSaude,
+  contarNfse,
   dadosNfse,
   EMISSOR_NACIONAL,
+  type FiltroNfse,
+  filtrarNfse,
   type Pagamento,
   pagamentosDoMes,
   reciboDe,
+  servicoFavoritoNfse,
+  tomadoresNfse,
 } from '../app/fiscal';
 import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
@@ -132,7 +139,13 @@ export function TelaRecibosFiscais({ mes: mesPedido, aba }: { mes?: string; aba:
           recarregar={app.recarregar}
         />
       ) : (
-        <Nfse key={mes} nome={nome} pagamentos={pagamentos} />
+        <Nfse
+          key={mes}
+          nome={nome}
+          hoje={hoje}
+          pagamentos={pagamentos}
+          recarregar={app.recarregar}
+        />
       )}
     </>
   );
@@ -414,11 +427,60 @@ function LinhaPagamento({
 }
 
 // ─── NFS-e ────────────────────────────────────────────────────────────────────────────────────
+// Grupo meet-nfse (06/11): o passo a passo da primeira vez (serviço favorito e tomadores), o filtro
+// do que falta emitir no mês e a marca "NFS-e emitida" com o número, guardada no banco e
+// sincronizada. A nota é emitida no Emissor Nacional: o Psixia não emite (precisaria do
+// certificado digital num servidor).
 
-function Nfse({ nome, pagamentos }: { nome: string; pagamentos: Pagamento[] }) {
-  const [aberto, setAberto] = useState<string | null>(pagamentos[0]?.chave ?? null);
+const CHAVE_PRIMEIRA_VEZ = 'psixia.nfse.primeiraVezFeita';
+
+function lerPrimeiraVezFeita(): boolean {
+  try {
+    return localStorage.getItem(CHAVE_PRIMEIRA_VEZ) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function Nfse({
+  nome,
+  hoje,
+  pagamentos,
+  recarregar,
+}: {
+  nome: string;
+  hoje: string;
+  pagamentos: Pagamento[];
+  recarregar: () => Promise<void>;
+}) {
+  const contagem = contarNfse(pagamentos);
+  const [filtro, setFiltro] = useState<FiltroNfse>(contagem.falta > 0 ? 'falta' : 'todas');
+  const lista = filtrarNfse(pagamentos, filtro);
+  const [aberto, setAberto] = useState<string | null>(lista[0]?.chave ?? null);
+  const [gravando, setGravando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   const total = pagamentos.reduce((t, p) => t + p.valorCentavos, 0);
   const resumoMes = `Atendimentos psicológicos em ${nome}: ${pagamentos.length} ${pagamentos.length === 1 ? 'pagamento' : 'pagamentos'}, total ${formatarReais(total)}.`;
+  const mesCurto = nome.split(' de ')[0];
+
+  async function marcar(p: Pagamento, numero: string | null) {
+    setGravando(true);
+    setErro(null);
+    try {
+      await pedir('marcarNfseEmitida', { ids: p.ids, numero, em: hoje });
+      await recarregar();
+      // No filtro "falta emitir", a nota marcada sai da lista: abre a próxima.
+      if (numero && filtro === 'falta') {
+        const i = lista.findIndex((x) => x.chave === p.chave);
+        setAberto(lista[i + 1]?.chave ?? null);
+      }
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não deu para gravar.');
+    } finally {
+      setGravando(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:px-6">
       <section aria-labelledby="emissor" className={`${caixa} flex flex-col gap-3 p-4`}>
@@ -431,8 +493,19 @@ function Nfse({ nome, pagamentos }: { nome: string; pagamentos: Pagamento[] }) {
             com a conta gov.br ou o certificado do CNPJ. Para cada pagamento, copie aqui o tomador,
             o CPF, o valor e a descrição. O código do serviço sugerido ({CODIGO_SERVICO_SUGERIDO})
             precisa ser confirmado com seu contador e a prefeitura. O Psixia não envia nada: você
-            confere e emite no site.
+            confere e emite no site. Depois, marque a nota como emitida com o número dela: a marca
+            vale nos seus outros aparelhos.
           </Info>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Numero rotulo="Pagamentos no mês" valor={String(contagem.total)} />
+          <Numero
+            rotulo="Falta emitir"
+            valor={String(contagem.falta)}
+            perigo={contagem.falta > 0}
+          />
+          <Numero rotulo="Emitidas" valor={String(contagem.emitidas)} />
+          <Numero rotulo="Valor a emitir" valor={formatarReais(contagem.faltaCentavos)} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
@@ -448,69 +521,329 @@ function Nfse({ nome, pagamentos }: { nome: string; pagamentos: Pagamento[] }) {
         </div>
       </section>
 
+      <PrimeiraVezNfse pagamentos={pagamentos} />
+
       <section aria-labelledby="notas-mes" className={caixa}>
-        <h2 id="notas-mes" className="m-0 px-4 pt-4 text-base font-semibold">
-          Pagamentos de {nome.split(' de ')[0]} ({pagamentos.length})
-        </h2>
-        {pagamentos.length === 0 ? (
+        <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-center">
+          <h2 id="notas-mes" className="m-0 flex-1 text-base font-semibold">
+            Pagamentos de {mesCurto}
+          </h2>
+          <div className="w-full sm:w-96">
+            <Segmentado<FiltroNfse>
+              rotulo="Mostrar"
+              valor={filtro}
+              aoMudar={(f) => {
+                setFiltro(f);
+                setAberto(filtrarNfse(pagamentos, f)[0]?.chave ?? null);
+              }}
+              opcoes={[
+                { valor: 'falta', rotulo: 'Falta emitir', contagem: contagem.falta },
+                { valor: 'emitidas', rotulo: 'Emitidas', contagem: contagem.emitidas },
+                { valor: 'todas', rotulo: 'Todas', contagem: contagem.total },
+              ]}
+            />
+          </div>
+        </div>
+        {erro && (
+          <p
+            role="alert"
+            className="m-0 mx-4 mt-3 rounded-ui bg-perigo-fundo px-3 py-2 text-xs text-perigo"
+          >
+            {erro}
+          </p>
+        )}
+        {lista.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-texto-suave">
-            Nenhum pagamento neste mês.
+            {pagamentos.length === 0
+              ? 'Nenhum pagamento neste mês.'
+              : filtro === 'falta'
+                ? `Todas as notas de ${mesCurto} estão marcadas como emitidas.`
+                : 'Nenhuma nota marcada como emitida neste mês.'}
           </p>
         ) : (
-          <ul className="m-0 mt-2 list-none p-0 pb-2">
-            {pagamentos.map((p) => {
-              const abrir = aberto === p.chave;
-              return (
-                <li key={p.chave} className="border-t border-borda-suave">
-                  <button
-                    type="button"
-                    aria-expanded={abrir}
-                    onClick={() => setAberto(abrir ? null : p.chave)}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-superficie"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-semibold">{p.paciente.nome}</span>
-                      <span className="text-xs text-texto-suave tabular-nums">
-                        {dataBr(p.data)} · {p.descricao}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums">
-                      {formatarReais(p.valorCentavos)}
-                    </span>
-                    <ChevronRight
-                      size={16}
-                      aria-hidden
-                      className={`shrink-0 text-texto-suave transition-transform ${abrir ? 'rotate-90' : ''}`}
-                    />
-                  </button>
-                  {abrir && (
-                    <dl className="m-0 grid grid-cols-1 gap-2 px-4 pb-3">
-                      {dadosNfse(p).map((c) => (
-                        <div
-                          key={c.rotulo}
-                          className="flex flex-col gap-1 rounded-ui bg-superficie px-3 py-2 sm:flex-row sm:items-center sm:gap-3"
-                        >
-                          <dt className="text-xs text-texto-suave sm:w-48 sm:shrink-0">
-                            {c.rotulo}
-                          </dt>
-                          <dd className="m-0 min-w-0 flex-1 text-sm break-words">
-                            {c.valor || <span className="text-perigo">Falta no cadastro</span>}
-                          </dd>
-                          <BotaoCopiar
-                            texto={c.valor}
-                            rotuloAcessivel={`Copiar ${c.rotulo.toLowerCase()} de ${p.paciente.nome}`}
-                          />
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                </li>
-              );
-            })}
+          <ul aria-label={`Notas de ${nome}`} className="m-0 mt-3 list-none p-0 pb-2">
+            {lista.map((p) => (
+              <LinhaNfse
+                key={p.chave}
+                p={p}
+                aberto={aberto === p.chave}
+                alternar={() => setAberto(aberto === p.chave ? null : p.chave)}
+                gravando={gravando}
+                marcar={marcar}
+              />
+            ))}
           </ul>
         )}
       </section>
     </div>
+  );
+}
+
+function LinhaNfse({
+  p,
+  aberto,
+  alternar,
+  gravando,
+  marcar,
+}: {
+  p: Pagamento;
+  aberto: boolean;
+  alternar: () => void;
+  gravando: boolean;
+  marcar: (p: Pagamento, numero: string | null) => Promise<void>;
+}) {
+  const [numero, setNumero] = useState('');
+  return (
+    <li className="border-t border-borda-suave">
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={alternar}
+        className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-superficie"
+      >
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-semibold">{p.paciente.nome}</span>
+          <span className="text-xs text-texto-suave tabular-nums">
+            {dataBr(p.data)} · {p.descricao}
+          </span>
+          {p.nfse && (
+            <span className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full bg-sucesso-fundo px-2 py-px text-[11px] font-semibold text-sucesso">
+              <CheckCircle2 size={12} aria-hidden />
+              NFS-e nº {p.nfse.numero}
+            </span>
+          )}
+        </span>
+        <span className="shrink-0 text-sm font-semibold tabular-nums">
+          {formatarReais(p.valorCentavos)}
+        </span>
+        <ChevronRight
+          size={16}
+          aria-hidden
+          className={`shrink-0 text-texto-suave transition-transform ${aberto ? 'rotate-90' : ''}`}
+        />
+      </button>
+      {aberto && (
+        <div className="flex flex-col gap-2 px-4 pb-3">
+          <dl className="m-0 grid grid-cols-1 gap-2">
+            {dadosNfse(p).map((c) => (
+              <div
+                key={c.rotulo}
+                className="flex flex-col gap-1 rounded-ui bg-superficie px-3 py-2 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <dt className="text-xs text-texto-suave sm:w-48 sm:shrink-0">{c.rotulo}</dt>
+                <dd className="m-0 min-w-0 flex-1 text-sm break-words">
+                  {c.valor || <span className="text-perigo">Falta no cadastro</span>}
+                </dd>
+                <BotaoCopiar
+                  texto={c.valor}
+                  rotuloAcessivel={`Copiar ${c.rotulo.toLowerCase()} de ${p.paciente.nome}`}
+                />
+              </div>
+            ))}
+          </dl>
+          {p.nfse ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-ui bg-sucesso-fundo px-3 py-2 text-sm text-sucesso">
+              <CheckCircle2 size={16} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                NFS-e nº {p.nfse.numero} emitida
+                {p.nfse.em ? ` (marcada em ${dataBr(p.nfse.em)})` : ''}.
+              </span>
+              <Botao
+                variante="fantasma"
+                tamanho="pequeno"
+                disabled={gravando}
+                onClick={() => void marcar(p, null)}
+              >
+                Desmarcar
+              </Botao>
+            </div>
+          ) : (
+            <form
+              aria-label={`NFS-e de ${p.paciente.nome}`}
+              className="flex flex-col gap-2 sm:flex-row sm:items-end"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (numero.trim()) void marcar(p, numero);
+              }}
+            >
+              <CampoTexto
+                rotulo="Número da NFS-e"
+                inputMode="numeric"
+                autoComplete="off"
+                value={numero}
+                onChange={(e) => setNumero(e.target.value)}
+                className="sm:w-56"
+              />
+              <Botao type="submit" variante="sucesso" disabled={gravando || !numero.trim()}>
+                <CheckCircle2 size={16} aria-hidden />
+                Marcar NFS-e emitida
+              </Botao>
+            </form>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** O passo a passo da primeira vez no Emissor Nacional: aberto até ela dizer que já fez. */
+function PrimeiraVezNfse({ pagamentos }: { pagamentos: Pagamento[] }) {
+  const [feita, setFeita] = useState(lerPrimeiraVezFeita);
+  const [aberto, setAberto] = useState(!feita);
+  const tomadores = tomadoresNfse(pagamentos);
+  const marcarFeita = () => {
+    setFeita(true);
+    setAberto(false);
+    try {
+      localStorage.setItem(CHAVE_PRIMEIRA_VEZ, '1');
+    } catch {}
+  };
+  const passo = 'flex flex-col gap-2 border-t border-borda-suave pt-3';
+  const numeroPasso =
+    'flex size-6 shrink-0 items-center justify-center rounded-full bg-info-fundo text-xs font-bold text-primaria';
+  return (
+    <section aria-labelledby="primeira-vez" className={caixa}>
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={() => setAberto((v) => !v)}
+        className="flex w-full items-center gap-3 px-4 py-3 text-left"
+      >
+        <ListChecks size={18} aria-hidden className="shrink-0 text-primaria" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span id="primeira-vez" className="text-base font-semibold">
+            Primeira vez no Emissor Nacional
+          </span>
+          <span className="text-xs text-texto-suave">
+            {feita
+              ? 'Feito. Abra de novo para cadastrar um paciente novo.'
+              : 'Uma vez só: depois cada nota leva poucos minutos.'}
+          </span>
+        </span>
+        <ChevronRight
+          size={16}
+          aria-hidden
+          className={`shrink-0 text-texto-suave transition-transform ${aberto ? 'rotate-90' : ''}`}
+        />
+      </button>
+      {aberto && (
+        <ol className="m-0 flex list-none flex-col gap-3 px-4 pb-4">
+          <li className={passo}>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className={numeroPasso}>1</span>
+              Entre no Emissor Nacional
+              <Info rotulo="Sobre a entrada no Emissor Nacional">
+                Use a conta gov.br (nível prata ou ouro) ou o certificado digital do CNPJ. Na
+                primeira entrada, o site pede para conferir os dados da empresa e do município. Se a
+                sua prefeitura ainda não usa o Emissor Nacional, ela tem um emissor próprio:
+                pergunte ao seu contador.
+              </Info>
+            </span>
+            <a
+              href={EMISSOR_NACIONAL}
+              target="_blank"
+              rel="noreferrer"
+              className={`${estiloBotao()} w-fit`}
+            >
+              <ExternalLink size={16} aria-hidden />
+              Abrir o Emissor Nacional
+            </a>
+          </li>
+          <li className={passo}>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className={numeroPasso}>2</span>
+              Cadastre o serviço como favorito
+              <Info rotulo="Sobre o serviço favorito">
+                No Emissor Nacional, guarde o serviço como favorito: assim cada nota já vem com o
+                código e a descrição, e só falta o tomador, o valor e a data. O código é uma
+                sugestão: confira com seu contador e a prefeitura.
+              </Info>
+            </span>
+            <dl className="m-0 grid grid-cols-1 gap-2">
+              {servicoFavoritoNfse().map((c) => (
+                <div
+                  key={c.rotulo}
+                  className="flex flex-col gap-1 rounded-ui bg-superficie px-3 py-2 sm:flex-row sm:items-center sm:gap-3"
+                >
+                  <dt className="text-xs text-texto-suave sm:w-48 sm:shrink-0">{c.rotulo}</dt>
+                  <dd className="m-0 min-w-0 flex-1 text-sm break-words">{c.valor}</dd>
+                  <BotaoCopiar
+                    texto={c.valor}
+                    rotuloAcessivel={`Copiar ${c.rotulo.toLowerCase()}`}
+                  />
+                </div>
+              ))}
+            </dl>
+          </li>
+          <li className={passo}>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className={numeroPasso}>3</span>
+              Cadastre os tomadores ({tomadores.length})
+              <Info rotulo="Sobre os tomadores">
+                O tomador é quem paga: o paciente ou, quando outra pessoa paga (o responsável de uma
+                criança, por exemplo), essa pessoa. Cadastre cada um uma vez no Emissor Nacional;
+                nas próximas notas é só escolher. A lista mostra quem pagou neste mês.
+              </Info>
+            </span>
+            {tomadores.length === 0 ? (
+              <p className="m-0 text-xs text-texto-suave">Nenhum pagamento neste mês.</p>
+            ) : (
+              <ul aria-label="Tomadores do mês" className="m-0 flex list-none flex-col gap-2 p-0">
+                {tomadores.map((t) => (
+                  <li
+                    key={t.chave}
+                    className="flex flex-col gap-2 rounded-ui bg-superficie px-3 py-2 sm:flex-row sm:items-center"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold">{t.nome || t.paciente}</span>
+                      <span className="text-xs text-texto-suave tabular-nums">
+                        {t.cpf || <span className="text-perigo">Sem CPF no cadastro</span>}
+                        {t.nome !== t.paciente && ` · paga por ${t.paciente}`}
+                      </span>
+                    </span>
+                    <span className="flex flex-wrap gap-2">
+                      <BotaoCopiar
+                        texto={t.nome}
+                        rotulo="Nome"
+                        rotuloAcessivel={`Copiar nome de ${t.nome || t.paciente}`}
+                      />
+                      <BotaoCopiar
+                        texto={t.cpf}
+                        rotulo="CPF"
+                        rotuloAcessivel={`Copiar CPF de ${t.nome || t.paciente}`}
+                      />
+                      {t.email && (
+                        <BotaoCopiar
+                          texto={t.email}
+                          rotulo="E-mail"
+                          rotuloAcessivel={`Copiar e-mail de ${t.nome}`}
+                        />
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+          <li className={passo}>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <span className={numeroPasso}>4</span>
+              Emita uma nota por pagamento
+            </span>
+            <p className="m-0 text-sm text-texto-suave">
+              Em cada pagamento abaixo, copie os campos para a nota nova e, depois de emitir, marque
+              como emitida com o número.
+            </p>
+            {!feita && (
+              <Botao variante="suave" className="w-fit" onClick={marcarFeita}>
+                <CheckCircle2 size={16} aria-hidden />
+                Já fiz o cadastro
+              </Botao>
+            )}
+          </li>
+        </ol>
+      )}
+    </section>
   );
 }
 

@@ -80,7 +80,7 @@ import { excluirConvenio, obterAtendimento, salvarConvenio, salvarTipos } from '
 import * as despesas from './despesas';
 import * as envelope from './envelope';
 import { exportarPlanilha } from './exportar';
-import { definirDataPagamento, marcarLancadoReceitaSaude } from './fiscal';
+import { definirDataPagamento, marcarLancadoReceitaSaude, marcarNfseEmitida } from './fiscal';
 import { obterFormulario, salvarFormulario } from './formularios';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 import { inativarAusentes } from './inativacao';
@@ -1569,6 +1569,10 @@ const tratadores: {
   },
   definirDataPagamento: async ({ ids, data }) => {
     definirDataPagamento(aberto(), ids, data);
+    return true;
+  },
+  marcarNfseEmitida: async ({ ids, numero, em }) => {
+    marcarNfseEmitida(aberto(), ids, numero, em);
     return true;
   },
   obterFormulario: async ({ pacienteId, modelo }) => obterFormulario(aberto(), pacienteId, modelo),

@@ -249,6 +249,10 @@ export const sessoes = sqliteTable(
     pago_em: text(),
     receita_saude_em: text(),
     pacote_id: text(),
+    // ─── NFS-e emitida (grupo meet-nfse, 06/11) ───
+    /** O número da NFS-e emitida no Emissor Nacional para este pagamento e o dia em que marcou. */
+    nfse_numero: text(),
+    nfse_em: text(),
   },
   (t) => [
     index('sessoes_paciente_data').on(t.paciente_id, t.data),
@@ -306,6 +310,9 @@ export const parcelas_pacote = sqliteTable(
     paga: booleano('paga').notNull().default(false),
     pago_em: text(),
     receita_saude_em: text(),
+    // ─── NFS-e emitida (grupo meet-nfse, 06/11): como em `sessoes`. ───
+    nfse_numero: text(),
+    nfse_em: text(),
   },
   (t) => [
     index('parcelas_pacote_pacote').on(t.pacote_id, t.numero),
