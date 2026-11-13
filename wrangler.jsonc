@@ -19,8 +19,22 @@
   "observability": { "enabled": true },
   // Recado do login para o Psixia instalado no iPhone (servidor/ponte.ts). Durable Object com
   // SQLite, que o plano gratuito permite.
-  "durable_objects": { "bindings": [{ "name": "RECADOS", "class_name": "Recado" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recado"] }],
+  // Licenças (13/11, servidor/rotasLicenca.ts): um Durable Object só, com SQLite, guarda e-mail,
+  // datas da licença, compras do Mercado Pago e os segredos (cifrados) dos autenticadores.
+  "durable_objects": {
+    "bindings": [
+      { "name": "RECADOS", "class_name": "Recado" },
+      { "name": "LICENCAS", "class_name": "Licencas" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Recado"] },
+    { "tag": "v2", "new_sqlite_classes": ["Licencas"] }
+  ],
+  // MP_TESTE "1": a compra vai para a página de pagamento de teste do Mercado Pago. Trocar para "0"
+  // quando o Bruno ligar as credenciais de produção. Segredos (nunca aqui): MP_ACCESS_TOKEN,
+  // MP_WEBHOOK_SECRET, ADMIN_CAMINHO, ADMIN_SENHA, LICENCA_CHAVE, SERVIDOR_SEGREDO.
+  "vars": { "MP_TESTE": "1" },
   // Limite de pedidos a /api/ por endereço (01/11), grátis no plano gratuito. O workers.dev não tem
   // as regras de limite do painel (elas valem só para domínio próprio); este limite fica no Worker.
   // Uso normal: renovar o acesso do Google 1 vez por hora; o recado, a cada 2 a 5 s durante o login.

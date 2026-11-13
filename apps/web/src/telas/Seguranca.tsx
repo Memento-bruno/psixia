@@ -8,6 +8,7 @@ import type { ModoDeEntrada } from '../banco/protocolo';
 import { SecaoBiometria } from './Biometria';
 import { NOME_CONTA, PASTA_DA_CONTA } from './Conta';
 import { CabecalhoInterno, Carregando } from './comum';
+import { SecaoDoisFatores } from './DoisFatores';
 
 export function TelaSeguranca() {
   const [modo, setModo] = useState<ModoDeEntrada | null>();
@@ -45,6 +46,7 @@ export function TelaSeguranca() {
           <p className="m-0 text-sm text-texto-suave">Este aparelho ainda abre com a senha.</p>
         )}
       </section>
+      {modo?.modo === 'conta' && <SecaoDoisFatores provedor={modo.provedor} />}
       <SecaoBiometria />
       <section className="flex flex-col gap-2 px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Bloqueio automático</h2>

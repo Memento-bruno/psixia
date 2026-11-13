@@ -65,7 +65,7 @@ test('o manifesto abre pela página inicial, sem erro e sem rolar para o lado no
   await page.locator('a.convite-manifesto').click();
   await expect(page).toHaveURL(/manifesto\.html$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidar de quem cuida');
-  await expect(page.getByText('R$ 150 a cada 3 anos').first()).toBeVisible();
+  await expect(page.getByText('R$ 200 por 3 anos').first()).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 2 }).filter({ hasText: 'gratuito para todos' }),
   ).toBeVisible();
@@ -271,6 +271,8 @@ test('sem a ponte, o login do Google fica fora do ar (sem o acesso no endereço,
     if (r.url().startsWith('https://accounts.google.com/')) logins.push(r.url());
   });
   await page.goto('/app/');
+  // Desde 06/11 os botões de entrar só ligam depois do aceite dos termos.
+  await page.getByRole('checkbox', { name: /Li e aceito os termos de uso/ }).check();
   await page.getByRole('button', { name: 'Entrar com Google' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     'O login está fora do ar agora. Tente de novo em alguns minutos.',

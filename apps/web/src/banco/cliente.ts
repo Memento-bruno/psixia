@@ -48,11 +48,23 @@ function voltarAoComeco(mensagem: string): void {
   window.location.reload();
 }
 
+type Bloqueio = (tipo: TipoPedido) => ErroBanco | null;
+let bloqueio: Bloqueio = () => null;
+/**
+ * Quem pode barrar um pedido antes do banco: a licença vencida barra os que criam registros novos
+ * (app/licenca.ts). Fica aqui, e não lá, para o banco não depender da licença.
+ */
+export function definirBloqueio(b: Bloqueio): void {
+  bloqueio = b;
+}
+
 export function pedir<T extends TipoPedido>(
   tipo: T,
   dados: Pedidos[T]['pedido'],
   transferir: Transferable[] = [],
 ): Promise<Pedidos[T]['resposta']> {
+  const barrado = bloqueio(tipo);
+  if (barrado) return Promise.reject(barrado);
   const id = proximo++;
   return new Promise((ok, erro) => {
     pendentes.set(id, { ok: ok as (v: unknown) => void, erro });

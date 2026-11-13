@@ -26,6 +26,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0021](0021-ia-em-qualquer-navegador.md) | IA da sessão em qualquer navegador: a embutida do Chrome/Edge; nos outros, modelo aberto (Gemma) baixado uma vez e rodando no aparelho pela WebGPU | Substituída em 2026-11-01: só a IA do Chrome/Edge (risco do programa baixado) |
 | [0022](0022-questionarios-com-pontuacao.md) | Questionários com pontuação (escalas e inventários): tabelas próprias, foto da estrutura em cada aplicação, cálculo em `@psixia/core`; só um exemplo fictício vem no app; importar de PDF no aparelho | Aceita (pedido do Bruno em 2026-10-31) |
 | [0026](0026-envelope-cifrado-paciente-responde-de-casa.md) | Envelope cifrado: o paciente responde de casa por uma página estática; pedido e resposta só no fragmento do link; chave X25519 por pedido, uso único e validade; nada em servidor | Aceita (pedido do Bruno em 2026-11-06) |
+| [0027](0027-licenca-mercado-pago-e-autenticador.md) | Licença: teste grátis (dias pela administração), planos de 1, 2 e 3 anos pelo Mercado Pago, licença assinada conferida sem internet, administração escondida com senha e TOTP, código do autenticador opcional no 1º login do dia | Aceita (pedido do Bruno em 2026-11-13) |
 
 ## Modelo
 

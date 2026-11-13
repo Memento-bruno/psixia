@@ -1,0 +1,198 @@
+// A página de administração do Psixia (pedido do Bruno, 13/11): só no endereço secreto
+// (/api/admin/<ADMIN_CAMINHO>/), fora dos buscadores (X-Robots-Tag), sem nada externo (CSP), e
+// só abre com a senha (segredo ADMIN_SENHA) e o código do Google Authenticator.
+// Nela: tempo do teste grátis, licenças grátis por e-mail, desligar o código de quem perdeu o
+// celular, vendas e o registro do que foi feito.
+
+export const ADMIN_HTML = `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Administração</title>
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Administração do Psixia</h1>
+
+  <section id="entrar" hidden>
+    <form id="form-entrar" autocomplete="on">
+      <input type="text" name="username" value="administracao" autocomplete="username" hidden>
+      <label>Senha<input id="senha" type="password" autocomplete="current-password" required></label>
+      <div id="cadastro" hidden>
+        <p>Primeiro acesso: abra o <strong>Google Authenticator</strong>, toque em <strong>+</strong> e em <strong>Ler código QR</strong>.</p>
+        <div id="qr" class="qr"></div>
+        <p class="suave">Sem câmera? Toque em "Inserir chave de configuração" e digite: <code id="segredo"></code></p>
+      </div>
+      <label>Código de 6 números do autenticador<input id="codigo" inputmode="numeric" autocomplete="one-time-code" placeholder="000 000"></label>
+      <p class="suave">Perdeu o celular? Use um dos códigos de reserva no lugar do código.</p>
+      <button type="submit">Entrar</button>
+      <p id="erro-entrar" class="erro" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="reserva" hidden>
+    <h2>Guarde os códigos de reserva</h2>
+    <p>Cada um entra uma vez, no lugar do código do celular, se você perder o aparelho. Guarde num lugar seguro (o gerenciador de senhas do Google serve). Eles não aparecem de novo.</p>
+    <pre id="lista-reserva"></pre>
+    <button id="guardei">Guardei, continuar</button>
+  </section>
+
+  <section id="painel" hidden>
+    <div class="topo"><p class="suave" id="atualizado"></p><button id="sair" class="secundario">Sair</button></div>
+    <div class="cartoes" id="cartoes"></div>
+
+    <h2>Teste grátis</h2>
+    <form id="form-dias" class="linha">
+      <label>Dias de teste para todo mundo<input id="dias" type="number" min="0" max="3650" required></label>
+      <button type="submit">Salvar</button>
+    </form>
+    <p class="suave">Vale para todos, contado do primeiro login de cada pessoa (quem já está no teste também ganha ou perde a diferença).</p>
+
+    <h2>Liberar licença grátis</h2>
+    <form id="form-cortesia">
+      <label>E-mail da conta Google ou Outlook<input id="c-email" type="email" required autocomplete="off"></label>
+      <div class="linha">
+        <label>Até<input id="c-ate" type="date"></label>
+        <label class="caixa"><input id="c-sem-prazo" type="checkbox"> Sem prazo</label>
+      </div>
+      <label>Anotação (só você vê)<input id="c-nota" maxlength="200" autocomplete="off"></label>
+      <button type="submit">Liberar</button>
+      <p id="msg-cortesia" class="suave" role="status"></p>
+    </form>
+
+    <h2>Pessoas</h2>
+    <form id="form-busca" class="linha"><input id="busca" type="search" placeholder="Buscar e-mail"><button type="submit" class="secundario">Buscar</button></form>
+    <div class="tabela"><table><thead><tr><th>E-mail</th><th>Situação</th><th>Até</th><th>Código</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
+
+    <h2>Vendas</h2>
+    <div class="tabela"><table><thead><tr><th>Data</th><th>E-mail</th><th>Plano</th><th>Valor</th><th>Situação</th><th>Pagamento</th></tr></thead><tbody id="vendas"></tbody></table></div>
+
+    <h2>Registro</h2>
+    <ul id="registro" class="registro"></ul>
+  </section>
+</main>
+</body>
+</html>`;
+
+export const ADMIN_CSS = `
+:root { color-scheme: light dark; --fundo:#f6f7f9; --cartao:#fff; --texto:#1b1f24; --suave:#5d6670; --borda:#dde1e6; --cor:#2f6f6a; --perigo:#b42318; }
+@media (prefers-color-scheme: dark) { :root { --fundo:#14171a; --cartao:#1d2125; --texto:#e8eaed; --suave:#9aa3ad; --borda:#30363d; --cor:#5fb3ab; --perigo:#f97066; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 16px; }
+h2 { font-size: 17px; margin: 28px 0 8px; }
+section { background: var(--cartao); border:1px solid var(--borda); border-radius: 14px; padding: 18px; }
+label { display:flex; flex-direction:column; gap:4px; margin: 0 0 12px; font-weight: 600; font-size: 14px; }
+input { font: inherit; padding: 9px 11px; border:1px solid var(--borda); border-radius: 9px; background: var(--fundo); color: var(--texto); min-width: 0; }
+button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 9px; border: 0; background: var(--cor); color: #fff; cursor: pointer; }
+button.secundario { background: transparent; color: var(--texto); border:1px solid var(--borda); }
+button.perigo { background: transparent; color: var(--perigo); border:1px solid var(--borda); padding: 5px 10px; font-size: 13px; }
+.linha { display:flex; gap:12px; align-items:flex-end; flex-wrap: wrap; }
+.linha label { flex: 1 1 180px; }
+.caixa { flex-direction: row !important; align-items:center; font-weight: 500; }
+.suave { color: var(--suave); font-size: 13px; margin: 4px 0 12px; }
+.erro { color: var(--perigo); min-height: 1.5em; }
+.qr { width: 220px; max-width: 100%; background:#fff; padding: 8px; border-radius: 8px; }
+.qr svg { display:block; width:100%; height:auto; }
+code, pre { font-family: ui-monospace, monospace; }
+pre { background: var(--fundo); padding: 12px; border-radius: 9px; font-size: 16px; }
+.topo { display:flex; justify-content: space-between; align-items: center; }
+.cartoes { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.cartao { border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
+.cartao b { display:block; font-size: 22px; }
+.cartao span { color: var(--suave); font-size: 13px; }
+.tabela { overflow-x: auto; }
+table { width:100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align:left; padding: 8px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
+th { color: var(--suave); font-weight: 600; }
+.registro { padding-left: 18px; color: var(--suave); font-size: 13px; }
+`;
+
+export const ADMIN_JS = `
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const mostrar = (id) => { for (const s of ['entrar', 'reserva', 'painel']) $(s).hidden = s !== id; };
+  const data = (ms) => ms ? new Date(ms).toLocaleDateString('pt-BR') : '';
+  const dinheiro = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const SEM_PRAZO = Date.UTC(2100, 0, 1);
+  const NOMES = { teste: 'Teste grátis', pago: 'Pago', cortesia: 'Grátis (cortesia)' };
+  const SITUACOES = { criada: 'Aberta', pendente: 'Esperando', aprovada: 'Aprovada', recusada: 'Recusada', estornada: 'Estornada', cancelada: 'Cancelada', valor_errado: 'Valor errado' };
+
+  async function api(acao, corpo) {
+    const r = await fetch(acao, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo || {}), credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.mensagem || 'Falha (' + r.status + ').'); e.status = r.status; throw e; }
+    return j;
+  }
+
+  function celula(texto) { const td = document.createElement('td'); td.textContent = texto; return td; }
+
+  async function carregar(busca) {
+    let d;
+    try { d = await api('dados', { busca: busca || '' }); }
+    catch (e) { if (e.status === 401) { mostrar('entrar'); return; } throw e; }
+    mostrar('painel');
+    $('atualizado').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
+    const r = d.resumo;
+    $('dias').value = r.diasTeste;
+    const cartoes = [['Pessoas', r.usuarios], ['No teste', r.emTeste], ['Pagantes', r.pagantes], ['Grátis', r.cortesias], ['Vendas', r.vendas], ['Recebido', dinheiro(r.recebido)]];
+    $('cartoes').replaceChildren(...cartoes.map(([n, v]) => { const c = document.createElement('div'); c.className = 'cartao'; const b = document.createElement('b'); b.textContent = v; const s = document.createElement('span'); s.textContent = n; c.append(b, s); return c; }));
+    const agora = Date.now();
+    $('pessoas').replaceChildren(...d.usuarios.map((u) => {
+      const tr = document.createElement('tr');
+      const vencida = u.ate < agora;
+      tr.append(celula(u.email), celula(vencida ? 'Vencida' : NOMES[u.tipo]), celula(u.ate >= SEM_PRAZO ? 'Sem prazo' : data(u.ate)), celula(u.doisFatores ? 'Ligado' : ''));
+      const acoes = document.createElement('td');
+      if (u.cortesiaAte) { const b = document.createElement('button'); b.className = 'perigo'; b.textContent = 'Tirar grátis'; b.onclick = async () => { if (confirm('Tirar a licença grátis de ' + u.email + '?')) { await api('cortesia', { email: u.email, ate: null }); carregar($('busca').value); } }; acoes.append(b); }
+      if (u.doisFatores) { const b = document.createElement('button'); b.className = 'perigo'; b.textContent = 'Desligar código'; b.onclick = async () => { if (confirm('Desligar o código do autenticador de ' + u.email + '? Faça só se a própria pessoa pediu (perdeu o celular).')) { await api('desligar2fa', { email: u.email }); carregar($('busca').value); } }; acoes.append(' ', b); }
+      tr.append(acoes);
+      return tr;
+    }));
+    $('vendas').replaceChildren(...d.compras.map((c) => { const tr = document.createElement('tr'); tr.append(celula(data(c.criada)), celula(c.email), celula(c.anos + (c.anos > 1 ? ' anos' : ' ano')), celula(dinheiro(c.valor)), celula(SITUACOES[c.situacao] || c.situacao), celula(c.pagamento || '')); return tr; }));
+    $('registro').replaceChildren(...r.registro.map((x) => { const li = document.createElement('li'); li.textContent = new Date(x.quando).toLocaleString('pt-BR') + ': ' + x.oQue; return li; }));
+  }
+
+  $('form-entrar').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    $('erro-entrar').textContent = '';
+    try {
+      const r = await api('entrar', { senha: $('senha').value, codigo: $('codigo').value.replace(/\\s/g, '') });
+      if (r.cadastrar) {
+        $('cadastro').hidden = false;
+        $('qr').innerHTML = r.qr;
+        $('segredo').textContent = r.segredo;
+        $('codigo').required = true;
+        $('codigo').focus();
+        return;
+      }
+      $('senha').value = ''; $('codigo').value = '';
+      if (r.reserva) { $('lista-reserva').textContent = r.reserva.join('\\n'); mostrar('reserva'); return; }
+      await carregar();
+    } catch (e) { $('erro-entrar').textContent = e.message; }
+  });
+  $('guardei').addEventListener('click', () => { $('lista-reserva').textContent = ''; carregar(); });
+  $('sair').addEventListener('click', async () => { await api('sair'); mostrar('entrar'); });
+  $('form-dias').addEventListener('submit', async (ev) => { ev.preventDefault(); await api('dias', { dias: Number($('dias').value) }); carregar(); });
+  $('c-sem-prazo').addEventListener('change', () => { $('c-ate').disabled = $('c-sem-prazo').checked; });
+  $('form-cortesia').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const semPrazo = $('c-sem-prazo').checked;
+    const dia = $('c-ate').value;
+    if (!semPrazo && !dia) { $('msg-cortesia').textContent = 'Escolha a data ou marque Sem prazo.'; return; }
+    try {
+      await api('cortesia', { email: $('c-email').value, ate: semPrazo ? 'sem_prazo' : new Date(dia + 'T23:59:59-03:00').getTime(), nota: $('c-nota').value });
+      $('msg-cortesia').textContent = 'Liberada para ' + $('c-email').value + '. A pessoa recebe ao abrir o Psixia com essa conta.';
+      $('c-email').value = ''; $('c-nota').value = '';
+      carregar();
+    } catch (e) { $('msg-cortesia').textContent = e.message; }
+  });
+  $('form-busca').addEventListener('submit', (ev) => { ev.preventDefault(); carregar($('busca').value); });
+  carregar().catch((e) => { mostrar('entrar'); $('erro-entrar').textContent = e.message; });
+})();
+`;
