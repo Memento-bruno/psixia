@@ -16,6 +16,10 @@
 // SHA-256 de "state:código". O recado só sai para quem digitar o código no Psixia; 5 erros apagam o
 // recado. O código nasce no aparelho da psicóloga: quem está longe não tem como saber.
 
+import { type EnvLicenca, rotasLicenca } from './rotasLicenca';
+
+export { Licencas } from './rotasLicenca';
+
 type Armazem = {
   get<T>(chave: string): Promise<T | undefined>;
   put(chave: string, valor: unknown): Promise<void>;
@@ -31,7 +35,7 @@ type Recados = {
 /** Limite de pedidos do Cloudflare (Workers Rate Limiting, grátis): conta por chave e minuto. */
 type Limite = { limit(o: { key: string }): Promise<{ success: boolean }> };
 
-type Env = {
+type Env = EnvLicenca & {
   ASSETS: { fetch: (r: Request) => Promise<Response> };
   GOOGLE_CLIENT_SECRET?: string;
   RECADOS?: Recados;
@@ -289,6 +293,11 @@ export default {
     if (url.pathname === '/api/recado' && (req.method === 'GET' || req.method === 'POST'))
       return recado(req, env, url);
     if (url.pathname === '/api/recado/abrir' && req.method === 'POST') return recado(req, env, url);
+    // Licença, Mercado Pago, código do autenticador e administração (13/11).
+    if (url.pathname.startsWith('/api/')) {
+      const r = await rotasLicenca(req, env, url, doSite(req, url));
+      if (r) return r;
+    }
     return env.ASSETS.fetch(req);
   },
 };

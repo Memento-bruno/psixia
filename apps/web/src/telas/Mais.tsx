@@ -10,6 +10,7 @@ import {
   ClipboardList,
   Database,
   FileText,
+  KeyRound,
   LifeBuoy,
   LogOut,
   type LucideIcon,
@@ -25,6 +26,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
+import { dataLonga, licencaVencida, NOME_TIPO, SEM_PRAZO, useLicenca } from '../app/licenca';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
 
@@ -112,9 +114,12 @@ export function TelaMais() {
                 : 'Ligada: computador e celular com os mesmos dados'
               : 'Usar os mesmos dados no computador e no celular'}
           </ItemConfig>
+          <ItemConfig to="/configuracoes/licenca" icone={KeyRound} titulo="Licença">
+            <TextoLicenca />
+          </ItemConfig>
           <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-            Conta por onde o Psixia entra e a digital. O app se bloqueia sozinho depois de{' '}
-            {BLOQUEIO_MINUTOS} minutos sem uso.
+            Conta por onde o Psixia entra, a digital e o código do autenticador. O app se bloqueia
+            sozinho depois de {BLOQUEIO_MINUTOS} minutos sem uso.
           </ItemConfig>
           <ItemConfig to="/configuracoes/lgpd" icone={Scale} titulo="Prontuário e LGPD">
             Guarda de 5 anos, aviso de privacidade e destino dos arquivos
@@ -233,5 +238,18 @@ function TituloSecao({ icone, children }: { icone: LucideIcon; children: ReactNo
       <Selo icone={icone} />
       {children}
     </h3>
+  );
+}
+
+/** A linha do card Licença: teste até tal dia, paga até tal dia, vencida. */
+function TextoLicenca() {
+  const { licenca } = useLicenca();
+  if (!licenca) return <>Teste grátis, planos de 1, 2 e 3 anos e pagamento</>;
+  if (licencaVencida(Date.now(), licenca)) return <>Vencida: renove para criar registros novos</>;
+  if (licenca.ate >= SEM_PRAZO) return <>{NOME_TIPO[licenca.tipo]}, sem prazo</>;
+  return (
+    <>
+      {NOME_TIPO[licenca.tipo]} até {dataLonga(licenca.ate)}
+    </>
   );
 }

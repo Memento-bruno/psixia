@@ -22,3 +22,6 @@ apps/web/bancos-teste/
 
 # Config local do Playwright (caminho do Chromium da máquina); nunca vai para o git.
 playwright.local.config.ts
+
+# Segredos locais do wrangler dev (servidor/licencas): nunca versionar.
+.dev.vars

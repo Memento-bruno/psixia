@@ -18,6 +18,7 @@ import {
   OferecerDigital,
   PASTA_DA_CONTA,
 } from './Conta';
+import { PedirCodigo, precisaDoCodigo } from './DoisFatores';
 import { AvisoNavegadorLimpo } from './SairLimpando';
 
 /**
@@ -129,10 +130,29 @@ function EntrarNoConsultorio({
     }
   }
 
+  /** O código do autenticador, se a conta ligou (13/11): antes de abrir os dados. */
+  const [codigo, setCodigo] = useState<'nao' | 'sim' | 'sem_resposta'>();
   // biome-ignore lint/correctness/useExhaustiveDependencies: entra uma vez, assim que o login volta.
   useEffect(() => {
-    void entrar();
+    void precisaDoCodigo(acesso).then((p) => {
+      setCodigo(p);
+      if (p === 'nao') void entrar();
+    });
   }, []);
+
+  if (codigo === 'sim' || codigo === 'sem_resposta') {
+    return (
+      <PedirCodigo
+        acesso={acesso}
+        semResposta={codigo === 'sem_resposta'}
+        aoPassar={() => {
+          setCodigo('nao');
+          void entrar();
+        }}
+        aoVoltar={aoVoltar}
+      />
+    );
+  }
 
   if (senhaAntiga) {
     return (
@@ -200,7 +220,7 @@ function EntrarNoConsultorio({
 }
 
 /** Versão dos termos e da política que a psicóloga aceita ao entrar (muda quando eles mudarem). */
-export const VERSAO_DOS_TERMOS = '2026-11-06';
+export const VERSAO_DOS_TERMOS = '2026-11-13';
 const CHAVE_TERMOS = 'psixia.termos.aceitos';
 
 function termosJaAceitos(): boolean {
@@ -341,8 +361,20 @@ function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
   const { definirSituacao } = useSessao();
   const [abrindo, setAbrindo] = useState(false);
   const [erro, setErro] = useState<string>();
+  /** Esperando o código do autenticador (13/11), com o acesso que voltou do login. */
+  const [pedindo, setPedindo] = useState<{ acesso: Acesso; semResposta: boolean }>();
+
+  async function conferirCodigo(acesso: Acesso) {
+    setAbrindo(true);
+    setErro(undefined);
+    const p = await precisaDoCodigo(acesso);
+    if (p === 'nao') return abrir(acesso);
+    setAbrindo(false);
+    setPedindo({ acesso, semResposta: p === 'sem_resposta' });
+  }
 
   async function abrir(acesso: Acesso) {
+    setPedindo(undefined);
     setAbrindo(true);
     setErro(undefined);
     try {
@@ -367,10 +399,27 @@ function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
     }
   }
 
+  if (pedindo) {
+    return (
+      <Moldura titulo="Código do autenticador">
+        <PedirCodigo
+          acesso={pedindo.acesso}
+          semResposta={pedindo.semResposta}
+          aoPassar={() => void abrir(pedindo.acesso)}
+          aoVoltar={() => setPedindo(undefined)}
+        />
+      </Moldura>
+    );
+  }
   return (
     <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
-      <BotoesConta provedores={[provedor]} reconectar ocupado={abrindo} aoAcesso={abrir} />
+      <BotoesConta
+        provedores={[provedor]}
+        reconectar
+        ocupado={abrindo}
+        aoAcesso={(a) => void conferirCodigo(a)}
+      />
       {abrindo && (
         <p className="m-0 text-center text-sm text-texto-suave" role="status">
           Abrindo…

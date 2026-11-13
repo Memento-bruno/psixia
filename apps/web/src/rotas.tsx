@@ -39,6 +39,7 @@ import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaIdentidade } from './telas/Identidade';
 import { TelaKitWhatsApp } from './telas/KitWhatsApp';
 import { TelaLgpd } from './telas/Lgpd';
+import { AvisoLicenca, TelaLicenca, useLicencaNoApp } from './telas/Licenca';
 import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
@@ -200,6 +201,7 @@ function Perfil({ caminho }: { caminho: string }) {
 
 function AppAberto() {
   useAgendaExternaAutomatica();
+  useLicencaNoApp();
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const logo = useImagem('logo');
   const gaveta = useGaveta();
@@ -236,6 +238,7 @@ function AppAberto() {
         ),
       }))}
     >
+      <AvisoLicenca />
       {/* Cada tela entra subindo de leve (estilo.css, .anim-tela). */}
       <div key={caminho} className="anim-tela">
         <Outlet />
@@ -411,6 +414,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/seguranca',
     component: TelaSeguranca,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/licenca',
+    component: TelaLicenca,
   }),
   createRoute({
     getParentRoute: () => raiz,
