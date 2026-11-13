@@ -271,6 +271,8 @@ test('sem a ponte, o login do Google fica fora do ar (sem o acesso no endereço,
     if (r.url().startsWith('https://accounts.google.com/')) logins.push(r.url());
   });
   await page.goto('/app/');
+  // Desde 06/11 os botões de entrar só ligam depois do aceite dos termos.
+  await page.getByRole('checkbox', { name: /Li e aceito os termos de uso/ }).check();
   await page.getByRole('button', { name: 'Entrar com Google' }).click();
   await expect(page.getByRole('alert')).toHaveText(
     'O login está fora do ar agora. Tente de novo em alguns minutos.',
