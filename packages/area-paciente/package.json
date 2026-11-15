@@ -1,0 +1,23 @@
+{
+  "name": "@psixia/area-paciente",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Área do paciente (ADR 0029), lado do navegador do paciente: cofre com a chave e as psicólogas no Drive/OneDrive dele, PDF do documento preenchido",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@psixia/core": "workspace:*",
+    "@psixia/crypto": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}
