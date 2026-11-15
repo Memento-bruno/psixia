@@ -278,8 +278,10 @@ processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis
 
 - **Página** (`servidor/agenda/pagina.ts`): HTML pronto no servidor (prévia no WhatsApp e no
   Instagram sem script), `noindex`, CSP com o hash do estilo, rodapé com 188 (CVV) e 192 (SAMU) e o
-  aviso de privacidade da agenda (`publico/_/privacidade.html`, estático, sem script). CSS e JS são
-  arquivos estáticos do Cloudflare (não acordam o Worker). A resposta fica na memória do isolate até
+  aviso de privacidade da agenda (`publico/_/privacidade.html`, estático, sem script). CSS e JS vão
+  dentro do Worker como texto (`entrada.ts`; o envio de "static assets" não passa no ambiente de
+  publicação), com cache de 5 min no navegador: 2 pedidos a mais por visita, longe do limite
+  gratuito. A resposta fica na memória do isolate até
   a próxima hora cheia (no máximo 10 min); teto de 300 visitas por dia por agenda ("muita procura").
 - **Ficha** (`packages/core/src/fichaPedido.ts`, `servidor/agenda/cliente/ficha.ts`): o código com a
   libsodium só carrega ao tocar num horário. O envio repetido é barrado pelo id aleatório do envio
