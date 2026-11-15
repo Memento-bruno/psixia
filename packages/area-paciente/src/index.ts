@@ -4,6 +4,7 @@ import { type CofrePaciente, lerCofre, novoCofre, type PsicologaDoPaciente } fro
 import type { NuvemPaciente } from './nuvem';
 import { pdfDoDocumento } from './pdf';
 
+export * from './caixa';
 export * from './cofre';
 export * from './nuvem';
 export * from './pdf';

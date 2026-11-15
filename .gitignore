@@ -26,3 +26,5 @@ playwright.local.config.ts
 # Segredos locais do wrangler dev (servidor/licencas): nunca versionar.
 .dev.vars
 servidor/agenda/publico/_/ficha.js
+servidor/agenda/publico/_/paciente.js
+servidor/agenda/publico/_/paciente.css

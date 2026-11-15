@@ -42,6 +42,9 @@ import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { CampoResposta, campoVisivel } from './Campos';
 import { Rubrica } from './Rubrica';
 
+/** Erro que a área do paciente mostra como veio (ex.: a internet caiu ao mandar). */
+export class ErroDaArea extends Error {}
+
 /** Acima disso o link fica grande demais para o WhatsApp abrir: vai só o arquivo. */
 export const LIMITE_LINK = 7000;
 
@@ -156,12 +159,20 @@ function Cartao({ children, titulo }: { children: ReactNode; titulo?: string | u
   );
 }
 
-function Pedido({
+/**
+ * O pedido para responder: a página do link (0026) e a área do paciente (0029) usam o mesmo.
+ * `iniciais`: o "Meu cadastro" da área já vem preenchido com o que está na ficha.
+ */
+export function Pedido({
   pedido,
   aoEnviar,
+  iniciais,
+  saudacao = true,
 }: {
   pedido: PedidoLink;
-  aoEnviar: (envelope: string) => void;
+  aoEnviar: (envelope: string, dados: DadosResposta) => void | Promise<void>;
+  iniciais?: Record<string, ValorEnvelope> | undefined;
+  saudacao?: boolean;
 }) {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -174,8 +185,12 @@ function Pedido({
     setErro('');
     setEnviando(true);
     try {
-      aoEnviar(await selarResposta(pedido.k, pedido.id, dados));
-    } catch {
+      await aoEnviar(await selarResposta(pedido.k, pedido.id, dados), dados);
+    } catch (e) {
+      if (e instanceof ErroDaArea) {
+        setErro(e.message);
+        return;
+      }
       setErro('Não deu para preparar a resposta. Tente de novo.');
     } finally {
       setEnviando(false);
@@ -186,15 +201,23 @@ function Pedido({
   return (
     <>
       <section className="flex flex-col gap-1">
-        <p className="m-0 text-sm text-texto-suave">
-          {pedido.para ? `Olá, ${pedido.para}!` : 'Olá!'}{' '}
-          {pedido.de ? `${pedido.de} pediu que você responda:` : 'Pediram que você responda:'}
-        </p>
+        {saudacao && (
+          <p className="m-0 text-sm text-texto-suave">
+            {pedido.para ? `Olá, ${pedido.para}!` : 'Olá!'}{' '}
+            {pedido.de ? `${pedido.de} pediu que você responda:` : 'Pediram que você responda:'}
+          </p>
+        )}
         <h1 className="m-0 text-xl font-bold">{pedido.titulo}</h1>
         <p className="m-0 text-xs text-texto-suave">Vale até {dataCurta(pedido.exp)}.</p>
       </section>
       {c.tipo === 'cadastro' && (
-        <Formulario secoes={c.secoes} tipo="cadastro" enviando={enviando} enviar={enviar} />
+        <Formulario
+          secoes={c.secoes}
+          tipo="cadastro"
+          iniciais={iniciais}
+          enviando={enviando}
+          enviar={enviar}
+        />
       )}
       {c.tipo === 'tarefa' && (
         <Formulario
@@ -235,16 +258,18 @@ function Formulario({
   secoes,
   instrucao,
   tipo,
+  iniciais,
   enviando,
   enviar,
 }: {
   secoes: { titulo: string; campos: import('@psixia/core').CampoEnvelope[] }[];
   instrucao?: string;
   tipo: 'cadastro' | 'tarefa';
+  iniciais?: Record<string, ValorEnvelope> | undefined;
   enviando: boolean;
   enviar: Enviar;
 }) {
-  const [valores, setValores] = useState<Record<string, ValorEnvelope>>({});
+  const [valores, setValores] = useState<Record<string, ValorEnvelope>>(iniciais ?? {});
   return (
     <>
       {instrucao && (
