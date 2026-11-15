@@ -239,9 +239,12 @@ export type DadosPaginaPaciente = {
 
 export const CSP_PACIENTE = [
   "default-src 'none'",
-  "script-src 'self'",
+  // `wasm-unsafe-eval`: a libsodium (sela e abre os envelopes no navegador dele).
+  "script-src 'self' 'wasm-unsafe-eval'",
   "style-src 'self'",
   "img-src 'self' data:",
+  // A fonte vai dentro do CSS.
+  'font-src data:',
   // O navegador fala direto com o Drive/OneDrive do paciente; com este Worker, só a mesma origem.
   "connect-src 'self' https://www.googleapis.com https://graph.microsoft.com",
   "base-uri 'none'",
@@ -257,11 +260,11 @@ export function paginaPaciente(d: DadosPaginaPaciente): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${escapar('Área do paciente · Psixia')}</title>
-<link rel="stylesheet" href="/_/agenda.css">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/_/paciente.css">
 </head>
 <body>
-<main id="paciente" aria-live="polite"><p>Carregando…</p></main>
+<main id="paciente"><p>Carregando…</p></main>
 <script type="application/json" id="dados-paciente">${jsonNaPagina(d)}</script>
 <script type="module" src="/_/paciente.js"></script>
 </body>

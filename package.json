@@ -17,7 +17,7 @@
     "build:provas": "pnpm --filter \"./spikes/sqlite-opfs\" --filter \"./spikes/nuvem-drive\" --filter \"./spikes/typst-pdf\" --filter \"./spikes/passkey-prf\" --filter \"@psixia/verificador\" --filter \"@psixia/web\" build && node scripts/montar-site-provas.mjs",
     "test:site": "pnpm build:provas && pnpm --filter @psixia/verificador exec tsx scripts/gerar-bancos-teste.ts && playwright test -c playwright.site.config.ts",
     "deploy:provas": "wrangler deploy",
-    "build:agenda": "pnpm --filter @psixia/web exec vite build -c vite.agenda.config.ts",
+    "build:agenda": "pnpm --filter @psixia/web exec vite build -c vite.agenda.config.ts && pnpm --filter @psixia/web exec vite build -c vite.paciente.config.ts",
     "deploy:agenda": "pnpm build:agenda && wrangler deploy -c wrangler.agenda.jsonc"
   },
   "devDependencies": {

@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { type BrowserContext, expect, type Page } from '@playwright/test';
 import { type Banco, executar, preparar } from '../../../servidor/agenda/agendas';
-import { login, pagina, rotear } from '../../../servidor/agenda/worker';
+import { apiPaciente, areaPaciente, login, pagina, rotear } from '../../../servidor/agenda/worker';
 import { nav } from './apoio';
 
 export const AGENDA = 'https://psixia-agenda.brunofelixf.workers.dev';
@@ -59,6 +59,7 @@ export function servidorDaAgenda(page: Page, extra: Record<string, unknown> = {}
   return {
     pedidos,
     bancos,
+    env,
     async ligar(contexto: BrowserContext = page.context()) {
       await contexto.route(`${AGENDA}/**`, async (route) => {
         const req = route.request();
@@ -70,6 +71,37 @@ export function servidorDaAgenda(page: Page, extra: Record<string, unknown> = {}
             body: readFileSync(arquivo),
             contentType: TIPOS[arquivo.split('.').pop() ?? ''] ?? 'application/octet-stream',
           });
+          return;
+        }
+        // Área do paciente (ADR 0029).
+        if (
+          url.pathname === '/paciente' ||
+          url.pathname === '/_/paciente/entrar' ||
+          url.pathname === '/_/paciente/volta'
+        ) {
+          const r = await areaPaciente(
+            new Request(req.url(), { headers: req.headers() }),
+            env as never,
+            Date.now(),
+          );
+          await route.fulfill(
+            r.status === 302
+              ? redirecionar(r)
+              : { status: r.status, headers: cabecalhos(r), body: await r.text() },
+          );
+          return;
+        }
+        if (url.pathname.startsWith('/api/paciente/')) {
+          const r = await apiPaciente(
+            new Request(req.url(), {
+              method: req.method(),
+              headers: req.headers(),
+              ...(corpo && req.method() !== 'GET' ? { body: corpo } : {}),
+            }),
+            env as never,
+            Date.now(),
+          );
+          await route.fulfill({ status: r.status, headers: cabecalhos(r), body: await r.text() });
           return;
         }
         if (url.pathname === '/_/entrar' || url.pathname === '/_/volta') {

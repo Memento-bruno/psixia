@@ -69,6 +69,9 @@ importers:
       '@myriaddreamin/typst.ts':
         specifier: 0.7.0
         version: 0.7.0(@myriaddreamin/typst-ts-web-compiler@0.7.0)
+      '@psixia/area-paciente':
+        specifier: workspace:*
+        version: link:../../packages/area-paciente
       '@psixia/core':
         specifier: workspace:*
         version: link:../../packages/core

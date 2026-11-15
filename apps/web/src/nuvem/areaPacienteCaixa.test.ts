@@ -3,6 +3,14 @@
 // mentira. Só dados INVENTADOS.
 import { DatabaseSync } from 'node:sqlite';
 import {
+  aceitarConvite,
+  adicionarPsicologa,
+  clienteCaixa,
+  itemRespondido,
+  novoCofre,
+  sincronizar,
+} from '@psixia/area-paciente';
+import {
   type CartaParaPaciente,
   lerCarta,
   lerConviteLink,
@@ -650,5 +658,107 @@ describe('caixa de passagem', () => {
     );
     await executar(servidor, 'excluir', await assinado('excluir', 'ana-souza', {}), relogio);
     expect(servidor.exec('SELECT id FROM caixa')).toHaveLength(0);
+  });
+});
+
+describe('a página do paciente (pacote da área)', () => {
+  /** O fetch da página: /api/paciente/* no Worker, com o cookie da sessão. */
+  const buscarDaPagina = (env: ReturnType<typeof envDe>, cookie: string) =>
+    (async (url: string | URL | Request, init?: RequestInit) =>
+      apiPaciente(
+        new Request(`${ORIGEM}${String(url)}`, {
+          ...init,
+          headers: { ...(init?.headers as Record<string, string>), Cookie: cookie, Origin: ORIGEM },
+        }),
+        env,
+        Date.now(),
+      )) as typeof fetch;
+
+  it('convite: aceita, recebe o "Meu cadastro", responde e o diário segue aberto', async () => {
+    const { app, chaveCaixa, maria } = await bancoDaAna();
+    const servidor = await agendaNoServidor('ana-souza', chaveCaixa);
+    const ctx = { nonce: '' };
+    const env = envDe(
+      { 'ana-souza': servidor },
+      { BUSCAR_LOGIN: googleFalso(() => ctx.nonce, ESCOPOS_PACIENTE.google, []) },
+    );
+    const { cookie } = await entrar(env, ctx);
+    const cliente = clienteCaixa(buscarDaPagina(env, cookie));
+    let cofre = await novoCofre();
+
+    // Aceita o convite (o link que a Ana mandou pelo WhatsApp).
+    const { fragmento } = await convidarArea(app, maria, 'ana-souza');
+    const convite = lerConviteLink(await lerFragmento(fragmento));
+    const aceito = await aceitarConvite(cofre, cliente, convite);
+    cofre = aceito.cofre;
+    expect(aceito.nome).toBe('Ana Inventada Souza');
+    expect(cofre.psicologas.map((p) => p.agenda)).toEqual(['ana-souza']);
+
+    // O app da Ana busca, liga e libera o "Meu cadastro"; na busca seguinte, leva a carta.
+    const b1 = await buscar(servidor, 'ana-souza', {});
+    const r1 = await receberCaixaDaAgenda(app, b1.respostas);
+    expect(r1.resultados.map((x) => x.resultado)).toEqual(['recebido']);
+    const b2 = await buscar(servidor, 'ana-souza', {
+      enviar: envelopesParaEnviar(app),
+      confirmar: r1.tratados,
+    });
+    marcarEntregues(app, b2.aceitos);
+
+    // A página sincroniza: grava o cofre e só então apaga a carta da caixa.
+    const s1 = await sincronizar(cofre, cliente);
+    expect(s1).toMatchObject({ mudou: true, novas: 1 });
+    expect(servidor.exec("SELECT id FROM caixa WHERE para = 'paciente'")).toHaveLength(1);
+    await s1.confirmar();
+    expect(servidor.exec("SELECT id FROM caixa WHERE para = 'paciente'")).toHaveLength(0);
+    cofre = s1.cofre;
+    const item = cofre.psicologas[0]?.itens?.[0];
+    expect(item?.pedido.titulo).toBe(TITULO_MEU_CADASTRO);
+    expect(item?.valores?.['cad.profissao']).toEqual({ texto: 'Arquiteta' });
+    // Já ligada: não manda a chave de novo.
+    expect(cofre.psicologas[0]?.ligada).toBe(true);
+
+    // Responde e o item sai da lista.
+    const resposta = await selarResposta(item?.pedido.k as string, item?.pedido.id as string, {
+      tipo: 'cadastro',
+      valores: { 'cad.profissao': { texto: 'Professora' } },
+    });
+    await cliente.enviar('ana-souza', { envelopes: [{ id: 'resposta-0001', envelope: resposta }] });
+    cofre = itemRespondido(cofre, 'ana-souza', item?.pedido.id as string);
+    expect(cofre.psicologas[0]?.itens).toBeUndefined();
+    const b3 = await buscar(servidor, 'ana-souza', {});
+    expect(
+      (await receberCaixaDaAgenda(app, b3.respostas)).resultados.map((x) => x.resultado),
+    ).toEqual(['recebido']);
+  });
+
+  it('pela agenda: manda a chave uma vez; o servidor nunca sabe a lista dele', async () => {
+    const { app, chaveCaixa, maria } = await bancoDaAna();
+    const servidor = await agendaNoServidor('ana-souza', chaveCaixa);
+    const ctx = { nonce: '' };
+    const env = envDe(
+      { 'ana-souza': servidor },
+      { BUSCAR_LOGIN: googleFalso(() => ctx.nonce, ESCOPOS_PACIENTE.google, []) },
+    );
+    const { cookie } = await entrar(env, ctx, 'ana-souza');
+    const cliente = clienteCaixa(buscarDaPagina(env, cookie));
+    let cofre = adicionarPsicologa(await novoCofre(), { agenda: 'ana-souza', nome: 'Ana' }).cofre;
+    const s1 = await sincronizar(cofre, cliente);
+    expect(s1.cofre.psicologas[0]?.nome).toBe('Ana Inventada Souza');
+    await s1.confirmar();
+    cofre = s1.cofre;
+    const s2 = await sincronizar(cofre, cliente);
+    await s2.confirmar();
+    // Só uma chave na caixa (a segunda visita, no mesmo dia, não manda de novo).
+    expect(servidor.exec("SELECT id FROM caixa WHERE para = 'psicologa'")).toHaveLength(1);
+    const codigo = await codigoDaConta(
+      SEGREDO,
+      'ana-souza',
+      'google',
+      'https://accounts.google.com',
+      SUB,
+    );
+    ligarConta(app, maria, codigo);
+    const b = await buscar(servidor, 'ana-souza', {});
+    expect((await receberCaixaDaAgenda(app, b.respostas)).ligados).toBe(1);
   });
 });

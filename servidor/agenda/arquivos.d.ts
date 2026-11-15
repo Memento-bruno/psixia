@@ -19,3 +19,7 @@ declare module '*/publico/_/ficha.js' {
   const texto: string;
   export default texto;
 }
+declare module '*/publico/_/paciente.js' {
+  const texto: string;
+  export default texto;
+}

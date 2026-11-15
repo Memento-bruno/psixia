@@ -221,6 +221,11 @@ ${livres ? grade : '<p class="vazio">Nenhum horário livre nos próximos dias. V
 <footer>
 <p class="emergencia"><strong>Esta página não é um serviço de emergência.</strong> Em crise, ligue <a href="tel:188">188</a> (CVV) ou <a href="tel:192">192</a> (SAMU).</p>
 <p>Os horários são atualizados de hora em hora. Um horário livre aqui ainda não está reservado.</p>
+${
+  login.length
+    ? `<p>Já é paciente? Na <a href="/paciente?adicionar=${encodeURIComponent(v.apelido)}">área do paciente</a> você atualiza o seu cadastro e responde o que ${p.titulo === 'Psicólogo' ? 'o psicólogo' : 'a psicóloga'} liberar.</p>`
+    : ''
+}
 <p>Esta página não usa cookies nem rastreadores. <a href="/_/privacidade.html">Aviso de privacidade</a></p>
 </footer>
 </div>`;
