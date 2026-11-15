@@ -238,5 +238,13 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE INDEX `caixa_saida_paciente` ON `caixa_saida` (`paciente_id`,`criado_em`);",
       "ALTER TABLE `pedidos_paciente` ADD `na_area` integer;"
     ]
+  },
+  {
+    "versao": 20,
+    "nome": "0019_pedidos_horario",
+    "comandos": [
+      "CREATE TABLE `pedidos_horario` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`recebido_em` text NOT NULL,\n\t`link_id` text NOT NULL,\n\t`data` text NOT NULL,\n\t`minuto` integer NOT NULL,\n\t`duracao_min` integer NOT NULL,\n\t`para` text NOT NULL,\n\t`nome` text NOT NULL,\n\t`cpf` text NOT NULL,\n\t`email` text NOT NULL,\n\t`celular` text NOT NULL,\n\t`menor_nome` text,\n\t`menor_nascimento` text,\n\t`consentimento` text NOT NULL,\n\t`contato_futuro` integer DEFAULT false NOT NULL,\n\t`guarda_meses` integer DEFAULT 6 NOT NULL,\n\t`situacao` text DEFAULT 'novo' NOT NULL,\n\t`paciente_id` text,\n\t`sessao_id` text,\n\t`resolvido_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE set null\n);",
+      "CREATE INDEX `pedidos_horario_recebido` ON `pedidos_horario` (`recebido_em`);"
+    ]
   }
 ];

@@ -7,6 +7,7 @@ export * from './datas';
 export * from './dinheiro';
 export * from './documentoPreenchido';
 export * from './envelope';
+export * from './fichaPedido';
 export * from './financeiro';
 export * from './horarios';
 export * from './importarQuestionario';

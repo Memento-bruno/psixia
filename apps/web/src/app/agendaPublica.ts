@@ -9,7 +9,7 @@
 //   assinatura pronta).
 import { somarDiasIso } from '@psixia/core';
 import { useEffect, useRef } from 'react';
-import type { ConfigAgendaPublica } from '../banco/agendaPublica';
+import type { ConfigAgendaPublica, PedidoDoServidor } from '../banco/agendaPublica';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import { compromissosEntre } from './agendaExterna';
@@ -56,15 +56,20 @@ export async function apelidoLivre(
   return { livre: !j.existe, reservado: !!j.reservado };
 }
 
+let ultimoTs = 0;
+
 async function assinado(
   metodo: 'POST' | 'PUT' | 'DELETE',
-  acao: 'criar' | 'publicar' | 'excluir',
+  acao: 'criar' | 'publicar' | 'excluir' | 'buscar',
   corpo: unknown,
+  caminho = '',
 ): Promise<unknown> {
   const texto = JSON.stringify(corpo);
-  const ts = Date.now();
+  // O servidor recusa hora repetida (contra reenvio): dois pedidos seguidos nunca usam a mesma.
+  const ts = Math.max(Date.now(), ultimoTs + 1);
+  ultimoTs = ts;
   const { apelido, assinatura } = await pedir('assinarPedidoAgenda', { acao, corpo: texto, ts });
-  const r = await fetch(`${AGENDA_URL}/api/agendas/${encodeURIComponent(apelido)}`, {
+  const r = await fetch(`${AGENDA_URL}/api/agendas/${encodeURIComponent(apelido)}${caminho}`, {
     method: metodo,
     headers: {
       'Content-Type': 'application/json',
@@ -83,6 +88,53 @@ export async function criarAgendaNoServidor(c: ConfigAgendaPublica): Promise<voi
 
 export async function apagarAgendaNoServidor(): Promise<void> {
   await assinado('DELETE', 'excluir', {});
+}
+
+// ─── Pedidos de horário (fase 5) ─────────────────────────────────────────────────────────────
+
+/** Buscar pedidos novos no máximo a cada 10 min por aparelho (ADR 0028: conta do plano gratuito). */
+export const INTERVALO_BUSCAR_MS = 10 * 60_000;
+const CHAVE_BUSCA = 'psixia.agendaPublica.busca';
+type Busca = { quando: number; apagar: string[] };
+
+function lerBusca(): Busca | null {
+  try {
+    const v = localStorage.getItem(CHAVE_BUSCA);
+    return v ? (JSON.parse(v) as Busca) : null;
+  } catch {
+    return null;
+  }
+}
+function gravarBusca(b: Busca) {
+  try {
+    localStorage.setItem(CHAVE_BUSCA, JSON.stringify(b));
+  } catch {}
+}
+
+let buscando: Promise<{ novos: number } | null> | null = null;
+
+/**
+ * Traz as fichas novas do servidor da agenda (seladas: só o banco dela abre), guarda como pedidos
+ * de horário e, na busca seguinte, manda apagar do servidor as que já guardou. Devolve quantas
+ * entraram, ou null se não era hora (ou não há agenda).
+ */
+export function buscarPedidosAgenda(forcar = false): Promise<{ novos: number } | null> {
+  if (buscando) return buscando;
+  buscando = (async () => {
+    const config = await pedir('obterAgendaPublica', {});
+    if (!config) return null;
+    const b = lerBusca();
+    if (!forcar && b && Date.now() - b.quando < INTERVALO_BUSCAR_MS) return null;
+    const r = (await assinado('POST', 'buscar', { apagar: b?.apagar ?? [] }, '/buscar')) as {
+      pedidos: PedidoDoServidor[];
+    };
+    const res = await pedir('receberPedidosAgenda', { pedidos: r.pedidos ?? [] });
+    gravarBusca({ quando: Date.now(), apagar: res.tratados });
+    return { novos: res.novos };
+  })().finally(() => {
+    buscando = null;
+  });
+  return buscando;
 }
 
 // ─── Quando publicar ──────────────────────────────────────────────────────────────────────────
@@ -104,7 +156,12 @@ function gravarUltima(u: Ultima | null) {
     else localStorage.removeItem(CHAVE_ULTIMA);
   } catch {}
 }
-export const esquecerUltimaPublicacao = () => gravarUltima(null);
+export const esquecerUltimaPublicacao = () => {
+  gravarUltima(null);
+  try {
+    localStorage.removeItem(CHAVE_BUSCA);
+  } catch {}
+};
 
 /** Um resumo curto (não é segurança, só para saber se mudou). */
 function resumo(texto: string): string {
@@ -197,6 +254,7 @@ export function useAgendaPublicaAutomatica() {
     let t = 0;
     const tentar = async () => {
       const s = await publicarAgenda(atuais.current, 'auto');
+      void buscarPedidosAgenda().catch(() => {});
       if (s.tipo !== 'espera') return;
       const u = lerUltima();
       const falta = u ? u.quando + INTERVALO_PUBLICAR_MS - Date.now() : 0;

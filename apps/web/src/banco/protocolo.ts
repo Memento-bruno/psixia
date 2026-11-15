@@ -24,7 +24,12 @@ export type ProntoParaSair = {
 };
 
 import type { PreferenciasEvolucao } from '../app/evolucao';
-import type { ConfigAgendaPublica, LinkAgenda, MudancasAgenda } from './agendaPublica';
+import type {
+  ConfigAgendaPublica,
+  LinkAgenda,
+  MudancasAgenda,
+  PedidoDoServidor,
+} from './agendaPublica';
 // Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
 import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
 import type {
@@ -50,6 +55,7 @@ import type { DadosModeloDocumento, ModeloDocumento } from './modelosDocumento';
 import type { DadosPaciente, FichaPaciente } from './pacientes';
 import type { NovoPacote, Pacote, Parcela } from './pacotes';
 import type { PedidosConformidade } from './pedidosConformidade';
+import type { PedidoHorario, SituacaoPedido } from './pedidosHorario';
 import type { PerfilGoogle } from './perfilGoogle';
 import type { ResultadoPlanilha } from './planilhaPacientes';
 import type { PreferenciasAtendimento } from './preferenciasAtendimento';
@@ -509,8 +515,24 @@ export type Pedidos = PedidosConformidade & {
   };
   esquecerAgendaPublica: { pedido: Record<string, never>; resposta: true };
   assinarPedidoAgenda: {
-    pedido: { acao: 'criar' | 'publicar' | 'excluir'; corpo: string; ts: number };
+    pedido: { acao: 'criar' | 'publicar' | 'excluir' | 'buscar'; corpo: string; ts: number };
     resposta: { apelido: string; assinatura: string };
+  };
+  receberPedidosAgenda: {
+    pedido: { pedidos: PedidoDoServidor[] };
+    resposta: { tratados: string[]; novos: number; recusados: number };
+  };
+  listarPedidosHorario: { pedido: Record<string, never>; resposta: PedidoHorario[] };
+  contarPedidosNovos: { pedido: Record<string, never>; resposta: number };
+  cadastrarDoPedido: { pedido: { id: string }; resposta: { pacienteId: string; jaEra: boolean } };
+  marcarPedidoHorario: {
+    pedido: {
+      id: string;
+      situacao: SituacaoPedido;
+      sessaoId?: string | undefined;
+      pacienteId?: string | undefined;
+    };
+    resposta: PedidoHorario;
   };
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: { pedido: Record<string, never>; resposta: PerfilGoogle };

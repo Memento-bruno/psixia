@@ -49,6 +49,7 @@ import { TelaNovaSessao } from './telas/NovaSessao';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
 import { TelaPalavras } from './telas/Palavras';
+import { TelaPedidosHorario } from './telas/PedidosHorario';
 import { TelaPerfilGoogle } from './telas/PerfilGoogle';
 import { TelaPlanilhas } from './telas/Planilhas';
 import { EVENTO_IMAGEM, TelaProfissional } from './telas/Profissional';
@@ -568,6 +569,12 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/pacientes/espera',
     component: TelaListaEspera,
+  }),
+  // Agenda pública (ADR 0028): as fichas que chegaram pela página.
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/agenda/pedidos',
+    component: TelaPedidosHorario,
   }),
   createRoute({
     getParentRoute: () => raiz,

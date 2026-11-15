@@ -2,7 +2,7 @@
 // o link da agenda da psicóloga para a bio do Instagram, com vários links para a mesma agenda
 // (Instagram, cartão, campanha), cada um com nome, para saber de onde veio o contato e desligar um
 // sem derrubar os outros. Quem abre vê só horários livres e blocos "indisponível".
-import { sugerirApelido, VARIAVEIS_MODELO } from '@psixia/core';
+import { GUARDA_PEDIDO_MESES_OPCOES, sugerirApelido, VARIAVEIS_MODELO } from '@psixia/core';
 import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psixia/ui';
 import { Globe, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
@@ -382,6 +382,7 @@ function Preferencias({
   const [apresentacao, setApresentacao] = useState(config.apresentacao ?? '');
   const [whatsapp, setWhatsapp] = useState(config.whatsapp ? config.whatsapp.slice(2) : '');
   const [modelo, setModelo] = useState(config.modelo);
+  const [guarda, setGuarda] = useState(String(config.guardaMeses));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvo, setSalvo] = useState(false);
 
@@ -391,7 +392,7 @@ function Preferencias({
     setSalvo(false);
     try {
       const c = await pedir('salvarAgendaPublica', {
-        mudancas: { modo, titulo, apresentacao, whatsapp, modelo },
+        mudancas: { modo, titulo, apresentacao, whatsapp, modelo, guardaMeses: Number(guarda) },
       });
       setSalvo(true);
       aoSalvar(c);
@@ -455,6 +456,16 @@ function Preferencias({
         onChange={(e) => setModelo(e.target.value)}
         erro={erros.modelo}
       />
+      <Segmentado
+        rotulo="Guardar pedidos que não viram atendimento por"
+        opcoes={GUARDA_PEDIDO_MESES_OPCOES.map((m) => ({ valor: String(m), rotulo: `${m} meses` }))}
+        valor={guarda}
+        aoMudar={setGuarda}
+      />
+      <p className="m-0 -mt-1 text-xs text-texto-suave">
+        O prazo aparece na autorização que a pessoa marca. Vale para os pedidos novos; quem já pediu
+        fica com o prazo que aceitou. Quem vira paciente segue a guarda do prontuário (5 anos).
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <Botao type="submit" variante="primaria">
           Salvar

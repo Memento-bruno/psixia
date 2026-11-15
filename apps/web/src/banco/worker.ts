@@ -69,6 +69,7 @@ import {
   mudarLinkAgenda,
   obterAgendaPublica,
   prepararAgendaPublica,
+  receberPedidosAgenda,
   salvarAgendaPublica,
 } from './agendaPublica';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
@@ -134,6 +135,12 @@ import {
 import { obterArrumacao, salvarArrumacao } from './paineis';
 import { palavrasFrequentes, palavrasIgnoradas, salvarPalavrasIgnoradas } from './palavras';
 import { tratadoresConformidade } from './pedidosConformidade';
+import {
+  cadastrarDoPedido,
+  contarPedidosNovos,
+  listarPedidosHorario,
+  marcarPedidoHorario,
+} from './pedidosHorario';
 import { obterPerfilGoogle, salvarPerfilGoogle } from './perfilGoogle';
 import { importarPlanilhaPacientes } from './planilhaPacientes';
 import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
@@ -2008,6 +2015,12 @@ const tratadores: {
   },
   assinarPedidoAgenda: async ({ acao, corpo, ts }) =>
     assinarPedidoAgenda(aberto(), acao, corpo, ts),
+  receberPedidosAgenda: async ({ pedidos }) => receberPedidosAgenda(aberto(), pedidos),
+  listarPedidosHorario: async () => listarPedidosHorario(aberto()),
+  contarPedidosNovos: async () => contarPedidosNovos(aberto()),
+  cadastrarDoPedido: async ({ id }) => cadastrarDoPedido(aberto(), id),
+  marcarPedidoHorario: async ({ id, situacao, sessaoId, pacienteId }) =>
+    marcarPedidoHorario(aberto(), id, situacao, { sessaoId, pacienteId }),
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: async () => obterPerfilGoogle(aberto()),
   salvarPerfilGoogle: async ({ mudancas }) => salvarPerfilGoogle(aberto(), mudancas),

@@ -133,7 +133,30 @@ export function TelaAjuda() {
           Os dados ficam no seu aparelho, cifrados, e uma cópia também cifrada vai para uma pasta
           escondida do seu Google Drive ou OneDrive, só do Psixia. A chave que abre essa cópia fica
           na mesma pasta: quem tem a sua conta abre os dados, e mais ninguém. O Psixia não tem
-          servidor que guarde dado de paciente.
+          servidor que consiga ler dado de paciente.
+        </p>
+      </Pergunta>
+      <Pergunta titulo="Agenda pública: o que as pessoas veem e o que fica no servidor?">
+        <p>
+          Quem abre o link da sua agenda vê só o seu nome, o CRP, a apresentação e os horários
+          livres e "indisponível". Sessões, compromissos, pausas e folgas viram o mesmo bloco, e a
+          grade é calculada no seu aparelho: o servidor recebe só essa grade. O seu WhatsApp não
+          aparece na página; ele só é entregue depois de a pessoa preencher a ficha.
+        </p>
+        <p>
+          A ficha (nome, CPF, e-mail e celular; para menor, também o nome e o nascimento dele) sai
+          do navegador da pessoa já lacrada para o seu app. O servidor guarda o pacote sem conseguir
+          abrir, por no máximo 30 dias, até o app buscar, e depois apaga. Os pedidos aparecem em{' '}
+          <Link to="/agenda/pedidos" className={linkInterno}>
+            Agenda › Pedidos de horário
+          </Link>
+          . Nenhum horário fica reservado sozinho: você confirma pelo WhatsApp e agenda.
+        </p>
+        <p>
+          Quem não vira paciente tem os dados apagados no prazo que você escolheu (6 meses, se não
+          mudar), e a tela avisa antes. As mudanças na agenda aparecem na página na hora cheia
+          seguinte; um compromisso marcado fora do Psixia com o app fechado só entra quando o app
+          abrir.
         </p>
       </Pergunta>
       <Pergunta titulo="Como faço backup?">

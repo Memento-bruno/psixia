@@ -170,6 +170,8 @@ export type UsoDoApp = {
   agendaGoogle: boolean;
   agendaOutlook: boolean;
   whatsappApi: boolean;
+  /** Agenda pública ligada (ADR 0028): recebe pedidos de horário de quem ainda não é paciente. */
+  agendaPublica?: { guardaMeses: number } | null;
 };
 
 const NOME_NUVEM = { google: 'Google Drive', microsoft: 'Microsoft OneDrive' } as const;
@@ -192,6 +194,14 @@ export function registroDeOperacoes(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
       resposta:
         'Dados: valores, pagamentos, recibos. Finalidade: cobrança e obrigações fiscais. Base legal: contrato (art. 7º, V) e obrigação legal (art. 7º, II).',
     },
+    ...(uso.agendaPublica
+      ? [
+          {
+            pergunta: 'Pedidos de horário (agenda pública)',
+            resposta: `Dados: nome, CPF, e-mail e celular de quem pede (ou do responsável) e, se for menor, nome e nascimento do menor; o horário pedido e o link de origem. Finalidade: combinar o primeiro atendimento e, só para quem marcou a caixa separada, avisar de horários no futuro. Base legal: consentimento (art. 7º, I; art. 14, § 1º, para menor, dado pelo responsável) e procedimentos preliminares do contrato (art. 7º, V). Guarda: se não virar atendimento, ${uso.agendaPublica.guardaMeses} meses e depois os dados são apagados; se virar, seguem o prontuário. A ficha sai do navegador da pessoa já lacrada para este app; o servidor da agenda guarda só o pacote lacrado, por no máximo 30 dias, até o app buscar.`,
+          },
+        ]
+      : []),
     {
       pergunta: 'Transcrição e IA do registro',
       resposta:

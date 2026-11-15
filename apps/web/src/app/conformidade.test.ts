@@ -64,8 +64,12 @@ describe('textos da conformidade', () => {
         agendaGoogle: true,
         agendaOutlook: false,
         whatsappApi: true,
+        agendaPublica: { guardaMeses: 6 },
       }),
     );
+    expect(sem).not.toContain('Pedidos de horário');
+    expect(com).toContain('Pedidos de horário (agenda pública)');
+    expect(com).toContain('6 meses');
     expect(com).toContain('Google Drive');
     expect(com).toContain('agenda "Psixia" da conta Google');
     expect(com).toContain('API oficial da Meta');
