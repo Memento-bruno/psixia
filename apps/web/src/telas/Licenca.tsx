@@ -2,12 +2,13 @@
 // 1, 2 e 3 anos pagos pelo Mercado Pago, e o aviso no alto do app quando o teste está acabando ou
 // a licença venceu. Pagar abre a página do próprio Mercado Pago: o Psixia nunca vê o cartão.
 import { Botao, estiloBotao } from '@psixia/ui';
-import { Link } from '@tanstack/react-router';
+import { Link, Navigate } from '@tanstack/react-router';
 import { BadgeCheck, CreditCard, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   atualizarLicenca,
   atualizarSePreciso,
+  COBRANCA_LIGADA,
   comprarLicenca,
   DIAS_DE_AVISO,
   dataLonga,
@@ -112,6 +113,11 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
 }
 
 export function TelaLicenca() {
+  if (!COBRANCA_LIGADA) return <Navigate to="/configuracoes" replace />;
+  return <TelaLicencaLigada />;
+}
+
+function TelaLicencaLigada() {
   const estado = useLicenca();
   const [conferindo, setConferindo] = useState(false);
   const [semResposta, setSemResposta] = useState(false);
@@ -191,6 +197,10 @@ const DISPENSADO = 'psixia.licenca.aviso';
 
 /** Aviso no alto: teste acabando (últimos 30 dias, uma vez por dia) ou licença vencida (sempre). */
 export function AvisoLicenca() {
+  return COBRANCA_LIGADA ? <AvisoLicencaLigado /> : null;
+}
+
+function AvisoLicencaLigado() {
   const estado = useLicenca();
   const hoje = new Date().toISOString().slice(0, 10);
   const [dispensado, setDispensado] = useState(() => {
