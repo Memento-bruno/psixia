@@ -10,6 +10,7 @@ import { CODIGO_CONTA, type PacoteReserva, paraHora } from '@psixia/core';
 import { abrirSelado, deBase64, prontoCaixa } from '@psixia/crypto/caixa';
 import { type Banco, emTransacao, inserir, schema, valor } from '@psixia/db';
 import { chavesDaCaixa } from './agendaPublica';
+import { gravarEnderecoDaArea } from './areaPaciente';
 import { arquivarSessoes, criarSessao } from './sessoes';
 
 export type SituacaoConta = 'ligada' | 'liberar' | 'liberada' | 'revogar' | 'revogada';
@@ -75,6 +76,8 @@ const reservaDe = (l: Linha): ReservaAgenda => ({
 /** Liga a conta ao paciente (ao confirmar o pedido feito com login). Não mexe se já existe. */
 export function ligarConta(banco: Banco, pacienteId: string, codigo: string, agora = new Date()) {
   if (!CODIGO_CONTA.test(codigo)) return;
+  // A área do paciente (ADR 0029), se já ligada por convite, passa a ter o endereço da caixa.
+  gravarEnderecoDaArea(banco, pacienteId, codigo, agora);
   const iso = agora.toISOString();
   const atual = banco.all<Linha>('SELECT * FROM contas_agenda WHERE id = ?', [codigo])[0];
   if (atual && !atual.excluido_em) {

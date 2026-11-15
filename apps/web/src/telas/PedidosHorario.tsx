@@ -258,6 +258,14 @@ function textoDaBusca(r: Awaited<ReturnType<typeof buscarPedidosAgenda>>): strin
   if (r.conflitos) partes.push(`${r.conflitos} reserva${r.conflitos > 1 ? 's' : ''} em conflito`);
   if (r.canceladas)
     partes.push(`${r.canceladas} cancelada${r.canceladas > 1 ? 's' : ''} pelo paciente`);
+  if (r.documentos)
+    partes.push(
+      `${r.documentos} documento${r.documentos > 1 ? 's' : ''} da área do paciente (na ficha)`,
+    );
+  if (r.ligados)
+    partes.push(
+      `${r.ligados} paciente${r.ligados > 1 ? 's entraram' : ' entrou'} na área do paciente`,
+    );
   return partes.length ? `${partes.join(', ')}.` : 'Nenhum pedido novo.';
 }
 

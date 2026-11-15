@@ -17,6 +17,13 @@
 // - POST   /api/agendas/<apelido>/reservar  trava o horário (só conta liberada; reserva selada)
 // - POST   /api/agendas/<apelido>/cancelar  cancela dentro do prazo (pedido selado)
 // - POST   /api/agendas/<apelido>/sair      apaga a sessão
+// Área do paciente (ADR 0029):
+// - GET    /paciente                         a página (a interface vem em /_/paciente.js)
+// - GET    /_/paciente/entrar?provedor=&adicionar=  login com a pasta do Psixia no Drive/OneDrive
+// - GET    /_/paciente/volta                 volta do login: a página já com o acesso do Drive
+// - POST   /api/paciente/caixa               o que espera o paciente nas agendas da lista dele
+// - POST   /api/paciente/enviar              respostas e a chave dele para a caixa de uma agenda
+// - POST   /api/paciente/sair                apaga a sessão da área
 //
 // Nunca registra corpo de pedido, cabeçalho de assinatura nem nada da ficha nos logs.
 
@@ -26,6 +33,7 @@ import {
   ErroAgenda,
   executar,
   LIMITE_CORPO,
+  LIMITE_ENVELOPE,
   LIMITE_PACOTE,
   linkLigado,
   type PaginaCompleta,
@@ -46,6 +54,17 @@ import {
   sessaoDaAgenda,
   voltaDoLogin,
 } from './login';
+import {
+  apagarSessaoPaciente,
+  COOKIE_IDA_PACIENTE,
+  CSP_PACIENTE,
+  codigosDaSessao,
+  inicioDoLoginPaciente,
+  MAX_AGENDAS_POR_CHAMADA,
+  novaSessaoPaciente,
+  paginaPaciente,
+  voltaDoLoginPaciente,
+} from './paciente';
 import {
   cspDaPagina,
   estiloDaCor,
@@ -388,6 +407,158 @@ export async function login(req: Request, env: EnvAgenda, agora: number): Promis
   }
 }
 
+// ─── Área do paciente (ADR 0029) ────────────────────────────────────────────────────────────
+
+const cabecalhosPaciente = (extra: Record<string, string> = {}) => ({
+  'Content-Type': 'text/html; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'Content-Security-Policy': CSP_PACIENTE,
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'DENY',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+  ...extra,
+});
+
+/** /paciente, /_/paciente/entrar e /_/paciente/volta. */
+export async function areaPaciente(req: Request, env: EnvAgenda, agora: number): Promise<Response> {
+  const url = new URL(req.url);
+  const cfg = configLogin(env);
+  const provedores = provedoresLigados(cfg);
+  if (req.method !== 'GET' && req.method !== 'HEAD')
+    return new Response('Método não permitido.', { status: 405 });
+  if (env.LIMITE_VISITA && !(await env.LIMITE_VISITA.limit({ key: ip(req) })).success)
+    return new Response('Muitos pedidos. Espere um minuto.', {
+      status: 429,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60' },
+    });
+  const voltar = (destino: string, extra: Record<string, string> = {}) =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        Location: destino,
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        ...extra,
+      },
+    });
+  if (url.pathname === '/paciente' || url.pathname === '/paciente/')
+    return new Response(req.method === 'HEAD' ? null : paginaPaciente({ provedores }), {
+      headers: cabecalhosPaciente(),
+    });
+  if (url.pathname === '/_/paciente/entrar') {
+    const provedor = url.searchParams.get('provedor') ?? '';
+    if (!PROVEDOR.test(provedor) || !provedores.includes(provedor as Provedor))
+      return voltar('/paciente');
+    const adicionar = url.searchParams.get('adicionar') ?? '';
+    const { url: destino, cookie } = await inicioDoLoginPaciente(
+      cfg,
+      provedor as Provedor,
+      url.origin,
+      apelidoValido(adicionar) ? adicionar : '',
+      agora,
+    );
+    return voltar(destino, { 'Set-Cookie': cookie });
+  }
+  // /_/paciente/volta
+  const apagarIda = `${COOKIE_IDA_PACIENTE}=; Path=/_/paciente/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+  try {
+    const v = await voltaDoLoginPaciente(
+      cfg,
+      url.searchParams,
+      lerCookies(req.headers.get('Cookie'))[COOKIE_IDA_PACIENTE],
+      url.origin,
+      agora,
+      env.BUSCAR_LOGIN ?? fetch,
+    );
+    const h = new Headers(cabecalhosPaciente());
+    h.append('Set-Cookie', apagarIda);
+    h.append('Set-Cookie', await novaSessaoPaciente(cfg.segredo, v, agora));
+    // O acesso do Drive vai só dentro da página (nunca no endereço); a página troca o endereço por
+    // /paciente logo ao abrir, para um recarregar não usar o código de novo.
+    return new Response(
+      paginaPaciente({
+        provedores,
+        entrou: {
+          provedor: v.provedor,
+          nome: v.nome,
+          email: v.email,
+          acesso: v.acesso,
+          expiraEm: v.expiraEm,
+          semDrive: v.semDrive,
+          adicionar: v.adicionar,
+        },
+      }),
+      { headers: h },
+    );
+  } catch (e) {
+    if (!(e instanceof ErroLogin)) console.log(JSON.stringify({ loginPaciente: 'falha' }));
+    return voltar('/paciente?erro=login', { 'Set-Cookie': apagarIda });
+  }
+}
+
+const APELIDO_NA_LISTA = /^[a-z0-9-]{3,40}$/;
+
+/** /api/paciente/*: só a própria página (mesma origem), com a sessão da área. */
+export async function apiPaciente(req: Request, env: EnvAgenda, agora: number): Promise<Response> {
+  const url = new URL(req.url);
+  if (req.method !== 'POST') return json({ erro: 'metodo' }, 405);
+  if (req.headers.get('Origin') !== url.origin) return json({ erro: 'origem' }, 403);
+  if (url.pathname === '/api/paciente/sair')
+    return json({ ok: true }, 200, { 'Set-Cookie': apagarSessaoPaciente() });
+  const enviar = url.pathname === '/api/paciente/enviar';
+  if (!enviar && url.pathname !== '/api/paciente/caixa')
+    return json({ erro: 'nao_encontrado' }, 404);
+  const limite = enviar ? env.LIMITE_FICHA : env.LIMITE_VISITA;
+  if (limite && !(await limite.limit({ key: ip(req) })).success)
+    return json({ erro: 'limite', mensagem: 'Muitos pedidos. Espere um minuto.' }, 429);
+  const texto = await req.text();
+  if (texto.length > (enviar ? 5 * LIMITE_ENVELOPE + 8192 : 4096))
+    return json({ erro: 'grande', mensagem: 'Pedido grande demais.' }, 413);
+  let d: Record<string, unknown>;
+  try {
+    d = JSON.parse(texto) as Record<string, unknown>;
+  } catch {
+    return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400);
+  }
+  const pedidas = enviar ? [d.agenda] : Array.isArray(d.agendas) ? d.agendas : [];
+  const apelidos = [
+    ...new Set(
+      pedidas.filter(
+        (a): a is string => typeof a === 'string' && APELIDO_NA_LISTA.test(a) && apelidoValido(a),
+      ),
+    ),
+  ];
+  if (apelidos.length > MAX_AGENDAS_POR_CHAMADA)
+    return json({ erro: 'grande', mensagem: 'Muitas agendas de uma vez.' }, 413);
+  const codigos = await codigosDaSessao(
+    env.SERVIDOR_SEGREDO,
+    req.headers.get('Cookie'),
+    apelidos,
+    agora,
+  );
+  if (!codigos) return json({ erro: 'sem_login', mensagem: 'Entre de novo com a sua conta.' }, 401);
+  if (enviar) {
+    const apelido = apelidos[0];
+    const codigo = apelido ? codigos.get(apelido) : undefined;
+    if (!apelido || !codigo) return json({ erro: 'invalido', mensagem: 'Agenda inválida.' }, 400);
+    return chamar(env, apelido, {
+      acao: 'depositarPaciente',
+      codigo,
+      apagar: d.apagar,
+      envelopes: d.envelopes,
+    });
+  }
+  const agendas: Record<string, unknown> = {};
+  await Promise.all(
+    apelidos.map(async (a) => {
+      const r = await chamar(env, a, { acao: 'caixaPaciente', codigo: codigos.get(a) });
+      agendas[a] = r.ok ? await r.json() : { erro: true };
+    }),
+  );
+  return json({ agendas });
+}
+
 // ─── A página pública ───────────────────────────────────────────────────────────────────────
 
 /** Teto por agenda (ADR 0028): uma psicóloga muito procurada não derruba as outras. */
@@ -483,7 +654,15 @@ export async function pagina(req: Request, env: EnvAgenda, agora = Date.now()): 
 export default {
   async fetch(req: Request, env: EnvAgenda): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/api/paciente/')) return apiPaciente(req, env, Date.now());
     if (url.pathname.startsWith('/api/')) return rotear(req, env);
+    if (
+      url.pathname === '/paciente' ||
+      url.pathname === '/paciente/' ||
+      url.pathname === '/_/paciente/entrar' ||
+      url.pathname === '/_/paciente/volta'
+    )
+      return areaPaciente(req, env, Date.now());
     if (url.pathname === '/_/entrar' || url.pathname === '/_/volta')
       return login(req, env, Date.now());
     return pagina(req, env);

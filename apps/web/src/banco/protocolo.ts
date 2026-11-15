@@ -10,6 +10,7 @@ import type { ConfigWhatsApp } from '../app/whatsappApi';
 import type { TipoPronto } from '../documentos/prontos';
 import type { AgendaExterna } from './agendaExterna';
 import type { ApagadoDoBanco } from './apagarDados';
+import type { EnvelopeParaEnviar, RespostaDaCaixa } from './areaPaciente';
 import type { Decisao, NovoPedido, PedidoPaciente, ResultadoRecebimento } from './envelope';
 
 /** O que falta ir para a nuvem antes de apagar este navegador. */
@@ -554,6 +555,13 @@ export type Pedidos = PedidosConformidade & {
     };
   };
   listarReservasAgenda: { pedido: { desde: string }; resposta: ReservaAgenda[] };
+  // ─── Área do paciente (ADR 0029): a caixa de passagem, na mesma busca ───
+  envelopesParaEnviar: { pedido: { limite: number }; resposta: EnvelopeParaEnviar[] };
+  marcarEntregues: { pedido: { ids: string[] }; resposta: true };
+  receberCaixaDaAgenda: {
+    pedido: { respostas: RespostaDaCaixa[] };
+    resposta: { tratados: string[]; resultados: ResultadoRecebimento[]; ligados: number };
+  };
   marcarConflitoReserva: { pedido: { id: string }; resposta: true };
   resolverConflitoReserva: { pedido: { id: string }; resposta: true };
   // ─── Perfil no Google (briefing 2, 06/11) ───

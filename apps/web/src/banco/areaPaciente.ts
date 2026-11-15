@@ -11,6 +11,7 @@
 //   pelo recebimento do 0026 e trata, a mais, a resposta ao convite.
 import {
   type CartaParaPaciente,
+  CODIGO_CONTA,
   type ConviteLink,
   ErroEnvelope,
   limparVinculo,
@@ -20,15 +21,18 @@ import {
   type ValorEnvelope,
 } from '@psixia/core';
 import {
+  abrirChaveDaAgenda,
   abrirResposta,
   acharEnvelopes,
   codificarFragmento,
   type EnvelopeAchado,
   novasChavesPedido,
   PacoteInvalido,
+  PREFIXO_CHAVE,
   selarParaPaciente,
 } from '@psixia/crypto/envelope';
 import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
+import { chavesDaCaixa } from './agendaPublica';
 import {
   CAMPOS_CADASTRO,
   cancelarPedido,
@@ -197,6 +201,7 @@ async function receberVinculo(
   banco: Banco,
   env: EnvelopeAchado,
   agora: Date,
+  codigoDaCaixa?: string,
 ): Promise<ResultadoRecebimento | null> {
   const l = linhaDoConvite(banco, env.pedidoId);
   if (!l) return null;
@@ -238,7 +243,7 @@ async function receberVinculo(
   banco.run(
     `UPDATE area_paciente SET chave_publica = ?, codigo = coalesce(?, codigo), ligado_em = ?,
        desligado_em = NULL, convite_chave_privada = NULL, atualizado_em = ? WHERE id = ?`,
-    [vinculo.chave, vinculo.codigo ?? null, iso, iso, l.id],
+    [vinculo.chave, codigoDaCaixa ?? vinculo.codigo ?? null, iso, iso, l.id],
   );
   await liberarMeuCadastro(banco, l.paciente_id, null, agora);
   return resultadoConvite(
@@ -252,7 +257,8 @@ async function receberVinculo(
 
 /**
  * Grava o endereço da caixa (o "código do paciente na agenda", ADR 0028) quando ele chega por
- * outro caminho, como o 1º pedido de horário feito com login.
+ * outro caminho, como o 1º pedido de horário feito com login. Só se ainda não tem: a conta que
+ * aceitou o convite (e guarda a chave) pode não ser a mesma que marcou o horário.
  */
 export function gravarEnderecoDaArea(
   banco: Banco,
@@ -262,8 +268,8 @@ export function gravarEnderecoDaArea(
 ): void {
   const iso = agora.toISOString();
   banco.run(
-    'UPDATE area_paciente SET codigo = ?, atualizado_em = ? WHERE paciente_id = ? AND codigo IS NOT ?',
-    [codigo, iso, pacienteId, codigo],
+    'UPDATE area_paciente SET codigo = ?, atualizado_em = ? WHERE paciente_id = ? AND codigo IS NULL',
+    [codigo, iso, pacienteId],
   );
 }
 
@@ -401,12 +407,21 @@ export async function receberNaArea(
   banco: Banco,
   texto: string,
   agora = new Date(),
+  /** Quando veio pela caixa da agenda: o código da conta de quem mandou (dito pelo servidor). */
+  codigo?: string,
 ): Promise<ResultadoRecebimento[]> {
   const saida: ResultadoRecebimento[] = [];
   for (const r of await receberRespostas(banco, texto, agora)) {
     if (r.resultado === 'desconhecido') {
       const env = acharEnvelopes(texto).find((e) => e.pedidoId === r.pedidoId);
-      const convite = env ? await receberVinculo(banco, env, agora) : null;
+      const convite = env
+        ? await receberVinculo(
+            banco,
+            env,
+            agora,
+            codigo && CODIGO_CONTA.test(codigo) ? codigo : undefined,
+          )
+        : null;
       saida.push(convite ?? r);
       continue;
     }
@@ -456,4 +471,92 @@ export function marcarEntregues(banco: Banco, ids: readonly string[], agora = ne
         [iso, iso, id],
       );
   });
+}
+
+// ─── O que chega pela caixa da agenda ─────────────────────────────────────────────────────────
+
+/**
+ * A chave do paciente que entrou na área pela agenda pública (PSIXIA-K1, selada para a caixa da
+ * agenda). Só liga se a conta dele já está ligada a um paciente (ela confirmou um pedido feito
+ * com login, ADR 0028); senão ignora, e a página dele manda de novo numa próxima visita. Área
+ * desligada por ela não volta sozinha: precisa de convite.
+ */
+export async function receberChaveDaAgenda(
+  banco: Banco,
+  codigo: string,
+  envelope: string,
+  agora = new Date(),
+): Promise<'ligado' | 'igual' | 'ignorado'> {
+  if (!CODIGO_CONTA.test(codigo)) return 'ignorado';
+  const chaves = chavesDaCaixa(banco);
+  if (!chaves) return 'ignorado';
+  let chave: string;
+  try {
+    chave = (await abrirChaveDaAgenda(chaves, envelope)).chave;
+  } catch (e) {
+    if (e instanceof PacoteInvalido) return 'ignorado';
+    throw e;
+  }
+  const conta = banco.all<{ paciente_id: string }>(
+    'SELECT paciente_id FROM contas_agenda WHERE id = ? AND excluido_em IS NULL',
+    [codigo],
+  )[0];
+  if (!conta || !obterPaciente(banco, conta.paciente_id)) return 'ignorado';
+  const l = linhaDoPaciente(banco, conta.paciente_id);
+  if (l?.desligado_em) return 'ignorado';
+  const iso = agora.toISOString();
+  if (estaLigado(l) && l.chave_publica === chave) {
+    gravarEnderecoDaArea(banco, conta.paciente_id, codigo, agora);
+    return 'igual';
+  }
+  // Ligar, ou trocar a chave (ele perdeu a pasta escondida e fez outra): sai um "Meu cadastro".
+  if (l)
+    banco.run(
+      `UPDATE area_paciente SET chave_publica = ?, codigo = ?, ligado_em = coalesce(ligado_em, ?),
+         atualizado_em = ? WHERE id = ?`,
+      [chave, codigo, iso, iso, l.id],
+    );
+  else
+    inserir(banco, schema.area_paciente, {
+      id: uuidv7(),
+      criado_em: iso,
+      atualizado_em: iso,
+      paciente_id: conta.paciente_id,
+      chave_publica: chave,
+      codigo,
+      ligado_em: iso,
+    });
+  await liberarMeuCadastro(banco, conta.paciente_id, null, agora);
+  return 'ligado';
+}
+
+/** O que o servidor da agenda manda da caixa: id, código da conta de quem mandou e o envelope. */
+export type RespostaDaCaixa = { id: string; codigo: string; envelope: string };
+
+/**
+ * Recebe o que os pacientes deixaram na caixa da agenda: respostas (R1, como no 0026, inclusive ao
+ * convite) e chaves (K1). `tratados` volta ao servidor na busca seguinte, para apagar de lá.
+ */
+export async function receberCaixaDaAgenda(
+  banco: Banco,
+  respostas: readonly RespostaDaCaixa[],
+  agora = new Date(),
+): Promise<{ tratados: string[]; resultados: ResultadoRecebimento[]; ligados: number }> {
+  const tratados: string[] = [];
+  const resultados: ResultadoRecebimento[] = [];
+  let ligados = 0;
+  for (const r of respostas.slice(0, 100)) {
+    if (
+      typeof r?.id !== 'string' ||
+      !/^[A-Za-z0-9_-]{8,64}$/.test(r.id) ||
+      typeof r.codigo !== 'string' ||
+      typeof r.envelope !== 'string'
+    )
+      continue;
+    if (r.envelope.startsWith(`${PREFIXO_CHAVE}.`)) {
+      if ((await receberChaveDaAgenda(banco, r.codigo, r.envelope, agora)) === 'ligado') ligados++;
+    } else resultados.push(...(await receberNaArea(banco, r.envelope, agora, r.codigo)));
+    tratados.push(r.id);
+  }
+  return { tratados, resultados, ligados };
 }
