@@ -64,6 +64,10 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   // consultório poder abrir a resposta; o diário é um registro por dia do paciente.
   pedidos_paciente: { clinicas: ['resposta'] },
   diario_humor: { chave: ['paciente_id', 'data'], clinicas: ['nota'] },
+  // Área do paciente (ADR 0029): uma ligação por paciente (dois aparelhos convidando ao mesmo
+  // tempo dão a mesma linha); a fila de envelopes já selados vai para qualquer aparelho mandar.
+  area_paciente: { chave: ['paciente_id'] },
+  caixa_saida: {},
   // Grupo F (06/11): lista de espera e autorizações dos convênios.
   lista_espera: {},
   autorizacoes_convenio: {},

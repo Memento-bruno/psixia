@@ -1,3 +1,4 @@
+export * from './areaPaciente';
 export * from './busca';
 export * from './cobranca';
 export * from './cor';

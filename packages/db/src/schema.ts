@@ -636,11 +636,58 @@ export const pedidos_paciente = sqliteTable(
     decisoes: text(),
     /** Onde a resposta entrou: a aplicação do questionário ou o documento assinado. */
     registro_id: text(),
+    /** Área do paciente (ADR 0029): liberado na área dele, e não mandado por link. */
+    na_area: booleano('na_area'),
   },
   (t) => [
     index('pedidos_paciente_paciente').on(t.paciente_id, t.criado_em),
     checarLista('pedidos_paciente', 'tipo', TIPOS_PEDIDO_PACIENTE),
   ],
+);
+
+/**
+ * Área do paciente (ADR 0029): a ligação de um paciente com a área dele. Uma linha por paciente.
+ * Sem dado clínico: a chave pública dele, o endereço da caixa e o convite de uso único.
+ */
+export const area_paciente = sqliteTable(
+  'area_paciente',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    /** X25519 do paciente (base64 URL): o app sela para ela o que libera. */
+    chave_publica: text(),
+    /** "Código do paciente na agenda" (HMAC do Worker da agenda, ADR 0028): endereço da caixa. */
+    codigo: text(),
+    ligado_em: text(),
+    desligado_em: text(),
+    /** Convite de uso único: id (a resposta volta como PSIXIA-R1.<id>), chaves e validade. */
+    convite_id: text(),
+    convite_chave_publica: text(),
+    /** Vazia depois de usado, vencido ou trocado. */
+    convite_chave_privada: text(),
+    convite_expira_em: text(),
+  },
+  (t) => [uniqueIndex('area_paciente_paciente').on(t.paciente_id)],
+);
+
+/**
+ * Envelopes selados para o paciente (PSIXIA-P1) esperando ir para a caixa de passagem da agenda.
+ * O app manda na chamada "publicar e buscar" e marca a entrega.
+ */
+export const caixa_saida = sqliteTable(
+  'caixa_saida',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    envelope: text().notNull(),
+    /** Quando o servidor da agenda confirmou que guardou. */
+    entregue_em: text(),
+  },
+  (t) => [index('caixa_saida_paciente').on(t.paciente_id, t.criado_em)],
 );
 
 /** Diário de humor que o paciente manda de casa: um registro por dia. */
