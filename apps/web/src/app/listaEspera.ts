@@ -2,11 +2,12 @@
 // (uma sessão cancelada ou um horário vazio dentro do horário de atendimento), a Agenda mostra quem
 // da lista combina com ele e deixa avisar pelo WhatsApp ou pelo e-mail, com o texto pronto. Nada sai
 // sozinho: a psicóloga revisa e decide. Tudo puro (sem banco, sem tela) para testar.
+
+import { type HorarioAtendimento, horariosOferecidos, paraHora } from '@psixia/core';
 import type { PacienteLista } from '../banco/consultas';
 import type { Espera, Prioridade, Turno } from '../banco/listaEspera';
-import type { Expediente } from '../banco/preferenciasAtendimento';
 import type { CompromissoExterno } from '../nuvem/calendario';
-import { DURACAO_PADRAO, diaDaSemana, externosDoDia, minutos, sessoesNoHorario } from './agenda';
+import { diaDaSemana, externosDoDia, minutos, sessoesNoHorario } from './agenda';
 import { diaPorExtenso, primeiroNome } from './avisoSessao';
 import { feriados } from './capacidade';
 
@@ -62,36 +63,38 @@ export const somarHora = (hora: string, min: number) => {
 };
 
 /**
- * Os horários vazios de um dia dentro do horário de atendimento: de hora em hora (a sessão de 50
- * minutos e o intervalo), sem sessão marcada (a falta justificada libera o horário) e sem
- * compromisso ocupado do Google ou do Outlook. Feriado nacional e dia fora do atendimento não têm
+ * Os horários vazios de um dia dentro do horário de atendimento: os horários oferecidos (a grade de
+ * cada período, com a duração e o intervalo das regras, sem bater em pausa), sem sessão marcada (a
+ * falta justificada libera o horário) e sem compromisso ocupado do Google ou do Outlook. Folga,
+ * férias, feriado (e feriado nacional, se ela não atende neles) e dia fora do atendimento não têm
  * horário livre; hoje, só os que ainda vêm (`agoraMin`: minutos desde a meia-noite).
  */
 export function horariosLivres(
   pacientes: readonly PacienteLista[],
   externos: readonly CompromissoExterno[],
-  expediente: Expediente | null,
+  horario: HorarioAtendimento | null,
   dia: string,
   hoje: string,
   agoraMin = 0,
 ): string[] {
-  if (!expediente || dia < hoje) return [];
-  if (!expediente.dias.includes(diaDaSemana(dia))) return [];
-  if (feriados(Number(dia.slice(0, 4))).has(dia)) return [];
+  if (!horario || dia < hoje) return [];
   const ocupados = externosDoDia(externos, dia);
   if (ocupados.diaInteiro.some((e) => !e.livre)) return [];
+  const duracao = horario.regras.duracaoMin;
   const r: string[] = [];
-  const fimDoDia = minutos(expediente.ate);
-  for (let ini = minutos(expediente.de); ini + DURACAO_PADRAO <= fimDoDia; ini += 60) {
-    const hora = somarHora('00:00', ini);
+  for (const ini of horariosOferecidos(horario, dia, ehFeriadoNacional)) {
+    const hora = paraHora(ini);
     if (dia === hoje && ini <= agoraMin) continue;
-    if (sessoesNoHorario(pacientes, dia, hora, DURACAO_PADRAO).length) continue;
-    const fim = ini + DURACAO_PADRAO;
+    if (sessoesNoHorario(pacientes, dia, hora, duracao).length) continue;
+    const fim = ini + duracao;
     if (ocupados.comHora.some((x) => !x.e.livre && x.inicio < fim && ini < x.fim)) continue;
     r.push(hora);
   }
   return r;
 }
+
+/** Feriado nacional (Carnaval, Corpus Christi e os fixos), pela mesma lista da capacidade. */
+export const ehFeriadoNacional = (dia: string) => feriados(Number(dia.slice(0, 4))).has(dia);
 
 /** O aviso de horário livre para quem está na lista (sem nada clínico, sem preço). */
 export function textoAvisoEspera(a: {

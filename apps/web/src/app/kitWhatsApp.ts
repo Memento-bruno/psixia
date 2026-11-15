@@ -2,7 +2,7 @@
 // colar no app WhatsApp Business (grátis): saudação, mensagem de ausência, respostas rápidas e
 // etiquetas. Os dados vêm de Dados profissionais e das preferências da agenda. Nada é enviado pelo
 // Psixia. Sem preço como propaganda (Código de Ética do psicólogo, art. 20). Puro para testar.
-import type { Expediente } from '../banco/preferenciasAtendimento';
+import { type HorarioAtendimento, resumoDoHorario } from '@psixia/core';
 import type { DadosProfissional } from '../banco/profissional';
 
 export type TextoKit = {
@@ -15,23 +15,12 @@ export type TextoKit = {
   onde: string;
 };
 
-const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
-
-/** `seg a sex, das 08:00 às 18:00` (dias seguidos viram faixa). */
-export function expedienteTexto(e: Expediente | null): string | null {
-  if (!e?.dias.length) return null;
-  const d = [...e.dias].sort();
-  const seguidos = d.every((x, i) => i === 0 || x === (d[i - 1] as number) + 1);
-  const dias =
-    d.length === 1
-      ? DIAS[d[0] as number]
-      : seguidos && d.length > 2
-        ? `${DIAS[d[0] as number]} a ${DIAS[d.at(-1) as number]}`
-        : `${d
-            .slice(0, -1)
-            .map((x) => DIAS[x])
-            .join(', ')} e ${DIAS[d.at(-1) as number]}`;
-  return `${dias}, das ${e.de} às ${e.ate}`;
+/**
+ * `segunda a sexta, das 08:00 às 18:00`; com vários períodos,
+ * `segunda e quarta, das 08:00 às 10:00 e das 20:00 às 02:00; sábado, das 09:00 às 12:00`.
+ */
+export function expedienteTexto(h: HorarioAtendimento | null): string | null {
+  return resumoDoHorario(h);
 }
 
 export function enderecoTexto(p: DadosProfissional | null): string | null {
@@ -45,12 +34,12 @@ export function textosDoKit(a: {
   profissional: DadosProfissional | null;
   linkAgendamento: string | null;
   chavePix: string | null;
-  expediente: Expediente | null;
+  horario: HorarioAtendimento | null;
 }): TextoKit[] {
   const nome = a.profissional?.nome?.trim() || '[seu nome]';
   const crp = a.profissional?.crp?.trim() ? ` (CRP ${a.profissional.crp.trim()})` : '';
   const link = a.linkAgendamento?.trim() || null;
-  const horario = expedienteTexto(a.expediente);
+  const horario = expedienteTexto(a.horario);
   const endereco = enderecoTexto(a.profissional) ?? '[endereço do consultório]';
   const pix = a.chavePix?.trim() || '[sua chave Pix]';
   const marcar = link

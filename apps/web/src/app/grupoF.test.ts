@@ -1,6 +1,7 @@
 // Grupo F (06/11): as contas puras da lista de espera, da confirmação, das autorizações do convênio,
 // da guia TISS e do Kit WhatsApp Business. Só dados INVENTADOS.
 import { createHash } from 'node:crypto';
+import { deExpedienteAntigo } from '@psixia/core';
 import { describe, expect, it } from 'vitest';
 import type { Autorizacao } from '../banco/autorizacoes';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
@@ -117,7 +118,8 @@ describe('lista de espera', () => {
       eventoId: '1',
       podeCancelar: true,
     };
-    const exp = { dias: [1, 2, 3, 4, 5], de: '08:00', ate: '13:00' };
+    // O expediente antigo migrado acha os mesmos horários de antes.
+    const exp = deExpedienteAntigo({ dias: [1, 2, 3, 4, 5], de: '08:00', ate: '13:00' });
     expect(horariosLivres(pacientes, [ocupado], exp, '2026-11-09', '2026-11-01')).toEqual([
       '08:00',
       '10:00',
@@ -428,10 +430,10 @@ describe('Kit WhatsApp Business', () => {
   };
 
   it('horário por extenso', () => {
-    expect(expedienteTexto({ dias: [1, 2, 3, 4, 5], de: '08:00', ate: '18:00' })).toBe(
-      'segunda a sexta, das 08:00 às 18:00',
-    );
-    expect(expedienteTexto({ dias: [1, 3], de: '08:00', ate: '12:00' })).toBe(
+    expect(
+      expedienteTexto(deExpedienteAntigo({ dias: [1, 2, 3, 4, 5], de: '08:00', ate: '18:00' })),
+    ).toBe('segunda a sexta, das 08:00 às 18:00');
+    expect(expedienteTexto(deExpedienteAntigo({ dias: [1, 3], de: '08:00', ate: '12:00' }))).toBe(
       'segunda e quarta, das 08:00 às 12:00',
     );
     expect(expedienteTexto(null)).toBeNull();
@@ -442,7 +444,7 @@ describe('Kit WhatsApp Business', () => {
       profissional,
       linkAgendamento: 'https://calendar.app.google/x',
       chavePix: 'consultorio@exemplo.com',
-      expediente: { dias: [1, 2, 3, 4, 5], de: '08:00', ate: '18:00' },
+      horario: deExpedienteAntigo({ dias: [1, 2, 3, 4, 5], de: '08:00', ate: '18:00' }),
     });
     expect(textos.map((t) => t.atalho).filter(Boolean)).toEqual([
       'valores',
@@ -462,7 +464,7 @@ describe('Kit WhatsApp Business', () => {
       profissional: null,
       linkAgendamento: null,
       chavePix: null,
-      expediente: null,
+      horario: null,
     });
     expect(vazio.find((t) => t.id === 'pix')?.texto).toContain('[sua chave Pix]');
     expect(vazio.find((t) => t.id === 'endereco')?.texto).toContain('[endereço do consultório]');

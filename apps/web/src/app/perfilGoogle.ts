@@ -5,8 +5,8 @@
 // art. 20, e Resolução CFP 03/2007): sem promessa de cura ou de resultado, sem depoimento, sem preço
 // como propaganda e sem superlativo. Puro para testar.
 
+import { faixasDoDia, type HorarioAtendimento } from '@psixia/core';
 import type { ModalidadePerfil } from '../banco/perfilGoogle';
-import type { Expediente } from '../banco/preferenciasAtendimento';
 import type { DadosProfissional } from '../banco/profissional';
 
 export const LINK_CRIAR_PERFIL = 'https://business.google.com/create';
@@ -123,16 +123,25 @@ const DIAS_SEMANA = [
   'Sábado',
 ];
 
-/** O horário dia a dia, de segunda a domingo, como o Google pergunta. */
-export function horarioPorDia(e: Expediente | null): { dia: string; horario: string }[] | null {
-  if (!e?.dias.length) return null;
-  return [1, 2, 3, 4, 5, 6, 0].map((d) => ({
-    dia: DIAS_SEMANA[d] as string,
-    horario: e.dias.includes(d) ? `${e.de} às ${e.ate}` : 'Fechado',
-  }));
+/**
+ * O horário dia a dia, de segunda a domingo, como o Google pergunta. Vários períodos (e as pausas)
+ * viram vários horários no mesmo dia; o que passa da meia-noite fica no dia em que começa, como o
+ * Google aceita (`20:00 às 02:00`).
+ */
+export function horarioPorDia(
+  h: HorarioAtendimento | null,
+): { dia: string; horario: string }[] | null {
+  if (!h?.semana.some((ps) => ps.length)) return null;
+  return [1, 2, 3, 4, 5, 6, 0].map((d) => {
+    const faixas = faixasDoDia(h.semana[d] ?? []);
+    return {
+      dia: DIAS_SEMANA[d] as string,
+      horario: faixas.length ? faixas.join(', ') : 'Fechado',
+    };
+  });
 }
 
-export function horarioTexto(e: Expediente | null): string | null {
+export function horarioTexto(e: HorarioAtendimento | null): string | null {
   return (
     horarioPorDia(e)
       ?.map((h) => `${h.dia}: ${h.horario}`)

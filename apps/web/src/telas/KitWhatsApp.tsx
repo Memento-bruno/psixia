@@ -52,7 +52,7 @@ export function TelaKitWhatsApp() {
     profissional,
     linkAgendamento: prefs.linkAgendamento,
     chavePix,
-    expediente: prefs.expediente,
+    horario: prefs.horario,
   });
   const faltando = [
     !profissional?.nome && 'seu nome',

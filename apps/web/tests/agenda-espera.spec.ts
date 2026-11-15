@@ -29,12 +29,9 @@ test('lista de espera, horário livre e confirmação da sessão', async ({ page
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
   const horario = page.getByRole('form', { name: 'Horário de atendimento' });
-  await expect(horario.getByRole('button', { name: 'terça' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await horario.getByLabel('Das').fill('08:00');
-  await horario.getByLabel('Até').fill('12:00');
+  // Formulário novo (15/11): vem com segunda a sexta das 8h às 18h; a terça fica das 8h às 12h.
+  await expect(horario.getByLabel('Começo do período 1 de terça')).toHaveValue('08:00');
+  await horario.getByLabel('Fim do período 1 de terça').fill('12:00');
   await horario.getByRole('button', { name: 'Salvar horário' }).click();
   await expect(horario.getByRole('status')).toHaveText('Salvo.');
   const link = page.getByRole('form', { name: 'Agendamento pelo paciente' });

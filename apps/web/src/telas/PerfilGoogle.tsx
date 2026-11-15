@@ -219,18 +219,18 @@ export function TelaPerfilGoogle() {
                   horário de atendimento de Configurações › Google Agenda e Outlook.
                 </Info>
               </h2>
-              {prefs.expediente && (
+              {prefs.horario && (
                 <BotaoCopiar
-                  texto={horarioTexto(prefs.expediente) ?? ''}
+                  texto={horarioTexto(prefs.horario) ?? ''}
                   rotulo="Horário de atendimento"
                 />
               )}
             </header>
-            {prefs.expediente ? (
+            {prefs.horario ? (
               <>
-                <p className="m-0 text-xs text-texto-suave">{expedienteTexto(prefs.expediente)}</p>
+                <p className="m-0 text-xs text-texto-suave">{expedienteTexto(prefs.horario)}</p>
                 <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
-                  {horarioPorDia(prefs.expediente)?.map((h) => (
+                  {horarioPorDia(prefs.horario)?.map((h) => (
                     <div key={h.dia} className="contents">
                       <dt className="text-texto-suave">{h.dia}</dt>
                       <dd className="m-0">{h.horario}</dd>

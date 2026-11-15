@@ -2,22 +2,24 @@
 // psicóloga (Google Agenda ou Calendly), o horário de atendimento (para a Agenda achar os horários
 // livres e sugerir a lista de espera) e a chave Pix das respostas rápidas do WhatsApp Business.
 // Fica em `configuracoes`, então sincroniza com os outros aparelhos.
+// Desde 15/11 (agenda pública, ADR 0028), o horário tem vários períodos por dia, pausas, exceções e
+// as regras da reserva (`HorarioAtendimento` de @psixia/core). O expediente antigo (`expediente`:
+// dias, das, até) é lido e vira o novo sozinho, sem perder nada.
+import {
+  conferirHorario,
+  deExpedienteAntigo,
+  type HorarioAtendimento,
+  lerHorario,
+} from '@psixia/core';
 import { type Banco, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export const CHAVE_PREFERENCIAS = 'agenda.preferencias';
 
-export type Expediente = {
-  /** Dias da semana de atendimento (0 = domingo). */
-  dias: number[];
-  /** `HH:MM`. */
-  de: string;
-  ate: string;
-};
-
 export type PreferenciasAtendimento = {
   linkAgendamento: string | null;
-  expediente: Expediente | null;
+  /** Horário de atendimento (Configurações › Agenda). */
+  horario: HorarioAtendimento | null;
   chavePix: string | null;
   /**
    * Compromissos do Google ou do Outlook que viraram sessão ("Transformar em sessão"): a Agenda
@@ -28,7 +30,7 @@ export type PreferenciasAtendimento = {
 
 export const PREFERENCIAS_VAZIAS: PreferenciasAtendimento = {
   linkAgendamento: null,
-  expediente: null,
+  horario: null,
   chavePix: null,
   convertidos: [],
 };
@@ -36,15 +38,14 @@ export const PREFERENCIAS_VAZIAS: PreferenciasAtendimento = {
 /** Quantos compromissos convertidos ficam lembrados (os mais antigos já saíram da Agenda). */
 const MAX_CONVERTIDOS = 500;
 
-const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-function lerExpediente(x: unknown): Expediente | null {
-  const e = x as Partial<Expediente> | null;
-  if (!e || !Array.isArray(e.dias) || typeof e.de !== 'string' || typeof e.ate !== 'string')
-    return null;
-  if (!HORA.test(e.de) || !HORA.test(e.ate) || e.ate <= e.de) return null;
-  const dias = e.dias.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
-  return dias.length ? { dias: [...new Set(dias)].sort(), de: e.de, ate: e.ate } : null;
+/** O horário guardado; o formato antigo (`expediente`) vira o novo. */
+function lerHorarioGuardado(p: {
+  horario?: unknown;
+  expediente?: unknown;
+}): HorarioAtendimento | null {
+  return (
+    lerHorario(p.horario) ?? (p.horario === undefined ? deExpedienteAntigo(p.expediente) : null)
+  );
 }
 
 export function obterPreferencias(banco: Banco): PreferenciasAtendimento {
@@ -55,10 +56,10 @@ export function obterPreferencias(banco: Banco): PreferenciasAtendimento {
   );
   if (!v) return { ...PREFERENCIAS_VAZIAS, convertidos: [] };
   try {
-    const p = JSON.parse(v) as Partial<PreferenciasAtendimento>;
+    const p = JSON.parse(v) as Partial<PreferenciasAtendimento> & { expediente?: unknown };
     return {
       linkAgendamento: typeof p.linkAgendamento === 'string' ? p.linkAgendamento : null,
-      expediente: lerExpediente(p.expediente),
+      horario: lerHorarioGuardado(p),
       chavePix: typeof p.chavePix === 'string' ? p.chavePix : null,
       convertidos: Array.isArray(p.convertidos)
         ? p.convertidos.filter((x): x is string => typeof x === 'string')
@@ -94,14 +95,15 @@ export function salvarPreferencias(
       erros.linkAgendamento = 'Cole o link inteiro, começando por https://';
     novo.linkAgendamento = link;
   }
-  if ('expediente' in mudancas) {
-    const e = mudancas.expediente;
-    if (e) {
-      if (!HORA.test(e.de) || !HORA.test(e.ate)) erros.expediente = 'Horário inválido.';
-      else if (e.ate <= e.de) erros.expediente = 'O fim do atendimento é antes do começo.';
-      else if (!e.dias.length) erros.expediente = 'Escolha pelo menos um dia.';
-      novo.expediente = lerExpediente(e);
-    } else novo.expediente = null;
+  if ('horario' in mudancas) {
+    const h = mudancas.horario;
+    if (h) {
+      const limpo = lerHorario(h);
+      const e = limpo ? conferirHorario(h) : { horario: 'Cadastre pelo menos um período.' };
+      for (const [k, m] of Object.entries(e))
+        erros[k.startsWith('horario') ? k : `horario.${k}`] = m;
+      novo.horario = limpo;
+    } else novo.horario = null;
   }
   if ('chavePix' in mudancas) novo.chavePix = mudancas.chavePix?.trim() || null;
   if (mudancas.convertidos)

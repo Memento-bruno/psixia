@@ -183,8 +183,8 @@ fica como reserva quando a gravação falhar.
 
 ### 7. Licença
 
-A cada publicação o app manda a licença assinada (0027); o servidor confere e anota até quando vale.
-Ver decisão 5 para o que acontece ao vencer.
+Em suspenso (decisão 5). Quando ligada, cada publicação leva a licença assinada (0027) e o servidor
+anota até quando vale.
 
 ## Conta dos pedidos para 3.000 psicólogas (plano gratuito)
 
@@ -262,9 +262,9 @@ processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis
 3. Gravação falhou: segue para o WhatsApp se o pacote ficou guardado; se nem o servidor guardou, a
    página pede para tentar de novo.
 4. Padrão da máscara: "livres e bloqueios"; "só livres" opcional.
-5. Página só com licença ativa (o teste conta). Vencida: cabeçalho e "Agendamento on-line
-   indisponível no momento", sem horários e sem pedidos novos; os pedidos já feitos continuam
-   chegando ao app.
+5. Página só com licença ativa (o teste conta). **Em suspenso (15/11):** o Bruno pensa em deixar o
+   app gratuito com doações. A conferência da licença fica atrás de uma chave (`exigirLicenca`,
+   desligada); a página não depende de licença até ele decidir.
 6. Worker separado `psixia-agenda` no workers.dev agora; redirecionamento para sempre quando houver
    domínio. Não divulgar em massa antes do domínio.
 7. Ficha V1 = card "Essencial" do cadastro rápido (`telas/FormPaciente.tsx`, `exigirCpf` e
