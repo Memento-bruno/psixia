@@ -150,13 +150,28 @@ export function TelaAjuda() {
           <Link to="/agenda/pedidos" className={linkInterno}>
             Agenda › Pedidos de horário
           </Link>
-          . Nenhum horário fica reservado sozinho: você confirma pelo WhatsApp e agenda.
+          . Um pedido pela ficha nunca reserva sozinho: você confirma pelo WhatsApp e agenda.
         </p>
         <p>
           Quem não vira paciente tem os dados apagados no prazo que você escolheu (6 meses, se não
           mudar), e a tela avisa antes. As mudanças na agenda aparecem na página na hora cheia
           seguinte; um compromisso marcado fora do Psixia com o app fechado só entra quando o app
           abrir.
+        </p>
+      </Pergunta>
+      <Pergunta titulo="Reserva automática: como o paciente reserva sozinho?">
+        <p>
+          Ligue em Configurações › Google Agenda e Outlook › Agenda pública ("Paciente liberado
+          reserva sozinho") e escolha quantos horários futuros cada um pode ter e até quando pode
+          cancelar. O paciente entra na página com a conta Google ou Microsoft dele (só para dizer
+          quem é) e, no 1º pedido, manda a ficha; "Cadastrar e agendar" liga essa conta ao cadastro.
+        </p>
+        <p>
+          Ele fica liberado sozinho depois do 1º atendimento com presença, ou antes, com "Liberar
+          agora" na ficha dele (aba Cadastro). Alta, inativo ou "Revogar" tiram a liberação. A
+          reserva vira sessão na sua agenda na próxima vez que o app buscar os pedidos e aparece em
+          Agenda › Pedidos de horário, em "Reservas pela página"; se cruzar com outro compromisso,
+          fica marcada como conflito, com uma mensagem pronta para combinar outro horário.
         </p>
       </Pergunta>
       <Pergunta titulo="Como faço backup?">

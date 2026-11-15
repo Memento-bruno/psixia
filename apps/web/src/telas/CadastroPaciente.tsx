@@ -24,6 +24,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { StatusPaciente } from '../banco/consultas';
 import { type Atendimento, TIPO_PADRAO } from '../banco/convenios';
 import type { FichaPaciente } from '../banco/pacientes';
+import { ContaNaAgenda } from './ContaAgendaPaciente';
 import {
   BLOCOS_CADASTRO,
   CampoCadastro,
@@ -234,6 +235,7 @@ export function AbaCadastro({
           Mandar para a lixeira
         </Botao>
       </section>
+      <ContaNaAgenda pacienteId={ficha.id} />
     </div>
   );
 }

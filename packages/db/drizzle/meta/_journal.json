@@ -141,6 +141,13 @@
       "when": 1794760332851,
       "tag": "0019_pedidos_horario",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1794761524140,
+      "tag": "0020_reserva_automatica",
+      "breakpoints": true
     }
   ]
 }

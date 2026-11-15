@@ -7,6 +7,7 @@
 // assinatura de cada publicação por aqui.
 import {
   apelidoValido,
+  CODIGO_CONTA,
   conferirFicha,
   type FichaPedido,
   fraseAssinada,
@@ -41,6 +42,13 @@ export type LinkAgenda = {
   criadoEm: string;
 };
 
+export type RegrasReservaAgenda = { ligada: boolean; maxFuturas: number; cancelarHoras: number };
+export const RESERVA_AGENDA_PADRAO: RegrasReservaAgenda = {
+  ligada: false,
+  maxFuturas: 2,
+  cancelarHoras: 24,
+};
+
 export type ConfigAgendaPublica = {
   apelido: string;
   /** Publicar a máscara (desligada, a página mostra "agenda fechada"). */
@@ -53,6 +61,8 @@ export type ConfigAgendaPublica = {
   modelo: string;
   /** Meses que o pedido que não virou atendimento fica guardado (vai no consentimento). */
   guardaMeses: number;
+  /** Reserva automática de quem já é paciente (fase 7). Desligada até ela ligar. */
+  reserva: RegrasReservaAgenda;
   links: LinkAgenda[];
   criadaEm: string;
   /** As chaves públicas (as privadas ficam guardadas e nunca vão para a tela). */
@@ -77,6 +87,7 @@ function lerGuardado(banco: Banco): Guardado | null {
     if (!g?.apelido || !g.privadaAssinatura) return null;
     // Guardada antes do prazo de guarda ser escolhido: o padrão.
     g.guardaMeses = guardaMesesValida(g.guardaMeses);
+    g.reserva = { ...RESERVA_AGENDA_PADRAO, ...(g.reserva ?? {}) };
     return g;
   } catch {
     return null;
@@ -102,6 +113,12 @@ function gravar(banco: Banco, g: Guardado | null, agora = new Date()): void {
 }
 
 const semChaves = ({ privadaAssinatura: _a, privadaCaixa: _c, ...resto }: Guardado) => resto;
+
+/** O par X25519 da agenda, para abrir o que chega selado (fichas, reservas). Só no worker do banco. */
+export function chavesDaCaixa(banco: Banco): { publica: Uint8Array; privada: Uint8Array } | null {
+  const g = lerGuardado(banco);
+  return g ? { publica: deBase64(g.chaveCaixa), privada: deBase64(g.privadaCaixa) } : null;
+}
 
 export function obterAgendaPublica(banco: Banco): ConfigAgendaPublica | null {
   const g = lerGuardado(banco);
@@ -134,6 +151,7 @@ export async function prepararAgendaPublica(
     whatsapp: null,
     modelo: MODELO_PADRAO,
     guardaMeses: GUARDA_PEDIDO_MESES_PADRAO,
+    reserva: RESERVA_AGENDA_PADRAO,
     links: [
       { id: 'principal', nome: 'Link principal', ativo: true, criadoEm: agora.toISOString() },
     ],
@@ -150,7 +168,14 @@ export async function prepararAgendaPublica(
 export type MudancasAgenda = Partial<
   Pick<
     ConfigAgendaPublica,
-    'ligada' | 'modo' | 'titulo' | 'apresentacao' | 'whatsapp' | 'modelo' | 'guardaMeses'
+    | 'ligada'
+    | 'modo'
+    | 'titulo'
+    | 'apresentacao'
+    | 'whatsapp'
+    | 'modelo'
+    | 'guardaMeses'
+    | 'reserva'
   >
 >;
 
@@ -187,6 +212,15 @@ export function salvarAgendaPublica(banco: Banco, m: MudancasAgenda): ConfigAgen
     g.modelo = t;
   }
   if (m.guardaMeses !== undefined) g.guardaMeses = guardaMesesValida(Number(m.guardaMeses));
+  if (m.reserva) {
+    const maxFuturas = Number(m.reserva.maxFuturas);
+    const cancelarHoras = Number(m.reserva.cancelarHoras);
+    if (!Number.isInteger(maxFuturas) || maxFuturas < 1 || maxFuturas > 10)
+      erros.maxFuturas = 'De 1 a 10 horários.';
+    if (!Number.isInteger(cancelarHoras) || cancelarHoras < 0 || cancelarHoras > 168)
+      erros.cancelarHoras = 'De 0 a 168 horas.';
+    g.reserva = { ligada: m.reserva.ligada === true, maxFuturas, cancelarHoras };
+  }
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   gravar(banco, g);
   return semChaves(g);
@@ -267,6 +301,8 @@ export type PedidoDoServidor = {
   link: string;
   pacote: string;
   recebido_em: number;
+  /** Fase 7: o código embaralhado da conta, se a pessoa pediu com login. */
+  conta?: string | null;
 };
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -351,6 +387,8 @@ export async function receberPedidosAgenda(
       consentimento: f.consentimento.slice(0, 1000),
       contato_futuro: f.contatoFuturo === true,
       guarda_meses: guardaMesesValida(f.guardaMeses),
+      // Fase 7: quem pediu com login (o código vem do servidor, que leu o cookie da sessão).
+      conta_codigo: typeof p.conta === 'string' && CODIGO_CONTA.test(p.conta) ? p.conta : null,
     });
     novos++;
   }

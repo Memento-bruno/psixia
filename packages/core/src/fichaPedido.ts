@@ -151,3 +151,67 @@ export function mensagemDoPedido(modelo: string, nome: string, data: string, min
 /** O link do WhatsApp (`wa.me`) com a mensagem pronta. `numero`: `55…` só com números. */
 export const linkWhatsAppPedido = (numero: string, texto: string) =>
   `https://wa.me/${digitos(numero)}?text=${encodeURIComponent(texto)}`;
+
+// ─── Reserva automática (fase 7) ────────────────────────────────────────────────────────────
+
+/** O que vai selado na reserva e no cancelamento feitos pelo paciente logado. */
+export type PacoteReserva =
+  | {
+      v: 1;
+      tipo: 'reserva';
+      envio: string;
+      em: string;
+      horario: { data: string; min: number; duracao: number };
+    }
+  | { v: 1; tipo: 'cancelamento'; reserva: string; em: string };
+
+/** O código embaralhado da conta do paciente nesta agenda (HMAC em base64url). */
+export const CODIGO_CONTA = /^[A-Za-z0-9_-]{43}$/;
+
+/** `AAAAMMDDTHHMMSS` do horário de parede de Brasília, mais `min` minutos. */
+function carimbo(data: string, min: number): string {
+  const [a, m, d] = data.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(a, m - 1, d, 0, min));
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}T${p(t.getUTCHours())}${p(t.getUTCMinutes())}00`;
+}
+
+/** "Adicionar ao Google Agenda" (link de modelo do Google: não pede permissão nenhuma). */
+export function linkGoogleAgenda(titulo: string, data: string, min: number, duracao: number) {
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: titulo,
+    dates: `${carimbo(data, min)}/${carimbo(data, min + duracao)}`,
+    ctz: 'America/Sao_Paulo',
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+/** O arquivo de calendário (.ics) do horário reservado, em UTC (Brasília é UTC-3 o ano todo). */
+export function arquivoIcs(
+  id: string,
+  titulo: string,
+  data: string,
+  min: number,
+  duracao: number,
+  agora = new Date(),
+): string {
+  const utc = (m: number) => `${carimbo(data, m + 180)}Z`;
+  const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, ' ');
+  const criado = `${agora.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`;
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Psixia//Agenda publica//PT-BR',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${id}@agenda.psixia`,
+    `DTSTAMP:${criado}`,
+    `DTSTART:${utc(min)}`,
+    `DTEND:${utc(min + duracao)}`,
+    `SUMMARY:${esc(titulo)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}

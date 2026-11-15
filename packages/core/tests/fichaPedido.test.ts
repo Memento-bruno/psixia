@@ -99,3 +99,26 @@ describe('ficha do pedido', () => {
     ).toContain('6 meses');
   });
 });
+
+describe('calendário do horário reservado', () => {
+  it('link do Google Agenda no horário de Brasília e .ics em UTC', async () => {
+    const { linkGoogleAgenda, arquivoIcs } = await import('../src/fichaPedido');
+    const l = new URL(linkGoogleAgenda('Sessão com Ana Inventada', '2026-11-24', 540, 50));
+    expect(l.origin).toBe('https://calendar.google.com');
+    expect(l.searchParams.get('dates')).toBe('20261124T090000/20261124T095000');
+    expect(l.searchParams.get('ctz')).toBe('America/Sao_Paulo');
+    const ics = arquivoIcs(
+      'r1',
+      'Sessão; com Ana',
+      '2026-11-24',
+      1410,
+      50,
+      new Date('2026-11-15T12:00:00Z'),
+    );
+    // 23h30 em Brasília = 02h30 UTC do dia seguinte.
+    expect(ics).toContain('DTSTART:20261125T023000Z');
+    expect(ics).toContain('DTEND:20261125T032000Z');
+    expect(ics).toContain(String.raw`SUMMARY:Sessão\; com Ana`);
+    expect(ics).toContain('\r\n');
+  });
+});

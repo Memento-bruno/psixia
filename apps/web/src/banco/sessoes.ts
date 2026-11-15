@@ -80,10 +80,12 @@ export function criarSessao(
   pacienteId: string,
   dados: DadosSessao,
   agora = new Date(),
+  /** Id fixo (reserva da agenda pública: dois aparelhos criam a mesma sessão, sem duplicar). */
+  idFixo?: string,
 ) {
   const d = conferir(dados);
   const iso = agora.toISOString();
-  const id = uuidv7();
+  const id = idFixo ?? uuidv7();
   // Sem escolha na tela, a sessão nasce com o tipo e o convênio que o paciente tem hoje: mudar o
   // paciente depois não reescreve as sessões que já aconteceram.
   const doPaciente = banco.all<{ tipo: string | null; convenio_id: string | null }>(

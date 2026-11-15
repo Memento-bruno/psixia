@@ -7,6 +7,7 @@
 import agendaCss from './publico/_/agenda.css';
 import agendaJs from './publico/_/agenda.js';
 import fichaJs from './publico/_/ficha.js';
+import loginFalhou from './publico/_/login-falhou.html';
 import privacidade from './publico/_/privacidade.html';
 import robots from './publico/robots.txt';
 import worker, { type EnvAgenda } from './worker';
@@ -30,6 +31,7 @@ const ARQUIVOS: Record<string, Arquivo> = {
   '/_/agenda.js': { corpo: agendaJs, tipo: 'text/javascript; charset=utf-8' },
   '/_/ficha.js': { corpo: fichaJs, tipo: 'text/javascript; charset=utf-8' },
   '/_/privacidade.html': html(privacidade),
+  '/_/login-falhou.html': html(loginFalhou),
   '/robots.txt': { corpo: robots, tipo: 'text/plain; charset=utf-8' },
 };
 

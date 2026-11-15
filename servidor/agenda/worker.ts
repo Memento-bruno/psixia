@@ -9,6 +9,14 @@
 // - PUT    /api/agendas/<apelido>          publica perfil, links, regras e a máscara (assinado)
 // - DELETE /api/agendas/<apelido>          apaga a agenda do servidor (assinado)
 // - GET    /api/agendas/<apelido>/ver?link= o que o visitante vê (sem WhatsApp, sem modelo)
+// - POST   /api/agendas/<apelido>/pedido    a ficha selada (fase 5)
+// - POST   /api/agendas/<apelido>/buscar    o app busca fichas e reservas (assinado)
+// - GET    /_/entrar?agenda=&provedor=&link=  login do paciente (fase 7): vai ao Google/Microsoft
+// - GET    /_/volta                          volta do login: sessão de 30 min em cookie HttpOnly
+// - GET    /api/agendas/<apelido>/eu        a conta logada: liberada? reservas dela
+// - POST   /api/agendas/<apelido>/reservar  trava o horário (só conta liberada; reserva selada)
+// - POST   /api/agendas/<apelido>/cancelar  cancela dentro do prazo (pedido selado)
+// - POST   /api/agendas/<apelido>/sair      apaga a sessão
 //
 // Nunca registra corpo de pedido, cabeçalho de assinatura nem nada da ficha nos logs.
 
@@ -25,6 +33,19 @@ import {
   preparar,
   soFuturo,
 } from './agendas';
+import {
+  COOKIE_LOGIN,
+  type ConfigLogin,
+  cookieSessao,
+  ErroLogin,
+  inicioDoLogin,
+  lerCookies,
+  novaSessao,
+  type Provedor,
+  provedoresLigados,
+  sessaoDaAgenda,
+  voltaDoLogin,
+} from './login';
 import {
   cspDaPagina,
   estiloDaCor,
@@ -57,7 +78,24 @@ export type EnvAgenda = {
   /** Turnstile (grátis): a chave do site vai na página; o segredo só aqui. Sem eles, não confere. */
   TURNSTILE_CHAVE?: string;
   TURNSTILE_SEGREDO?: string;
+  /** Login do paciente (fase 7). Sem o segredo e os apps, o botão de entrar não aparece. */
+  SERVIDOR_SEGREDO?: string;
+  LOGIN_GOOGLE_ID?: string;
+  LOGIN_GOOGLE_SEGREDO?: string;
+  LOGIN_MS_ID?: string;
+  LOGIN_MS_SEGREDO?: string;
+  /** Só nos testes: o fetch que fala com o Google e a Microsoft. */
+  BUSCAR_LOGIN?: typeof fetch;
 };
+
+function configLogin(env: EnvAgenda): ConfigLogin {
+  const app = (id?: string, segredo?: string) => (id && segredo ? { id, segredo } : undefined);
+  return {
+    segredo: env.SERVIDOR_SEGREDO ?? '',
+    google: app(env.LOGIN_GOOGLE_ID, env.LOGIN_GOOGLE_SEGREDO),
+    microsoft: app(env.LOGIN_MS_ID, env.LOGIN_MS_SEGREDO),
+  };
+}
 
 const json = (dados: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(dados), {
@@ -119,7 +157,10 @@ async function chamar(env: EnvAgenda, apelido: string, corpo: Record<string, unk
 
 export async function rotear(req: Request, env: EnvAgenda): Promise<Response> {
   const url = new URL(req.url);
-  const m = /^\/api\/agendas\/([^/]+)(\/existe|\/ver|\/pedido|\/buscar)?$/.exec(url.pathname);
+  const m =
+    /^\/api\/agendas\/([^/]+)(\/existe|\/ver|\/pedido|\/buscar|\/eu|\/reservar|\/cancelar|\/sair)?$/.exec(
+      url.pathname,
+    );
   if (!m) return json({ erro: 'nao_encontrado' }, 404);
   const apelido = decodeURIComponent(m[1] as string);
   const sub = m[2] ?? '';
@@ -131,6 +172,9 @@ export async function rotear(req: Request, env: EnvAgenda): Promise<Response> {
     for (const [k, v] of Object.entries(cabecalhos)) h.set(k, v);
     return new Response(r.body, { status: r.status, headers: h });
   };
+
+  if (sub === '/eu' || sub === '/reservar' || sub === '/cancelar' || sub === '/sair')
+    return responder(await daConta(req, env, apelido, sub));
 
   if (req.method === 'GET') {
     if (env.LIMITE_VISITA && !(await env.LIMITE_VISITA.limit({ key: ip(req) })).success)
@@ -213,12 +257,135 @@ async function receberFicha(req: Request, env: EnvAgenda, apelido: string): Prom
       { erro: 'robo', mensagem: 'Não deu para confirmar que é uma pessoa. Tente de novo.' },
       403,
     );
+  // Quem entrou com a conta: o pedido leva o código dela (do cookie), para a psicóloga ligar a conta
+  // ao paciente quando confirmar.
+  const codigo = await sessaoDaAgenda(env.SERVIDOR_SEGREDO, req.headers.get('Cookie'), apelido);
   return chamar(env, apelido, {
     acao: 'pedir',
     link: typeof d.link === 'string' ? d.link : '',
     envio: d.envio,
     pacote: d.pacote,
+    ...(codigo ? { codigo } : {}),
   });
+}
+
+// ─── A conta do paciente (fase 7) ───────────────────────────────────────────────────────────
+
+/** Só a própria página (mesma origem) fala com a sessão do paciente. */
+async function daConta(
+  req: Request,
+  env: EnvAgenda,
+  apelido: string,
+  sub: string,
+): Promise<Response> {
+  const url = new URL(req.url);
+  const origem = req.headers.get('Origin');
+  if (req.method === 'POST' && origem !== url.origin) return json({ erro: 'origem' }, 403);
+  if ((sub === '/eu') !== (req.method === 'GET')) return json({ erro: 'metodo' }, 405);
+  if (!apelidoValido(apelido)) return json({ erro: 'nao_encontrado' }, 404);
+  if (sub === '/sair')
+    return json({ ok: true }, 200, {
+      'Set-Cookie': `${cookieSessao(apelido)}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`,
+    });
+  const limite = sub === '/eu' ? env.LIMITE_VISITA : env.LIMITE_FICHA;
+  if (limite && !(await limite.limit({ key: ip(req) })).success)
+    return json({ erro: 'limite', mensagem: 'Muitos pedidos. Espere um minuto.' }, 429);
+  const codigo = await sessaoDaAgenda(env.SERVIDOR_SEGREDO, req.headers.get('Cookie'), apelido);
+  if (!codigo) return json({ erro: 'sem_login', mensagem: 'Entre de novo com a sua conta.' }, 401);
+  if (sub === '/eu') return chamar(env, apelido, { acao: 'eu', codigo });
+  const texto = await req.text();
+  if (texto.length > LIMITE_PACOTE + 1024)
+    return json({ erro: 'grande', mensagem: 'Pedido grande demais.' }, 413);
+  let d: Record<string, unknown>;
+  try {
+    d = JSON.parse(texto) as Record<string, unknown>;
+  } catch {
+    return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400);
+  }
+  const r = await chamar(env, apelido, {
+    acao: sub === '/reservar' ? 'reservar' : 'cancelar',
+    codigo,
+    ...(sub === '/reservar'
+      ? { data: d.data, min: d.min, envio: d.envio, pacote: d.pacote }
+      : { id: d.id, pacote: d.pacote }),
+  });
+  // A grade guardada na memória deste Worker muda na hora (as outras cópias, no máximo em 10 min;
+  // o Durable Object é quem decide se o horário está livre).
+  if (r.ok) memoria.delete(apelido);
+  return r;
+}
+
+const PROVEDOR = /^(google|microsoft)$/;
+
+/** /_/entrar e /_/volta: o login do paciente. */
+export async function login(req: Request, env: EnvAgenda, agora: number): Promise<Response> {
+  const url = new URL(req.url);
+  const cfg = configLogin(env);
+  const ligados = provedoresLigados(cfg);
+  const voltar = (destino: string, extra: Record<string, string> = {}) =>
+    new Response(null, {
+      status: 302,
+      headers: {
+        Location: destino,
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        ...extra,
+      },
+    });
+  if (env.LIMITE_VISITA && !(await env.LIMITE_VISITA.limit({ key: ip(req) })).success)
+    return new Response('Muitos pedidos. Espere um minuto.', { status: 429 });
+  if (url.pathname === '/_/entrar') {
+    const apelido = url.searchParams.get('agenda') ?? '';
+    const provedor = url.searchParams.get('provedor') ?? '';
+    const link = url.searchParams.get('link') ?? '';
+    if (
+      !apelidoValido(apelido) ||
+      !PROVEDOR.test(provedor) ||
+      !ligados.includes(provedor as Provedor) ||
+      (link && !/^[a-z0-9]{6,12}$/.test(link))
+    )
+      return voltar('/');
+    const { url: destino, cookie } = await inicioDoLogin(
+      cfg,
+      provedor as Provedor,
+      apelido,
+      link,
+      url.origin,
+      agora,
+    );
+    return voltar(destino, { 'Set-Cookie': cookie });
+  }
+  // /_/volta
+  const apagarIda = `${COOKIE_LOGIN}=; Path=/_/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`;
+  try {
+    const v = await voltaDoLogin(
+      cfg,
+      url.searchParams,
+      lerCookies(req.headers.get('Cookie'))[COOKIE_LOGIN],
+      url.origin,
+      agora,
+      env.BUSCAR_LOGIN ?? fetch,
+    );
+    const pagina = `/${v.apelido}${v.link && v.link !== 'principal' ? `/${v.link}` : ''}`;
+    // Nome e e-mail só no fragmento (não vai a servidor nenhum), para preencher a ficha.
+    const entrou = btoa(
+      String.fromCharCode(...new TextEncoder().encode(JSON.stringify({ n: v.nome, e: v.email }))),
+    )
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    const h = new Headers({
+      Location: `${pagina}#entrou=${entrou}`,
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+    });
+    h.append('Set-Cookie', apagarIda);
+    h.append('Set-Cookie', await novaSessao(cfg.segredo, v.apelido, v.codigo, agora));
+    return new Response(null, { status: 302, headers: h });
+  } catch (e) {
+    if (!(e instanceof ErroLogin)) console.log(JSON.stringify({ login: 'falha' }));
+    return voltar('/_/login-falhou.html', { 'Set-Cookie': apagarIda });
+  }
 }
 
 // ─── A página pública ───────────────────────────────────────────────────────────────────────
@@ -298,7 +465,13 @@ export async function pagina(req: Request, env: EnvAgenda, agora = Date.now()): 
       cspDaPagina(await resumoCsp(estiloDaCor(d.perfil.cor))),
     );
   const vista = { ...d, mascara: soFuturo(d.mascara, agora) };
-  const corpo = paginaDaAgenda(vista, endereco, linkId || 'principal', env.TURNSTILE_CHAVE);
+  const corpo = paginaDaAgenda(
+    vista,
+    endereco,
+    linkId || 'principal',
+    env.TURNSTILE_CHAVE,
+    provedoresLigados(configLogin(env)),
+  );
   const resposta = html(
     corpo,
     200,
@@ -311,6 +484,8 @@ export default {
   async fetch(req: Request, env: EnvAgenda): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return rotear(req, env);
+    if (url.pathname === '/_/entrar' || url.pathname === '/_/volta')
+      return login(req, env, Date.now());
     return pagina(req, env);
   },
 };

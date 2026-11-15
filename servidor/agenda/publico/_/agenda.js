@@ -1,6 +1,7 @@
 // Página pública da agenda (ADR 0028): trocar de semana, avisar quando o fuso do visitante não é o
 // de Brasília e abrir o pedido. A página já funciona sem este arquivo (mostra todas as semanas).
-// Não guarda nada no aparelho e não fala com ninguém além deste site.
+// Não fala com ninguém além deste site. Só guarda algo se a pessoa entrar com a conta (fase 7): o
+// nome e o e-mail dela ficam nesta aba (sessionStorage), para preencher a ficha, e somem ao fechar.
 (() => {
   const semanas = [...document.querySelectorAll('.semana')];
   const nav = document.getElementById('navegar');
@@ -47,6 +48,145 @@
   try {
     dados = JSON.parse(document.getElementById('dados').textContent);
   } catch {}
+  // ─── Conta do paciente (fase 7) ──────────────────────────────────────────────────────────
+  const chave = dados ? `psixia.conta.${dados.apelido}` : '';
+  let conta = null;
+  let vista = null;
+  const lerFragmento = () => {
+    const m = /#entrou=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (!m || !chave) return;
+    const t = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(t + '='.repeat((4 - (t.length % 4)) % 4)), (c) =>
+      c.charCodeAt(0),
+    );
+    const j = JSON.parse(new TextDecoder().decode(bytes));
+    sessionStorage.setItem(
+      chave,
+      JSON.stringify({ nome: String(j.n || ''), email: String(j.e || '') }),
+    );
+    history.replaceState(null, '', location.pathname + location.search);
+  };
+  try {
+    lerFragmento();
+    if (chave) conta = JSON.parse(sessionStorage.getItem(chave) || 'null');
+  } catch {}
+
+  const caixaConta = document.getElementById('conta');
+  const textoConta = document.getElementById('conta-texto');
+  const reservasConta = document.getElementById('conta-reservas');
+  const textoOriginal = textoConta ? textoConta.innerHTML : '';
+  const DIAS = [
+    'domingo',
+    'segunda-feira',
+    'terça-feira',
+    'quarta-feira',
+    'quinta-feira',
+    'sexta-feira',
+    'sábado',
+  ];
+  const p2 = (n) => String(n).padStart(2, '0');
+  const quandoDe = (data, min) => {
+    const [a, m, d] = data.split('-').map(Number);
+    const dia = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+    return `${DIAS[dia]}, ${p2(d)}/${p2(m)}, às ${p2(Math.floor(min / 60))}:${p2(min % 60)}`;
+  };
+  const el = (tag, texto, attrs = {}) => {
+    const e = document.createElement(tag);
+    if (texto) e.textContent = texto;
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  };
+  const ficha = () => import('/_/ficha.js');
+
+  function sair() {
+    try {
+      sessionStorage.removeItem(chave);
+    } catch {}
+    conta = null;
+    vista = null;
+    if (textoConta) textoConta.innerHTML = textoOriginal;
+    if (reservasConta) {
+      reservasConta.hidden = true;
+      reservasConta.replaceChildren();
+    }
+  }
+
+  function mostrarConta() {
+    if (!textoConta || !reservasConta || !conta || !vista) return;
+    const botaoSair = el('button', 'Sair', { type: 'button', class: 'sair' });
+    botaoSair.addEventListener('click', () => {
+      fetch(`/api/agendas/${encodeURIComponent(dados.apelido)}/sair`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: '{}',
+      }).finally(sair);
+    });
+    const regra = vista.reservaLigada
+      ? `Toque num horário livre para reservar na hora.${vista.regras.cancelarHoras ? ` Você pode cancelar por aqui até ${vista.regras.cancelarHoras} h antes.` : ''}`
+      : vista.liberada
+        ? 'A reserva por esta página está desligada no momento. Peça o horário pela ficha.'
+        : 'O primeiro horário é combinado pelo WhatsApp. Depois do primeiro atendimento, a reserva por aqui é liberada.';
+    textoConta.replaceChildren(
+      `Você entrou como ${conta.nome || conta.email || 'paciente'}. `,
+      botaoSair,
+      el('span', ` ${regra}`, { class: 'regra' }),
+    );
+    reservasConta.replaceChildren();
+    if (!vista.reservas.length) {
+      reservasConta.hidden = true;
+      return;
+    }
+    const lista = el('ul', '', { class: 'minhas' });
+    for (const r of vista.reservas) {
+      const li = el('li', quandoDe(r.data, r.min));
+      if (Date.now() < r.cancelaAte) {
+        const cancelar = el('button', 'Cancelar', {
+          type: 'button',
+          'aria-label': `Cancelar ${quandoDe(r.data, r.min)}`,
+        });
+        cancelar.addEventListener('click', () => {
+          cancelar.disabled = true;
+          ficha()
+            .then((m) => m.cancelarReserva(dados, r.id))
+            .then(() => {
+              location.reload();
+            })
+            .catch((e) => {
+              cancelar.disabled = false;
+              li.append(el('span', ` ${e.message}`, { class: 'erro', role: 'alert' }));
+            });
+        });
+        li.append(' ', cancelar);
+      } else if (vista.whatsapp) {
+        li.append(
+          ' ',
+          el('a', 'Para cancelar, fale pelo WhatsApp', {
+            href: `https://wa.me/${vista.whatsapp}`,
+            rel: 'noopener',
+          }),
+        );
+      }
+      lista.append(li);
+    }
+    reservasConta.append(el('h3', 'Seus horários'), lista);
+    reservasConta.hidden = false;
+  }
+
+  async function atualizarConta() {
+    if (!conta || !dados || !caixaConta) return;
+    try {
+      const r = await fetch(`/api/agendas/${encodeURIComponent(dados.apelido)}/eu`, {
+        credentials: 'same-origin',
+      });
+      if (r.status === 401) return sair();
+      if (!r.ok) return;
+      vista = await r.json();
+      mostrarConta();
+    } catch {}
+  }
+  void atualizarConta();
+
   document.addEventListener('click', (ev) => {
     const b = ev.target instanceof Element ? ev.target.closest('.h.livre[data-data]') : null;
     if (!b || !dialogo || typeof dialogo.showModal !== 'function') return;
@@ -58,8 +198,16 @@
     if (quando) quando.textContent = `${escolha.quando}. Abrindo a ficha…`;
     if (!dialogo.open) dialogo.showModal();
     if (!dados) return;
-    import('/_/ficha.js')
-      .then((m) => m.abrirPedido(dialogo, dados, escolha))
+    ficha()
+      .then((m) =>
+        vista?.reservaLigada
+          ? m.abrirReserva(dialogo, dados, escolha, vista.regras.cancelarHoras, () => {
+              b.classList.replace('livre', 'indisp');
+              b.disabled = true;
+              void atualizarConta();
+            })
+          : m.abrirPedido(dialogo, dados, escolha, conta),
+      )
       .catch(() => {
         if (quando)
           quando.textContent = 'Não deu para abrir a ficha. Confira a internet e toque de novo.';

@@ -24,6 +24,8 @@ export const TABELAS_DE_PACIENTES = [
   // Grupo F (06/11).
   'autorizacoes_convenio',
   'lista_espera',
+  'reservas_agenda',
+  'contas_agenda',
   'pedidos_horario',
   'valores_resposta',
   'respostas_formulario',

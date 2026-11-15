@@ -176,6 +176,16 @@ import { lerRascunho, salvarRascunho } from './rascunhos';
 import * as rede from './rede';
 import { conteudoRelatorio } from './relatorio';
 import {
+  contasAvisadas,
+  contasDoPaciente,
+  contasParaAvisar,
+  listarReservasAgenda,
+  marcarConflitoReserva,
+  mudarLiberacao,
+  receberReservasAgenda,
+  resolverConflitoReserva,
+} from './reservaAgenda';
+import {
   arquivarSessoes,
   criarSessao,
   definirValor,
@@ -2021,6 +2031,24 @@ const tratadores: {
   cadastrarDoPedido: async ({ id }) => cadastrarDoPedido(aberto(), id),
   marcarPedidoHorario: async ({ id, situacao, sessaoId, pacienteId }) =>
     marcarPedidoHorario(aberto(), id, situacao, { sessaoId, pacienteId }),
+  // ─── Reserva automática (ADR 0028, fase 7) ───
+  contasParaAvisar: async () => contasParaAvisar(aberto()),
+  contasAvisadas: async (a) => {
+    contasAvisadas(aberto(), a);
+    return true;
+  },
+  contasDoPaciente: async ({ pacienteId }) => contasDoPaciente(aberto(), pacienteId),
+  mudarLiberacao: async ({ pacienteId, liberar }) => mudarLiberacao(aberto(), pacienteId, liberar),
+  receberReservasAgenda: async ({ reservas }) => receberReservasAgenda(aberto(), reservas),
+  listarReservasAgenda: async ({ desde }) => listarReservasAgenda(aberto(), desde),
+  marcarConflitoReserva: async ({ id }) => {
+    marcarConflitoReserva(aberto(), id);
+    return true;
+  },
+  resolverConflitoReserva: async ({ id }) => {
+    resolverConflitoReserva(aberto(), id);
+    return true;
+  },
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: async () => obterPerfilGoogle(aberto()),
   salvarPerfilGoogle: async ({ mudancas }) => salvarPerfilGoogle(aberto(), mudancas),

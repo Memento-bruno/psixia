@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react';
 import type { ConfigAgendaPublica, PedidoDoServidor } from '../banco/agendaPublica';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
+import type { ReservaDoServidor } from '../banco/reservaAgenda';
 import { compromissosEntre } from './agendaExterna';
 import { lerPreferencias } from './preferencias';
 import { montarPublicacao, ocupadosDe } from './publicacaoAgenda';
@@ -95,7 +96,14 @@ export async function apagarAgendaNoServidor(): Promise<void> {
 /** Buscar pedidos novos no máximo a cada 10 min por aparelho (ADR 0028: conta do plano gratuito). */
 export const INTERVALO_BUSCAR_MS = 10 * 60_000;
 const CHAVE_BUSCA = 'psixia.agendaPublica.busca';
-type Busca = { quando: number; apagar: string[] };
+type Busca = { quando: number; apagar: string[]; vistas?: { id: string; ate: 1 | 2 }[] };
+export type ResultadoBusca = {
+  novos: number;
+  /** Reservas automáticas (fase 7) que viraram sessão, conflitos e cancelamentos. */
+  reservas: number;
+  conflitos: number;
+  canceladas: number;
+};
 
 function lerBusca(): Busca | null {
   try {
@@ -111,26 +119,53 @@ function gravarBusca(b: Busca) {
   } catch {}
 }
 
-let buscando: Promise<{ novos: number } | null> | null = null;
+let buscando: Promise<ResultadoBusca | null> | null = null;
 
 /**
  * Traz as fichas novas do servidor da agenda (seladas: só o banco dela abre), guarda como pedidos
  * de horário e, na busca seguinte, manda apagar do servidor as que já guardou. Devolve quantas
  * entraram, ou null se não era hora (ou não há agenda).
  */
-export function buscarPedidosAgenda(forcar = false): Promise<{ novos: number } | null> {
+export function buscarPedidosAgenda(forcar = false): Promise<ResultadoBusca | null> {
   if (buscando) return buscando;
   buscando = (async () => {
     const config = await pedir('obterAgendaPublica', {});
     if (!config) return null;
     const b = lerBusca();
     if (!forcar && b && Date.now() - b.quando < INTERVALO_BUSCAR_MS) return null;
-    const r = (await assinado('POST', 'buscar', { apagar: b?.apagar ?? [] }, '/buscar')) as {
-      pedidos: PedidoDoServidor[];
-    };
+    // Na mesma ida: apagar as fichas já guardadas, dizer quais reservas já viraram sessão e
+    // liberar ou revogar contas de pacientes (fase 7).
+    const contas = await pedir('contasParaAvisar', {});
+    const r = (await assinado(
+      'POST',
+      'buscar',
+      { apagar: b?.apagar ?? [], vistas: b?.vistas ?? [], ...contas },
+      '/buscar',
+    )) as { pedidos: PedidoDoServidor[]; reservas?: ReservaDoServidor[] };
+    if (contas.liberar.length || contas.revogar.length) await pedir('contasAvisadas', contas);
     const res = await pedir('receberPedidosAgenda', { pedidos: r.pedidos ?? [] });
-    gravarBusca({ quando: Date.now(), apagar: res.tratados });
-    return { novos: res.novos };
+    const rs = await pedir('receberReservasAgenda', { reservas: r.reservas ?? [] });
+    gravarBusca({ quando: Date.now(), apagar: res.tratados, vistas: rs.vistas });
+    // Reserva que cruza um compromisso das outras agendas dela (que a máscara não sabia).
+    let conflitos = rs.conflitos;
+    for (const c of rs.criadas) {
+      const externos = await compromissosEntre(c.data, c.data).catch(() => []);
+      const [ini, fim] = [c.minuto, c.minuto + c.duracaoMin].map((m) => {
+        const dia = somarDiasIso(c.data, Math.floor(m / 1440));
+        const r = m % 1440;
+        return `${dia}T${String(Math.floor(r / 60)).padStart(2, '0')}:${String(r % 60).padStart(2, '0')}`;
+      }) as [string, string];
+      if (ocupadosDe([], externos, c.data, c.data).some((o) => o.inicio < fim && ini < o.fim)) {
+        await pedir('marcarConflitoReserva', { id: c.id });
+        conflitos++;
+      }
+    }
+    return {
+      novos: res.novos,
+      reservas: rs.novas + rs.conflitos,
+      conflitos,
+      canceladas: rs.canceladas,
+    };
   })().finally(() => {
     buscando = null;
   });
@@ -245,7 +280,7 @@ export function publicarAgenda(
  * publicou há menos de 1 hora, espera completar a hora e tenta de novo (a mudança não se perde).
  */
 export function useAgendaPublicaAutomatica() {
-  const { pacientes, carregado } = useSessao();
+  const { pacientes, carregado, recarregar } = useSessao();
   const atuais = useRef(pacientes);
   atuais.current = pacientes;
   // biome-ignore lint/correctness/useExhaustiveDependencies: cada mudança nas sessões agenda uma nova tentativa
@@ -254,7 +289,13 @@ export function useAgendaPublicaAutomatica() {
     let t = 0;
     const tentar = async () => {
       const s = await publicarAgenda(atuais.current, 'auto');
-      void buscarPedidosAgenda().catch(() => {});
+      // Reserva ou cancelamento do paciente (fase 7) mudou as sessões: a tela e a cópia na agenda
+      // dela seguem sozinhas.
+      void buscarPedidosAgenda()
+        .then((b) => {
+          if (b && (b.reservas || b.canceladas)) void recarregar();
+        })
+        .catch(() => {});
       if (s.tipo !== 'espera') return;
       const u = lerUltima();
       const falta = u ? u.quando + INTERVALO_PUBLICAR_MS - Date.now() : 0;
