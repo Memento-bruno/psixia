@@ -60,6 +60,7 @@ import {
   Sincronizador,
   semCaptura,
 } from '@psixia/sync';
+import { contarBusca } from '../nuvem/usoApi';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
 // Grupo F (06/11).
@@ -489,7 +490,9 @@ function exportarRetrato(): Uint8Array {
 }
 
 function pastaDaNuvem(provedor: 'google' | 'microsoft', token: string): PastaRemota {
-  return provedor === 'google' ? new GoogleDrive(token) : new OneDrive(token);
+  return provedor === 'google'
+    ? new GoogleDrive(token, contarBusca())
+    : new OneDrive(token, contarBusca());
 }
 
 function sincronizador(pasta: PastaRemota): Sincronizador {

@@ -46,6 +46,12 @@ export const ADMIN_HTML = `<!doctype html>
     <div class="topo"><p class="suave" id="atualizado"></p><button id="sair" class="secundario">Sair</button></div>
     <div class="cartoes" id="cartoes"></div>
 
+    <h2>Uso e limites</h2>
+    <p class="suave">Quanto do plano grátis já foi usado. Amarelo a partir de 70%, vermelho a partir de 90%.</p>
+    <div id="uso-aviso" class="aviso" role="status" hidden></div>
+    <div id="uso" class="medidores"></div>
+    <p class="suave" id="uso-rodape"></p>
+
     <h2>Teste grátis</h2>
     <form id="form-dias" class="linha">
       <label>Dias de teste para todo mundo<input id="dias" type="number" min="0" max="3650" required></label>
@@ -111,6 +117,20 @@ pre { background: var(--fundo); padding: 12px; border-radius: 9px; font-size: 16
 table { width:100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align:left; padding: 8px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
 th { color: var(--suave); font-weight: 600; }
+.aviso { border:1px solid var(--borda); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; }
+.aviso.atencao { border-left-color: #b7791f; }
+.aviso.perigo { border-left-color: var(--perigo); }
+.medidores { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.medidor { border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
+.medidor h3 { font-size: 14px; margin: 0 0 2px; }
+.medidor .valor { font-size: 20px; font-weight: 700; }
+.medidor .valor small { font-size: 13px; font-weight: 500; color: var(--suave); }
+.medidor progress { width:100%; height: 10px; margin: 6px 0; accent-color: var(--cor); }
+.medidor.atencao progress { accent-color: #b7791f; }
+.medidor.perigo progress { accent-color: var(--perigo); }
+.medidor .dias { display:flex; align-items:flex-end; gap:2px; height: 28px; margin-top: 6px; }
+.medidor .dias i { flex:1; background: var(--cor); opacity:.55; min-height:1px; border-radius: 2px 2px 0 0; }
+.medidor details summary { cursor:pointer; color: var(--suave); font-size: 13px; }
 .registro { padding-left: 18px; color: var(--suave); font-size: 13px; }
 `;
 
@@ -129,6 +149,62 @@ export const ADMIN_JS = `
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.mensagem || 'Falha (' + r.status + ').'); e.status = r.status; throw e; }
     return j;
+  }
+
+  const GRUPOS = { cloudflare: 'Cloudflare', google: 'Google', microsoft: 'Microsoft' };
+  const numero = (v) => v.toLocaleString('pt-BR');
+  const tamanho = (v) => (v >= 1073741824 ? (v / 1073741824).toFixed(2) + ' GB' : v >= 1048576 ? (v / 1048576).toFixed(1) + ' MB' : numero(v) + ' bytes');
+
+  function desenharUso(u) {
+    const avisos = [];
+    const caixa = $('uso');
+    const cartoes = [];
+    if (!u.cloudflare.ligado) avisos.push(['atencao', u.cloudflare.motivo]);
+    else if (u.cloudflare.erro) avisos.push(['perigo', 'Não consegui ler o Cloudflare: ' + u.cloudflare.erro]);
+    for (const m of u.medidores) {
+      if (m.limite && m.nivel !== 'ok') avisos.push([m.nivel, m.nome + ': ' + Math.round((m.uso / m.limite) * 100) + '% do limite grátis. ' + m.nota]);
+      const c = document.createElement('div');
+      c.className = 'medidor ' + m.nivel;
+      const h = document.createElement('h3');
+      h.textContent = GRUPOS[m.grupo] + ' · ' + m.nome;
+      const v = document.createElement('div');
+      v.className = 'valor';
+      const eBytes = m.id === 'cf-do-armazenamento';
+      v.textContent = eBytes ? tamanho(m.uso) : numero(m.uso);
+      if (m.limite) { const s = document.createElement('small'); s.textContent = ' de ' + (eBytes ? tamanho(m.limite) : numero(m.limite)) + ' (' + Math.round((m.uso / m.limite) * 1000) / 10 + '%)'; v.append(s); }
+      c.append(h, v);
+      if (m.limite) { const p = document.createElement('progress'); p.max = m.limite; p.value = Math.min(m.uso, m.limite); c.append(p); }
+      const per = document.createElement('div');
+      per.className = 'suave';
+      per.textContent = m.periodo;
+      c.append(per);
+      if (m.dias && m.dias.some((d) => d.valor > 0)) {
+        const g = document.createElement('div');
+        g.className = 'dias';
+        const maior = Math.max(...m.dias.map((d) => d.valor), 1);
+        for (const d of m.dias) { const b = document.createElement('i'); b.title = d.dia + ': ' + numero(d.valor); b.style.height = Math.max(1, Math.round((d.valor / maior) * 28)) + 'px'; g.append(b); }
+        c.append(g);
+      }
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = 'O que é isso';
+      const nota = document.createElement('p');
+      nota.className = 'suave';
+      nota.textContent = m.nota;
+      det.append(sum, nota);
+      c.append(det);
+      cartoes.push(c);
+    }
+    caixa.replaceChildren(...cartoes);
+    const av = $('uso-aviso');
+    av.hidden = avisos.length === 0;
+    const pior = avisos.some((a) => a[0] === 'perigo') ? 'perigo' : 'atencao';
+    av.className = 'aviso ' + pior;
+    av.replaceChildren(...avisos.map(([, texto]) => { const p = document.createElement('p'); p.textContent = texto; return p; }));
+    const abertos = u.aberturasPorDia.slice(-7).reduce((a, d) => a + d.valor, 0);
+    $('uso-rodape').textContent = (u.cloudflare.ligado && u.cloudflare.scripts.length ? 'Workers hoje: ' + u.cloudflare.scripts.map((s) => s.nome + ' ' + numero(s.pedidos)).join(', ') + '. ' : '')
+      + 'Aberturas do app nos últimos 7 dias (contadas pelos aparelhos): ' + numero(abertos) + '. '
+      + (u.ultimaRemessa ? 'Última contagem recebida do app: ' + new Date(u.ultimaRemessa).toLocaleString('pt-BR') + '.' : 'Ainda nenhum aparelho mandou a contagem do Google/Microsoft.');
   }
 
   function celula(texto) { const td = document.createElement('td'); td.textContent = texto; return td; }
@@ -155,6 +231,7 @@ export const ADMIN_JS = `
       return tr;
     }));
     $('vendas').replaceChildren(...d.compras.map((c) => { const tr = document.createElement('tr'); tr.append(celula(data(c.criada)), celula(c.email), celula(c.anos + (c.anos > 1 ? ' anos' : ' ano')), celula(dinheiro(c.valor)), celula(SITUACOES[c.situacao] || c.situacao), celula(c.pagamento || '')); return tr; }));
+    api('uso').then(desenharUso).catch((e) => { $('uso').textContent = 'Não consegui carregar o uso: ' + e.message; });
     $('registro').replaceChildren(...r.registro.map((x) => { const li = document.createElement('li'); li.textContent = new Date(x.quando).toLocaleString('pt-BR') + ': ' + x.oQue; return li; }));
   }
 
