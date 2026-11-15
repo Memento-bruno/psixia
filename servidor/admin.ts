@@ -73,7 +73,7 @@ export const ADMIN_HTML = `<!doctype html>
 
     <h2>Pessoas</h2>
     <form id="form-busca" class="linha"><input id="busca" type="search" placeholder="Buscar e-mail"><button type="submit" class="secundario">Buscar</button></form>
-    <div class="tabela"><table><thead><tr><th>E-mail</th><th>Situação</th><th>Até</th><th>Código</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
+    <div class="tabela"><table><thead><tr><th>E-mail</th><th>Cadastro</th><th>Último acesso</th><th>Uso (30 dias)</th><th>Situação</th><th>Até</th><th>Código</th><th></th></tr></thead><tbody id="pessoas"></tbody></table></div>
 
     <h2>Vendas</h2>
     <div class="tabela"><table><thead><tr><th>Data</th><th>E-mail</th><th>Plano</th><th>Valor</th><th>Situação</th><th>Pagamento</th></tr></thead><tbody id="vendas"></tbody></table></div>
@@ -207,6 +207,12 @@ export const ADMIN_JS = `
       + (u.ultimaRemessa ? 'Última contagem recebida do app: ' + new Date(u.ultimaRemessa).toLocaleString('pt-BR') + '.' : 'Ainda nenhum aparelho mandou a contagem do Google/Microsoft.');
   }
 
+  function frequencia(u) {
+    if (!u.dias30) return 'Parada (sem uso em 30 dias)';
+    const rotulo = u.dias7 >= 5 ? 'Quase todo dia' : u.dias7 >= 2 ? 'Algumas vezes por semana' : u.dias30 >= 4 ? 'Uma vez por semana' : 'Raramente';
+    return rotulo + ' · ' + u.dias30 + ' de 30 dias';
+  }
+
   function celula(texto) { const td = document.createElement('td'); td.textContent = texto; return td; }
 
   async function carregar(busca) {
@@ -217,13 +223,13 @@ export const ADMIN_JS = `
     $('atualizado').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR');
     const r = d.resumo;
     $('dias').value = r.diasTeste;
-    const cartoes = [['Pessoas', r.usuarios], ['No teste', r.emTeste], ['Pagantes', r.pagantes], ['Grátis', r.cortesias], ['Vendas', r.vendas], ['Recebido', dinheiro(r.recebido)]];
+    const cartoes = [['Pessoas', r.usuarios], ['Usaram hoje', r.ativosHoje], ['Usaram em 7 dias', r.ativos7], ['Usaram em 30 dias', r.ativos30], ['No teste', r.emTeste], ['Pagantes', r.pagantes], ['Grátis', r.cortesias], ['Vendas', r.vendas], ['Recebido', dinheiro(r.recebido)]];
     $('cartoes').replaceChildren(...cartoes.map(([n, v]) => { const c = document.createElement('div'); c.className = 'cartao'; const b = document.createElement('b'); b.textContent = v; const s = document.createElement('span'); s.textContent = n; c.append(b, s); return c; }));
     const agora = Date.now();
     $('pessoas').replaceChildren(...d.usuarios.map((u) => {
       const tr = document.createElement('tr');
       const vencida = u.ate < agora;
-      tr.append(celula(u.email), celula(vencida ? 'Vencida' : NOMES[u.tipo]), celula(u.ate >= SEM_PRAZO ? 'Sem prazo' : data(u.ate)), celula(u.doisFatores ? 'Ligado' : ''));
+      tr.append(celula(u.email), celula(data(u.cadastro)), celula(u.ultimoAcesso ? data(u.ultimoAcesso) : ''), celula(frequencia(u)), celula(vencida ? 'Vencida' : NOMES[u.tipo]), celula(u.ate >= SEM_PRAZO ? 'Sem prazo' : data(u.ate)), celula(u.doisFatores ? 'Ligado' : ''));
       const acoes = document.createElement('td');
       if (u.cortesiaAte) { const b = document.createElement('button'); b.className = 'perigo'; b.textContent = 'Tirar grátis'; b.onclick = async () => { if (confirm('Tirar a licença grátis de ' + u.email + '?')) { await api('cortesia', { email: u.email, ate: null }); carregar($('busca').value); } }; acoes.append(b); }
       if (u.doisFatores) { const b = document.createElement('button'); b.className = 'perigo'; b.textContent = 'Desligar código'; b.onclick = async () => { if (confirm('Desligar o código do autenticador de ' + u.email + '? Faça só se a própria pessoa pediu (perdeu o celular).')) { await api('desligar2fa', { email: u.email }); carregar($('busca').value); } }; acoes.append(' ', b); }

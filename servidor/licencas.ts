@@ -96,6 +96,13 @@ export function preparar(b: Banco): void {
     passo INTEGER NOT NULL DEFAULT 0
   )`);
   b.exec('INSERT OR IGNORE INTO admin (id) VALUES (1)');
+  // Um registro por pessoa por dia em que abriu o Psixia (só e-mail e dia, nada do que ela faz):
+  // mostra na administração desde quando usa e com que frequência (pedido do Bruno, 15/11).
+  b.exec(`CREATE TABLE IF NOT EXISTS acessos (
+    email TEXT NOT NULL,
+    dia TEXT NOT NULL,
+    PRIMARY KEY (email, dia)
+  )`);
   b.exec('CREATE TABLE IF NOT EXISTS registro (quando INTEGER NOT NULL, o_que TEXT NOT NULL)');
 }
 
@@ -181,8 +188,15 @@ export function registrarAcesso(
     agora,
     agora,
   );
+  // O dia pelo horário de Brasília (UTC-3), para "todo dia" bater com o dia de quem usa.
+  const dia = diaDeAcesso(agora);
+  b.exec('INSERT OR IGNORE INTO acessos (email, dia) VALUES (?, ?)', email, dia);
+  b.exec('DELETE FROM acessos WHERE email = ? AND dia < ?', email, diaDeAcesso(agora - 120 * DIA));
   return situacao(b, email);
 }
+
+/** AAAA-MM-DD em Brasília. */
+export const diaDeAcesso = (ms: number) => new Date(ms - 3 * 3_600_000).toISOString().slice(0, 10);
 
 // ---------------------------------------------------------------------------------------------
 // Compras
@@ -332,7 +346,7 @@ export function definirCortesia(
   );
 }
 
-export function listarUsuarios(b: Banco, busca: string, limite = 100) {
+export function listarUsuarios(b: Banco, busca: string, limite = 300) {
   const dias = diasTeste(b);
   const linhas = busca
     ? b.exec(
@@ -341,12 +355,27 @@ export function listarUsuarios(b: Banco, busca: string, limite = 100) {
         limite,
       )
     : b.exec('SELECT * FROM usuarios ORDER BY COALESCE(ultimo, 0) DESC LIMIT ?', limite);
-  return linhas.map((l) => ({
-    ...situacaoDaLinha(String(l.email), l, dias),
-    provedor: txt(l.provedor),
-    ultimoAcesso: num(l.ultimo),
-    nota: txt(l.cortesia_nota),
-  }));
+  const agora = Date.now();
+  const de30 = diaDeAcesso(agora - 29 * DIA);
+  const de7 = diaDeAcesso(agora - 6 * DIA);
+  return linhas.map((l) => {
+    const email = String(l.email);
+    const d = b.exec(
+      'SELECT COUNT(*) AS n30, COALESCE(SUM(dia >= ?), 0) AS n7 FROM acessos WHERE email = ? AND dia >= ?',
+      de7,
+      email,
+      de30,
+    )[0];
+    return {
+      ...situacaoDaLinha(email, l, dias),
+      provedor: txt(l.provedor),
+      cadastro: num(l.primeiro),
+      ultimoAcesso: num(l.ultimo),
+      dias7: Number(d?.n7 ?? 0),
+      dias30: Number(d?.n30 ?? 0),
+      nota: txt(l.cortesia_nota),
+    };
+  });
 }
 
 export function listarCompras(b: Banco, limite = 100) {
@@ -373,6 +402,15 @@ export function resumo(b: Banco, agora = Date.now()) {
       agora,
       agora,
       agora,
+    ),
+    ativosHoje: n('SELECT COUNT(*) AS n FROM acessos WHERE dia = ?', diaDeAcesso(agora)),
+    ativos7: n(
+      'SELECT COUNT(DISTINCT email) AS n FROM acessos WHERE dia >= ?',
+      diaDeAcesso(agora - 6 * DIA),
+    ),
+    ativos30: n(
+      'SELECT COUNT(DISTINCT email) AS n FROM acessos WHERE dia >= ?',
+      diaDeAcesso(agora - 29 * DIA),
     ),
     pagantes: n('SELECT COUNT(*) AS n FROM usuarios WHERE pago_ate > ?', agora),
     cortesias: n('SELECT COUNT(*) AS n FROM usuarios WHERE cortesia_ate > ?', agora),
