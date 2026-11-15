@@ -15,6 +15,7 @@ import { somarDias } from '../app/analises';
 import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
 import type { PacienteLista } from '../banco/consultas';
 import type { Provedor } from '../banco/protocolo';
+import { contarBusca } from './usoApi';
 
 /** A janela copiada: do último mês até seis meses à frente. */
 export const DIAS_ANTES = 30;
@@ -240,7 +241,7 @@ export class ErroAgenda extends Error {
 }
 
 async function chamar(token: string, url: string, init: RequestInit = {}): Promise<Response> {
-  const r = await fetch(url, {
+  const r = await contarBusca()(url, {
     // As respostas trazem iniciais de pacientes, convidados e links do Meet: nada disso pode ficar
     // no cache do navegador, que vai para o disco e o "Sair e limpar" não alcança.
     cache: 'no-store',

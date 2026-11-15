@@ -40,23 +40,25 @@ import {
   sessaoAdminValida,
   situacao,
 } from './licencas';
+import { type EnvUso, montarPainel, somarUso } from './uso';
 
 type SqlDO = {
   exec(sql: string, ...p: (string | number | null)[]): { toArray(): Record<string, unknown>[] };
 };
 type EstadoLicencas = { storage: { sql: SqlDO } };
 
-export type EnvLicenca = SegredosLicenca & {
-  LICENCAS?: {
-    idFromName(nome: string): unknown;
-    get(id: unknown): { fetch: (r: Request) => Promise<Response> };
+export type EnvLicenca = SegredosLicenca &
+  EnvUso & {
+    LICENCAS?: {
+      idFromName(nome: string): unknown;
+      get(id: unknown): { fetch: (r: Request) => Promise<Response> };
+    };
+    MP_ACCESS_TOKEN?: string;
+    MP_WEBHOOK_SECRET?: string;
+    /** "1": manda para a página de pagamento de teste do Mercado Pago (sandbox). */
+    MP_TESTE?: string;
+    ADMIN_CAMINHO?: string;
   };
-  MP_ACCESS_TOKEN?: string;
-  MP_WEBHOOK_SECRET?: string;
-  /** "1": manda para a página de pagamento de teste do Mercado Pago (sandbox). */
-  MP_TESTE?: string;
-  ADMIN_CAMINHO?: string;
-};
 
 export const respostaJson = (corpo: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(corpo), {
@@ -148,6 +150,10 @@ export async function executar(
         usuarios: listarUsuarios(b, s(d.busca)),
         compras: listarCompras(b),
       };
+    case 'uso-somar':
+      return { gravadas: somarUso(b, d.remessa, agora) };
+    case 'admin-uso':
+      return montarPainel(b, env, agora);
     case 'admin-dias':
       definirDiasTeste(b, Number(d.dias), agora);
       return { ok: true };
@@ -315,6 +321,22 @@ async function licenca(req: Request, env: EnvLicenca): Promise<Response> {
     planos: Object.entries(PLANOS).map(([anos, valor]) => ({ anos: Number(anos), valor })),
     vendas: Boolean(env.MP_ACCESS_TOKEN),
   });
+}
+
+/**
+ * O app manda a contagem das próprias chamadas ao Google e à Microsoft (monitor de uso, 15/11).
+ * Sem login e sem nada que identifique a pessoa: só totais por API. Só a própria página do app
+ * (mesma origem) pode mandar, e cada número é limitado no servidor.
+ */
+async function registrarUso(req: Request, env: EnvLicenca): Promise<Response> {
+  let corpo: Record<string, unknown> = {};
+  try {
+    corpo = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return respostaJson({ erro: 'corpo' }, 400);
+  }
+  const r = await chamarDO(env, 'uso-somar', { remessa: corpo.remessa });
+  return respostaJson({ ok: true, gravadas: r.gravadas });
 }
 
 async function comprar(req: Request, env: EnvLicenca, url: URL): Promise<Response> {
@@ -549,6 +571,7 @@ export async function admin(req: Request, env: EnvLicenca, url: URL): Promise<Re
       return respostaJson({ erro: 'sessao', mensagem: 'Entre de novo.' }, 401, CABECALHOS_ADMIN);
     const acoes: Record<string, string> = {
       '/dados': 'admin-dados',
+      '/uso': 'admin-uso',
       '/dias': 'admin-dias',
       '/cortesia': 'admin-cortesia',
       '/desligar2fa': 'admin-desligar2fa',
@@ -579,6 +602,7 @@ export async function rotasLicenca(
     const rotas: Record<string, () => Promise<Response>> = {
       '/api/licenca': () => licenca(req, env),
       '/api/licenca/comprar': () => comprar(req, env, url),
+      '/api/uso': () => registrarUso(req, env),
       '/api/2fa/iniciar': () => doisFatores(req, env, 'iniciar'),
       '/api/2fa/confirmar': () => doisFatores(req, env, 'confirmar'),
       '/api/2fa/conferir': () => doisFatores(req, env, 'conferir'),
