@@ -302,9 +302,12 @@ processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis
 
 - **Login** (`servidor/agenda/login.ts`): OpenID Connect com `state`, `nonce` e PKCE S256, escopos só
   `openid email profile`. O `id_token` (RS256) é conferido com a chave pública do provedor (cache de
-  1 h), mais `aud`, `iss` (na Microsoft, pelo `tid`), `exp`, `iat` e `nonce`. Apps próprios, separados
-  do Psixia da psicóloga: `LOGIN_GOOGLE_ID`/`LOGIN_GOOGLE_SEGREDO` e `LOGIN_MS_ID`/`LOGIN_MS_SEGREDO`.
-  Sem eles, o botão de entrar não aparece e a agenda segue só com a ficha.
+  1 h), mais `aud`, `iss` (na Microsoft, pelo `tid`), `exp`, `iat` e `nonce`. Usa os mesmos clientes
+  do Psixia (decisão do Bruno, 15/11; os IDs vão em `LOGIN_GOOGLE_ID`/`LOGIN_MS_ID` no wrangler), com
+  um segredo próprio para este Worker (`LOGIN_GOOGLE_SEGREDO`, `LOGIN_MS_SEGREDO`). Sem o segredo, o
+  botão daquele provedor não aparece e a agenda segue só com a ficha. O do Google só entra quando o
+  projeto sair do modo de teste (antes disso, só testadores conseguiriam entrar). O `nonce` do
+  próprio fluxo impede usar um `id_token` emitido para o app da psicóloga.
 - **Código da conta**: HMAC-SHA256(`SERVIDOR_SEGREDO`, apelido ‖ provedor ‖ iss ‖ sub). O "sal" é o
   apelido: o mesmo paciente tem um código diferente em cada agenda, então uma psicóloga não descobre
   que ele também é paciente de outra, e ser paciente de uma nunca impede entrar na de outra. Nome e

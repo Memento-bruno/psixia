@@ -23,7 +23,12 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AgendaDO"] }],
   // O app que pode publicar. Quando houver domínio, entra aqui também.
   "vars": {
-    "APP_ORIGENS": "https://psieasy-provas.brunofelixf.workers.dev,http://localhost:4177,http://localhost:5173"
+    "APP_ORIGENS": "https://psieasy-provas.brunofelixf.workers.dev,http://localhost:4177,http://localhost:5173",
+    // Login do paciente (fase 7): os mesmos apps do Psixia (decisão do Bruno, 15/11). Os IDs são
+    // públicos; o botão de cada um só aparece quando o segredo dele (LOGIN_GOOGLE_SEGREDO,
+    // LOGIN_MS_SEGREDO) for posto no painel. O Google só depois de o projeto sair do modo de teste.
+    "LOGIN_GOOGLE_ID": "488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com",
+    "LOGIN_MS_ID": "977b9d38-27c7-4a94-95bf-40ed054935f4"
   },
   // Criar/publicar: o app publica no máximo 1 vez por hora por aparelho; visitas: 30 por minuto por
   // endereço (uma pessoa olhando a agenda nunca chega perto); fichas: 5 por minuto por endereço
