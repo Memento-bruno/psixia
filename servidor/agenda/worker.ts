@@ -1,7 +1,9 @@
 // Worker da agenda pública (ADR 0028), separado do app: outra origem, então uma falha nesta página
 // não alcança o banco cifrado do app (OPFS), o service worker nem o localStorage da psicóloga.
 //
-// Rotas (fase 3; a página pública, a ficha e a reserva vêm nas fases seguintes):
+// Rotas (a ficha e a reserva vêm nas fases seguintes):
+// - GET    /<apelido> e /<apelido>/<link>  a página pública (fase 4), já com a grade
+// - /_/agenda.css, /_/agenda.js, /robots.txt  arquivos estáticos (publico/), servidos sem o Worker
 // - GET    /api/agendas/<apelido>/existe   o apelido está livre? (o app pergunta antes de criar)
 // - POST   /api/agendas/<apelido>          cria a agenda com as chaves públicas (assinado)
 // - PUT    /api/agendas/<apelido>          publica perfil, links, regras e a máscara (assinado)
@@ -16,9 +18,21 @@ import {
   ErroAgenda,
   executar,
   LIMITE_CORPO,
+  LIMITE_PACOTE,
+  linkLigado,
+  type PaginaCompleta,
   type PedidoAssinado,
   preparar,
+  soFuturo,
 } from './agendas';
+import {
+  cspDaPagina,
+  estiloDaCor,
+  paginaDaAgenda,
+  paginaFechada,
+  paginaMuitaProcura,
+  resumoCsp,
+} from './pagina';
 
 type SqlDO = {
   exec(sql: string, ...p: (string | number | null)[]): { toArray(): Record<string, unknown>[] };
@@ -38,6 +52,11 @@ export type EnvAgenda = {
   LIMITE_APP?: Limite;
   /** Visitas e consultas públicas por endereço. */
   LIMITE_VISITA?: Limite;
+  /** Fichas de pedido por endereço (ADR 0028: 5 por minuto). */
+  LIMITE_FICHA?: Limite;
+  /** Turnstile (grátis): a chave do site vai na página; o segredo só aqui. Sem eles, não confere. */
+  TURNSTILE_CHAVE?: string;
+  TURNSTILE_SEGREDO?: string;
 };
 
 const json = (dados: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -78,6 +97,8 @@ export class AgendaDO {
 function cors(req: Request, env: EnvAgenda): Record<string, string> | null {
   const origem = req.headers.get('Origin');
   if (!origem) return {};
+  // A própria página da agenda (o pedido de horário sai dela) não precisa de CORS.
+  if (origem === new URL(req.url).origin) return {};
   const permitidas = (env.APP_ORIGENS ?? '').split(',').map((x) => x.trim());
   if (!permitidas.includes(origem)) return null;
   return {
@@ -98,7 +119,7 @@ async function chamar(env: EnvAgenda, apelido: string, corpo: Record<string, unk
 
 export async function rotear(req: Request, env: EnvAgenda): Promise<Response> {
   const url = new URL(req.url);
-  const m = /^\/api\/agendas\/([^/]+)(\/existe|\/ver)?$/.exec(url.pathname);
+  const m = /^\/api\/agendas\/([^/]+)(\/existe|\/ver|\/pedido|\/buscar)?$/.exec(url.pathname);
   if (!m) return json({ erro: 'nao_encontrado' }, 404);
   const apelido = decodeURIComponent(m[1] as string);
   const sub = m[2] ?? '';
@@ -129,10 +150,16 @@ export async function rotear(req: Request, env: EnvAgenda): Promise<Response> {
     return responder(json({ erro: 'nao_encontrado' }, 404));
   }
 
-  const acao = { POST: 'criar', PUT: 'publicar', DELETE: 'excluir' }[req.method] as
-    | PedidoAssinado['acao']
-    | undefined;
-  if (!acao || sub) return responder(json({ erro: 'metodo' }, 405));
+  if (sub === '/pedido') {
+    if (req.method !== 'POST' || !apelidoValido(apelido))
+      return responder(json({ erro: 'metodo' }, 405));
+    return responder(await receberFicha(req, env, apelido));
+  }
+
+  const acao = (
+    sub === '/buscar' ? { POST: 'buscar' } : { POST: 'criar', PUT: 'publicar', DELETE: 'excluir' }
+  )[req.method as 'POST'] as PedidoAssinado['acao'] | undefined;
+  if (!acao || (sub && sub !== '/buscar')) return responder(json({ erro: 'metodo' }, 405));
   if (!apelidoValido(apelido))
     return responder(json({ erro: 'apelido', mensagem: 'Endereço inválido ou reservado.' }, 400));
   if (env.LIMITE_APP && !(await env.LIMITE_APP.limit({ key: ip(req) })).success)
@@ -150,13 +177,140 @@ export async function rotear(req: Request, env: EnvAgenda): Promise<Response> {
   return responder(await chamar(env, apelido, { ...pedido }));
 }
 
+// ─── Pedido de horário (fase 5) ─────────────────────────────────────────────────────────────
+
+/** Confere o Turnstile (só quando a chave está configurada; nos testes fica sem). */
+async function turnstileConfere(env: EnvAgenda, token: unknown, req: Request): Promise<boolean> {
+  if (!env.TURNSTILE_SEGREDO) return true;
+  if (typeof token !== 'string' || !token || token.length > 2048) return false;
+  const corpo = new FormData();
+  corpo.append('secret', env.TURNSTILE_SEGREDO);
+  corpo.append('response', token);
+  corpo.append('remoteip', ip(req));
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+    method: 'POST',
+    body: corpo,
+  });
+  return r.ok && ((await r.json()) as { success?: boolean }).success === true;
+}
+
+async function receberFicha(req: Request, env: EnvAgenda, apelido: string): Promise<Response> {
+  if (env.LIMITE_FICHA && !(await env.LIMITE_FICHA.limit({ key: ip(req) })).success)
+    return json({ erro: 'limite', mensagem: 'Muitos pedidos. Espere um minuto.' }, 429);
+  const texto = await req.text();
+  if (texto.length > LIMITE_PACOTE + 4096)
+    return json({ erro: 'grande', mensagem: 'Ficha grande demais.' }, 413);
+  let d: Record<string, unknown>;
+  try {
+    d = JSON.parse(texto) as Record<string, unknown>;
+  } catch {
+    return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400);
+  }
+  // Campo-isca: gente não vê nem preenche; robô preenche.
+  if (d.isca) return json({ erro: 'invalido', mensagem: 'Pedido inválido.' }, 400);
+  if (!(await turnstileConfere(env, d.turnstile, req)))
+    return json(
+      { erro: 'robo', mensagem: 'Não deu para confirmar que é uma pessoa. Tente de novo.' },
+      403,
+    );
+  return chamar(env, apelido, {
+    acao: 'pedir',
+    link: typeof d.link === 'string' ? d.link : '',
+    envio: d.envio,
+    pacote: d.pacote,
+  });
+}
+
+// ─── A página pública ───────────────────────────────────────────────────────────────────────
+
+/** Teto por agenda (ADR 0028): uma psicóloga muito procurada não derruba as outras. */
+export const TETO_VISITAS_DIA = 300;
+/** Manda as visitas contadas na memória a cada tantas (e na hora cheia). */
+const VISITAS_POR_REMESSA = 50;
+const GUARDAR_NO_MAXIMO_MS = 10 * 60_000;
+
+type Guardada = {
+  dados: (PaginaCompleta | { desligado: true }) & { visitasHoje: number };
+  ate: number;
+  pendentes: number;
+};
+/**
+ * A resposta do Durable Object guardada na memória deste Worker até a hora cheia (a máscara só muda
+ * nela) ou 10 min (link desligado sai do ar logo). Só a 1ª visita de cada hora acorda o objeto.
+ */
+const memoria = new Map<string, Guardada>();
+export const esquecerMemoria = () => memoria.clear();
+
+const PAGINA = /^\/([a-z0-9-]{3,40})(?:\/([a-z0-9]{6,12}))?\/?$/;
+
+function html(corpo: string, status: number, csp: string): Response {
+  return new Response(corpo, {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      // O navegador e os robôs de prévia podem guardar por pouco tempo; a grade muda na hora cheia.
+      'Cache-Control': status === 200 ? 'public, max-age=60' : 'no-store',
+      'Content-Security-Policy': csp,
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Frame-Options': 'DENY',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+    },
+  });
+}
+
+export async function pagina(req: Request, env: EnvAgenda, agora = Date.now()): Promise<Response> {
+  const url = new URL(req.url);
+  const m = PAGINA.exec(url.pathname);
+  const endereco = `${url.origin}${url.pathname.replace(/\/$/, '')}`;
+  const fechada = async (status: number) =>
+    html(paginaFechada(endereco), status, cspDaPagina(await resumoCsp(estiloDaCor(null))));
+  if (req.method !== 'GET' && req.method !== 'HEAD') return fechada(405);
+  if (!m || !apelidoValido(m[1] as string)) return fechada(404);
+  if (env.LIMITE_VISITA && !(await env.LIMITE_VISITA.limit({ key: ip(req) })).success)
+    return new Response('Muitos pedidos. Espere um minuto.', {
+      status: 429,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '60' },
+    });
+  const apelido = m[1] as string;
+  const linkId = m[2] ?? '';
+
+  let g = memoria.get(apelido);
+  if (g && agora < g.ate && g.pendentes < VISITAS_POR_REMESSA) g.pendentes++;
+  else {
+    const r = await chamar(env, apelido, { acao: 'pagina', visitas: (g?.pendentes ?? 0) + 1 });
+    if (!r.ok) return fechada(503);
+    const dados = (await r.json()) as Guardada['dados'];
+    const ate = Math.min(
+      'validaAte' in dados ? dados.validaAte : agora + GUARDAR_NO_MAXIMO_MS,
+      agora + GUARDAR_NO_MAXIMO_MS,
+    );
+    g = { dados, ate, pendentes: 0 };
+    if (memoria.size > 500) memoria.delete(memoria.keys().next().value as string);
+    memoria.set(apelido, g);
+  }
+  const d = g.dados;
+  if ('desligado' in d || !linkLigado(d.links, linkId)) return fechada(404);
+  if (d.visitasHoje + g.pendentes > TETO_VISITAS_DIA)
+    return html(
+      paginaMuitaProcura(endereco, d.perfil),
+      429,
+      cspDaPagina(await resumoCsp(estiloDaCor(d.perfil.cor))),
+    );
+  const vista = { ...d, mascara: soFuturo(d.mascara, agora) };
+  const corpo = paginaDaAgenda(vista, endereco, linkId || 'principal', env.TURNSTILE_CHAVE);
+  const resposta = html(
+    corpo,
+    200,
+    cspDaPagina(await resumoCsp(estiloDaCor(d.perfil.cor)), !!env.TURNSTILE_CHAVE),
+  );
+  return req.method === 'HEAD' ? new Response(null, resposta) : resposta;
+}
+
 export default {
   async fetch(req: Request, env: EnvAgenda): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) return rotear(req, env);
-    return new Response('Agenda não encontrada.', {
-      status: 404,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'X-Content-Type-Options': 'nosniff' },
-    });
+    return pagina(req, env);
   },
 };

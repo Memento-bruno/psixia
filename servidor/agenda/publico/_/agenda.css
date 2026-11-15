@@ -1,0 +1,377 @@
+/* Página pública da agenda (ADR 0028). Clara, sem fontes de fora, boa no celular. */
+:root {
+  --fundo: #f7f7f5;
+  --cartao: #ffffff;
+  --texto: #1c1f1e;
+  --suave: #5b6260;
+  --borda: #e2e4e1;
+  --indisp: #eceeeb;
+  --indisp-texto: #8a908d;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #121514;
+    --cartao: #1b1f1e;
+    --texto: #eef1ef;
+    --suave: #a3aaa7;
+    --borda: #2c3230;
+    --indisp: #232827;
+    --indisp-texto: #6f7774;
+    color-scheme: dark;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font:
+    16px / 1.5 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+.pagina {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.topo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.avatar {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--cor);
+  color: #fff;
+  font-weight: 700;
+  font-size: 20px;
+}
+h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.sub {
+  margin: 2px 0 0;
+  color: var(--suave);
+  font-size: 14px;
+}
+.apresentacao {
+  margin: 16px 0 0;
+  white-space: pre-line;
+}
+main {
+  margin-top: 24px;
+}
+h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.fuso,
+.legenda {
+  margin: 0 0 8px;
+  color: var(--suave);
+  font-size: 14px;
+}
+.legenda .amostra {
+  pointer-events: none;
+  padding: 2px 8px;
+  min-height: 0;
+  min-width: 0;
+  width: auto;
+  font-size: 12px;
+  margin: 0 2px;
+}
+.navegar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.navegar span {
+  font-weight: 600;
+  text-align: center;
+}
+.navegar button,
+dialog button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--borda);
+  background: var(--cartao);
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+}
+.navegar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.semana {
+  margin-top: 16px;
+}
+.semana h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--suave);
+  font-weight: 600;
+}
+.js .semana h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+.js .semana:not(.atual) {
+  display: none;
+}
+.dias {
+  display: grid;
+  gap: 10px;
+}
+@media (min-width: 720px) {
+  .dias {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    align-items: start;
+  }
+}
+.dia {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 10px;
+}
+.dia h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.dia h4 span {
+  color: var(--suave);
+  font-weight: 400;
+}
+.dia ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (min-width: 720px) {
+  .dia ul {
+    flex-direction: column;
+  }
+}
+.h {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 72px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.h.livre {
+  border: 1.5px solid var(--cor);
+  background: transparent;
+  color: var(--texto);
+  font-weight: 600;
+  cursor: pointer;
+}
+.h.livre:hover,
+.h.livre:focus-visible {
+  background: var(--cor);
+  color: #fff;
+  outline: none;
+}
+.h.indisp {
+  border: 1.5px solid transparent;
+  background: var(--indisp);
+  color: var(--indisp-texto);
+  text-decoration: line-through;
+}
+@media (min-width: 720px) {
+  .h {
+    width: 100%;
+  }
+}
+.vazio,
+.aviso p {
+  color: var(--suave);
+}
+.aviso {
+  margin-top: 64px;
+  text-align: center;
+}
+dialog {
+  border: 1px solid var(--borda);
+  border-radius: 16px;
+  padding: 20px;
+  background: var(--cartao);
+  color: var(--texto);
+  max-width: min(440px, calc(100vw - 32px));
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+dialog h2 {
+  font-size: 18px;
+}
+footer {
+  margin-top: 32px;
+  color: var(--suave);
+  font-size: 13px;
+}
+footer p {
+  margin: 4px 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .h.livre {
+    transition:
+      background 0.12s,
+      color 0.12s;
+  }
+}
+/* A ficha do pedido (fase 5). */
+dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+dialog p {
+  margin: 0;
+}
+.destaque {
+  font-weight: 600;
+}
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+.para label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.campo label {
+  font-size: 14px;
+  color: var(--suave);
+}
+.campo input {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--borda);
+  background: var(--fundo);
+  color: var(--texto);
+  font: inherit;
+}
+.campo input:focus-visible {
+  outline: 2px solid var(--cor);
+  outline-offset: 1px;
+}
+.campo input[aria-invalid="true"] {
+  border-color: #b42318;
+}
+.erro {
+  color: #b42318;
+  font-size: 14px;
+}
+.marcar {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+}
+.marcar input {
+  margin-top: 3px;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.consentimentos {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.isca {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.status {
+  color: var(--suave);
+  font-size: 14px;
+  min-height: 1em;
+}
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.primario {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 0;
+  background: var(--cor);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primario:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+blockquote {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--cor);
+  background: var(--fundo);
+  border-radius: 6px;
+}
+dialog {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}

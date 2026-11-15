@@ -7,6 +7,9 @@
   "name": "psixia-agenda",
   "compatibility_date": "2026-10-01",
   "main": "./servidor/agenda/worker.ts",
+  // CSS, JS e robots.txt da página pública: servidos pelo Cloudflare sem acordar o Worker (grátis,
+  // sem limite). O resto (/<apelido>) cai no Worker.
+  "assets": { "directory": "./servidor/agenda/publico" },
   // Logs só do que o Worker escreve (falhas sem dados); nunca corpo de pedido nem ficha.
   "observability": { "enabled": true },
   "durable_objects": {
@@ -18,9 +21,11 @@
     "APP_ORIGENS": "https://psieasy-provas.brunofelixf.workers.dev,http://localhost:4177,http://localhost:5173"
   },
   // Criar/publicar: o app publica no máximo 1 vez por hora por aparelho; visitas: 30 por minuto por
-  // endereço (uma pessoa olhando a agenda nunca chega perto).
+  // endereço (uma pessoa olhando a agenda nunca chega perto); fichas: 5 por minuto por endereço
+  // (além do teto semanal de cada agenda, no Durable Object).
   "ratelimits": [
     { "name": "LIMITE_APP", "namespace_id": "2001", "simple": { "limit": 20, "period": 60 } },
-    { "name": "LIMITE_VISITA", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } }
+    { "name": "LIMITE_VISITA", "namespace_id": "2002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LIMITE_FICHA", "namespace_id": "2003", "simple": { "limit": 5, "period": 60 } }
   ]
 }

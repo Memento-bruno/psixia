@@ -13,7 +13,18 @@ import {
   proximaHoraCheia,
   sugerirApelido,
 } from '../../../../servidor/agenda/agendas';
-import { rotear } from '../../../../servidor/agenda/worker';
+import {
+  diaDaSemana,
+  escapar,
+  nomeDaSemana,
+  semanasDaMascara,
+} from '../../../../servidor/agenda/pagina';
+import {
+  esquecerMemoria,
+  pagina,
+  rotear,
+  TETO_VISITAS_DIA,
+} from '../../../../servidor/agenda/worker';
 
 // Segunda, 16/11/2026, 09:00 em Brasília.
 const T0 = Date.UTC(2026, 10, 16, 12, 0);
@@ -360,5 +371,263 @@ describe('rotas do Worker da agenda', () => {
     expect(
       (await de('https://app.exemplo', 'PUT', '/api/agendas/ana-souza', 'x'.repeat(70_000))).status,
     ).toBe(413);
+  });
+});
+
+describe('página pública (fase 4)', () => {
+  // Domingo, 15/11/2026, 20:00 em Brasília: a máscara de teste começa na segunda.
+  const AGORA = Date.UTC(2026, 10, 15, 23, 0);
+  const envDe = (b: Banco, chamadas: { n: number }) => ({
+    AGENDAS: {
+      idFromName: (n: string) => n,
+      get: () => ({
+        fetch: async (r: Request) => {
+          chamadas.n++;
+          const { acao, ...d } = (await r.json()) as { acao: string } & Record<string, unknown>;
+          return Response.json(await executar(b, acao, d, AGORA));
+        },
+      }),
+    },
+  });
+  async function publicada(extra: Record<string, unknown> = {}) {
+    const { b } = await criada();
+    await executar(
+      b,
+      'publicar',
+      await assinado(par, 'publicar', 'ana-souza', publicacao(extra), T0 + 1000),
+      T0 + 1000,
+    );
+    return b;
+  }
+  const abrir = (env: unknown, caminho: string) =>
+    pagina(new Request(`https://agenda.exemplo${caminho}`), env as never, AGORA);
+
+  it('semanas, nomes e escape', () => {
+    expect(diaDaSemana('2026-11-16')).toBe(1);
+    expect(nomeDaSemana('2026-11-16')).toBe('16 a 22 de novembro');
+    expect(nomeDaSemana('2026-11-30')).toBe('30 de novembro a 6 de dezembro');
+    const s = semanasDaMascara({
+      v: 1,
+      duracao: 50,
+      dias: [
+        { data: '2026-11-16', h: [[480, 'L']] },
+        { data: '2026-11-22', h: [[480, 'L']] },
+        { data: '2026-11-23', h: [[480, 'I']] },
+      ],
+    });
+    expect(s.map((x) => [x.segunda, x.dias.length])).toEqual([
+      ['2026-11-16', 2],
+      ['2026-11-23', 1],
+    ]);
+    expect(escapar('<a href="x">&\'')).toBe('&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
+  });
+
+  it('mostra perfil, grade e prévia; nunca o WhatsApp nem o modelo', async () => {
+    esquecerMemoria();
+    const b = await publicada();
+    const r = await abrir(envDe(b, { n: 0 }), '/ana-souza');
+    expect(r.status).toBe(200);
+    const t = await r.text();
+    expect(t).toContain('<title>Ana Inventada Souza · Psicóloga · CRP 06/000000</title>');
+    expect(t).toContain('property="og:title"');
+    expect(t).toContain('og:url" content="https://agenda.exemplo/ana-souza"');
+    expect(t).toContain('Atendo adultos.');
+    expect(t).toContain('data-data="2026-11-16" data-min="600"');
+    expect(t).toContain('aria-label="08:00, indisponível"');
+    expect(t).toContain('16 a 22 de novembro');
+    expect(t).not.toContain('5511988887777');
+    expect(t).not.toContain('Gostaria de reservar');
+    // Só a chave pública da caixa (para selar a ficha); a de assinatura nunca.
+    expect(t).toContain(`"chaveCaixa":"${CAIXA}"`);
+    expect(t).not.toMatch(/chaveAssinatura|assinatura/i);
+    const csp = r.headers.get('Content-Security-Policy') ?? '';
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toMatch(/style-src 'self' 'sha256-/);
+    expect(csp).not.toContain('unsafe-inline');
+  });
+
+  it('link desligado, desconhecido, apelido reservado e agenda inexistente: "Agenda fechada"', async () => {
+    esquecerMemoria();
+    const b = await publicada();
+    const env = envDe(b, { n: 0 });
+    expect((await abrir(env, '/ana-souza/insta01')).status).toBe(200);
+    for (const c of ['/ana-souza/cartao1', '/ana-souza/naoexiste', '/admin', '/ana--x', '/']) {
+      const r = await abrir(env, c);
+      expect(r.status, c).toBe(404);
+      expect(await r.text()).toContain('Agenda fechada');
+    }
+    esquecerMemoria();
+    const vazio = novoBanco().b;
+    const r = await abrir(envDe(vazio, { n: 0 }), '/ana-souza');
+    expect(r.status).toBe(404);
+  });
+
+  it('modo só livres não mostra os indisponíveis', async () => {
+    esquecerMemoria();
+    const b = await publicada({ modo: 'so_livres' });
+    const t = await (await abrir(envDe(b, { n: 0 }), '/ana-souza')).text();
+    expect(t).not.toContain('indisp');
+  });
+
+  it('guarda na memória: só a 1ª visita acorda a agenda; conta as visitas e respeita o teto', async () => {
+    esquecerMemoria();
+    const b = await publicada();
+    const chamadas = { n: 0 };
+    const env = envDe(b, chamadas);
+    for (let i = 0; i < 10; i++) expect((await abrir(env, '/ana-souza')).status).toBe(200);
+    expect(chamadas.n).toBe(1);
+    // Mais 60 visitas: manda a remessa de 50 e conta tudo.
+    for (let i = 0; i < 60; i++) await abrir(env, '/ana-souza');
+    expect(chamadas.n).toBe(2);
+    const contadas = Number(
+      b.exec("SELECT valor FROM contadores WHERE nome = 'visitas'")[0]?.valor ?? 0,
+    );
+    expect(contadas).toBeGreaterThanOrEqual(51);
+    // Passou do teto do dia: "Muita procura", sem a grade.
+    b.exec("UPDATE contadores SET valor = ? WHERE nome = 'visitas'", TETO_VISITAS_DIA + 1);
+    esquecerMemoria();
+    const r = await abrir(env, '/ana-souza');
+    expect(r.status).toBe(429);
+    const t = await r.text();
+    expect(t).toContain('Muita procura hoje');
+    expect(t).not.toContain('data-min');
+  });
+});
+
+describe('pedido de horário (fase 5)', () => {
+  const pacote = 'A'.repeat(200);
+  const envio = (n: number) => `envio-teste-${String(n).padStart(6, '0')}`;
+  async function publicada(extra: Record<string, unknown> = {}) {
+    const { b } = await criada();
+    await executar(
+      b,
+      'publicar',
+      await assinado(par, 'publicar', 'ana-souza', publicacao(extra), T0 + 1000),
+      T0 + 1000,
+    );
+    return b;
+  }
+
+  it('guarda a ficha selada e devolve o WhatsApp; o mesmo envio não conta duas vezes', async () => {
+    const b = await publicada();
+    const r = await executar(b, 'pedir', { link: 'insta01', envio: envio(1), pacote }, T0 + 2000);
+    expect(r).toEqual({
+      whatsapp: '5511988887777',
+      modelo: 'Olá! Sou {nome}. Gostaria de reservar o horário de {dia}, às {hora}.',
+    });
+    await executar(b, 'pedir', { link: 'insta01', envio: envio(1), pacote }, T0 + 3000);
+    expect(b.exec('SELECT envio, link FROM pedidos')).toEqual([
+      { envio: envio(1), link: 'insta01' },
+    ]);
+    expect(b.exec("SELECT valor FROM contadores WHERE nome = 'fichas'")).toEqual([{ valor: 1 }]);
+  });
+
+  it('recusa link desligado, agenda fechada, envio e pacote inválidos', async () => {
+    const b = await publicada();
+    await expect(
+      executar(b, 'pedir', { link: 'cartao1', envio: envio(1), pacote }, T0 + 2000),
+    ).rejects.toMatchObject({ codigo: 'fechada', status: 404 });
+    await expect(
+      executar(b, 'pedir', { link: '', envio: 'curto', pacote }, T0 + 2000),
+    ).rejects.toMatchObject({ codigo: 'invalido' });
+    await expect(
+      executar(b, 'pedir', { link: '', envio: envio(2), pacote: '<script>' }, T0 + 2000),
+    ).rejects.toMatchObject({ codigo: 'invalido' });
+    await expect(
+      executar(b, 'pedir', { link: '', envio: envio(3), pacote: 'A'.repeat(9000) }, T0 + 2000),
+    ).rejects.toMatchObject({ codigo: 'invalido' });
+    const { b: vazio } = novoBanco();
+    await expect(
+      executar(vazio, 'pedir', { link: '', envio: envio(4), pacote }, T0),
+    ).rejects.toMatchObject({ codigo: 'fechada' });
+  });
+
+  it('respeita os pedidos por semana da psicóloga', async () => {
+    const b = await publicada({
+      regras: { antecedenciaHoras: 12, diasAFrente: 30, pedidosPorSemana: 2 },
+    });
+    await executar(b, 'pedir', { link: '', envio: envio(1), pacote }, T0 + 2000);
+    await executar(b, 'pedir', { link: '', envio: envio(2), pacote }, T0 + 2000);
+    await expect(
+      executar(b, 'pedir', { link: '', envio: envio(3), pacote }, T0 + 2000),
+    ).rejects.toMatchObject({ codigo: 'lotada', status: 429 });
+    // Uma semana depois, abre de novo.
+    await executar(b, 'pedir', { link: '', envio: envio(4), pacote }, T0 + 8 * 86_400_000);
+  });
+
+  it('só a dona busca (assinado); apaga o que ela já guardou e o que passou de 30 dias', async () => {
+    const b = await publicada();
+    await executar(b, 'pedir', { link: '', envio: envio(1), pacote }, T0 + 2000);
+    await executar(b, 'pedir', { link: '', envio: envio(2), pacote }, T0 + 3000);
+    await expect(
+      executar(
+        b,
+        'buscar',
+        await assinado(outro, 'buscar', 'ana-souza', { apagar: [] }, T0 + 4000),
+        T0 + 4000,
+      ),
+    ).rejects.toMatchObject({ codigo: 'assinatura' });
+    const r1 = (await executar(
+      b,
+      'buscar',
+      await assinado(par, 'buscar', 'ana-souza', { apagar: [] }, T0 + 5000),
+      T0 + 5000,
+    )) as { pedidos: { envio: string }[] };
+    expect(r1.pedidos.map((p) => p.envio)).toEqual([envio(1), envio(2)]);
+    const r2 = (await executar(
+      b,
+      'buscar',
+      await assinado(par, 'buscar', 'ana-souza', { apagar: [envio(1)] }, T0 + 6000),
+      T0 + 6000,
+    )) as { pedidos: { envio: string }[] };
+    expect(r2.pedidos.map((p) => p.envio)).toEqual([envio(2)]);
+    const r3 = (await executar(
+      b,
+      'buscar',
+      await assinado(par, 'buscar', 'ana-souza', { apagar: [] }, T0 + 31 * 86_400_000),
+      T0 + 31 * 86_400_000,
+    )) as { pedidos: unknown[] };
+    expect(r3.pedidos).toEqual([]);
+  });
+
+  it('rota: a própria página manda sem CORS; isca e Turnstile faltando são recusados', async () => {
+    const b = await publicada();
+    const env = (extra: Record<string, unknown> = {}) => ({
+      APP_ORIGENS: 'https://app.exemplo',
+      ...extra,
+      AGENDAS: {
+        idFromName: (n: string) => n,
+        get: () => ({
+          fetch: async (r: Request) => {
+            const { acao, ...d } = (await r.json()) as { acao: string } & Record<string, unknown>;
+            try {
+              return Response.json(await executar(b, acao, d, T0 + 2000));
+            } catch (e) {
+              const x = e as { codigo: string; status: number };
+              return Response.json({ erro: x.codigo }, { status: x.status });
+            }
+          },
+        }),
+      },
+    });
+    const mandar = (corpo: unknown, e = env(), origem = 'https://agenda.exemplo') =>
+      rotear(
+        new Request('https://agenda.exemplo/api/agendas/ana-souza/pedido', {
+          method: 'POST',
+          headers: { Origin: origem, 'Content-Type': 'application/json' },
+          body: JSON.stringify(corpo),
+        }),
+        e as never,
+      );
+    const ok = await mandar({ link: '', envio: envio(1), pacote });
+    expect(ok.status).toBe(200);
+    expect(((await ok.json()) as { whatsapp: string }).whatsapp).toBe('5511988887777');
+    expect(
+      (await mandar({ link: '', envio: envio(2), pacote }, env(), 'https://golpe.exemplo')).status,
+    ).toBe(403);
+    expect((await mandar({ link: '', envio: envio(3), pacote, isca: 'x' })).status).toBe(400);
+    expect(
+      (await mandar({ link: '', envio: envio(4), pacote }, env({ TURNSTILE_SEGREDO: 's' }))).status,
+    ).toBe(403);
   });
 });

@@ -18,6 +18,7 @@ import {
   deBase64Url,
   FOLGA_RELOGIO_MS,
   fraseAssinada,
+  MODELO_PADRAO,
   VARIAVEIS_MODELO,
 } from '../../packages/core/src/agendaPublica';
 
@@ -72,7 +73,7 @@ export type Publicacao = {
   perfil: PerfilPublico;
   modo: ModoMascara;
   /** Antecedência mínima e prazos que a página mostra (as regras públicas). */
-  regras: { antecedenciaHoras: number; diasAFrente: number };
+  regras: { antecedenciaHoras: number; diasAFrente: number; pedidosPorSemana?: number };
   /** O WhatsApp de agendamento (`55…`), entregue só depois da ficha válida. */
   whatsapp: string | null;
   /** O modelo da mensagem do WhatsApp, com {nome}, {dia} e {hora}. */
@@ -154,6 +155,12 @@ export function lerPublicacao(x: unknown): Publicacao {
     throw new ErroAgenda('invalido', 'Antecedência inválida.');
   if (!Number.isInteger(diasAFrente) || diasAFrente < 1 || diasAFrente > 60)
     throw new ErroAgenda('invalido', 'Prazo inválido.');
+  let pedidosPorSemana: number | undefined;
+  if (regras.pedidosPorSemana !== undefined) {
+    pedidosPorSemana = Number(regras.pedidosPorSemana);
+    if (!Number.isInteger(pedidosPorSemana) || pedidosPorSemana < 1 || pedidosPorSemana > 200)
+      throw new ErroAgenda('invalido', 'Pedidos por semana inválido.');
+  }
   let whatsapp: string | null = null;
   if (p.whatsapp) {
     if (typeof p.whatsapp !== 'string' || !/^55\d{10,11}$/.test(p.whatsapp))
@@ -184,7 +191,11 @@ export function lerPublicacao(x: unknown): Publicacao {
       cor,
     },
     modo: p.modo,
-    regras: { antecedenciaHoras, diasAFrente },
+    regras: {
+      antecedenciaHoras,
+      diasAFrente,
+      ...(pedidosPorSemana ? { pedidosPorSemana } : {}),
+    },
     whatsapp,
     modelo,
     links,
@@ -238,6 +249,14 @@ export function preparar(b: Banco): void {
     criada_em INTEGER NOT NULL,
     publicada_em INTEGER
   )`);
+  // Pedidos de horário (fase 5): a ficha selada para a chave da agenda, até o app buscar (no
+  // máximo 30 dias). O servidor não abre: só guarda e entrega.
+  b.exec(`CREATE TABLE IF NOT EXISTS pedidos (
+    envio TEXT PRIMARY KEY,
+    link TEXT NOT NULL,
+    pacote TEXT NOT NULL,
+    recebido_em INTEGER NOT NULL
+  )`);
   b.exec(`CREATE TABLE IF NOT EXISTS contadores (
     dia TEXT NOT NULL, nome TEXT NOT NULL, valor INTEGER NOT NULL,
     PRIMARY KEY (dia, nome)
@@ -273,7 +292,7 @@ export function contar(b: Banco, nome: string, agora: number, quanto = 1): void 
 }
 
 export type PedidoAssinado = {
-  acao: 'criar' | 'publicar' | 'excluir';
+  acao: 'criar' | 'publicar' | 'excluir' | 'buscar';
   apelido: string;
   ts: number;
   corpo: string;
@@ -377,8 +396,38 @@ export async function executar(
       b.exec('DELETE FROM agenda');
       return { ok: true };
     }
+    case 'pedir':
+      return receberPedido(b, linha, d, agora);
+    case 'buscar': {
+      const p = { ...d, acao } as unknown as PedidoAssinado;
+      if (!linha) throw new ErroAgenda('sem_agenda', 'Agenda não encontrada.', 404);
+      await conferirAssinado(p, linha.chave_assinatura, linha.ultimo_ts, agora);
+      b.exec('UPDATE agenda SET ultimo_ts = ? WHERE id = 1', p.ts);
+      const { apagar } = JSON.parse(p.corpo) as { apagar?: unknown };
+      if (Array.isArray(apagar))
+        for (const id of apagar.slice(0, 500))
+          if (typeof id === 'string' && ENVIO.test(id))
+            b.exec('DELETE FROM pedidos WHERE envio = ?', id);
+      b.exec('DELETE FROM pedidos WHERE recebido_em < ?', agora - GUARDAR_PEDIDO_MS);
+      const pedidos = b.exec(
+        'SELECT envio, link, pacote, recebido_em FROM pedidos ORDER BY recebido_em LIMIT 100',
+      );
+      return { pedidos };
+    }
     case 'ver':
       return verPublica(b, linha, typeof d.link === 'string' ? d.link : '', agora);
+    case 'pagina': {
+      // A página pública (fase 4): o Worker guarda a resposta na memória até a hora cheia e manda
+      // de uma vez as visitas que contou nesse meio tempo.
+      const visitas = Math.max(0, Math.min(10_000, Math.floor(Number(d.visitas) || 0)));
+      if (visitas && linha) contar(b, 'visitas', agora, visitas);
+      const hoje = new Date(agora).toISOString().slice(0, 10);
+      const visitasHoje = Number(
+        b.exec("SELECT valor FROM contadores WHERE dia = ? AND nome = 'visitas'", hoje)[0]?.valor ??
+          0,
+      );
+      return { ...paginaCompleta(b, linha, agora), visitasHoje };
+    }
     case 'uso':
       return b.exec('SELECT dia, nome, valor FROM contadores ORDER BY dia, nome');
     default:
@@ -398,6 +447,71 @@ export type VistaPublica = {
   validaAte: number;
 };
 
+// ---------------------------------------------------------------------------------------------
+// Pedido de horário (fase 5): o visitante manda a ficha selada e recebe o WhatsApp
+
+/** A ficha selada (base64url): ficha, consentimentos e horário. 8 KB sobram. */
+export const LIMITE_PACOTE = 8 * 1024;
+const ENVIO = /^[A-Za-z0-9_-]{16,44}$/;
+const PACOTE = /^[A-Za-z0-9_-]{64,}$/;
+export const GUARDAR_PEDIDO_MS = 30 * 86_400_000;
+export const PEDIDOS_POR_SEMANA_PADRAO = 10;
+
+export type RespostaPedido = { whatsapp: string | null; modelo: string };
+
+function receberPedido(
+  b: Banco,
+  linha: Linha | null,
+  d: Record<string, unknown>,
+  agora: number,
+): RespostaPedido {
+  const fechada = () => new ErroAgenda('fechada', 'Esta agenda não está aberta no momento.', 404);
+  if (!linha?.publicacao || !linha.mascara_visivel) throw fechada();
+  const pub = JSON.parse(linha.publicacao) as Omit<Publicacao, 'mascara'>;
+  const link = typeof d.link === 'string' ? d.link : '';
+  if (!linkLigado(pub.links, link)) throw fechada();
+  const { envio, pacote } = d;
+  if (typeof envio !== 'string' || !ENVIO.test(envio))
+    throw new ErroAgenda('invalido', 'Pedido inválido.');
+  if (typeof pacote !== 'string' || !PACOTE.test(pacote) || pacote.length > LIMITE_PACOTE)
+    throw new ErroAgenda('invalido', 'Pedido inválido.');
+  const resposta: RespostaPedido = {
+    whatsapp: pub.whatsapp,
+    modelo: pub.modelo ?? MODELO_PADRAO,
+  };
+  b.exec('DELETE FROM pedidos WHERE recebido_em < ?', agora - GUARDAR_PEDIDO_MS);
+  // O mesmo envio de novo (a rede caiu na volta): devolve igual, sem contar outra vez.
+  if (b.exec('SELECT 1 FROM pedidos WHERE envio = ?', envio).length) return resposta;
+  const desde = new Date(agora - 6 * 86_400_000).toISOString().slice(0, 10);
+  const semana = Number(
+    b.exec(
+      "SELECT COALESCE(SUM(valor), 0) AS n FROM contadores WHERE nome = 'fichas' AND dia >= ?",
+      desde,
+    )[0]?.n ?? 0,
+  );
+  if (semana >= (pub.regras.pedidosPorSemana ?? PEDIDOS_POR_SEMANA_PADRAO))
+    throw new ErroAgenda(
+      'lotada',
+      'Esta agenda já recebeu todos os pedidos desta semana. Tente de novo em alguns dias.',
+      429,
+    );
+  b.exec(
+    'INSERT INTO pedidos (envio, link, pacote, recebido_em) VALUES (?, ?, ?, ?)',
+    envio,
+    link || 'principal',
+    pacote,
+    agora,
+  );
+  contar(b, 'fichas', agora);
+  return resposta;
+}
+
+/** O link está no ar? Sem id é o principal (o próprio apelido), que também pode ser desligado. */
+export function linkLigado(links: readonly LinkPublico[], link: string): boolean {
+  const id = link || 'principal';
+  return links.find((l) => l.id === id)?.ativo ?? id === 'principal';
+}
+
 /** O que o visitante pode ver. Nunca o WhatsApp, nunca o modelo da mensagem. */
 function verPublica(
   b: Banco,
@@ -405,12 +519,22 @@ function verPublica(
   link: string,
   agora: number,
 ): VistaPublica | { desligado: true } {
+  const p = paginaCompleta(b, linha, agora);
+  if ('desligado' in p || !linkLigado(p.links, link)) return { desligado: true };
+  const { links: _l, ...vista } = p;
+  return vista;
+}
+
+export type PaginaCompleta = VistaPublica & { links: LinkPublico[] };
+
+/** A vista com a lista de links (ligado ou não): o Worker escolhe o link sem voltar aqui. */
+function paginaCompleta(
+  b: Banco,
+  linha: Linha | null,
+  agora: number,
+): PaginaCompleta | { desligado: true } {
   if (!linha?.publicacao || !linha.mascara_visivel) return { desligado: true };
   const pub = JSON.parse(linha.publicacao) as Omit<Publicacao, 'mascara'>;
-  // Sem id é o link principal (o próprio apelido), que também pode ser desligado: id "principal".
-  const id = link || 'principal';
-  const ligado = pub.links.find((l) => l.id === id)?.ativo ?? id === 'principal';
-  if (!ligado) return { desligado: true };
   let mascara = linha.mascara_visivel;
   let validaAte = proximaHoraCheia(agora);
   if (linha.mascara_proxima && linha.proxima_em !== null) {
@@ -428,8 +552,9 @@ function verPublica(
     modo: pub.modo,
     regras: pub.regras,
     chaveCaixa: linha.chave_caixa,
-    mascara: soFuturo(JSON.parse(mascara) as MascaraPublica, agora),
+    mascara: soFuturo(soLivresSe(pub.modo, JSON.parse(mascara) as MascaraPublica), agora),
     validaAte,
+    links: pub.links,
   };
 }
 
@@ -449,6 +574,15 @@ export function agoraEmBrasilia(agora: number): { data: string; min: number } {
       .map((x) => [x.type, x.value]),
   );
   return { data: `${p.year}-${p.month}-${p.day}`, min: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+/** No modo "só livres", os indisponíveis não saem nem se a publicação os trouxer. */
+function soLivresSe(modo: ModoMascara, m: MascaraPublica): MascaraPublica {
+  if (modo !== 'so_livres') return m;
+  const dias = m.dias
+    .map((d) => ({ ...d, h: d.h.filter(([, e]) => e === 'L') }))
+    .filter((d) => d.h.length);
+  return { ...m, dias };
 }
 
 /** Tira o que já passou: a máscara publicada ontem não mostra horário de ontem. */
