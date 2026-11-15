@@ -7,6 +7,7 @@ import { ProvedorSessao } from './app/sessao';
 import { ProvedorSincronia } from './app/sincronia';
 import { pedir } from './banco/cliente';
 import { acessoGuardado, esquecerAcesso, retomarLogins } from './nuvem/conta';
+import { iniciarUso } from './nuvem/usoApi';
 import { roteador } from './rotas';
 import { PedirCodigoDoLogin } from './telas/CodigoDoLogin';
 import './estilo.css';
@@ -29,6 +30,8 @@ if (__TESTE__) {
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
+
+iniciarUso();
 
 const raiz = document.getElementById('app');
 if (!raiz) throw new Error('elemento #app não encontrado');

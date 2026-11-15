@@ -17,6 +17,8 @@ export const TABELAS_DE_PACIENTES = [
   'aliancas_sessao',
   'metas_terapeuticas',
   'aplicacoes_questionario',
+  'caixa_saida',
+  'area_paciente',
   'pedidos_paciente',
   'diario_humor',
   // Grupo F (06/11).

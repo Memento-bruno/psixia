@@ -26,7 +26,14 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { dataLonga, licencaVencida, NOME_TIPO, SEM_PRAZO, useLicenca } from '../app/licenca';
+import {
+  COBRANCA_LIGADA,
+  dataLonga,
+  licencaVencida,
+  NOME_TIPO,
+  SEM_PRAZO,
+  useLicenca,
+} from '../app/licenca';
 import { BLOQUEIO_MINUTOS, useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
 
@@ -114,9 +121,11 @@ export function TelaMais() {
                 : 'Ligada: computador e celular com os mesmos dados'
               : 'Usar os mesmos dados no computador e no celular'}
           </ItemConfig>
-          <ItemConfig to="/configuracoes/licenca" icone={KeyRound} titulo="Licença">
-            <TextoLicenca />
-          </ItemConfig>
+          {COBRANCA_LIGADA && (
+            <ItemConfig to="/configuracoes/licenca" icone={KeyRound} titulo="Licença">
+              <TextoLicenca />
+            </ItemConfig>
+          )}
           <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
             Conta por onde o Psixia entra, a digital e o código do autenticador. O app se bloqueia
             sozinho depois de {BLOQUEIO_MINUTOS} minutos sem uso.

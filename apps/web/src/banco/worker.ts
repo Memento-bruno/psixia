@@ -60,6 +60,7 @@ import {
   Sincronizador,
   semCaptura,
 } from '@psixia/sync';
+import { contarBusca } from '../nuvem/usoApi';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import {
   assinarPedidoAgenda,
@@ -71,6 +72,7 @@ import {
   salvarAgendaPublica,
 } from './agendaPublica';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+import * as areaPaciente from './areaPaciente';
 // Grupo F (06/11).
 import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
@@ -498,7 +500,9 @@ function exportarRetrato(): Uint8Array {
 }
 
 function pastaDaNuvem(provedor: 'google' | 'microsoft', token: string): PastaRemota {
-  return provedor === 'google' ? new GoogleDrive(token) : new OneDrive(token);
+  return provedor === 'google'
+    ? new GoogleDrive(token, contarBusca())
+    : new OneDrive(token, contarBusca());
 }
 
 function sincronizador(pasta: PastaRemota): Sincronizador {
@@ -1683,7 +1687,8 @@ const tratadores: {
     envelope.apagarPedido(aberto(), id);
     return true;
   },
-  receberRespostas: async ({ texto }) => envelope.receberRespostas(aberto(), texto),
+  // Área do paciente (ADR 0029): o mesmo recebimento, mais a resposta ao convite.
+  receberRespostas: async ({ texto }) => areaPaciente.receberNaArea(aberto(), texto),
   decidirCampos: async ({ pedidoId, decisoes }) => {
     envelope.decidirCampos(aberto(), pedidoId, decisoes);
     return true;

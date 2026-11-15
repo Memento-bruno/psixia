@@ -227,5 +227,16 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "ALTER TABLE `sessoes` ADD `nfse_numero` text;",
       "ALTER TABLE `sessoes` ADD `nfse_em` text;"
     ]
+  },
+  {
+    "versao": 19,
+    "nome": "0018_area_paciente",
+    "comandos": [
+      "CREATE TABLE `area_paciente` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`chave_publica` text,\n\t`codigo` text,\n\t`ligado_em` text,\n\t`desligado_em` text,\n\t`convite_id` text,\n\t`convite_chave_publica` text,\n\t`convite_chave_privada` text,\n\t`convite_expira_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE UNIQUE INDEX `area_paciente_paciente` ON `area_paciente` (`paciente_id`);",
+      "CREATE TABLE `caixa_saida` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`criado_em` text NOT NULL,\n\t`atualizado_em` text NOT NULL,\n\t`excluido_em` text,\n\t`paciente_id` text NOT NULL,\n\t`envelope` text NOT NULL,\n\t`entregue_em` text,\n\tFOREIGN KEY (`paciente_id`) REFERENCES `pacientes`(`id`) ON UPDATE no action ON DELETE cascade\n);",
+      "CREATE INDEX `caixa_saida_paciente` ON `caixa_saida` (`paciente_id`,`criado_em`);",
+      "ALTER TABLE `pedidos_paciente` ADD `na_area` integer;"
+    ]
   }
 ];

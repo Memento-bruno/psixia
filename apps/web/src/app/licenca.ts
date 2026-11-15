@@ -26,6 +26,12 @@ export { CHAVE_PUBLICA, conferirLicenca, type Licenca, type Plano, type TipoLice
 const GUARDADA = 'psixia.licenca';
 const DOIS_FATORES = 'psixia.2fa.ligado';
 const INTERVALO_MS = 12 * 60 * 60_000;
+/**
+ * Cobrança desligada (Bruno, 15/11: ele pensa em deixar o Psixia grátis, com doações). Desligada:
+ * nada é barrado, a tela Licença e o aviso do teste somem. O servidor continua respondendo (o código
+ * do autenticador usa a mesma conversa). Para religar, basta trocar para true.
+ */
+export const COBRANCA_LIGADA = false;
 /** "Sem prazo" na licença grátis (1º/1/2100). */
 export const SEM_PRAZO = Date.UTC(2100, 0, 1);
 /** Aviso de fim do teste: 30 dias antes (termos de uso). */
@@ -100,7 +106,7 @@ export function diasRestantes(l: Licenca, agora = Date.now()): number {
 // Os pedidos que criam registros novos param aqui, antes de chegar ao banco. A tela que pediu não
 // precisa tratar: o aviso no alto do app (AvisoLicenca) mostra a explicação.
 definirBloqueio((tipo) => {
-  if (!CRIAM_REGISTROS.has(tipo) || !licencaVencida()) return null;
+  if (!COBRANCA_LIGADA || !CRIAM_REGISTROS.has(tipo) || !licencaVencida()) return null;
   mudar({ barradoEm: Date.now() });
   return new ErroBanco('licenca_vencida', MENSAGEM_VENCIDA);
 });

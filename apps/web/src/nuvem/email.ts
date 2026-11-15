@@ -4,6 +4,7 @@
 import { emailValido } from '@psixia/core';
 import type { HtmlPronto } from '../app/emailVisual';
 import type { Acesso } from './conta';
+import { contarBusca } from './usoApi';
 
 /** Só deste paciente: o envio continua para os outros (ver Campanhas.tsx). */
 export const ENDERECO_INVALIDO = 'O e-mail deste paciente é inválido; corrija no cadastro.';
@@ -100,13 +101,13 @@ export async function enviarEmail(
   if (!emailValido(para)) throw new Error(ENDERECO_INVALIDO);
   const r =
     acesso.provedor === 'google'
-      ? await fetch(GMAIL, {
+      ? await contarBusca()(GMAIL, {
           method: 'POST',
           cache: 'no-store',
           headers: { Authorization: `Bearer ${acesso.token}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ raw: base64url(mensagemMime(para, assunto, corpo, html)) }),
         })
-      : await fetch(GRAPH, {
+      : await contarBusca()(GRAPH, {
           method: 'POST',
           cache: 'no-store',
           headers: { Authorization: `Bearer ${acesso.token}`, 'Content-Type': 'application/json' },

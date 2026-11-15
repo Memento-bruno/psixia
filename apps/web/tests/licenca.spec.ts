@@ -1,5 +1,5 @@
-// Licença (13/11): aviso do fim do teste, licença vencida sem registros novos (mas com tudo à
-// vista), tela dos planos e o código do autenticador no primeiro login do dia.
+// Licença (13/11) com a cobrança desligada (15/11), e o código do autenticador no primeiro login do
+// dia, que continua valendo.
 import { expect, test } from '@playwright/test';
 import { entrarNoApp, nav, pularDigital, simularGoogle, tocarEntrarComGoogle } from './apoio';
 import { type ServidorDeLicenca, simularLicenca } from './licenca-teste';
@@ -17,29 +17,13 @@ function servidor(parte: Partial<ServidorDeLicenca> = {}): ServidorDeLicenca {
   };
 }
 
-test('teste acabando: aviso no alto e planos em Configurações › Licença', async ({ page }) => {
-  await simularLicenca(page.context(), servidor());
-  await entrarNoApp(page);
-  const aviso = page
-    .getByRole('status')
-    .filter({ hasText: /O teste grátis acaba em (10|11) dias/ });
-  await expect(aviso).toBeVisible({ timeout: 20_000 });
-  await aviso.getByRole('link', { name: 'Ver planos' }).click();
-  await expect(page.getByRole('heading', { name: 'Licença', level: 1 })).toBeVisible();
-  await expect(page.getByText('Teste grátis', { exact: true })).toBeVisible();
-  for (const preco of ['R$ 100', 'R$ 150', 'R$ 200'])
-    await expect(page.getByText(preco, { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Pagar' })).toHaveCount(3);
-});
-
-test('licença vencida: não cadastra paciente novo, mas o app abre e mostra o aviso', async ({
+// Cobrança desligada desde 15/11 (COBRANCA_LIGADA = false em src/app/licenca.ts): mesmo com uma
+// licença vencida vinda do servidor, nada é barrado, sem aviso e sem a tela Licença.
+test('cobrança desligada: licença vencida não barra, sem aviso e sem a tela Licença', async ({
   page,
 }) => {
   await simularLicenca(page.context(), servidor({ ate: Date.now() - DIA }));
   await entrarNoApp(page);
-  await expect(page.getByRole('status').filter({ hasText: 'Sua licença venceu' })).toBeVisible({
-    timeout: 20_000,
-  });
   await nav(page).getByRole('link', { name: 'Pacientes' }).click();
   await page.getByRole('link', { name: 'Novo', exact: true }).click();
   await page.getByLabel('Nome completo').fill('Paciente Depois Do Fim');
@@ -47,8 +31,13 @@ test('licença vencida: não cadastra paciente novo, mas o app abre e mostra o a
   await page.getByLabel('Celular (WhatsApp)').fill('(11) 98888-7777');
   await page.getByLabel('CPF').fill('529.982.247-25');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
-  await expect(page.getByText(/Sua licença do Psixia venceu/).first()).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Paciente Depois Do Fim' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Paciente Depois Do Fim' })).toBeVisible();
+  await expect(page.getByText(/licença venceu|teste grátis acaba/i)).toHaveCount(0);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await expect(page.getByRole('link', { name: /Segurança/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Licença/ })).toHaveCount(0);
+  await page.goto('/#/configuracoes/licenca');
+  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
 });
 
 test('código do autenticador no login: pede, recusa o errado, aceita o certo e não pede de novo no mesmo dia', async ({
