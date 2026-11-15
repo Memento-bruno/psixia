@@ -18,6 +18,7 @@ import {
 import { CalendarDays, House, Megaphone, Settings, UserRound, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
+import { useAgendaPublicaAutomatica } from './app/agendaPublica';
 import { useSessao } from './app/sessao';
 import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
@@ -201,6 +202,7 @@ function Perfil({ caminho }: { caminho: string }) {
 
 function AppAberto() {
   useAgendaExternaAutomatica();
+  useAgendaPublicaAutomatica();
   useLicencaNoApp();
   const caminho = useRouterState({ select: (s) => s.location.pathname });
   const logo = useImagem('logo');

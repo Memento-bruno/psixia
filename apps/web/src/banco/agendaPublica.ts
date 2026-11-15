@@ -1,0 +1,246 @@
+// Agenda pública (ADR 0028): a configuração da agenda da psicóloga e as chaves dela. Fica em
+// `configuracoes` (chave `agenda.publica`), dentro do banco cifrado, e sincroniza com os outros
+// aparelhos dela, então o celular publica com a mesma chave do computador.
+//
+// As chaves PRIVADAS (Ed25519 para assinar as publicações; X25519 para abrir as fichas, fase 5)
+// nunca saem deste worker: a tela recebe só a configuração e as chaves públicas, e pede a
+// assinatura de cada publicação por aqui.
+import {
+  apelidoValido,
+  fraseAssinada,
+  MODELO_PADRAO,
+  type ModoMascara,
+  normalizarCelular,
+  paraBase64Url,
+  VARIAVEIS_MODELO,
+} from '@psixia/core';
+import {
+  assinar,
+  deBase64,
+  novoParAssinatura,
+  novoParDeChaves,
+  paraBase64,
+  prontoCaixa,
+} from '@psixia/crypto/caixa';
+import { type Banco, uuidv7, valor } from '@psixia/db';
+import { ErroValidacao } from './pacientes';
+
+export const CHAVE_AGENDA_PUBLICA = 'agenda.publica';
+
+export type LinkAgenda = {
+  /** `principal` é o próprio apelido; os outros, 8 letras e números. */
+  id: string;
+  /** Só no app: "Instagram", "Cartão"... (o servidor nunca vê). */
+  nome: string;
+  ativo: boolean;
+  criadoEm: string;
+};
+
+export type ConfigAgendaPublica = {
+  apelido: string;
+  /** Publicar a máscara (desligada, a página mostra "agenda fechada"). */
+  ligada: boolean;
+  modo: ModoMascara;
+  titulo: 'Psicóloga' | 'Psicólogo';
+  apresentacao: string | null;
+  /** WhatsApp de agendamento, `55…`, entregue só depois da ficha (fase 5). */
+  whatsapp: string | null;
+  modelo: string;
+  links: LinkAgenda[];
+  criadaEm: string;
+  /** As chaves públicas (as privadas ficam guardadas e nunca vão para a tela). */
+  chaveAssinatura: string;
+  chaveCaixa: string;
+};
+
+type Guardado = ConfigAgendaPublica & {
+  privadaAssinatura: string;
+  privadaCaixa: string;
+};
+
+function lerGuardado(banco: Banco): Guardado | null {
+  const v = valor<string>(
+    banco,
+    'SELECT valor FROM configuracoes WHERE chave = ? AND excluido_em IS NULL',
+    [CHAVE_AGENDA_PUBLICA],
+  );
+  if (!v) return null;
+  try {
+    const g = JSON.parse(v) as Guardado;
+    return g?.apelido && g.privadaAssinatura ? g : null;
+  } catch {
+    return null;
+  }
+}
+
+function gravar(banco: Banco, g: Guardado | null, agora = new Date()): void {
+  const iso = agora.toISOString();
+  if (!g) {
+    banco.run('UPDATE configuracoes SET excluido_em = ?, atualizado_em = ? WHERE chave = ?', [
+      iso,
+      iso,
+      CHAVE_AGENDA_PUBLICA,
+    ]);
+    return;
+  }
+  banco.run(
+    `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em,
+       excluido_em = NULL`,
+    [uuidv7(), iso, iso, CHAVE_AGENDA_PUBLICA, JSON.stringify(g)],
+  );
+}
+
+const semChaves = ({ privadaAssinatura: _a, privadaCaixa: _c, ...resto }: Guardado) => resto;
+
+export function obterAgendaPublica(banco: Banco): ConfigAgendaPublica | null {
+  const g = lerGuardado(banco);
+  return g ? semChaves(g) : null;
+}
+
+/** Cria as chaves e a configuração da agenda (o servidor é avisado pela tela, com a assinatura). */
+export async function prepararAgendaPublica(
+  banco: Banco,
+  apelido: string,
+  titulo: ConfigAgendaPublica['titulo'],
+  agora = new Date(),
+): Promise<ConfigAgendaPublica> {
+  if (!apelidoValido(apelido))
+    throw new ErroValidacao({
+      apelido: 'Use de 3 a 40 letras minúsculas sem acento, números e hífen.',
+    });
+  await prontoCaixa();
+  const atual = lerGuardado(banco);
+  // Já preparada com o mesmo apelido (o envio ao servidor falhou): usa as mesmas chaves.
+  if (atual && atual.apelido === apelido) return semChaves(atual);
+  const ass = novoParAssinatura();
+  const caixa = novoParDeChaves();
+  const g: Guardado = {
+    apelido,
+    ligada: true,
+    modo: 'livres_e_bloqueios',
+    titulo,
+    apresentacao: null,
+    whatsapp: null,
+    modelo: MODELO_PADRAO,
+    links: [
+      { id: 'principal', nome: 'Link principal', ativo: true, criadoEm: agora.toISOString() },
+    ],
+    criadaEm: agora.toISOString(),
+    chaveAssinatura: paraBase64(ass.publica),
+    chaveCaixa: paraBase64(caixa.publica),
+    privadaAssinatura: paraBase64(ass.privada),
+    privadaCaixa: paraBase64(caixa.privada),
+  };
+  gravar(banco, g, agora);
+  return semChaves(g);
+}
+
+export type MudancasAgenda = Partial<
+  Pick<ConfigAgendaPublica, 'ligada' | 'modo' | 'titulo' | 'apresentacao' | 'whatsapp' | 'modelo'>
+>;
+
+/** Muda o que a psicóloga escolhe na tela (links têm ações próprias). */
+export function salvarAgendaPublica(banco: Banco, m: MudancasAgenda): ConfigAgendaPublica {
+  const g = lerGuardado(banco);
+  if (!g) throw new Error('Agenda pública não criada.');
+  const erros: Record<string, string> = {};
+  if (m.ligada !== undefined) g.ligada = m.ligada;
+  if (m.modo) g.modo = m.modo === 'so_livres' ? 'so_livres' : 'livres_e_bloqueios';
+  if (m.titulo) g.titulo = m.titulo === 'Psicólogo' ? 'Psicólogo' : 'Psicóloga';
+  if ('apresentacao' in m) {
+    const t = m.apresentacao?.trim() || null;
+    if (t && t.length > 400) erros.apresentacao = 'No máximo 400 caracteres.';
+    else if (t && /[<>]/.test(t)) erros.apresentacao = 'Tire os sinais < e >.';
+    g.apresentacao = t;
+  }
+  if ('whatsapp' in m) {
+    const n = m.whatsapp?.trim() ? normalizarCelular(m.whatsapp) : null;
+    if (m.whatsapp?.trim() && !n?.startsWith('+55'))
+      erros.whatsapp = 'Use um celular do Brasil, com DDD.';
+    g.whatsapp = n?.startsWith('+55') ? n.slice(1) : null;
+  }
+  if (m.modelo !== undefined) {
+    const t = m.modelo.trim();
+    const desconhecidas = (t.match(/\{[^}]*\}/g) ?? []).filter(
+      (v) => !(VARIAVEIS_MODELO as readonly string[]).includes(v),
+    );
+    if (!t) erros.modelo = 'Escreva a mensagem.';
+    else if (t.length > 400) erros.modelo = 'No máximo 400 caracteres.';
+    else if (/[<>]/.test(t)) erros.modelo = 'Tire os sinais < e >.';
+    else if (desconhecidas.length)
+      erros.modelo = `Só dá para usar ${VARIAVEIS_MODELO.join(', ')}. Tire ${desconhecidas.join(', ')}.`;
+    g.modelo = t;
+  }
+  if (Object.keys(erros).length) throw new ErroValidacao(erros);
+  gravar(banco, g);
+  return semChaves(g);
+}
+
+function idLink(): string {
+  const letras = 'abcdefghijkmnpqrstuvwxyz23456789';
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  return [...b].map((x) => letras[x % letras.length]).join('');
+}
+
+/** Um link novo para a mesma agenda (Instagram, cartão, campanha), com um nome só do app. */
+export function criarLinkAgenda(banco: Banco, nome: string, agora = new Date()): LinkAgenda {
+  const g = lerGuardado(banco);
+  if (!g) throw new Error('Agenda pública não criada.');
+  const n = nome.trim().slice(0, 40);
+  if (!n) throw new ErroValidacao({ nome: 'Dê um nome ao link (ex.: Instagram).' });
+  if (g.links.length >= 20) throw new ErroValidacao({ nome: 'No máximo 20 links.' });
+  const l: LinkAgenda = { id: idLink(), nome: n, ativo: true, criadoEm: agora.toISOString() };
+  g.links.push(l);
+  gravar(banco, g, agora);
+  return l;
+}
+
+/**
+ * Liga ou desliga um link, ou gera de novo (o endereço antigo sai do ar e nasce outro com o mesmo
+ * nome). O principal não pode ser gerado de novo: o endereço dele é o apelido.
+ */
+export function mudarLinkAgenda(
+  banco: Banco,
+  id: string,
+  acao: 'ligar' | 'desligar' | 'gerar_de_novo' | 'apagar',
+  agora = new Date(),
+): ConfigAgendaPublica {
+  const g = lerGuardado(banco);
+  if (!g) throw new Error('Agenda pública não criada.');
+  const l = g.links.find((x) => x.id === id);
+  if (!l) throw new Error('Link não encontrado.');
+  if (acao === 'ligar') l.ativo = true;
+  if (acao === 'desligar') l.ativo = false;
+  if (acao === 'apagar' && id !== 'principal') g.links = g.links.filter((x) => x.id !== id);
+  if (acao === 'gerar_de_novo' && id !== 'principal') {
+    l.id = idLink();
+    l.ativo = true;
+    l.criadoEm = agora.toISOString();
+  }
+  gravar(banco, g, agora);
+  return semChaves(g);
+}
+
+/** Apaga a configuração e as chaves (depois de o servidor apagar a agenda). */
+export function esquecerAgendaPublica(banco: Banco): void {
+  gravar(banco, null);
+}
+
+/**
+ * Assina um pedido ao servidor da agenda. A frase leva a ação, o apelido, a hora e o resumo do
+ * corpo, então a assinatura não serve para outro pedido nem para outra agenda.
+ */
+export async function assinarPedidoAgenda(
+  banco: Banco,
+  acao: 'criar' | 'publicar' | 'excluir',
+  corpo: string,
+  ts: number,
+): Promise<{ apelido: string; assinatura: string }> {
+  const g = lerGuardado(banco);
+  if (!g) throw new Error('Agenda pública não criada.');
+  await prontoCaixa();
+  const frase = await fraseAssinada(acao, g.apelido, ts, corpo);
+  const s = assinar(deBase64(g.privadaAssinatura), frase);
+  return { apelido: g.apelido, assinatura: paraBase64Url(s) };
+}

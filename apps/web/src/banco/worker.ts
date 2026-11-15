@@ -61,6 +61,15 @@ import {
   semCaptura,
 } from '@psixia/sync';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
+import {
+  assinarPedidoAgenda,
+  criarLinkAgenda,
+  esquecerAgendaPublica,
+  mudarLinkAgenda,
+  obterAgendaPublica,
+  prepararAgendaPublica,
+  salvarAgendaPublica,
+} from './agendaPublica';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
 // Grupo F (06/11).
 import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
@@ -1981,6 +1990,19 @@ const tratadores: {
   },
   obterPreferencias: async () => obterPreferencias(aberto()),
   salvarPreferencias: async ({ mudancas }) => salvarPreferencias(aberto(), mudancas),
+  // ─── Agenda pública (ADR 0028, 15/11): as chaves privadas nunca saem daqui ───
+  obterAgendaPublica: async () => obterAgendaPublica(aberto()),
+  prepararAgendaPublica: async ({ apelido, titulo }) =>
+    prepararAgendaPublica(aberto(), apelido, titulo),
+  salvarAgendaPublica: async ({ mudancas }) => salvarAgendaPublica(aberto(), mudancas),
+  criarLinkAgenda: async ({ nome }) => criarLinkAgenda(aberto(), nome),
+  mudarLinkAgenda: async ({ id, acao }) => mudarLinkAgenda(aberto(), id, acao),
+  esquecerAgendaPublica: async () => {
+    esquecerAgendaPublica(aberto());
+    return true;
+  },
+  assinarPedidoAgenda: async ({ acao, corpo, ts }) =>
+    assinarPedidoAgenda(aberto(), acao, corpo, ts),
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: async () => obterPerfilGoogle(aberto()),
   salvarPerfilGoogle: async ({ mudancas }) => salvarPerfilGoogle(aberto(), mudancas),

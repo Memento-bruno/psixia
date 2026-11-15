@@ -326,6 +326,18 @@ async function compromissosDe(
   }
 }
 
+/**
+ * Os compromissos de todas as contas ligadas entre duas datas, fora da tela (a agenda pública, ADR
+ * 0028, só usa começo, fim e se ocupa). Uma conta que não respondeu fica com o que já tinha vindo.
+ */
+export async function compromissosEntre(de: string, ate: string): Promise<CompromissoExterno[]> {
+  const configs = (await pedir('obterAgendasExternas', {})).filter((c) => c.compromissos);
+  const listas = await Promise.all(configs.map((c) => compromissosDe(c, de, ate)));
+  return listas.flatMap(
+    (l, i) => l ?? guardados.get(`${configs[i]?.provedor}|${de}|${ate}`)?.itens ?? [],
+  );
+}
+
 const juntarGuardados = (de: string, ate: string) =>
   PROVEDORES_AGENDA.flatMap((p) => guardados.get(`${p}|${de}|${ate}`)?.itens ?? []);
 

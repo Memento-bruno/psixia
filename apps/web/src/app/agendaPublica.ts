@@ -1,0 +1,208 @@
+// Agenda pública (ADR 0028), lado da tela: fala com o Worker da agenda (outra origem), monta a
+// publicação e decide quando publicar de novo, sem passar do limite gratuito:
+// - a máscara é calculada aqui, no aparelho (`calcularMascara` de @psixia/core), só com começo e fim
+//   do que ocupa: nada de nome, título, tipo, cor, local, link ou id sai daqui;
+// - publica só se a publicação mudou (resumo guardado no aparelho) e no máximo 1 vez por hora por
+//   aparelho (a mudança só aparece na hora cheia de qualquer jeito); "Publicar agora" e mudanças na
+//   configuração publicam na hora;
+// - cada pedido vai assinado pela chave da agenda, que fica no banco cifrado (a tela só recebe a
+//   assinatura pronta).
+import { somarDiasIso } from '@psixia/core';
+import { useEffect, useRef } from 'react';
+import type { ConfigAgendaPublica } from '../banco/agendaPublica';
+import { pedir } from '../banco/cliente';
+import type { PacienteLista } from '../banco/consultas';
+import { compromissosEntre } from './agendaExterna';
+import { lerPreferencias } from './preferencias';
+import { montarPublicacao, ocupadosDe } from './publicacaoAgenda';
+import { useSessao } from './sessao';
+
+/** O Worker da agenda pública (outra origem; ADR 0028, item 1). Quando houver domínio, muda aqui. */
+export const AGENDA_URL = 'https://psixia-agenda.brunofelixf.workers.dev';
+
+export const enderecoDaAgenda = (apelido: string, linkId = 'principal') =>
+  linkId === 'principal' ? `${AGENDA_URL}/${apelido}` : `${AGENDA_URL}/${apelido}/${linkId}`;
+
+/** Publicar automaticamente no máximo a cada hora (ADR 0028: conta do plano gratuito). */
+export const INTERVALO_PUBLICAR_MS = 60 * 60_000;
+
+export class ErroServidorAgenda extends Error {
+  constructor(
+    readonly codigo: string,
+    mensagem: string,
+    readonly status: number,
+  ) {
+    super(mensagem);
+  }
+}
+
+async function resposta<T>(r: Response): Promise<T> {
+  const j = (await r.json().catch(() => ({}))) as { erro?: string; mensagem?: string };
+  if (!r.ok)
+    throw new ErroServidorAgenda(
+      j.erro ?? 'falha',
+      j.mensagem ?? 'O servidor da agenda não respondeu. Tente de novo em alguns minutos.',
+      r.status,
+    );
+  return j as T;
+}
+
+/** O apelido está livre? (`reservado`: palavra que não pode ser usada.) */
+export async function apelidoLivre(
+  apelido: string,
+): Promise<{ livre: boolean; reservado: boolean }> {
+  const r = await fetch(`${AGENDA_URL}/api/agendas/${encodeURIComponent(apelido)}/existe`);
+  const j = await resposta<{ existe: boolean; reservado?: boolean }>(r);
+  return { livre: !j.existe, reservado: !!j.reservado };
+}
+
+async function assinado(
+  metodo: 'POST' | 'PUT' | 'DELETE',
+  acao: 'criar' | 'publicar' | 'excluir',
+  corpo: unknown,
+): Promise<unknown> {
+  const texto = JSON.stringify(corpo);
+  const ts = Date.now();
+  const { apelido, assinatura } = await pedir('assinarPedidoAgenda', { acao, corpo: texto, ts });
+  const r = await fetch(`${AGENDA_URL}/api/agendas/${encodeURIComponent(apelido)}`, {
+    method: metodo,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Psixia-Ts': String(ts),
+      'X-Psixia-Assinatura': assinatura,
+    },
+    body: texto,
+  });
+  return resposta(r);
+}
+
+/** Cria a agenda no servidor (as chaves já foram criadas no banco). */
+export async function criarAgendaNoServidor(c: ConfigAgendaPublica): Promise<void> {
+  await assinado('POST', 'criar', { chaveAssinatura: c.chaveAssinatura, chaveCaixa: c.chaveCaixa });
+}
+
+export async function apagarAgendaNoServidor(): Promise<void> {
+  await assinado('DELETE', 'excluir', {});
+}
+
+// ─── Quando publicar ──────────────────────────────────────────────────────────────────────────
+
+const CHAVE_ULTIMA = 'psixia.agendaPublica.ultima';
+type Ultima = { resumo: string; quando: number };
+
+function lerUltima(): Ultima | null {
+  try {
+    const v = localStorage.getItem(CHAVE_ULTIMA);
+    return v ? (JSON.parse(v) as Ultima) : null;
+  } catch {
+    return null;
+  }
+}
+function gravarUltima(u: Ultima | null) {
+  try {
+    if (u) localStorage.setItem(CHAVE_ULTIMA, JSON.stringify(u));
+    else localStorage.removeItem(CHAVE_ULTIMA);
+  } catch {}
+}
+export const esquecerUltimaPublicacao = () => gravarUltima(null);
+
+/** Um resumo curto (não é segurança, só para saber se mudou). */
+function resumo(texto: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}${texto.length.toString(36)}`;
+}
+
+export type SituacaoPublicacao =
+  | { tipo: 'nada' }
+  | { tipo: 'publicada'; quando: number; visivelEm: number }
+  | { tipo: 'igual' }
+  | { tipo: 'espera' }
+  | { tipo: 'erro'; mensagem: string };
+
+let rodando: Promise<SituacaoPublicacao> | null = null;
+
+/**
+ * Publica se for a hora. `agora`: o botão "Publicar agora" e as mudanças na configuração (sem
+ * esperar a hora, mas ainda só se mudou). `forcar`: publica mesmo igual.
+ */
+export function publicarAgenda(
+  pacientes: readonly PacienteLista[],
+  modo: 'auto' | 'agora' | 'forcar' = 'auto',
+): Promise<SituacaoPublicacao> {
+  if (rodando) return rodando;
+  rodando = (async (): Promise<SituacaoPublicacao> => {
+    const config = await pedir('obterAgendaPublica', {});
+    if (!config) return { tipo: 'nada' };
+    const ultima = lerUltima();
+    if (modo === 'auto' && ultima && Date.now() - ultima.quando < INTERVALO_PUBLICAR_MS)
+      return { tipo: 'espera' };
+    const prefs = await lerPreferencias();
+    if (!prefs.horario)
+      return { tipo: 'erro', mensagem: 'Cadastre o horário de atendimento primeiro.' };
+    const [prof, identidade] = await Promise.all([
+      pedir('obterProfissional', {}),
+      pedir('obterIdentidade', {}),
+    ]);
+    if (!prof?.nome?.trim() || !prof.crp?.trim())
+      return {
+        tipo: 'erro',
+        mensagem:
+          'Preencha nome completo e CRP em Dados profissionais (o CFP exige na divulgação).',
+      };
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const ate = somarDiasIso(hoje, prefs.horario.regras.diasAFrente + 1);
+    // Os compromissos das outras agendas só são lidos quando vai mesmo publicar.
+    const externos = await compromissosEntre(hoje, ate);
+    const pub = montarPublicacao({
+      config,
+      perfil: { nome: prof.nome.trim(), crp: prof.crp.trim(), cor: identidade.cor ?? null },
+      horario: prefs.horario,
+      ocupados: ocupadosDe(pacientes, externos, hoje, ate),
+    });
+    const r = resumo(JSON.stringify(pub));
+    if (modo !== 'forcar' && ultima?.resumo === r) {
+      gravarUltima({ resumo: r, quando: Date.now() });
+      return { tipo: 'igual' };
+    }
+    try {
+      const resp = (await assinado('PUT', 'publicar', pub)) as { visivelEm: number };
+      gravarUltima({ resumo: r, quando: Date.now() });
+      return { tipo: 'publicada', quando: Date.now(), visivelEm: resp.visivelEm };
+    } catch (e) {
+      return { tipo: 'erro', mensagem: (e as Error).message };
+    }
+  })().finally(() => {
+    rodando = null;
+  });
+  return rodando;
+}
+
+/**
+ * Fica no app aberto: ao abrir e quando as sessões mudam (15 s depois), publica se for a hora. Se
+ * publicou há menos de 1 hora, espera completar a hora e tenta de novo (a mudança não se perde).
+ */
+export function useAgendaPublicaAutomatica() {
+  const { pacientes, carregado } = useSessao();
+  const atuais = useRef(pacientes);
+  atuais.current = pacientes;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: cada mudança nas sessões agenda uma nova tentativa
+  useEffect(() => {
+    if (!carregado) return;
+    let t = 0;
+    const tentar = async () => {
+      const s = await publicarAgenda(atuais.current, 'auto');
+      if (s.tipo !== 'espera') return;
+      const u = lerUltima();
+      const falta = u ? u.quando + INTERVALO_PUBLICAR_MS - Date.now() : 0;
+      t = window.setTimeout(() => void tentar(), Math.max(15_000, falta + 1_000));
+    };
+    t = window.setTimeout(() => void tentar(), 15_000);
+    return () => window.clearTimeout(t);
+  }, [pacientes, carregado]);
+}

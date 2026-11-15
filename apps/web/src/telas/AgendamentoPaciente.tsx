@@ -9,6 +9,7 @@ import { CalendarCheck } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { gravarPreferencias, usePreferencias } from '../app/preferencias';
 import { ErroBanco } from '../banco/cliente';
+import { AgendaPublicaConfig } from './AgendaPublica';
 import { HorarioAtendimentoConfig } from './HorarioAtendimento';
 import { BotaoCopiar } from './KitWhatsApp';
 
@@ -16,6 +17,7 @@ export function PreferenciasAgenda() {
   return (
     <>
       <HorarioAtendimentoConfig />
+      <AgendaPublicaConfig />
       <LinkAgendamento />
     </>
   );
