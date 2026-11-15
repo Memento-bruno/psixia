@@ -1,0 +1,52 @@
+// Entrada do Worker publicado (wrangler.agenda.jsonc): os arquivos de `publico/` vão dentro do
+// próprio Worker, como texto, em vez de "static assets" do Cloudflare. O envio de static assets
+// pela API precisa de um token próprio da sessão de envio, que o ambiente de publicação daqui não
+// deixa passar. Custo: cada CSS/JS acorda o Worker (2 pedidos por visita, a ficha só ao tocar num
+// horário), longe do limite gratuito (100 mil por dia); o navegador guarda por 5 minutos. Os testes
+// usam `worker.ts` direto e leem `publico/` do disco.
+import agendaCss from './publico/_/agenda.css';
+import agendaJs from './publico/_/agenda.js';
+import fichaJs from './publico/_/ficha.js';
+import privacidade from './publico/_/privacidade.html';
+import robots from './publico/robots.txt';
+import worker, { type EnvAgenda } from './worker';
+
+const CSP_TEXTO =
+  "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
+type Arquivo = { corpo: string; tipo: string; extra?: Record<string, string> };
+const html = (corpo: string): Arquivo => ({
+  corpo,
+  tipo: 'text/html; charset=utf-8',
+  extra: {
+    'Content-Security-Policy': CSP_TEXTO,
+    'Referrer-Policy': 'no-referrer',
+    'X-Frame-Options': 'DENY',
+  },
+});
+
+const ARQUIVOS: Record<string, Arquivo> = {
+  '/_/agenda.css': { corpo: agendaCss, tipo: 'text/css; charset=utf-8' },
+  '/_/agenda.js': { corpo: agendaJs, tipo: 'text/javascript; charset=utf-8' },
+  '/_/ficha.js': { corpo: fichaJs, tipo: 'text/javascript; charset=utf-8' },
+  '/_/privacidade.html': html(privacidade),
+  '/robots.txt': { corpo: robots, tipo: 'text/plain; charset=utf-8' },
+};
+
+export { AgendaDO } from './worker';
+
+export default {
+  async fetch(req: Request, env: EnvAgenda): Promise<Response> {
+    const a = ARQUIVOS[new URL(req.url).pathname];
+    if (a && (req.method === 'GET' || req.method === 'HEAD'))
+      return new Response(req.method === 'HEAD' ? null : a.corpo, {
+        headers: {
+          'Content-Type': a.tipo,
+          'Cache-Control': 'public, max-age=300',
+          'X-Content-Type-Options': 'nosniff',
+          ...a.extra,
+        },
+      });
+    return worker.fetch(req, env);
+  },
+};

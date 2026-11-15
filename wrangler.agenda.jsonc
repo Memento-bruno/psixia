@@ -6,10 +6,15 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "psixia-agenda",
   "compatibility_date": "2026-10-01",
-  "main": "./servidor/agenda/worker.ts",
-  // CSS, JS e robots.txt da página pública: servidos pelo Cloudflare sem acordar o Worker (grátis,
-  // sem limite). O resto (/<apelido>) cai no Worker.
-  "assets": { "directory": "./servidor/agenda/publico", "html_handling": "none" },
+  // CSS, JS, o aviso de privacidade e robots.txt vão dentro do Worker, como texto (veja entrada.ts).
+  "main": "./servidor/agenda/entrada.ts",
+  "rules": [
+    {
+      "type": "Text",
+      "globs": ["**/publico/**/*.css", "**/publico/**/*.js", "**/publico/**/*.html", "**/*.txt"],
+      "fallthrough": false
+    }
+  ],
   // Logs só do que o Worker escreve (falhas sem dados); nunca corpo de pedido nem ficha.
   "observability": { "enabled": true },
   "durable_objects": {
