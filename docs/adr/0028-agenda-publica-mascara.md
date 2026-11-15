@@ -1,6 +1,8 @@
 # 0028. Agenda pública "máscara": horários livres, pedido pelo WhatsApp e reserva sozinho depois
 
-- Situação: **proposta** (rascunho para o Bruno decidir os 9 pontos do fim)
+- Situação: **aceita** (Bruno aprovou as 9 recomendações em 2026-11-15, com duas condições: tudo no
+  plano **gratuito** do Cloudflare, sem nenhum serviço pago novo; e a conta do paciente ligada a uma
+  psicóloga nunca impede de ligar a outra)
 - Data: 2026-11-15
 - Pedido do Bruno: 15/11, "agenda pública da psicóloga (agenda máscara) com reserva pelo WhatsApp"
 - Lê junto: 0001, 0016, 0018, 0020, 0024, 0026, 0027
@@ -17,7 +19,7 @@ servidor a guardar, pela primeira vez, três coisas sobre o consultório: a grad
 pedidos cifrados até o app buscar, e um código embaralhado por paciente liberado. Este ADR diz por que
 cada uma é segura e o que acontece se vazar.
 
-## Decisão (proposta)
+## Decisão
 
 ### 1. Onde mora: um Worker separado, `psixia-agenda`
 
@@ -69,9 +71,10 @@ Microsoft da psicóloga.
    horário de verão volta sozinho. A página mostra no fuso de Brasília e avisa quando o do visitante é
    outro.
 
-**Publicação:** o app guarda o resumo (hash) da última máscara enviada; só publica se mudou, ao abrir o
-app, 15 s depois de mudar uma sessão, e ao ler as outras agendas (mesmos gatilhos do 0024, sem relógio
-fixo). Cada publicação é assinada com a chave Ed25519 da agenda (privada no banco cifrado, sincroniza
+**Publicação:** o app guarda o resumo (hash) da última máscara enviada e só publica se mudou. Confere
+ao abrir o app, depois de mudar uma sessão e depois de ler as outras agendas (mesmos gatilhos do 0024,
+sem relógio fixo), mas fala com o servidor **no máximo uma vez por hora por aparelho**: a mudança só
+aparece na hora cheia de qualquer jeito. Transformar um pedido em sessão publica na hora. Cada publicação é assinada com a chave Ed25519 da agenda (privada no banco cifrado, sincroniza
 entre os aparelhos dela). Sem assinatura válida, o servidor recusa.
 
 **Contra quem fica olhando a página:** o servidor só deixa a mudança **aparecer na hora cheia
@@ -108,7 +111,7 @@ como **conflito** e avisa.
 
 ### 5. Onde a ficha fica até o app buscar (item 4.6)
 
-Recomendação: **guarda temporária cifrada no próprio Worker** (opção A), para Google e Microsoft
+Escolha do Bruno (15/11): **guarda temporária cifrada no próprio Worker** (opção A), para Google e Microsoft
 igual. O app busca ao abrir e ao abrir a tela "Pedidos de horário", decifra, confere contra a agenda
 guardada no banco (0026, item 6), grava na tabela nova e manda o servidor apagar. Dali em diante a
 ficha vive no banco cifrado dela e vai para o Drive/OneDrive dela pela sincronização normal. Pacote
@@ -150,6 +153,12 @@ fica como reserva quando a gravação falhar.
    hora e devolve ao navegador para selar). Nome e e-mail da conta preenchem a ficha; CPF e celular a
    pessoa digita uma vez e o navegador **dela** guarda (no `localStorage` da página pública, nunca no
    servidor) para os próximos pedidos.
+   **Uma conta, várias psicólogas (pedido do Bruno, 15/11):** a ligação é por agenda, nunca por
+   conta. Não existe no servidor nenhuma lista "esta conta pertence à psicóloga X": cada agenda só
+   conhece os próprios códigos, e o mesmo paciente tem um código diferente em cada agenda (o sal muda).
+   Ter vínculo, liberação, reserva, limite ou revogação numa agenda não muda nada em outra. O paciente
+   pode pedir horário, ser liberado e reservar com quantas psicólogas quiser. Teste: a mesma conta
+   liberada na agenda A, revogada na B e nova na C; cada uma responde só pelo que é dela.
 4. **Liberar:** quando a regra da decisão 9 se cumpre, o app publica "liberar código X" assinado com a
    chave da agenda. O app guarda no paciente a ligação (código) para revogar depois. Quem fez o 1º
    pedido sem login recebe da psicóloga um link pessoal de uso único para ligar a conta.
@@ -177,34 +186,58 @@ fica como reserva quando a gravação falhar.
 A cada publicação o app manda a licença assinada (0027); o servidor confere e anota até quando vale.
 Ver decisão 5 para o que acontece ao vencer.
 
-## Conta dos pedidos para 3.000 psicólogas
+## Conta dos pedidos para 3.000 psicólogas (plano gratuito)
 
-Estimativa por psicóloga por dia, puxada para cima:
+O Bruno decidiu (15/11) ficar no plano gratuito. Os limites dele valem para **a conta inteira do
+Cloudflare** (os dois Workers somados): 100.000 pedidos ao Worker por dia, 100.000 ao Durable Object,
+100.000 linhas gravadas e 5 milhões lidas no SQLite dos Durable Objects, 5 GB guardados, 10 ms de
+processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis.
 
-| O quê | Por psicóloga | 3.000 | Worker | Durable Object |
-| --- | --- | --- | --- | --- |
-| Visitas à página (HTML com a máscara embutida; JS e CSS são arquivos estáticos, não contam) | 20 | 60.000 | 60.000 | 60.000 |
-| Robôs e prévias do Instagram/WhatsApp (+20%) | 4 | 12.000 | 12.000 | 12.000 |
-| Publicar a máscara (só quando muda) | 5 | 15.000 | 15.000 | 15.000 |
-| App busca pedidos e confirma | 3 | 9.000 | 9.000 | 9.000 |
-| Pedidos com ficha (Turnstile é chamada de saída, não conta) | 2 | 6.000 | 6.000 | 6.000 |
-| Login do paciente + reservar/cancelar | 4 | 12.000 | 12.000 | 12.000 |
-| **Agenda pública, total** | **38** | | **114.000** | **114.000** |
-| O que o app já usa hoje (0024) | | | ~30.000 | ~5.000 |
-| **Total** | | | **~144.000** | **~119.000** |
+### Como o desenho economiza
 
-- **Plano gratuito:** 100.000 pedidos por dia no Worker e 100.000 no Durable Object (somando todos os
-  Workers da conta). **Não cabe** com 3.000 psicólogas nessa média. Cabe com até ~1.800 a 20 visitas
-  por dia, ou ~2.700 a 10 visitas por dia. Passou do limite, a página mostra "Agenda indisponível
-  agora, tente mais tarde" até a meia-noite UTC.
-- **Workers Paid (US$ 5/mês, que o Bruno aceitou pagar em 02/11):** 10 milhões de pedidos ao Worker
-  por mês (~330 mil por dia) e 1 milhão ao Durable Object; o que passa custa US$ 0,15 por milhão.
-  ~3,6 milhões/mês no Durable Object ≈ US$ 0,40 a mais. Total estimado: **~US$ 5,50 por mês** para
-  3.000 psicólogas. O tempo ativo dos Durable Objects fica para medir na fase 3.
-- **Google e Microsoft:** opção A não faz nenhuma chamada nova à conta dela. O login do paciente faz
-  1 troca de código por login (as chaves públicas ficam guardadas em memória). Opção B somaria ~12.000
-  chamadas ao Drive por dia, longe do limite.
-- **Turnstile:** grátis e sem limite de verificações.
+1. **Uma visita = um pedido.** O Worker devolve o HTML já com a prévia (título, descrição, foto) e a
+   máscara dentro; JS, CSS e fontes são arquivos estáticos, que não contam. Navegar entre semanas não
+   pede nada (a máscara inteira, até 60 dias, tem ~300 bytes).
+2. **A máscara fica na memória do Worker até a hora cheia.** Como a mudança só aparece na hora cheia
+   (contra quem fica olhando), o Worker pode guardar a máscara já lida até lá; só a primeira visita de
+   cada hora em cada instância acorda o Durable Object.
+3. **O app fala com o servidor da agenda numa chamada só** ("publicar e buscar"): manda a máscara se
+   mudou e recebe os pedidos novos na mesma resposta. No máximo uma vez por hora por aparelho, mais ao
+   abrir a tela "Pedidos de horário" (no máximo a cada 10 min) e ao transformar em sessão.
+4. **O login do paciente começa no navegador** (o link do Google/Microsoft é montado na página); só
+   a volta do login passa pelo Worker.
+5. **Contadores em memória**, gravados no SQLite a cada 50 eventos ou na hora cheia, não a cada visita.
+
+### A conta (estimativa realista: 10 visitas por psicóloga por dia)
+
+| O quê | Por psicóloga | Worker (3.000) | Durable Object (3.000) |
+| --- | --- | --- | --- |
+| Visitas e prévias (com robôs) | 12 | 36.000 | ~8.000 (só a 1ª de cada hora) |
+| Publicar e buscar pedidos | 4 | 12.000 | 12.000 |
+| Pedidos com ficha | 2 | 6.000 | 6.000 |
+| Login do paciente + reservar/cancelar | 2 | 6.000 | 6.000 |
+| **Agenda pública** | | **60.000** | **32.000** |
+| O que o app já usa hoje (0024) | | ~30.000 | ~5.000 |
+| **Total da conta** | | **~90.000 de 100.000** | **~37.000 de 100.000** |
+
+- **Cabe, mas apertado no Worker.** O Durable Object e o SQLite sobram. A média de 20 visitas por dia
+  (a conta do rascunho) não caberia; por isso as travas abaixo.
+- **Travas para uma psicóloga muito procurada não derrubar as outras:** limite por endereço (Workers
+  Rate Limiting: 30 visitas e 5 fichas por minuto) e **teto por agenda: 300 visitas por dia**.
+  Passou do teto, a página dela mostra "Muita procura hoje. Tente de novo amanhã." sem acordar o
+  Durable Object (o pedido ainda conta, mas é o mais barato possível).
+- **O que acontece no limite da conta:** o Cloudflare recusa os pedidos que passam pelo Worker até
+  00:00 UTC (21h em Brasília). A página pública mostra o erro do Cloudflare; o app continua abrindo e
+  funcionando (os arquivos estáticos não têm limite e os dados estão no aparelho); o que falha é
+  renovar o acesso do Google pela ponte (o app já trata como "tente depois") e a agenda pública.
+- **Monitor (página de administração, em outra conversa):** o Worker da agenda conta por dia visitas,
+  recusas por teto e por limite, publicações, fichas, logins, reservas e cancelamentos, e quantas
+  agendas existem. Responde em `/api/agenda/uso` só para a sessão da administração (mesmo cookie do
+  0027). Os pedidos totais da conta vêm da API de análise do Cloudflare. O Bruno decide pelo monitor
+  quando mudar de plano.
+- **Google e Microsoft:** nenhuma chamada nova à conta da psicóloga (opção A). O login do paciente
+  faz 1 troca de código por login; as chaves públicas do Google e da Microsoft ficam em memória.
+  Ambos grátis, sem cota diária que chegue perto.
 
 ## Modelo de ameaças
 
@@ -220,31 +253,33 @@ Estimativa por psicóloga por dia, puxada para cima:
 | **Página pública com falha (XSS)** | Origem separada (item 1): não alcança o app. Nada é inserido como HTML; CSP sem script de fora além do Turnstile. |
 | **Registros do Worker** | Nunca registram corpo de pedido, cookie, `id_token`, CPF, e-mail, nome nem o caminho com códigos. Teste confere. |
 
-## Os 9 pontos que o Bruno decide
+## As 9 decisões (Bruno, 15/11: "tudo aprovado", sem pagar nada novo)
 
-1. Servidor guardar a permissão `drive.file`? **Recomendo não**: opção A (guarda temporária cifrada).
-2. Conta Microsoft: **com A, igual ao Google.** Com B, um 2º app registrado na Microsoft.
-3. Gravação falhou, segue para o WhatsApp? **Sim**, se o pacote ficou guardado em algum lugar. Se nem
-   o servidor guardou, a página pede para tentar de novo (o número vem do servidor).
-4. Padrão da máscara: **"livres e bloqueios"**, como ele quer; "só livres" opcional.
-5. Licença: **página só com licença ativa (o teste conta).** Vencida: a página continua com o
-   cabeçalho e "Agendamento on-line indisponível no momento", sem horários e sem pedidos novos; o app
-   ainda busca os pedidos já feitos (abrir é grátis, como no 0027).
-6. Endereço: **Worker separado `psixia-agenda` no workers.dev agora**, com redirecionamento para sempre
-   quando houver domínio. Não divulgar em massa antes do domínio.
-7. Ficha V1 = **card "Essencial" do cadastro rápido** (`telas/FormPaciente.tsx`, regras `exigirCpf` e
-   `exigirContato` em `banco/pacientes.ts`). Os 4 campos bastam; para menor, **mais 2**: nome do menor
-   e data de nascimento dele, e os 4 campos ficam sendo do responsável.
-8. Código HMAC no servidor: **sim**; **2** reservas futuras por paciente; cancelar sozinho até **24 h**
-   antes.
-9. Liberação: **depois que a 1ª sessão acontece** (presença marcada como compareceu), com botão
-   "Liberar agora" no paciente para quem ela já conhece.
+1. Servidor **não** guarda a permissão `drive.file`: guarda temporária cifrada (opção A). Quando a
+   psicóloga abre o app, a ficha vai para o banco dela e dali para o Drive/OneDrive pela
+   sincronização.
+2. Conta Microsoft: igual ao Google.
+3. Gravação falhou: segue para o WhatsApp se o pacote ficou guardado; se nem o servidor guardou, a
+   página pede para tentar de novo.
+4. Padrão da máscara: "livres e bloqueios"; "só livres" opcional.
+5. Página só com licença ativa (o teste conta). Vencida: cabeçalho e "Agendamento on-line
+   indisponível no momento", sem horários e sem pedidos novos; os pedidos já feitos continuam
+   chegando ao app.
+6. Worker separado `psixia-agenda` no workers.dev agora; redirecionamento para sempre quando houver
+   domínio. Não divulgar em massa antes do domínio.
+7. Ficha V1 = card "Essencial" do cadastro rápido (`telas/FormPaciente.tsx`, `exigirCpf` e
+   `exigirContato` em `banco/pacientes.ts`). Para menor: os 4 campos são do responsável, mais nome e
+   data de nascimento do menor.
+8. Código HMAC no servidor; 2 reservas futuras por paciente (em cada agenda); cancelar sozinho até
+   24 h antes. Configuráveis pela psicóloga.
+9. Liberação depois que a 1ª sessão acontece (presença "compareceu"), com "Liberar agora" no paciente.
 
 ## Consequências
 
 - Primeira vez que o servidor guarda algo do consultório. Os termos e o aviso de privacidade precisam
   dizer o quê (fase 8, com colchetes para o advogado), e `app/conformidade.ts` ganha a operação nova.
-- Mais um Worker para manter; o login do paciente precisa de um projeto do Google e um registro na
-  Microsoft novos, que o Bruno cria (5 min cada, com guia).
+- Mais um Worker para manter (grátis); o login do paciente precisa de um projeto do Google e um
+  registro na Microsoft novos, também grátis, que o Bruno cria (5 min cada, com guia).
+- Com 3.000 psicólogas a conta fica perto do limite gratuito: o monitor da administração avisa antes.
 - O que fica só com imitação nos testes: Google e Microsoft (login do paciente, opção B), Turnstile
   (chave de teste oficial do Cloudflare) e Web Push.
