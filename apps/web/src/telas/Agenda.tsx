@@ -411,16 +411,16 @@ function HorariosLivres({
   aoEscolher: (hora: string) => void;
 }) {
   const { pacientes } = useSessao();
-  const { expediente } = usePreferencias();
+  const { horario } = usePreferencias();
   const { lista } = useListaEspera();
   const agora = useAgora();
   const agoraMin = agora.getHours() * 60 + agora.getMinutes();
   const horas = useMemo(
-    () => horariosLivres(pacientes, externos, expediente, dia, hoje, agoraMin),
-    [pacientes, externos, expediente, dia, hoje, agoraMin],
+    () => horariosLivres(pacientes, externos, horario, dia, hoje, agoraMin),
+    [pacientes, externos, horario, dia, hoje, agoraMin],
   );
   const naLista = lista.filter((e) => !e.resolvidoEm).length;
-  if (!expediente) {
+  if (!horario) {
     if (!naLista || dia < hoje) return null;
     return (
       <p className="m-0 flex flex-wrap items-center gap-1 px-1 text-xs text-texto-suave">

@@ -82,6 +82,27 @@ export function abrirSelado(par: ParDeChaves, selado: Uint8Array): Uint8Array {
   }
 }
 
+/**
+ * Par de chaves Ed25519 (agenda pública, ADR 0028): a privada fica no banco cifrado da psicóloga e
+ * assina cada publicação; o servidor só conhece a pública e confere com o WebCrypto.
+ */
+export function novoParAssinatura(): ParDeChaves {
+  const par = sodium.crypto_sign_keypair();
+  return { publica: par.publicKey, privada: par.privateKey };
+}
+
+export function assinar(privada: Uint8Array, mensagem: string): Uint8Array {
+  return sodium.crypto_sign_detached(sodium.from_string(mensagem), privada);
+}
+
+export function assinaturaConfere(publica: Uint8Array, mensagem: string, s: Uint8Array): boolean {
+  try {
+    return sodium.crypto_sign_verify_detached(s, sodium.from_string(mensagem), publica);
+  } catch {
+    return false;
+  }
+}
+
 export const paraBase64 = (b: Uint8Array) =>
   sodium.to_base64(b, sodium.base64_variants.URLSAFE_NO_PADDING);
 export const deBase64 = (s: string) =>

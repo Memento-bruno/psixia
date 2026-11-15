@@ -1,0 +1,683 @@
+// Configurações › Agenda › Horário de atendimento (agenda pública, ADR 0028, pedido do Bruno em
+// 15/11): vários períodos por dia (inclusive passando da meia-noite), pausas, dias sem atendimento
+// (folga, férias, feriado), dia avulso com horário diferente e as regras dos horários oferecidos.
+// Copia os períodos de um dia para outros e mostra a prévia dos próximos 7 dias. O mesmo horário
+// alimenta a visão Dia da Agenda, a lista de espera, o Kit WhatsApp, o Perfil no Google e, depois,
+// a agenda pública.
+import {
+  dataBr,
+  type Excecao,
+  type Faixa,
+  type HorarioAtendimento,
+  hojeLocal,
+  horariosOferecidos,
+  LIMITES_REGRAS,
+  type Periodo,
+  paraHora,
+  passaDaMeiaNoite,
+  REGRAS_RESERVA_PADRAO,
+  type RegrasReserva,
+  somarDiasIso,
+  type TipoExcecao,
+} from '@psixia/core';
+import { Botao, CampoEscolha, CampoTexto, estiloBotao, Info } from '@psixia/ui';
+import { CalendarOff, Clock, Copy, Plus, Trash2 } from 'lucide-react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { ehFeriadoNacional } from '../app/listaEspera';
+import { gravarPreferencias, usePreferencias } from '../app/preferencias';
+import { ErroBanco } from '../banco/cliente';
+
+/** Segunda primeiro, como na Agenda. */
+const DIAS = [
+  { valor: 1, curto: 'seg', longo: 'segunda' },
+  { valor: 2, curto: 'ter', longo: 'terça' },
+  { valor: 3, curto: 'qua', longo: 'quarta' },
+  { valor: 4, curto: 'qui', longo: 'quinta' },
+  { valor: 5, curto: 'sex', longo: 'sexta' },
+  { valor: 6, curto: 'sáb', longo: 'sábado' },
+  { valor: 0, curto: 'dom', longo: 'domingo' },
+] as const;
+const NOME_DIA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+const NOME_TIPO: Record<TipoExcecao, string> = {
+  folga: 'Folga',
+  ferias: 'Férias',
+  feriado: 'Feriado',
+  especial: 'Dia com horário diferente',
+};
+
+const ROTULO_REGRA: Record<keyof typeof LIMITES_REGRAS, { rotulo: string; ajuda: string }> = {
+  duracaoMin: { rotulo: 'Duração do horário (min)', ajuda: 'Quanto dura cada horário oferecido.' },
+  intervaloMin: {
+    rotulo: 'Intervalo entre horários (min)',
+    ajuda: 'O descanso entre um horário e o seguinte.',
+  },
+  antecedenciaHoras: {
+    rotulo: 'Antecedência mínima (horas)',
+    ajuda: 'Na agenda pública, ninguém pede um horário que começa antes disso.',
+  },
+  diasAFrente: {
+    rotulo: 'Mostrar até (dias à frente)',
+    ajuda: 'Até quantos dias à frente a agenda pública aparece (no máximo 60).',
+  },
+  pedidosPorSemana: {
+    rotulo: 'Pedidos novos por semana',
+    ajuda: 'Quantos pedidos de horário a agenda pública aceita por semana.',
+  },
+};
+
+const semanaPadrao = (): Periodo[][] =>
+  Array.from({ length: 7 }, (_, d) => (d >= 1 && d <= 5 ? [{ de: '08:00', ate: '18:00' }] : []));
+
+const novoHorario = (): HorarioAtendimento => ({
+  semana: semanaPadrao(),
+  excecoes: [],
+  regras: { ...REGRAS_RESERVA_PADRAO },
+});
+
+/** Cópia funda, para editar sem mexer no que está guardado. */
+const copia = (h: HorarioAtendimento): HorarioAtendimento => JSON.parse(JSON.stringify(h));
+
+export function HorarioAtendimentoConfig() {
+  const prefs = usePreferencias();
+  const [h, setH] = useState<HorarioAtendimento>(novoHorario);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [salvo, setSalvo] = useState(false);
+  const [mudou, setMudou] = useState(false);
+  useEffect(() => {
+    if (prefs.horario && !mudou) setH(copia(prefs.horario));
+  }, [prefs.horario, mudou]);
+
+  function mudar(f: (x: HorarioAtendimento) => void) {
+    setH((atual) => {
+      const novo = copia(atual);
+      f(novo);
+      return novo;
+    });
+    setSalvo(false);
+    setMudou(true);
+  }
+
+  async function salvar(ev: FormEvent) {
+    ev.preventDefault();
+    setErros({});
+    setSalvo(false);
+    try {
+      await gravarPreferencias({ horario: h });
+      setSalvo(true);
+      setMudou(false);
+    } catch (x) {
+      if (x instanceof ErroBanco && x.codigo === 'invalido') setErros(x.campos);
+      else throw x;
+    }
+  }
+
+  const listaErros = Object.values(erros);
+
+  return (
+    <form
+      onSubmit={(ev) => void salvar(ev)}
+      noValidate
+      aria-label="Horário de atendimento"
+      className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie-elevada p-4"
+    >
+      <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+        <Clock size={18} aria-hidden className="text-primaria" />
+        Horário de atendimento
+        <Info rotulo="Sobre o horário de atendimento">
+          Os períodos em que você atende em cada dia. Pode ter vários no mesmo dia (por exemplo, das
+          8h às 10h e das 20h às 2h); o que passa da meia-noite continua no dia seguinte. Com eles,
+          a Agenda (visão Dia) mostra os horários vazios e quem da lista de espera combina com cada
+          um, e os textos do Kit WhatsApp e do Perfil no Google saem prontos. Na agenda pública, só
+          é possível pedir horário dentro destes períodos.
+        </Info>
+      </h2>
+
+      <div className="flex flex-col gap-3">
+        {DIAS.map((d) => (
+          <DiaDaSemana
+            key={d.valor}
+            dia={d.valor}
+            periodos={h.semana[d.valor] ?? []}
+            erro={erros[`horario.semana.${d.valor}`]}
+            aoMudar={(ps) =>
+              mudar((x) => {
+                x.semana[d.valor] = ps;
+              })
+            }
+            aoCopiar={(destinos) =>
+              mudar((x) => {
+                for (const t of destinos)
+                  x.semana[t] = JSON.parse(JSON.stringify(x.semana[d.valor] ?? []));
+              })
+            }
+          />
+        ))}
+      </div>
+
+      <Excecoes
+        excecoes={h.excecoes}
+        erro={erros['horario.excecoes']}
+        aoMudar={(es) =>
+          mudar((x) => {
+            x.excecoes = es;
+          })
+        }
+      />
+
+      <Regras
+        regras={h.regras}
+        erros={erros}
+        aoMudar={(r) =>
+          mudar((x) => {
+            x.regras = r;
+          })
+        }
+      />
+
+      <Previa horario={h} />
+
+      {listaErros.length > 0 && (
+        <div role="alert" className="flex flex-col gap-1 text-sm text-perigo">
+          {listaErros.map((m) => (
+            <p key={m} className="m-0">
+              {m}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Botao type="submit" variante="primaria">
+          Salvar horário
+        </Botao>
+        {prefs.horario && (
+          <Botao
+            variante="fantasma"
+            onClick={() =>
+              void gravarPreferencias({ horario: null }).then(() => {
+                setSalvo(false);
+                setMudou(false);
+                setH(novoHorario());
+              })
+            }
+          >
+            Não usar
+          </Botao>
+        )}
+        {salvo && (
+          <span role="status" className="text-sm text-sucesso">
+            Salvo.
+          </span>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function DiaDaSemana({
+  dia,
+  periodos,
+  erro,
+  aoMudar,
+  aoCopiar,
+}: {
+  dia: number;
+  periodos: Periodo[];
+  erro: string | undefined;
+  aoMudar: (ps: Periodo[]) => void;
+  aoCopiar: (destinos: number[]) => void;
+}) {
+  const [copiando, setCopiando] = useState(false);
+  const [destinos, setDestinos] = useState<number[]>([]);
+  const nome = NOME_DIA[dia] as string;
+  return (
+    <fieldset
+      aria-label={nome}
+      className="m-0 flex flex-col gap-2 rounded-xl border border-borda p-3"
+    >
+      <legend className="sr-only">{nome}</legend>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-20 text-sm font-semibold capitalize">{nome}</span>
+        {!periodos.length && <span className="text-sm text-texto-suave">Não atende</span>}
+        <span className="ml-auto flex flex-wrap gap-1.5">
+          <Botao
+            tamanho="pequeno"
+            variante="secundaria"
+            aria-label={`Adicionar período na ${nome}`}
+            onClick={() => {
+              const ultimo = periodos.at(-1);
+              const de = ultimo ? ultimo.ate : '08:00';
+              aoMudar([...periodos, { de, ate: paraHora(Number(de.slice(0, 2)) * 60 + 120) }]);
+            }}
+          >
+            <Plus size={14} aria-hidden /> Período
+          </Botao>
+          {periodos.length > 0 && (
+            <Botao
+              tamanho="pequeno"
+              variante="fantasma"
+              aria-label={`Copiar os períodos de ${nome} para outros dias`}
+              aria-expanded={copiando}
+              onClick={() => {
+                setCopiando(!copiando);
+                setDestinos([]);
+              }}
+            >
+              <Copy size={14} aria-hidden /> Copiar
+            </Botao>
+          )}
+        </span>
+      </div>
+      {copiando && (
+        <div className="flex flex-col gap-2 rounded-lg bg-superficie p-2">
+          <span className="text-xs text-texto-suave">Copiar os períodos de {nome} para:</span>
+          <div className="flex flex-wrap gap-1.5">
+            {DIAS.filter((d) => d.valor !== dia).map((d) => {
+              const ligado = destinos.includes(d.valor);
+              return (
+                <button
+                  key={d.valor}
+                  type="button"
+                  aria-pressed={ligado}
+                  aria-label={`copiar para ${d.longo}`}
+                  onClick={() =>
+                    setDestinos(
+                      ligado ? destinos.filter((x) => x !== d.valor) : [...destinos, d.valor],
+                    )
+                  }
+                  className={estiloBotao({
+                    variante: ligado ? 'suave' : 'secundaria',
+                    tamanho: 'pequeno',
+                  })}
+                >
+                  {d.curto}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex gap-2">
+            <Botao
+              tamanho="pequeno"
+              variante="primaria"
+              disabled={!destinos.length}
+              onClick={() => {
+                aoCopiar(destinos);
+                setCopiando(false);
+              }}
+            >
+              Copiar para {destinos.length || 'os'} {destinos.length === 1 ? 'dia' : 'dias'}
+            </Botao>
+            <Botao tamanho="pequeno" variante="fantasma" onClick={() => setCopiando(false)}>
+              Cancelar
+            </Botao>
+          </div>
+        </div>
+      )}
+      <ListaPeriodos periodos={periodos} onde={nome} aoMudar={aoMudar} />
+      {erro && <p className="m-0 text-sm text-perigo">{erro}</p>}
+    </fieldset>
+  );
+}
+
+function ListaPeriodos({
+  periodos,
+  onde,
+  aoMudar,
+}: {
+  periodos: Periodo[];
+  onde: string;
+  aoMudar: (ps: Periodo[]) => void;
+}) {
+  const trocar = (i: number, p: Periodo) => aoMudar(periodos.map((x, j) => (j === i ? p : x)));
+  return (
+    <>
+      {periodos.map((p, i) => {
+        const n = `período ${i + 1} de ${onde}`;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: os períodos não têm id; a ordem é a chave.
+          <div key={i} className="flex flex-col gap-2 border-t border-borda pt-2 first:border-0">
+            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:max-w-md">
+              <CampoTexto
+                rotulo="Das"
+                type="time"
+                aria-label={`Começo do ${n}`}
+                value={p.de}
+                onChange={(e) => trocar(i, { ...p, de: e.target.value })}
+              />
+              <CampoTexto
+                rotulo="Até"
+                type="time"
+                aria-label={`Fim do ${n}`}
+                value={p.ate}
+                onChange={(e) => trocar(i, { ...p, ate: e.target.value })}
+              />
+              <Botao
+                tamanho="pequeno"
+                variante="fantasma"
+                aria-label={`Remover ${n}`}
+                onClick={() => aoMudar(periodos.filter((_, j) => j !== i))}
+              >
+                <Trash2 size={16} aria-hidden />
+              </Botao>
+            </div>
+            {p.de && p.ate && passaDaMeiaNoite(p) && (
+              <p className="m-0 text-xs text-texto-suave">Termina às {p.ate} do dia seguinte.</p>
+            )}
+            {(p.pausas ?? []).map((x, k) => (
+              <Pausa
+                // biome-ignore lint/suspicious/noArrayIndexKey: as pausas não têm id.
+                key={k}
+                pausa={x}
+                nome={`pausa ${k + 1} do ${n}`}
+                aoMudar={(nova) =>
+                  trocar(i, {
+                    ...p,
+                    pausas: (p.pausas ?? [])
+                      .map((y, j) => (j === k ? nova : y))
+                      .filter((y): y is Faixa => !!y),
+                  })
+                }
+              />
+            ))}
+            <div>
+              <Botao
+                tamanho="pequeno"
+                variante="fantasma"
+                aria-label={`Adicionar pausa no ${n}`}
+                onClick={() =>
+                  trocar(i, {
+                    ...p,
+                    pausas: [...(p.pausas ?? []), { de: p.de, ate: p.de }],
+                  })
+                }
+              >
+                <Plus size={14} aria-hidden /> Pausa
+              </Botao>
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+function Pausa({
+  pausa,
+  nome,
+  aoMudar,
+}: {
+  pausa: Faixa;
+  nome: string;
+  aoMudar: (p: Faixa | null) => void;
+}) {
+  return (
+    <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 pl-4 sm:max-w-md">
+      <CampoTexto
+        rotulo="Pausa das"
+        type="time"
+        aria-label={`Começo da ${nome}`}
+        value={pausa.de}
+        onChange={(e) => aoMudar({ ...pausa, de: e.target.value })}
+      />
+      <CampoTexto
+        rotulo="Até"
+        type="time"
+        aria-label={`Fim da ${nome}`}
+        value={pausa.ate}
+        onChange={(e) => aoMudar({ ...pausa, ate: e.target.value })}
+      />
+      <Botao
+        tamanho="pequeno"
+        variante="fantasma"
+        aria-label={`Remover ${nome}`}
+        onClick={() => aoMudar(null)}
+      >
+        <Trash2 size={16} aria-hidden />
+      </Botao>
+    </div>
+  );
+}
+
+function Excecoes({
+  excecoes,
+  erro,
+  aoMudar,
+}: {
+  excecoes: Excecao[];
+  erro: string | undefined;
+  aoMudar: (es: Excecao[]) => void;
+}) {
+  const hoje = hojeLocal();
+  const [tipo, setTipo] = useState<TipoExcecao>('folga');
+  const [de, setDe] = useState(hoje);
+  const [ate, setAte] = useState(hoje);
+  const [nome, setNome] = useState('');
+  const [periodos, setPeriodos] = useState<Periodo[]>([{ de: '08:00', ate: '12:00' }]);
+  const [aberto, setAberto] = useState(false);
+  const ordenadas = [...excecoes].sort((a, b) => a.de.localeCompare(b.de));
+  const vigentes = ordenadas.filter((e) => e.ate >= hoje);
+  const passadas = ordenadas.length - vigentes.length;
+
+  function adicionar() {
+    const e: Excecao = {
+      id: crypto.randomUUID(),
+      tipo,
+      de,
+      ate: tipo === 'especial' ? de : ate < de ? de : ate,
+    };
+    if (nome.trim()) e.nome = nome.trim();
+    if (tipo === 'especial') e.periodos = periodos;
+    aoMudar([...excecoes, e]);
+    setAberto(false);
+    setNome('');
+  }
+
+  return (
+    <section aria-label="Dias sem atendimento" className="flex flex-col gap-2">
+      <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
+        <CalendarOff size={16} aria-hidden className="text-primaria" />
+        Folgas, férias, feriados e dias diferentes
+      </h3>
+      {vigentes.length ? (
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {vigentes.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-medium">{NOME_TIPO[e.tipo]}</span>
+              <span>
+                {e.de === e.ate ? dataBr(e.de) : `${dataBr(e.de)} a ${dataBr(e.ate)}`}
+                {e.nome ? ` · ${e.nome}` : ''}
+                {e.tipo === 'especial'
+                  ? ` · ${
+                      e.periodos?.length
+                        ? e.periodos.map((p) => `${p.de}–${p.ate}`).join(', ')
+                        : 'não atende'
+                    }`
+                  : ''}
+              </span>
+              <Botao
+                tamanho="pequeno"
+                variante="fantasma"
+                aria-label={`Remover ${NOME_TIPO[e.tipo]} de ${dataBr(e.de)}`}
+                onClick={() => aoMudar(excecoes.filter((x) => x.id !== e.id))}
+              >
+                <Trash2 size={14} aria-hidden />
+              </Botao>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="m-0 text-sm text-texto-suave">Nenhuma data cadastrada.</p>
+      )}
+      {passadas > 0 && (
+        <Botao
+          tamanho="pequeno"
+          variante="fantasma"
+          className="self-start"
+          onClick={() => aoMudar(excecoes.filter((e) => e.ate >= hoje))}
+        >
+          Apagar {passadas} {passadas === 1 ? 'data que passou' : 'datas que passaram'}
+        </Botao>
+      )}
+      {aberto ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-borda p-3">
+          <CampoEscolha
+            rotulo="Tipo"
+            value={tipo}
+            onChange={(e) => setTipo(e.target.value as TipoExcecao)}
+            opcoes={(Object.keys(NOME_TIPO) as TipoExcecao[]).map((t) => ({
+              valor: t,
+              rotulo: NOME_TIPO[t],
+            }))}
+          />
+          <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+            <CampoTexto
+              rotulo={tipo === 'especial' ? 'Data' : 'De'}
+              type="date"
+              value={de}
+              onChange={(e) => setDe(e.target.value)}
+            />
+            {tipo !== 'especial' && (
+              <CampoTexto
+                rotulo="Até"
+                type="date"
+                value={ate}
+                onChange={(e) => setAte(e.target.value)}
+              />
+            )}
+          </div>
+          <CampoTexto
+            rotulo="Nome (opcional)"
+            value={nome}
+            maxLength={80}
+            onChange={(e) => setNome(e.target.value)}
+            placeholder="Ex.: Congresso"
+          />
+          {tipo === 'especial' && (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm">Períodos deste dia (sem nenhum, não atende):</span>
+              <ListaPeriodos periodos={periodos} onde="dia diferente" aoMudar={setPeriodos} />
+              <Botao
+                tamanho="pequeno"
+                variante="secundaria"
+                className="self-start"
+                onClick={() => setPeriodos([...periodos, { de: '14:00', ate: '18:00' }])}
+              >
+                <Plus size={14} aria-hidden /> Período
+              </Botao>
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Botao tamanho="pequeno" variante="primaria" onClick={adicionar}>
+              Adicionar data
+            </Botao>
+            <Botao tamanho="pequeno" variante="fantasma" onClick={() => setAberto(false)}>
+              Cancelar
+            </Botao>
+          </div>
+        </div>
+      ) : (
+        <Botao
+          tamanho="pequeno"
+          variante="secundaria"
+          className="self-start"
+          onClick={() => {
+            setDe(hoje);
+            setAte(hoje);
+            setAberto(true);
+          }}
+        >
+          <Plus size={14} aria-hidden /> Adicionar folga, férias ou dia diferente
+        </Botao>
+      )}
+      {erro && <p className="m-0 text-sm text-perigo">{erro}</p>}
+    </section>
+  );
+}
+
+function Regras({
+  regras,
+  erros,
+  aoMudar,
+}: {
+  regras: RegrasReserva;
+  erros: Record<string, string>;
+  aoMudar: (r: RegrasReserva) => void;
+}) {
+  return (
+    <section aria-label="Regras dos horários" className="flex flex-col gap-2">
+      <h3 className="m-0 text-sm font-semibold">Regras dos horários oferecidos</h3>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {(Object.keys(LIMITES_REGRAS) as (keyof typeof LIMITES_REGRAS)[]).map((k) => {
+          const [min, max] = LIMITES_REGRAS[k];
+          return (
+            <CampoTexto
+              key={k}
+              rotulo={ROTULO_REGRA[k].rotulo}
+              ajuda={ROTULO_REGRA[k].ajuda}
+              type="number"
+              inputMode="numeric"
+              min={min}
+              max={max}
+              value={Number.isFinite(regras[k]) ? String(regras[k]) : ''}
+              erro={erros[`horario.regras.${k}`]}
+              onChange={(e) =>
+                aoMudar({
+                  ...regras,
+                  [k]: e.target.value === '' ? Number.NaN : Number(e.target.value),
+                })
+              }
+            />
+          );
+        })}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={regras.folgaFeriadosNacionais}
+          onChange={(e) => aoMudar({ ...regras, folgaFeriadosNacionais: e.target.checked })}
+        />
+        Não atendo nos feriados nacionais
+      </label>
+    </section>
+  );
+}
+
+function Previa({ horario }: { horario: HorarioAtendimento }) {
+  const hoje = hojeLocal();
+  const dias = useMemo(() => {
+    const r: { data: string; horas: string[] }[] = [];
+    for (let i = 0; i < 7; i++) {
+      const data = somarDiasIso(hoje, i);
+      let horas: string[] = [];
+      try {
+        horas = horariosOferecidos(horario, data, ehFeriadoNacional).map(paraHora);
+      } catch {
+        horas = [];
+      }
+      r.push({ data, horas });
+    }
+    return r;
+  }, [horario, hoje]);
+  const passo = horario.regras.duracaoMin;
+  return (
+    <section aria-label="Prévia da semana" className="flex flex-col gap-2">
+      <h3 className="m-0 text-sm font-semibold">Prévia dos próximos 7 dias</h3>
+      <p className="m-0 text-xs text-texto-suave">
+        Os horários de {Number.isFinite(passo) ? passo : '–'} min que caberiam, sem contar as
+        sessões já marcadas.
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
+        {dias.map((d) => (
+          <li key={d.data} className="flex flex-wrap gap-x-2">
+            <span className="min-w-28 font-medium capitalize">
+              {NOME_DIA[new Date(`${d.data}T12:00:00Z`).getUTCDay()]} {dataBr(d.data).slice(0, 5)}
+            </span>
+            <span className="text-texto-suave">
+              {d.horas.length ? d.horas.join(' · ') : 'Não atende'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

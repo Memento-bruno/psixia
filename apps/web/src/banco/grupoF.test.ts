@@ -1,7 +1,9 @@
 // Grupo F (06/11): lista de espera, autorizações dos convênios, preferências do atendimento e a
 // sessão confirmada, no banco e no outro aparelho. Só dados INVENTADOS.
+
+import { REGRAS_RESERVA_PADRAO } from '@psixia/core';
 import { prontoCaixa } from '@psixia/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
 import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -25,7 +27,11 @@ import {
   salvarEspera,
 } from './listaEspera';
 import { criarPaciente, type DadosPaciente, ErroValidacao } from './pacientes';
-import { obterPreferencias, salvarPreferencias } from './preferenciasAtendimento';
+import {
+  CHAVE_PREFERENCIAS,
+  obterPreferencias,
+  salvarPreferencias,
+} from './preferenciasAtendimento';
 import { criarSessao, marcarConfirmada, marcarPresenca } from './sessoes';
 
 beforeAll(prontoCaixa);
@@ -205,7 +211,7 @@ describe('preferências do atendimento', () => {
     const b = novo();
     expect(obterPreferencias(b)).toEqual({
       linkAgendamento: null,
-      expediente: null,
+      horario: null,
       chavePix: null,
       convertidos: [],
     });
@@ -213,24 +219,76 @@ describe('preferências do atendimento', () => {
       erroDe(() => salvarPreferencias(b, { linkAgendamento: 'calendar.app.google/x' }))
         .linkAgendamento,
     ).toMatch(/https/);
-    expect(
-      erroDe(() => salvarPreferencias(b, { expediente: { dias: [1], de: '18:00', ate: '08:00' } }))
-        .expediente,
-    ).toMatch(/antes do começo/);
+    const semana = Array.from({ length: 7 }, () => [] as { de: string; ate: string }[]);
+    semana[1] = [
+      { de: '08:00', ate: '12:00' },
+      { de: '11:00', ate: '13:00' },
+    ];
+    const horario = { semana, excecoes: [], regras: { ...REGRAS_RESERVA_PADRAO } };
+    expect(erroDe(() => salvarPreferencias(b, { horario }))['horario.semana.1']).toMatch(
+      /sobrepõem/,
+    );
+    // A virada da meia-noite agora é aceita (antes: "o fim é antes do começo").
+    semana[1] = [
+      { de: '08:00', ate: '10:00' },
+      { de: '20:00', ate: '02:00' },
+    ];
     salvarPreferencias(b, {
       linkAgendamento: ' https://calendar.app.google/exemplo ',
-      expediente: { dias: [5, 1, 1], de: '08:00', ate: '18:00' },
+      horario,
     });
     salvarPreferencias(b, { chavePix: 'consultorio@exemplo.com', convertidos: ['a/1'] });
     salvarPreferencias(b, { convertidos: ['a/2', 'a/1'] });
     expect(obterPreferencias(b)).toEqual({
       linkAgendamento: 'https://calendar.app.google/exemplo',
-      expediente: { dias: [1, 5], de: '08:00', ate: '18:00' },
+      horario,
       chavePix: 'consultorio@exemplo.com',
       convertidos: ['a/1', 'a/2'],
     });
     // O link chega às campanhas, para {link_agendamento}.
     expect(obterCampanhas(b).linkAgendamento).toBe('https://calendar.app.google/exemplo');
+    salvarPreferencias(b, { horario: null });
+    expect(obterPreferencias(b).horario).toBeNull();
+  });
+
+  it('o horário antigo (um período só) vira o novo sem perder nada', () => {
+    const b = novo();
+    const iso = new Date().toISOString();
+    // Como os aparelhos gravavam antes de 15/11.
+    b.run(
+      `INSERT INTO configuracoes (id, criado_em, atualizado_em, chave, valor) VALUES (?, ?, ?, ?, ?)`,
+      [
+        'pref-antiga',
+        iso,
+        iso,
+        CHAVE_PREFERENCIAS,
+        JSON.stringify({
+          linkAgendamento: null,
+          expediente: { dias: [5, 1], de: '08:00', ate: '18:00' },
+          chavePix: 'pix@exemplo.com',
+          convertidos: [],
+        }),
+      ],
+    );
+    const lido = obterPreferencias(b).horario;
+    expect(lido?.semana.map((ps) => ps.map((p) => `${p.de}-${p.ate}`))).toEqual([
+      [],
+      ['08:00-18:00'],
+      [],
+      [],
+      [],
+      ['08:00-18:00'],
+      [],
+    ]);
+    expect(lido?.regras).toEqual(REGRAS_RESERVA_PADRAO);
+    // Gravar outra coisa grava o horário já no formato novo.
+    salvarPreferencias(b, { chavePix: 'outra@exemplo.com' });
+    const guardado = JSON.parse(
+      valor<string>(b, 'SELECT valor FROM configuracoes WHERE chave = ?', [CHAVE_PREFERENCIAS]) ??
+        '{}',
+    );
+    expect(guardado.expediente).toBeUndefined();
+    expect(guardado.horario).toEqual(lido);
   });
 });
 

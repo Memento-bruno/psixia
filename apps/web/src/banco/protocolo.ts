@@ -24,6 +24,7 @@ export type ProntoParaSair = {
 };
 
 import type { PreferenciasEvolucao } from '../app/evolucao';
+import type { ConfigAgendaPublica, LinkAgenda, MudancasAgenda } from './agendaPublica';
 // Grupo F (06/11): lista de espera, autorizações dos convênios e preferências do atendimento.
 import type { Autorizacao, DadosAutorizacao } from './autorizacoes';
 import type {
@@ -493,6 +494,23 @@ export type Pedidos = PedidosConformidade & {
   salvarPreferencias: {
     pedido: { mudancas: Partial<PreferenciasAtendimento> };
     resposta: PreferenciasAtendimento;
+  };
+  // ─── Agenda pública (ADR 0028, 15/11) ───
+  obterAgendaPublica: { pedido: Record<string, never>; resposta: ConfigAgendaPublica | null };
+  prepararAgendaPublica: {
+    pedido: { apelido: string; titulo: ConfigAgendaPublica['titulo'] };
+    resposta: ConfigAgendaPublica;
+  };
+  salvarAgendaPublica: { pedido: { mudancas: MudancasAgenda }; resposta: ConfigAgendaPublica };
+  criarLinkAgenda: { pedido: { nome: string }; resposta: LinkAgenda };
+  mudarLinkAgenda: {
+    pedido: { id: string; acao: 'ligar' | 'desligar' | 'gerar_de_novo' | 'apagar' };
+    resposta: ConfigAgendaPublica;
+  };
+  esquecerAgendaPublica: { pedido: Record<string, never>; resposta: true };
+  assinarPedidoAgenda: {
+    pedido: { acao: 'criar' | 'publicar' | 'excluir'; corpo: string; ts: number };
+    resposta: { apelido: string; assinatura: string };
   };
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: { pedido: Record<string, never>; resposta: PerfilGoogle };

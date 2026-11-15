@@ -1,5 +1,6 @@
 // Perfil no Google (briefing 2, 06/11): os textos montados e a conferência das regras de
 // publicidade. Só dados INVENTADOS.
+import { deExpedienteAntigo } from '@psixia/core';
 import { describe, expect, it } from 'vitest';
 import type { DadosProfissional } from '../banco/profissional';
 import {
@@ -86,12 +87,27 @@ describe('Perfil no Google', () => {
   });
 
   it('o horário dia a dia, de segunda a domingo', () => {
-    const e = { dias: [1, 3, 5], de: '08:00', ate: '18:00' };
+    const e = deExpedienteAntigo({ dias: [1, 3, 5], de: '08:00', ate: '18:00' });
     expect(horarioPorDia(e)?.map((h) => h.dia)[0]).toBe('Segunda-feira');
     expect(horarioPorDia(e)?.at(-1)).toEqual({ dia: 'Domingo', horario: 'Fechado' });
     expect(horarioTexto(e)).toContain('Quarta-feira: 08:00 às 18:00\nQuinta-feira: Fechado');
     expect(horarioPorDia(null)).toBeNull();
-    expect(horarioTexto({ dias: [], de: '08:00', ate: '18:00' })).toBeNull();
+    expect(horarioTexto(deExpedienteAntigo({ dias: [], de: '08:00', ate: '18:00' }))).toBeNull();
+    // Vários períodos e pausa viram vários horários no mesmo dia; o que passa da meia-noite fica
+    // no dia em que começa.
+    const semana = Array.from(
+      { length: 7 },
+      () => [] as { de: string; ate: string; pausas?: { de: string; ate: string }[] }[],
+    );
+    semana[2] = [
+      { de: '08:00', ate: '12:00', pausas: [{ de: '10:00', ate: '10:30' }] },
+      { de: '20:00', ate: '02:00' },
+    ];
+    const h = { ...(e as NonNullable<typeof e>), semana };
+    expect(horarioPorDia(h)?.[1]).toEqual({
+      dia: 'Terça-feira',
+      horario: '08:00 às 10:00, 10:30 às 12:00, 20:00 às 02:00',
+    });
   });
 
   it('corta no fim da frase e limpa a resposta da IA', () => {

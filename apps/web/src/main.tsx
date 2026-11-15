@@ -31,7 +31,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('./sw.js').catch(() => undefined);
 }
 
-iniciarUso();
+// Logo depois de "Sair e limpar" (`?limpo=`), nada volta a ser guardado neste navegador, nem a
+// contagem anônima de uso: a pessoa pediu o navegador vazio.
+if (!new URLSearchParams(location.search).has('limpo')) iniciarUso();
 
 const raiz = document.getElementById('app');
 if (!raiz) throw new Error('elemento #app não encontrado');
