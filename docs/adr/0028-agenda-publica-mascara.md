@@ -274,6 +274,28 @@ processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis
    24 h antes. Configuráveis pela psicóloga.
 9. Liberação depois que a 1ª sessão acontece (presença "compareceu"), com "Liberar agora" no paciente.
 
+## Como ficou nas fases 4 a 6 (15/11)
+
+- **Página** (`servidor/agenda/pagina.ts`): HTML pronto no servidor (prévia no WhatsApp e no
+  Instagram sem script), `noindex`, CSP com o hash do estilo, rodapé com 188 (CVV) e 192 (SAMU) e o
+  aviso de privacidade da agenda (`publico/_/privacidade.html`, estático, sem script). CSS e JS são
+  arquivos estáticos do Cloudflare (não acordam o Worker). A resposta fica na memória do isolate até
+  a próxima hora cheia (no máximo 10 min); teto de 300 visitas por dia por agenda ("muita procura").
+- **Ficha** (`packages/core/src/fichaPedido.ts`, `servidor/agenda/cliente/ficha.ts`): o código com a
+  libsodium só carrega ao tocar num horário. O envio repetido é barrado pelo id aleatório do envio
+  (o servidor não vê CPF nem horário para comparar). Limites: 5 fichas por minuto por endereço e um
+  teto semanal por agenda (padrão 10, o "pedidos novos por semana" dela). O Turnstile já está no
+  código, mas só liga quando houver a chave do widget no Worker (`TURNSTILE_CHAVE` e o segredo
+  `TURNSTILE_SEGREDO`); até lá valem a isca e os limites.
+- **Prazo de guarda** de quem não vira paciente: 6 meses por padrão, 3, 6 ou 12 na agenda pública. O
+  prazo vai no texto do consentimento e fica gravado em cada pedido (vale o que a pessoa aceitou);
+  a tela avisa 14 dias antes de apagar e o apagamento zera nome, CPF, e-mail e celular.
+- **Busca**: o app busca no máximo a cada 10 minutos por aparelho (ao abrir e na tela "Pedidos de
+  horário"), confere de novo e manda apagar no servidor o que já guardou.
+- **Situações** do pedido: novo, em conversa (ao tocar em "Responder pelo WhatsApp"), virou paciente,
+  não converteu e arquivado.
+- Ainda não: público de campanha com quem aceitou contato futuro (fica para depois da fase 7).
+
 ## Consequências
 
 - Primeira vez que o servidor guarda algo do consultório. Os termos e o aviso de privacidade precisam
