@@ -73,6 +73,9 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   autorizacoes_convenio: {},
   // Agenda pública (ADR 0028): o pedido entra pelo id do envio, igual em todos os aparelhos.
   pedidos_horario: {},
+  // Fase 7: a conta (id = código embaralhado) e a reserva (id = o do servidor) têm id fixo.
+  contas_agenda: {},
+  reservas_agenda: {},
 };
 
 export const ehClinica = (tabela: string, campo: string) =>

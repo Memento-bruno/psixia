@@ -9,6 +9,7 @@
 import { formatarCpf } from '@psixia/core';
 import { type Banco, emTransacao, valor } from '@psixia/db';
 import { criarPaciente, type DadosPaciente } from './pacientes';
+import { ligarConta } from './reservaAgenda';
 
 export type SituacaoPedido = 'novo' | 'conversa' | 'agendado' | 'nao_converteu' | 'arquivado';
 
@@ -46,6 +47,9 @@ export type PedidoHorario = {
   pacienteId: string | null;
   sessaoId: string | null;
   resolvidoEm: string | null;
+  /** Pediu entrando com a conta Google/Microsoft (fase 7): ao cadastrar, a conta fica ligada. */
+  comConta: boolean;
+  contaCodigo: string | null;
 };
 
 type Linha = Record<string, string | number | null>;
@@ -86,6 +90,8 @@ const doBanco = (l: Linha): PedidoHorario => ({
   pacienteId: (l.paciente_id as string | null) ?? null,
   sessaoId: (l.sessao_id as string | null) ?? null,
   resolvidoEm: (l.resolvido_em as string | null) ?? null,
+  comConta: !!l.conta_codigo,
+  contaCodigo: (l.conta_codigo as string | null) ?? null,
 });
 
 /** Apaga os dados pessoais dos pedidos que não viraram atendimento e passaram do prazo. */
@@ -101,7 +107,7 @@ export function limparPedidosAntigos(banco: Banco, agora = new Date()): number {
   for (const id of ids)
     banco.run(
       `UPDATE pedidos_horario SET nome = '', cpf = '', email = '', celular = '', menor_nome = NULL,
-       menor_nascimento = NULL, excluido_em = ?, atualizado_em = ? WHERE id = ?`,
+       menor_nascimento = NULL, conta_codigo = NULL, excluido_em = ?, atualizado_em = ? WHERE id = ?`,
       [iso, iso, id],
     );
   return ids.length;
@@ -192,6 +198,7 @@ export function cadastrarDoPedido(
       pacienteId = criarPaciente(banco, dados, agora);
     }
     const iso = agora.toISOString();
+    if (p.contaCodigo) ligarConta(banco, pacienteId, p.contaCodigo, agora);
     banco.run('UPDATE pedidos_horario SET paciente_id = ?, atualizado_em = ? WHERE id = ?', [
       pacienteId,
       iso,

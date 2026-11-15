@@ -298,6 +298,41 @@ processador por pedido. Turnstile, Workers Rate Limiting e Web Push são grátis
   não converteu e arquivado.
 - Ainda não: público de campanha com quem aceitou contato futuro (fica para depois da fase 7).
 
+## Como ficou na fase 7 (15/11): login do paciente e reserva automática
+
+- **Login** (`servidor/agenda/login.ts`): OpenID Connect com `state`, `nonce` e PKCE S256, escopos só
+  `openid email profile`. O `id_token` (RS256) é conferido com a chave pública do provedor (cache de
+  1 h), mais `aud`, `iss` (na Microsoft, pelo `tid`), `exp`, `iat` e `nonce`. Apps próprios, separados
+  do Psixia da psicóloga: `LOGIN_GOOGLE_ID`/`LOGIN_GOOGLE_SEGREDO` e `LOGIN_MS_ID`/`LOGIN_MS_SEGREDO`.
+  Sem eles, o botão de entrar não aparece e a agenda segue só com a ficha.
+- **Código da conta**: HMAC-SHA256(`SERVIDOR_SEGREDO`, apelido ‖ provedor ‖ iss ‖ sub). O "sal" é o
+  apelido: o mesmo paciente tem um código diferente em cada agenda, então uma psicóloga não descobre
+  que ele também é paciente de outra, e ser paciente de uma nunca impede entrar na de outra. Nome e
+  e-mail voltam só no fragmento `#entrou=` (não chegam a servidor nenhum) e ficam no
+  `sessionStorage` da aba, para preencher a ficha. O cookie de sessão é HMAC, `HttpOnly`, `Secure`,
+  `SameSite=Lax`, 30 min, um por agenda.
+- **Ligar a conta ao paciente**: a ficha enviada logado leva o código, que o Worker põe pelo cookie
+  (o navegador não escolhe). "Cadastrar e agendar" liga a conta ao paciente no banco dela. CPF e
+  celular nunca ficam no servidor nem são usados para ligar.
+- **Liberação**: automática depois da 1ª sessão com presença (paciente ativo), ou "Liberar agora" na
+  ficha (Cadastro). Alta, inativo ou "Revogar" revogam. O app avisa o servidor na própria busca
+  assinada (`liberar`/`revogar`), sem pedido extra.
+- **Reserva** (ação `reservar` do Durable Object, que é um só por agenda, então a trava é atômica):
+  só conta liberada, reserva ligada, horário livre na máscara, dentro da antecedência; no máximo N
+  futuras por conta (padrão 2) e 30 por dia por agenda (plano gratuito). O horário reservado já sai
+  como "indisponível" para todo mundo na hora. O pacote selado (horário) é conferido pelo app contra
+  o que o servidor diz; adulterado não vira sessão.
+- **No app** (`banco/reservaAgenda.ts`): a reserva vira sessão com o id da reserva (dois aparelhos
+  não duplicam). Se cruzar com outra sessão ou compromisso das outras agendas, entra como conflito
+  em "Reservas pela página", com mensagem pronta para combinar outro horário. Cancelamento do
+  paciente (até `cancelarHoras` antes, padrão 24 h) manda a sessão para a lixeira só se nada
+  aconteceu nela.
+- **Página**: "Já é paciente? Entrar com Google/Microsoft"; logado, "Você entrou como…", a regra, e
+  "Seus horários" com Cancelar. Depois de reservar: "Horário reservado", link do Google Agenda e .ics
+  (gerados no navegador).
+- **Aviso à psicóloga**: por enquanto, na próxima busca do app (ao abrir e na tela de pedidos). Web
+  Push fica para depois: precisa de chaves VAPID e de o app pedir permissão de notificação.
+
 ## Consequências
 
 - Primeira vez que o servidor guarda algo do consultório. Os termos e o aviso de privacidade precisam

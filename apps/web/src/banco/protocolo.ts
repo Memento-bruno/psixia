@@ -78,6 +78,7 @@ import type {
 } from './questionarios';
 import type { ContatoRede, DadosContatoRede } from './rede';
 import type { ConteudoRelatorio, OpcoesRelatorio } from './relatorio';
+import type { ContaAgenda, ReservaAgenda, ReservaDoServidor } from './reservaAgenda';
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
 import type { VozesTranscricao } from './transcricao';
@@ -534,6 +535,27 @@ export type Pedidos = PedidosConformidade & {
     };
     resposta: PedidoHorario;
   };
+  // ─── Reserva automática (ADR 0028, fase 7) ───
+  contasParaAvisar: {
+    pedido: Record<string, never>;
+    resposta: { liberar: string[]; revogar: string[] };
+  };
+  contasAvisadas: { pedido: { liberar: string[]; revogar: string[] }; resposta: true };
+  contasDoPaciente: { pedido: { pacienteId: string }; resposta: ContaAgenda[] };
+  mudarLiberacao: { pedido: { pacienteId: string; liberar: boolean }; resposta: ContaAgenda[] };
+  receberReservasAgenda: {
+    pedido: { reservas: ReservaDoServidor[] };
+    resposta: {
+      vistas: { id: string; ate: 1 | 2 }[];
+      novas: number;
+      conflitos: number;
+      canceladas: number;
+      criadas: { id: string; data: string; minuto: number; duracaoMin: number }[];
+    };
+  };
+  listarReservasAgenda: { pedido: { desde: string }; resposta: ReservaAgenda[] };
+  marcarConflitoReserva: { pedido: { id: string }; resposta: true };
+  resolverConflitoReserva: { pedido: { id: string }; resposta: true };
   // ─── Perfil no Google (briefing 2, 06/11) ───
   obterPerfilGoogle: { pedido: Record<string, never>; resposta: PerfilGoogle };
   salvarPerfilGoogle: { pedido: { mudancas: Partial<PerfilGoogle> }; resposta: PerfilGoogle };

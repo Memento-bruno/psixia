@@ -4,14 +4,20 @@
 // servidor devolve, abre a conversa com a mensagem pronta (nome, dia e hora; nunca CPF ou e-mail).
 //
 // Nada fica guardado neste navegador. O Turnstile (contra robôs) só carrega aqui, se configurado.
+//
+// Fase 7: quem entrou com a conta e já foi liberado pela psicóloga reserva direto (abrirReserva) e
+// cancela dentro do prazo (cancelarReserva). A reserva e o cancelamento também vão selados.
 
 import {
+  arquivoIcs,
   conferirFicha,
   type EntradaFicha,
   type FichaPedido,
   guardaMesesValida,
+  linkGoogleAgenda,
   linkWhatsAppPedido,
   mensagemDoPedido,
+  type PacoteReserva,
   textoConsentimento,
 } from '../../../packages/core/src/fichaPedido';
 import { mascararCpf, mascararTelefone } from '../../../packages/core/src/validacao';
@@ -28,7 +34,12 @@ export type DadosPagina = {
   /** Meses de guarda do pedido que não vira atendimento (padrão 6). */
   guardaMeses?: number;
   turnstile?: string;
+  /** Provedores do login do paciente configurados (fase 7). */
+  login?: ('google' | 'microsoft')[];
 };
+
+/** Quem entrou com a conta: nome e e-mail só para preencher a ficha (ficam só nesta aba). */
+export type ContaNaAba = { nome: string; email: string };
 
 export type Escolha = { data: string; min: number; quando: string };
 
@@ -98,6 +109,7 @@ export async function abrirPedido(
   dialogo: HTMLDialogElement,
   dados: DadosPagina,
   escolha: Escolha,
+  conta: ContaNaAba | null = null,
 ): Promise<void> {
   const quem = dados.titulo === 'Psicólogo' ? 'o psicólogo' : 'a psicóloga';
   const envio = idAleatorio();
@@ -133,6 +145,10 @@ export async function abrirPedido(
     autocomplete: 'tel',
     maxlength: '20',
   });
+  if (conta) {
+    nome.input.value = conta.nome;
+    email.input.value = conta.email;
+  }
   cpf.input.addEventListener('input', () => {
     cpf.input.value = mascararCpf(cpf.input.value);
   });
@@ -380,4 +396,115 @@ function concluir(
   setTimeout(() => {
     if (dialogo.open) window.location.href = link;
   }, 1500);
+}
+
+// ─── Reserva automática (fase 7) ────────────────────────────────────────────────────────────
+
+const selarPacote = async (dados: DadosPagina, p: PacoteReserva) => {
+  await prontoCaixa();
+  return paraBase64(selar(deBase64(dados.chaveCaixa), new TextEncoder().encode(JSON.stringify(p))));
+};
+
+async function mandar(dados: DadosPagina, caminho: string, corpo: unknown) {
+  const resp = await fetch(`/api/agendas/${encodeURIComponent(dados.apelido)}/${caminho}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(corpo),
+  });
+  const j = (await resp.json().catch(() => ({}))) as { mensagem?: string; erro?: string };
+  if (!resp.ok) throw new Error(j.mensagem ?? 'Não deu para concluir. Tente de novo.');
+  return j;
+}
+
+/** Reserva na hora o horário escolhido (só para conta liberada pela psicóloga). */
+export async function abrirReserva(
+  dialogo: HTMLDialogElement,
+  dados: DadosPagina,
+  escolha: Escolha,
+  cancelarHoras: number,
+  aoReservar: () => void,
+): Promise<void> {
+  const envio = idAleatorio();
+  dialogo.replaceChildren();
+  const status = el('p', { class: 'status', role: 'status' });
+  const reservar = el('button', { type: 'button', class: 'primario', texto: 'Reservar' });
+  const voltar = el('button', { type: 'button', texto: 'Voltar' });
+  voltar.addEventListener('click', () => dialogo.close());
+  dialogo.append(
+    el('h2', { id: 'pedido-titulo', texto: 'Reservar este horário' }),
+    el('p', { class: 'destaque', texto: `${escolha.quando}.` }),
+    el('p', {
+      texto: cancelarHoras
+        ? `O horário fica reservado na hora. Se precisar, cancele por esta página até ${cancelarHoras} h antes; depois disso, só pelo WhatsApp.`
+        : 'O horário fica reservado na hora. Para cancelar, fale pelo WhatsApp.',
+    }),
+    status,
+    el('div', { class: 'acoes' }, reservar, voltar),
+  );
+  if (!dialogo.open) dialogo.showModal();
+  reservar.focus();
+  reservar.addEventListener('click', () => {
+    void (async () => {
+      reservar.disabled = true;
+      status.textContent = 'Reservando…';
+      try {
+        const pacote = await selarPacote(dados, {
+          v: 1,
+          tipo: 'reserva',
+          envio,
+          em: new Date().toISOString(),
+          horario: { data: escolha.data, min: escolha.min, duracao: dados.duracao },
+        });
+        await mandar(dados, 'reservar', { data: escolha.data, min: escolha.min, envio, pacote });
+      } catch (e) {
+        status.textContent = (e as Error).message;
+        reservar.disabled = false;
+        return;
+      }
+      aoReservar();
+      reservado(dialogo, dados, escolha, envio);
+    })();
+  });
+}
+
+function reservado(dialogo: HTMLDialogElement, dados: DadosPagina, escolha: Escolha, id: string) {
+  const titulo = `Sessão com ${dados.nome}`;
+  dialogo.replaceChildren();
+  const google = el('a', {
+    href: linkGoogleAgenda(titulo, escolha.data, escolha.min, dados.duracao),
+    target: '_blank',
+    rel: 'noopener',
+    texto: 'Adicionar ao Google Agenda',
+  });
+  const ics = el('button', { type: 'button', texto: 'Baixar para a agenda (.ics)' });
+  ics.addEventListener('click', () => {
+    const blob = new Blob([arquivoIcs(id, titulo, escolha.data, escolha.min, dados.duracao)], {
+      type: 'text/calendar',
+    });
+    const a = el('a', { href: URL.createObjectURL(blob), download: 'horario.ics' });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  const fechar = el('button', { type: 'button', class: 'primario', texto: 'Fechar' });
+  fechar.addEventListener('click', () => dialogo.close());
+  dialogo.append(
+    el('h2', { id: 'pedido-titulo', texto: 'Horário reservado' }),
+    el('p', { class: 'destaque', texto: `${escolha.quando}.` }),
+    el('p', { texto: `Pronto: a reserva aparece na agenda de ${dados.nome}. Até lá!` }),
+    el('div', { class: 'acoes' }, google, ics),
+    el('div', { class: 'acoes' }, fechar),
+  );
+  fechar.focus();
+}
+
+/** Cancela uma reserva (dentro do prazo; o servidor confere). */
+export async function cancelarReserva(dados: DadosPagina, id: string): Promise<void> {
+  const pacote = await selarPacote(dados, {
+    v: 1,
+    tipo: 'cancelamento',
+    reserva: id,
+    em: new Date().toISOString(),
+  });
+  await mandar(dados, 'cancelar', { id, pacote });
 }

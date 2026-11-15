@@ -383,6 +383,9 @@ function Preferencias({
   const [whatsapp, setWhatsapp] = useState(config.whatsapp ? config.whatsapp.slice(2) : '');
   const [modelo, setModelo] = useState(config.modelo);
   const [guarda, setGuarda] = useState(String(config.guardaMeses));
+  const [reservaLigada, setReservaLigada] = useState(config.reserva.ligada ? 'sim' : 'nao');
+  const [maxFuturas, setMaxFuturas] = useState(String(config.reserva.maxFuturas));
+  const [cancelarHoras, setCancelarHoras] = useState(String(config.reserva.cancelarHoras));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvo, setSalvo] = useState(false);
 
@@ -392,7 +395,19 @@ function Preferencias({
     setSalvo(false);
     try {
       const c = await pedir('salvarAgendaPublica', {
-        mudancas: { modo, titulo, apresentacao, whatsapp, modelo, guardaMeses: Number(guarda) },
+        mudancas: {
+          modo,
+          titulo,
+          apresentacao,
+          whatsapp,
+          modelo,
+          guardaMeses: Number(guarda),
+          reserva: {
+            ligada: reservaLigada === 'sim',
+            maxFuturas: Number(maxFuturas),
+            cancelarHoras: Number(cancelarHoras),
+          },
+        },
       });
       setSalvo(true);
       aoSalvar(c);
@@ -465,6 +480,37 @@ function Preferencias({
       <p className="m-0 -mt-1 text-xs text-texto-suave">
         O prazo aparece na autorização que a pessoa marca. Vale para os pedidos novos; quem já pediu
         fica com o prazo que aceitou. Quem vira paciente segue a guarda do prontuário (5 anos).
+      </p>
+      <h3 className="m-0 mt-2 text-sm font-semibold">Reserva automática de quem já é paciente</h3>
+      <Segmentado
+        rotulo="Paciente liberado reserva sozinho"
+        opcoes={[
+          { valor: 'nao', rotulo: 'Desligada' },
+          { valor: 'sim', rotulo: 'Ligada' },
+        ]}
+        valor={reservaLigada}
+        aoMudar={setReservaLigada}
+      />
+      {reservaLigada === 'sim' && (
+        <>
+          <Segmentado
+            rotulo="Horários futuros por paciente"
+            opcoes={['1', '2', '3', '4'].map((n) => ({ valor: n, rotulo: n }))}
+            valor={maxFuturas}
+            aoMudar={setMaxFuturas}
+          />
+          <Segmentado
+            rotulo="Pode cancelar até"
+            opcoes={['12', '24', '48'].map((h) => ({ valor: h, rotulo: `${h} h antes` }))}
+            valor={cancelarHoras}
+            aoMudar={setCancelarHoras}
+          />
+        </>
+      )}
+      <p className="m-0 -mt-1 text-xs text-texto-suave">
+        O paciente entra com Google ou Microsoft na página (só para dizer quem é) e fica liberado
+        depois do 1º atendimento com presença, ou antes, se você tocar em "Liberar agora" na ficha
+        dele. A reserva vira sessão na sua agenda na próxima vez que o app buscar os pedidos.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Botao type="submit" variante="primaria">

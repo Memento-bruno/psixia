@@ -4,7 +4,7 @@
 // agendar no horário pedido; nada vira sessão sozinho. Responder pelo WhatsApp abre a conversa com
 // o texto escrito (ela revisa e decide se manda) e passa o pedido para "Em conversa". Antes de a
 // guarda vencer, a tela avisa quais pedidos vão ter os dados apagados.
-import { dataBr, formatarCpf, paraHora } from '@psixia/core';
+import { dataBr, formatarCpf, hojeLocal, paraHora } from '@psixia/core';
 import { Botao, Info } from '@psixia/ui';
 import { Archive, CalendarCheck, Inbox, MessageCircle, RefreshCw, UserX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -21,6 +21,7 @@ import {
   type PedidoHorario,
   type SituacaoPedido,
 } from '../banco/pedidosHorario';
+import type { ReservaAgenda } from '../banco/reservaAgenda';
 import { AgendarSessao } from './AgendarSessao';
 import { CabecalhoInterno } from './comum';
 
@@ -54,16 +55,22 @@ const idade = (nascimento: string) => {
 const AVISAR_DIAS = 14;
 
 export function TelaPedidosHorario() {
-  const { pacientes } = useSessao();
+  const { pacientes, recarregar: recarregarSessao } = useSessao();
   const [lista, setLista] = useState<PedidoHorario[] | null>(null);
   const [config, setConfig] = useState<ConfigAgendaPublica | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [agendar, setAgendar] = useState<{ p: PedidoHorario; pacienteId: string } | null>(null);
   const [verResolvidos, setVerResolvidos] = useState(false);
+  const [reservas, setReservas] = useState<ReservaAgenda[]>([]);
 
   const recarregar = useCallback(async () => {
-    setLista(await pedir('listarPedidosHorario', {}));
+    const [l, r] = await Promise.all([
+      pedir('listarPedidosHorario', {}),
+      pedir('listarReservasAgenda', { desde: hojeLocal() }),
+    ]);
+    setLista(l);
+    setReservas(r);
   }, []);
 
   const buscar = useCallback(
@@ -71,12 +78,8 @@ export function TelaPedidosHorario() {
       setBuscando(true);
       try {
         const r = await buscarPedidosAgenda(forcar);
-        if (forcar)
-          setAviso(
-            r?.novos
-              ? `${r.novos} pedido${r.novos > 1 ? 's' : ''} novo${r.novos > 1 ? 's' : ''}.`
-              : 'Nenhum pedido novo.',
-          );
+        if (r && (r.reservas || r.conflitos || r.canceladas)) void recarregarSessao();
+        if (forcar) setAviso(textoDaBusca(r));
       } catch (e) {
         setAviso((e as Error).message);
       } finally {
@@ -84,7 +87,7 @@ export function TelaPedidosHorario() {
         await recarregar();
       }
     },
-    [recarregar],
+    [recarregar, recarregarSessao],
   );
 
   useEffect(() => {
@@ -173,6 +176,13 @@ export function TelaPedidosHorario() {
             ))}
           </ul>
         </section>
+        {reservas.length > 0 && (
+          <ReservasDaPagina
+            reservas={reservas}
+            pacientes={pacientes}
+            aoResolver={(id) => void pedir('resolverConflitoReserva', { id }).then(recarregar)}
+          />
+        )}
         {resolvidos.length > 0 && (
           <section aria-label="Pedidos respondidos" className="flex flex-col gap-2">
             <Botao
@@ -236,6 +246,90 @@ export function TelaPedidosHorario() {
         />
       )}
     </>
+  );
+}
+
+function textoDaBusca(r: Awaited<ReturnType<typeof buscarPedidosAgenda>>): string {
+  if (!r) return 'Nenhum pedido novo.';
+  const partes: string[] = [];
+  if (r.novos)
+    partes.push(`${r.novos} pedido${r.novos > 1 ? 's' : ''} novo${r.novos > 1 ? 's' : ''}`);
+  if (r.reservas) partes.push(`${r.reservas} reserva${r.reservas > 1 ? 's' : ''} na agenda`);
+  if (r.conflitos) partes.push(`${r.conflitos} reserva${r.conflitos > 1 ? 's' : ''} em conflito`);
+  if (r.canceladas)
+    partes.push(`${r.canceladas} cancelada${r.canceladas > 1 ? 's' : ''} pelo paciente`);
+  return partes.length ? `${partes.join(', ')}.` : 'Nenhum pedido novo.';
+}
+
+const NOME_RESERVA: Record<ReservaAgenda['situacao'], string> = {
+  marcada: 'Na agenda',
+  conflito: 'Conflito de horário',
+  cancelada: 'Cancelada pelo paciente',
+  sem_paciente: 'Conta sem paciente ligado',
+};
+
+/** As reservas que pacientes liberados fizeram sozinhos na página (já viraram sessão). */
+function ReservasDaPagina({
+  reservas,
+  pacientes,
+  aoResolver,
+}: {
+  reservas: readonly ReservaAgenda[];
+  pacientes: readonly PacienteLista[];
+  aoResolver: (id: string) => void;
+}) {
+  const porId = new Map(pacientes.map((p) => [p.id, p]));
+  return (
+    <section aria-label="Reservas pela página" className="flex flex-col gap-2">
+      <h2 className="m-0 text-[15px] font-semibold">Reservas pela página ({reservas.length})</h2>
+      <p className="m-0 text-xs text-texto-suave">
+        Pacientes liberados que reservaram sozinhos. Já estão na sua agenda; cancelamento do
+        paciente tira a sessão sozinho se nada aconteceu nela.
+      </p>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {reservas.map((r) => {
+          const p = r.pacienteId ? porId.get(r.pacienteId) : undefined;
+          const quando = `${diaPorExtenso(r.data)} às ${paraHora(r.minuto)}`;
+          const primeiro = p?.nome.split(' ')[0] ?? '';
+          const texto = `Oi, ${primeiro}! Vi sua reserva para ${quando}, mas esse horário acabou ficando ocupado aqui. Podemos combinar outro?`;
+          return (
+            <li
+              key={r.id}
+              aria-label={p?.nome ?? 'Reserva'}
+              className={`flex flex-col gap-2 rounded-xl border p-3 text-sm ${
+                r.situacao === 'conflito' ? 'border-aviso bg-aviso-fundo' : 'border-borda'
+              }`}
+            >
+              <span>
+                <strong>{p?.nome ?? 'Conta não ligada a paciente'}</strong> · {quando} ·{' '}
+                {NOME_RESERVA[r.situacao]}
+              </span>
+              {r.situacao === 'conflito' && (
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="basis-full text-xs">
+                    Este horário cruza com outro compromisso. A sessão foi criada mesmo assim:
+                    combine outro horário com o paciente ou mantenha as duas.
+                  </span>
+                  {p?.celular && (
+                    <a
+                      className="inline-flex items-center gap-1 text-primaria"
+                      href={linkWhatsApp(p.celular, texto)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle size={16} aria-hidden /> Mensagem pronta no WhatsApp
+                    </a>
+                  )}
+                  <Botao tamanho="medio" variante="fantasma" onClick={() => aoResolver(r.id)}>
+                    Resolvido
+                  </Botao>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

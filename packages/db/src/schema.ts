@@ -1013,8 +1013,54 @@ export const pedidos_horario = sqliteTable(
     paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
     sessao_id: text(),
     resolvido_em: text(),
+    /** Fase 7: o código embaralhado da conta de quem pediu com login (só esta agenda conhece). */
+    conta_codigo: text(),
   },
   (t) => [index('pedidos_horario_recebido').on(t.recebido_em)],
+);
+
+/**
+ * A conta Google/Microsoft do paciente na agenda pública (ADR 0028, decisão 6): só o código
+ * embaralhado que o servidor da agenda conhece. `ligada` (esperando o 1º atendimento), `liberar`
+ * e `revogar` (esperando o app avisar o servidor), `liberada` e `revogada`. O id é o próprio
+ * código: dois aparelhos que ligam a mesma conta gravam a mesma linha.
+ */
+export const contas_agenda = sqliteTable(
+  'contas_agenda',
+  {
+    ...controle,
+    paciente_id: text()
+      .notNull()
+      .references(() => pacientes.id, { onDelete: 'cascade' }),
+    situacao: text().notNull().default('ligada'),
+    liberada_em: text(),
+    revogada_em: text(),
+  },
+  (t) => [index('contas_agenda_paciente').on(t.paciente_id)],
+);
+
+/**
+ * Reserva feita pelo paciente na página (fase 7): vira sessão ao chegar. `marcada`, `conflito`
+ * (o horário já tinha algo que a máscara não sabia), `cancelada` (pelo paciente) ou `sem_paciente`.
+ * O id é o da reserva no servidor da agenda, e a sessão criada também tem id fixo: dois aparelhos
+ * que recebem a mesma reserva gravam a mesma sessão, sem duplicar.
+ */
+export const reservas_agenda = sqliteTable(
+  'reservas_agenda',
+  {
+    ...controle,
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+    sessao_id: text(),
+    data: text().notNull(),
+    minuto: integer().notNull(),
+    duracao_min: integer().notNull(),
+    situacao: text().notNull(),
+    recebida_em: text().notNull(),
+    cancelada_em: text(),
+    /** Até onde o servidor já sabe que o app recebeu: 1 = a reserva, 2 = o cancelamento. */
+    visto_ate: integer().notNull().default(0),
+  },
+  (t) => [index('reservas_agenda_data').on(t.data)],
 );
 
 /** Autorização do convênio (guia/senha): quantas sessões e até quando. */

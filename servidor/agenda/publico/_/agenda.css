@@ -395,3 +395,49 @@ footer a {
 .texto .emergencia {
   margin-top: 28px;
 }
+/* Conta do paciente (fase 7). */
+.conta {
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--cartao);
+  font-size: 14px;
+}
+.conta p {
+  margin: 0;
+}
+.conta .entrar {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 8px;
+  color: inherit;
+  font-weight: 600;
+}
+.conta .sobre-login {
+  margin-top: 6px;
+  color: var(--suave);
+  font-size: 12px;
+}
+.conta .regra {
+  display: block;
+  margin-top: 6px;
+}
+.conta .sair {
+  min-height: 32px;
+}
+.conta h3 {
+  margin: 12px 0 4px;
+  font-size: 15px;
+}
+.conta .minhas {
+  margin: 0;
+  padding-left: 18px;
+}
+.conta .minhas li {
+  margin: 4px 0;
+}
+.conta .erro {
+  color: #b42318;
+}

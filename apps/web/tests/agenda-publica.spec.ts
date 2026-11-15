@@ -3,109 +3,14 @@
 // aqui, e nele só pode haver o perfil profissional, as escolhas da página e a grade de horários
 // (data, minuto, livre/indisponível). O servidor da agenda roda de verdade (servidor/agenda), com o
 // SQLite do Node no lugar do Durable Object. Só dados inventados.
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { fileURLToPath } from 'node:url';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   diaPorExtensoPedido as diaFalado,
   horaFalada,
 } from '../../../packages/core/src/fichaPedido';
-import { type Banco, executar, preparar } from '../../../servidor/agenda/agendas';
-import { esquecerMemoria, pagina, rotear } from '../../../servidor/agenda/worker';
+import { esquecerMemoria } from '../../../servidor/agenda/worker';
 import { nav, usarExemplo } from './apoio';
-
-const AGENDA = 'https://psixia-agenda.brunofelixf.workers.dev';
-/** Os arquivos estáticos da página pública (no Cloudflare, servidos sem o Worker). */
-const PUBLICO = fileURLToPath(new URL('../../../servidor/agenda/publico', import.meta.url));
-const TIPOS: Record<string, string> = {
-  css: 'text/css; charset=utf-8',
-  html: 'text/html; charset=utf-8',
-  js: 'text/javascript; charset=utf-8',
-  txt: 'text/plain; charset=utf-8',
-};
-
-type Pedido = { metodo: string; caminho: string; corpo: string };
-
-/** O servidor da agenda de verdade, num banco em memória por apelido. */
-function servidorDaAgenda(page: Page) {
-  const bancos = new Map<string, { b: Banco; db: DatabaseSync }>();
-  const pedidos: Pedido[] = [];
-  const env = {
-    APP_ORIGENS: 'http://localhost:4177,http://localhost:4178,http://localhost:4179',
-    AGENDAS: {
-      idFromName: (n: string) => n,
-      get: (n: unknown) => ({
-        fetch: async (r: Request) => {
-          let x = bancos.get(String(n));
-          if (!x) {
-            const db = new DatabaseSync(':memory:');
-            const b: Banco = {
-              exec: (q, ...p) => db.prepare(q).all(...p) as Record<string, unknown>[],
-            };
-            preparar(b);
-            x = { b, db };
-            bancos.set(String(n), x);
-          }
-          const { acao, ...d } = (await r.json()) as { acao: string } & Record<string, unknown>;
-          try {
-            return Response.json(await executar(x.b, acao, d, Date.now()));
-          } catch (e) {
-            const err = e as { codigo?: string; message: string; status?: number };
-            return Response.json(
-              { erro: err.codigo ?? 'falha', mensagem: err.message },
-              { status: err.status ?? 500 },
-            );
-          }
-        },
-      }),
-    },
-  };
-  return {
-    pedidos,
-    bancos,
-    async ligar(contexto: BrowserContext = page.context()) {
-      await contexto.route(`${AGENDA}/**`, async (route) => {
-        const req = route.request();
-        const corpo = req.postData() ?? '';
-        const url = new URL(req.url());
-        const arquivo = join(PUBLICO, url.pathname);
-        if (url.pathname !== '/' && arquivo.startsWith(PUBLICO) && existsSync(arquivo)) {
-          await route.fulfill({
-            body: readFileSync(arquivo),
-            contentType: TIPOS[arquivo.split('.').pop() ?? ''] ?? 'application/octet-stream',
-          });
-          return;
-        }
-        if (!url.pathname.startsWith('/api/')) {
-          const r = await pagina(new Request(req.url(), { headers: req.headers() }), env as never);
-          await route.fulfill({
-            status: r.status,
-            headers: Object.fromEntries(r.headers),
-            body: await r.text(),
-          });
-          return;
-        }
-        if (req.method() !== 'OPTIONS')
-          pedidos.push({ metodo: req.method(), caminho: url.pathname, corpo });
-        const resp = await rotear(
-          new Request(req.url(), {
-            method: req.method(),
-            headers: req.headers(),
-            ...(corpo && req.method() !== 'GET' ? { body: corpo } : {}),
-          }),
-          env as never,
-        );
-        await route.fulfill({
-          status: resp.status,
-          headers: Object.fromEntries(resp.headers),
-          body: resp.status === 204 ? '' : await resp.text(),
-        });
-      });
-    },
-  };
-}
+import { AGENDA, dadosProfissionais, rotearVer, servidorDaAgenda } from './servidorAgenda';
 
 /** Toda string do pedido, para conferir que nenhuma é de paciente ou de compromisso. */
 function textos(x: unknown, saida: string[] = []): string[] {
@@ -133,6 +38,15 @@ const PERMITIDOS = new Set([
   'diasAFrente',
   'pedidosPorSemana',
   'guardaMeses',
+  // regras da reserva automática (fase 7) e o que a busca devolve ao servidor
+  'reserva',
+  'ligada',
+  'maxFuturas',
+  'cancelarHoras',
+  'liberar',
+  'revogar',
+  'vistas',
+  'ate',
   'apagar',
   'pedidos',
   'whatsapp',
@@ -158,15 +72,6 @@ const PERMITIDOS = new Set([
   'L',
   'I',
 ]);
-
-async function dadosProfissionais(page: Page) {
-  await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Dados profissionais/ }).click();
-  await page.getByLabel('Nome como sai nos documentos').fill('Joana Inventada Araújo');
-  await page.getByLabel('CRP').fill('06/123456');
-  await page.getByRole('button', { name: 'Salvar dados' }).click();
-  await expect(page.getByRole('heading', { name: 'Configurações', level: 1 })).toBeVisible();
-}
 
 test('cria o link, publica só a grade e controla links por canal', async ({ page }) => {
   test.setTimeout(180_000);
@@ -426,17 +331,6 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await expect(secao.getByRole('button', { name: 'Criar meu link' })).toBeVisible();
   expect((await rotearVer(srv, 'joana-inventada')).desligado).toBe(true);
 });
-
-/** O que o visitante recebe (`desligado` quando a agenda ou o link estão fora do ar). */
-async function rotearVer(
-  srv: ReturnType<typeof servidorDaAgenda>,
-  apelido: string,
-  link?: string,
-): Promise<Record<string, unknown>> {
-  const b = srv.bancos.get(apelido)?.b;
-  if (!b) return { desligado: true };
-  return (await executar(b, 'ver', link ? { link } : {}, Date.now())) as Record<string, unknown>;
-}
 
 /** "terça-feira, 24/11 às 09:00", como a tela de pedidos escreve. */
 function quandoNoApp(data: string, min: number) {

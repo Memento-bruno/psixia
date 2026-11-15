@@ -67,6 +67,16 @@ export type PerfilPublico = {
 };
 
 export type ModoMascara = 'livres_e_bloqueios' | 'so_livres';
+
+/** A reserva automática de quem já é paciente (ADR 0028, decisão 6). */
+export type RegrasReserva = {
+  ligada: boolean;
+  /** Quantas reservas futuras cada conta pode ter ao mesmo tempo (padrão 2). */
+  maxFuturas: number;
+  /** Até quantas horas antes o paciente cancela sozinho (padrão 24). */
+  cancelarHoras: number;
+};
+export const RESERVA_PADRAO: RegrasReserva = { ligada: false, maxFuturas: 2, cancelarHoras: 24 };
 export type LinkPublico = { id: string; ativo: boolean };
 
 export type Publicacao = {
@@ -79,6 +89,8 @@ export type Publicacao = {
     pedidosPorSemana?: number;
     /** Meses de guarda do pedido que não vira atendimento (vai no texto do consentimento). */
     guardaMeses?: number;
+    /** Reserva automática (fase 7): só para contas liberadas por ela. Sem isso, desligada. */
+    reserva?: RegrasReserva;
   };
   /** O WhatsApp de agendamento (`55…`), entregue só depois da ficha válida. */
   whatsapp: string | null;
@@ -173,6 +185,24 @@ export function lerPublicacao(x: unknown): Publicacao {
     if (!Number.isInteger(guardaMeses) || guardaMeses < 1 || guardaMeses > 24)
       throw new ErroAgenda('invalido', 'Prazo de guarda inválido.');
   }
+  let reserva: RegrasReserva | undefined;
+  if (regras.reserva !== undefined) {
+    const r = regras.reserva as Partial<RegrasReserva>;
+    const maxFuturas = Number(r.maxFuturas);
+    const cancelarHoras = Number(r.cancelarHoras);
+    if (
+      typeof r !== 'object' ||
+      typeof r.ligada !== 'boolean' ||
+      !Number.isInteger(maxFuturas) ||
+      maxFuturas < 1 ||
+      maxFuturas > 10 ||
+      !Number.isInteger(cancelarHoras) ||
+      cancelarHoras < 0 ||
+      cancelarHoras > 168
+    )
+      throw new ErroAgenda('invalido', 'Regras da reserva inválidas.');
+    reserva = { ligada: r.ligada, maxFuturas, cancelarHoras };
+  }
   let whatsapp: string | null = null;
   if (p.whatsapp) {
     if (typeof p.whatsapp !== 'string' || !/^55\d{10,11}$/.test(p.whatsapp))
@@ -208,6 +238,7 @@ export function lerPublicacao(x: unknown): Publicacao {
       diasAFrente,
       ...(pedidosPorSemana ? { pedidosPorSemana } : {}),
       ...(guardaMeses ? { guardaMeses } : {}),
+      ...(reserva ? { reserva } : {}),
     },
     whatsapp,
     modelo,
@@ -270,6 +301,31 @@ export function preparar(b: Banco): void {
     pacote TEXT NOT NULL,
     recebido_em INTEGER NOT NULL
   )`);
+  // Fase 7: o pedido feito com login leva o código embaralhado da conta (posto pelo Worker, a partir
+  // do cookie; o navegador não escolhe). Agendas criadas antes ganham a coluna aqui.
+  if (!b.exec('PRAGMA table_info(pedidos)').some((c) => c.name === 'conta'))
+    b.exec('ALTER TABLE pedidos ADD COLUMN conta TEXT');
+  // Reserva automática (fase 7). O servidor sabe só o código embaralhado da conta (HMAC por
+  // agenda, calculado no Worker; nunca nome, e-mail ou CPF) e o horário travado.
+  b.exec(`CREATE TABLE IF NOT EXISTS contas (
+    codigo TEXT PRIMARY KEY,
+    liberada INTEGER NOT NULL,
+    mudou_em INTEGER NOT NULL
+  )`);
+  b.exec(`CREATE TABLE IF NOT EXISTS reservas (
+    id TEXT PRIMARY KEY,
+    codigo TEXT NOT NULL,
+    data TEXT NOT NULL,
+    min INTEGER NOT NULL,
+    duracao INTEGER NOT NULL,
+    inicio INTEGER NOT NULL,
+    pacote TEXT NOT NULL,
+    criada_em INTEGER NOT NULL,
+    cancelada_em INTEGER,
+    pacote_cancelamento TEXT,
+    entregue INTEGER NOT NULL DEFAULT 0
+  )`);
+  b.exec('CREATE INDEX IF NOT EXISTS reservas_data ON reservas (data)');
   b.exec(`CREATE TABLE IF NOT EXISTS contadores (
     dia TEXT NOT NULL, nome TEXT NOT NULL, valor INTEGER NOT NULL,
     PRIMARY KEY (dia, nome)
@@ -407,6 +463,9 @@ export async function executar(
       if (!linha) return { ok: true };
       await conferirAssinado(p, linha.chave_assinatura, linha.ultimo_ts, agora);
       b.exec('DELETE FROM agenda');
+      b.exec('DELETE FROM pedidos');
+      b.exec('DELETE FROM contas');
+      b.exec('DELETE FROM reservas');
       return { ok: true };
     }
     case 'pedir':
@@ -416,16 +475,40 @@ export async function executar(
       if (!linha) throw new ErroAgenda('sem_agenda', 'Agenda não encontrada.', 404);
       await conferirAssinado(p, linha.chave_assinatura, linha.ultimo_ts, agora);
       b.exec('UPDATE agenda SET ultimo_ts = ? WHERE id = 1', p.ts);
-      const { apagar } = JSON.parse(p.corpo) as { apagar?: unknown };
-      if (Array.isArray(apagar))
-        for (const id of apagar.slice(0, 500))
+      const c = JSON.parse(p.corpo) as {
+        apagar?: unknown;
+        liberar?: unknown;
+        revogar?: unknown;
+        vistas?: unknown;
+      };
+      if (Array.isArray(c.apagar))
+        for (const id of c.apagar.slice(0, 500))
           if (typeof id === 'string' && ENVIO.test(id))
             b.exec('DELETE FROM pedidos WHERE envio = ?', id);
       b.exec('DELETE FROM pedidos WHERE recebido_em < ?', agora - GUARDAR_PEDIDO_MS);
-      const pedidos = b.exec(
-        'SELECT envio, link, pacote, recebido_em FROM pedidos ORDER BY recebido_em LIMIT 100',
+      mudarContas(b, c.liberar, 1, agora);
+      mudarContas(b, c.revogar, 0, agora);
+      if (Array.isArray(c.vistas))
+        for (const v of c.vistas.slice(0, 500)) {
+          const { id, ate } = (v ?? {}) as { id?: unknown; ate?: unknown };
+          if (typeof id === 'string' && ENVIO.test(id) && (ate === 1 || ate === 2))
+            b.exec('UPDATE reservas SET entregue = MAX(entregue, ?) WHERE id = ?', ate, id);
+        }
+      // Reserva já entregue (e o cancelamento, se houve) some 30 dias depois do horário.
+      b.exec(
+        `DELETE FROM reservas WHERE inicio < ? AND (entregue = 2 OR (entregue = 1 AND
+         cancelada_em IS NULL))`,
+        agora - GUARDAR_PEDIDO_MS,
       );
-      return { pedidos };
+      const pedidos = b.exec(
+        'SELECT envio, link, pacote, recebido_em, conta FROM pedidos ORDER BY recebido_em LIMIT 100',
+      );
+      const reservas = b.exec(
+        `SELECT id, codigo, data, min, duracao, pacote, criada_em, cancelada_em, pacote_cancelamento,
+         entregue FROM reservas WHERE entregue = 0 OR (entregue = 1 AND cancelada_em IS NOT NULL)
+         ORDER BY criada_em LIMIT 100`,
+      );
+      return { pedidos, reservas };
     }
     case 'ver':
       return verPublica(b, linha, typeof d.link === 'string' ? d.link : '', agora);
@@ -443,6 +526,14 @@ export async function executar(
     }
     case 'uso':
       return b.exec('SELECT dia, nome, valor FROM contadores ORDER BY dia, nome');
+    // Daqui para baixo, só o Worker chama, depois de conferir o login do paciente (o código vem do
+    // cookie assinado; o Durable Object não é alcançável de fora).
+    case 'eu':
+      return verConta(b, linha, codigoDe(d), agora);
+    case 'reservar':
+      return reservar(b, linha, codigoDe(d), d, agora);
+    case 'cancelar':
+      return cancelar(b, linha, codigoDe(d), d, agora);
     default:
       throw new ErroAgenda('acao', 'Ação desconhecida.', 404);
   }
@@ -508,12 +599,14 @@ function receberPedido(
       'Esta agenda já recebeu todos os pedidos desta semana. Tente de novo em alguns dias.',
       429,
     );
+  const conta = typeof d.codigo === 'string' && CODIGO.test(d.codigo) ? d.codigo : null;
   b.exec(
-    'INSERT INTO pedidos (envio, link, pacote, recebido_em) VALUES (?, ?, ?, ?)',
+    'INSERT INTO pedidos (envio, link, pacote, recebido_em, conta) VALUES (?, ?, ?, ?, ?)',
     envio,
     link || 'principal',
     pacote,
     agora,
+    conta,
   );
   contar(b, 'fichas', agora);
   return resposta;
@@ -565,7 +658,10 @@ function paginaCompleta(
     modo: pub.modo,
     regras: pub.regras,
     chaveCaixa: linha.chave_caixa,
-    mascara: soFuturo(soLivresSe(pub.modo, JSON.parse(mascara) as MascaraPublica), agora),
+    mascara: soFuturo(
+      soLivresSe(pub.modo, comReservas(b, JSON.parse(mascara) as MascaraPublica, agora)),
+      agora,
+    ),
     validaAte,
     links: pub.links,
   };
@@ -606,4 +702,236 @@ export function soFuturo(m: MascaraPublica, agora: number): MascaraPublica {
     .map((d) => (d.data === hoje.data ? { ...d, h: d.h.filter(([min]) => min > hoje.min) } : d))
     .filter((d) => d.h.length);
   return { ...m, dias };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reserva automática (fase 7): quem já é paciente e foi liberado por ela trava o horário sozinho
+
+/** O código embaralhado da conta (HMAC-SHA256 em base64url, calculado no Worker). */
+export const CODIGO = /^[A-Za-z0-9_-]{43}$/;
+const MAX_RESERVAS_DIA = 30;
+
+function codigoDe(d: Record<string, unknown>): string {
+  if (typeof d.codigo !== 'string' || !CODIGO.test(d.codigo))
+    throw new ErroAgenda('sem_login', 'Entre de novo com a sua conta.', 401);
+  return d.codigo;
+}
+
+function mudarContas(b: Banco, lista: unknown, liberada: 0 | 1, agora: number): void {
+  if (!Array.isArray(lista)) return;
+  for (const codigo of lista.slice(0, 500))
+    if (typeof codigo === 'string' && CODIGO.test(codigo))
+      b.exec(
+        `INSERT INTO contas (codigo, liberada, mudou_em) VALUES (?, ?, ?)
+         ON CONFLICT(codigo) DO UPDATE SET liberada = excluded.liberada, mudou_em = excluded.mudou_em`,
+        codigo,
+        liberada,
+        agora,
+      );
+}
+
+/** O instante (ms) de um horário de parede de Brasília (UTC-3 o ano todo desde 2019). */
+export const instanteDeBrasilia = (data: string, min: number) => {
+  const [a, m, d] = data.split('-').map(Number) as [number, number, number];
+  return Date.UTC(a, m - 1, d, 0, min) + 3 * 3_600_000;
+};
+
+type Reserva = { id: string; data: string; min: number; duracao: number; inicio: number };
+
+const reservasAtivas = (b: Banco, agora: number) =>
+  b.exec(
+    `SELECT id, data, min, duracao, inicio FROM reservas
+     WHERE cancelada_em IS NULL AND inicio + duracao * 60000 > ?`,
+    agora,
+  ) as unknown as Reserva[];
+
+/** Horário travado por uma reserva vira "indisponível" para todo mundo, na hora. */
+function comReservas(b: Banco, m: MascaraPublica, agora: number): MascaraPublica {
+  const rs = reservasAtivas(b, agora);
+  if (!rs.length) return m;
+  return {
+    ...m,
+    dias: m.dias.map((d) => {
+      const doDia = rs.filter((r) => r.data === d.data);
+      if (!doDia.length) return d;
+      return {
+        ...d,
+        h: d.h.map(([min, e]): [number, EstadoHorario] =>
+          e === 'L' && doDia.some((r) => min < r.min + r.duracao && r.min < min + m.duracao)
+            ? [min, 'I']
+            : [min, e],
+        ),
+      };
+    }),
+  };
+}
+
+function publicacaoDe(linha: Linha | null): Omit<Publicacao, 'mascara'> {
+  if (!linha?.publicacao || !linha.mascara_visivel)
+    throw new ErroAgenda('fechada', 'Esta agenda não está aberta no momento.', 404);
+  return JSON.parse(linha.publicacao) as Omit<Publicacao, 'mascara'>;
+}
+
+const contaLiberada = (b: Banco, codigo: string) =>
+  Number(b.exec('SELECT liberada FROM contas WHERE codigo = ?', codigo)[0]?.liberada ?? 0) === 1;
+
+export type VistaConta = {
+  liberada: boolean;
+  /** A reserva automática está ligada nesta agenda (e esta conta pode usar). */
+  reservaLigada: boolean;
+  regras: RegrasReserva;
+  /** Só para quem está liberado (para remarcar depois do prazo). */
+  whatsapp: string | null;
+  reservas: { id: string; data: string; min: number; duracao: number; cancelaAte: number }[];
+};
+
+function verConta(b: Banco, linha: Linha | null, codigo: string, agora: number): VistaConta {
+  const pub = publicacaoDe(linha);
+  const regras = pub.regras.reserva ?? RESERVA_PADRAO;
+  const liberada = contaLiberada(b, codigo);
+  const reservas = (
+    b.exec(
+      `SELECT id, data, min, duracao, inicio FROM reservas WHERE codigo = ? AND cancelada_em IS NULL
+       AND inicio > ? ORDER BY inicio LIMIT 20`,
+      codigo,
+      agora,
+    ) as unknown as Reserva[]
+  ).map((r) => ({
+    id: r.id,
+    data: r.data,
+    min: r.min,
+    duracao: r.duracao,
+    cancelaAte: r.inicio - regras.cancelarHoras * 3_600_000,
+  }));
+  return {
+    liberada,
+    reservaLigada: liberada && regras.ligada,
+    regras,
+    whatsapp: liberada ? pub.whatsapp : null,
+    reservas,
+  };
+}
+
+function reservar(
+  b: Banco,
+  linha: Linha | null,
+  codigo: string,
+  d: Record<string, unknown>,
+  agora: number,
+): VistaConta & { reservada: string } {
+  const pub = publicacaoDe(linha);
+  const regras = pub.regras.reserva ?? RESERVA_PADRAO;
+  if (!regras.ligada || !contaLiberada(b, codigo))
+    throw new ErroAgenda(
+      'sem_liberacao',
+      'A reserva pela página ainda não está liberada para você. Peça o horário pelo WhatsApp.',
+      403,
+    );
+  const { envio, pacote } = d;
+  const data = typeof d.data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.data) ? d.data : null;
+  const min = Number(d.min);
+  if (
+    !data ||
+    !Number.isInteger(min) ||
+    min < 0 ||
+    min >= 1440 ||
+    typeof envio !== 'string' ||
+    !ENVIO.test(envio) ||
+    typeof pacote !== 'string' ||
+    !PACOTE.test(pacote) ||
+    pacote.length > LIMITE_PACOTE
+  )
+    throw new ErroAgenda('invalido', 'Pedido inválido.');
+  // O mesmo envio de novo (a rede caiu na volta): responde igual.
+  const ja = b.exec('SELECT id FROM reservas WHERE id = ? AND codigo = ?', envio, codigo)[0];
+  if (ja) return { ...verConta(b, linha, codigo, agora), reservada: envio };
+  const vista = paginaCompleta(b, linha, agora);
+  if ('desligado' in vista) throw new ErroAgenda('fechada', 'Esta agenda não está aberta.', 404);
+  const livre = vista.mascara.dias
+    .find((x) => x.data === data)
+    ?.h.some(([m, e]) => m === min && e === 'L');
+  if (!livre)
+    throw new ErroAgenda('ocupado', 'Este horário não está mais livre. Escolha outro.', 409);
+  const inicio = instanteDeBrasilia(data, min);
+  if (inicio < agora + pub.regras.antecedenciaHoras * 3_600_000)
+    throw new ErroAgenda(
+      'antecedencia',
+      `Este horário é cedo demais: reserve com pelo menos ${pub.regras.antecedenciaHoras} h de antecedência.`,
+      409,
+    );
+  const futuras = Number(
+    b.exec(
+      'SELECT COUNT(*) AS n FROM reservas WHERE codigo = ? AND cancelada_em IS NULL AND inicio > ?',
+      codigo,
+      agora,
+    )[0]?.n ?? 0,
+  );
+  if (futuras >= regras.maxFuturas)
+    throw new ErroAgenda(
+      'limite_reservas',
+      `Você já tem ${futuras} ${futuras === 1 ? 'horário reservado' : 'horários reservados'}, o máximo desta agenda. Depois do próximo, reserve outro.`,
+      409,
+    );
+  const hoje = new Date(agora).toISOString().slice(0, 10);
+  const doDia = Number(
+    b.exec("SELECT valor FROM contadores WHERE dia = ? AND nome = 'reservas'", hoje)[0]?.valor ?? 0,
+  );
+  if (doDia >= MAX_RESERVAS_DIA)
+    throw new ErroAgenda('lotada', 'Muitas reservas hoje. Tente de novo amanhã.', 429);
+  b.exec(
+    `INSERT INTO reservas (id, codigo, data, min, duracao, inicio, pacote, criada_em)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    envio,
+    codigo,
+    data,
+    min,
+    vista.mascara.duracao,
+    inicio,
+    pacote,
+    agora,
+  );
+  contar(b, 'reservas', agora);
+  return { ...verConta(b, linha, codigo, agora), reservada: envio };
+}
+
+function cancelar(
+  b: Banco,
+  linha: Linha | null,
+  codigo: string,
+  d: Record<string, unknown>,
+  agora: number,
+): VistaConta {
+  const pub = publicacaoDe(linha);
+  const regras = pub.regras.reserva ?? RESERVA_PADRAO;
+  const { id, pacote } = d;
+  if (
+    typeof id !== 'string' ||
+    !ENVIO.test(id) ||
+    typeof pacote !== 'string' ||
+    !PACOTE.test(pacote) ||
+    pacote.length > LIMITE_PACOTE
+  )
+    throw new ErroAgenda('invalido', 'Pedido inválido.');
+  const r = b.exec(
+    'SELECT inicio, cancelada_em FROM reservas WHERE id = ? AND codigo = ?',
+    id,
+    codigo,
+  )[0] as { inicio: number; cancelada_em: number | null } | undefined;
+  if (!r) throw new ErroAgenda('nao_encontrada', 'Reserva não encontrada.', 404);
+  if (r.cancelada_em === null) {
+    if (agora > r.inicio - regras.cancelarHoras * 3_600_000)
+      throw new ErroAgenda(
+        'prazo',
+        `Pela página, só dá para cancelar até ${regras.cancelarHoras} h antes. Fale pelo WhatsApp.`,
+        409,
+      );
+    b.exec(
+      'UPDATE reservas SET cancelada_em = ?, pacote_cancelamento = ? WHERE id = ?',
+      agora,
+      pacote,
+      id,
+    );
+    contar(b, 'cancelamentos', agora);
+  }
+  return verConta(b, linha, codigo, agora);
 }

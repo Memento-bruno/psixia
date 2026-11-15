@@ -155,8 +155,19 @@ export function paginaDaAgenda(
   endereco: string,
   linkId: string,
   turnstile?: string,
+  login: readonly ('google' | 'microsoft')[] = [],
 ): string {
   const p = v.perfil;
+  const entrar = login.length
+    ? `<section class="conta" id="conta" aria-label="Sua conta"><p id="conta-texto">Já é paciente? ${login
+        .map(
+          (q) =>
+            `<a class="entrar" href="/_/entrar?agenda=${encodeURIComponent(v.apelido)}&amp;provedor=${q}${linkId && linkId !== 'principal' ? `&amp;link=${encodeURIComponent(linkId)}` : ''}">Entrar com ${q === 'google' ? 'Google' : 'Microsoft'}</a>`,
+        )
+        .join(
+          ' ',
+        )}</p><div id="conta-reservas" hidden></div><p class="sobre-login">O login só confirma quem você é: a página não vê a sua agenda, o seu Drive nem os seus contatos.</p></section>`
+    : '';
   const semanas = semanasDaMascara(v.mascara);
   const livres = v.mascara.dias.reduce((n, d) => n + d.h.filter(([, e]) => e === 'L').length, 0);
   const descricao = `Horários livres de ${p.nome}, ${p.titulo.toLowerCase()} (CRP ${p.crp}). Escolha um e peça pelo WhatsApp.`;
@@ -186,6 +197,7 @@ export function paginaDaAgenda(
 </header>
 ${p.apresentacao ? `<p class="apresentacao">${escapar(p.apresentacao)}</p>` : ''}
 <main>
+${entrar}
 <h2>Horários</h2>
 <p class="fuso" id="fuso">Horários de Brasília.</p>
 ${
@@ -227,6 +239,7 @@ ${livres ? grade : '<p class="vazio">Nenhum horário livre nos próximos dias. V
       titulo: p.titulo,
       crp: p.crp,
       chaveCaixa: v.chaveCaixa,
+      ...(login.length ? { login } : {}),
       ...(v.regras.guardaMeses ? { guardaMeses: v.regras.guardaMeses } : {}),
       ...(turnstile ? { turnstile } : {}),
     },
