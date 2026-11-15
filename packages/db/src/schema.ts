@@ -1006,7 +1006,9 @@ export const pedidos_horario = sqliteTable(
     /** O texto do consentimento que a pessoa marcou, como estava na página. */
     consentimento: text().notNull(),
     contato_futuro: booleano('contato_futuro').notNull().default(false),
-    /** `novo`, `agendado`, `recusado` ou `arquivado`. */
+    /** Meses de guarda prometidos no consentimento, se não virar atendimento. */
+    guarda_meses: integer().notNull().default(6),
+    /** `novo`, `conversa`, `agendado` (virou paciente), `nao_converteu` ou `arquivado`. */
     situacao: text().notNull().default('novo'),
     paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
     sessao_id: text(),

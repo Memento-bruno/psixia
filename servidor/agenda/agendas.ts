@@ -73,7 +73,13 @@ export type Publicacao = {
   perfil: PerfilPublico;
   modo: ModoMascara;
   /** Antecedência mínima e prazos que a página mostra (as regras públicas). */
-  regras: { antecedenciaHoras: number; diasAFrente: number; pedidosPorSemana?: number };
+  regras: {
+    antecedenciaHoras: number;
+    diasAFrente: number;
+    pedidosPorSemana?: number;
+    /** Meses de guarda do pedido que não vira atendimento (vai no texto do consentimento). */
+    guardaMeses?: number;
+  };
   /** O WhatsApp de agendamento (`55…`), entregue só depois da ficha válida. */
   whatsapp: string | null;
   /** O modelo da mensagem do WhatsApp, com {nome}, {dia} e {hora}. */
@@ -161,6 +167,12 @@ export function lerPublicacao(x: unknown): Publicacao {
     if (!Number.isInteger(pedidosPorSemana) || pedidosPorSemana < 1 || pedidosPorSemana > 200)
       throw new ErroAgenda('invalido', 'Pedidos por semana inválido.');
   }
+  let guardaMeses: number | undefined;
+  if (regras.guardaMeses !== undefined) {
+    guardaMeses = Number(regras.guardaMeses);
+    if (!Number.isInteger(guardaMeses) || guardaMeses < 1 || guardaMeses > 24)
+      throw new ErroAgenda('invalido', 'Prazo de guarda inválido.');
+  }
   let whatsapp: string | null = null;
   if (p.whatsapp) {
     if (typeof p.whatsapp !== 'string' || !/^55\d{10,11}$/.test(p.whatsapp))
@@ -195,6 +207,7 @@ export function lerPublicacao(x: unknown): Publicacao {
       antecedenciaHoras,
       diasAFrente,
       ...(pedidosPorSemana ? { pedidosPorSemana } : {}),
+      ...(guardaMeses ? { guardaMeses } : {}),
     },
     whatsapp,
     modelo,

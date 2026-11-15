@@ -375,3 +375,23 @@ dialog {
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
 }
+footer .emergencia {
+  color: var(--texto);
+}
+footer a {
+  color: inherit;
+}
+/* O aviso de privacidade (texto corrido). */
+.texto main {
+  max-width: 680px;
+}
+.texto h2 {
+  font-size: 17px;
+  margin: 24px 0 4px;
+}
+.texto p {
+  margin: 6px 0;
+}
+.texto .emergencia {
+  margin-top: 28px;
+}

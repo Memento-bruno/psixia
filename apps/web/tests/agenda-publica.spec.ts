@@ -21,6 +21,7 @@ const AGENDA = 'https://psixia-agenda.brunofelixf.workers.dev';
 const PUBLICO = fileURLToPath(new URL('../../../servidor/agenda/publico', import.meta.url));
 const TIPOS: Record<string, string> = {
   css: 'text/css; charset=utf-8',
+  html: 'text/html; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
 };
@@ -131,6 +132,7 @@ const PERMITIDOS = new Set([
   'antecedenciaHoras',
   'diasAFrente',
   'pedidosPorSemana',
+  'guardaMeses',
   'apagar',
   'pedidos',
   'whatsapp',
@@ -312,6 +314,17 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
     await expect(v.locator('#qual')).toHaveText(antes ?? '');
   }
   expect(await v.content()).not.toContain('988887777');
+  // Rodapé de emergência e o aviso de privacidade da agenda (arquivo estático, sem script).
+  await expect(v.getByText('Esta página não é um serviço de emergência.')).toBeVisible();
+  const aviso = await v.context().newPage();
+  await aviso.goto(
+    `${AGENDA}${await v.getByRole('link', { name: 'Aviso de privacidade' }).getAttribute('href')}`,
+  );
+  await expect(aviso.getByRole('heading', { level: 1 })).toHaveText(
+    'Aviso de privacidade da agenda',
+  );
+  await expect(aviso.getByText(/no máximo 30 dias/)).toBeVisible();
+  await aviso.close();
 
   // Toca num horário livre: a ficha (com a libsodium) só carrega agora.
   const livre = v.locator('.semana.atual .h.livre').first();
@@ -344,7 +357,7 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await pedido.getByLabel('Nascimento do menor').fill('2015-03-02');
   await pedido
     .getByRole('checkbox', {
-      name: /Autorizo que Joana Inventada Araújo, psicóloga \(CRP 06\/123456\)/,
+      name: /Autorizo que Joana Inventada Araújo, psicóloga \(CRP 06\/123456\).*apagados em até 6 meses/,
     })
     .check();
   await visitante.route('https://wa.me/**', (r) =>
@@ -387,7 +400,7 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await page.getByRole('button', { name: 'Buscar agora' }).click();
   // A busca automática do app pode ter chegado antes; o que importa é o cartão aparecer.
   await expect(page.getByRole('status').filter({ hasText: /pedido novo/ })).toBeVisible();
-  const novos = page.getByRole('region', { name: 'Pedidos novos' });
+  const novos = page.getByRole('region', { name: 'Pedidos em aberto' });
   const cartao = novos.getByRole('listitem', { name: 'João Inventado Silva' });
   await expect(cartao).toContainText('Maria Inventada Silva');
   await expect(cartao).toContainText('529.982.247-25');

@@ -1,5 +1,9 @@
 /_/*
   Cache-Control: public, max-age=300
   X-Content-Type-Options: nosniff
+/_/privacidade.html
+  Content-Security-Policy: default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
 /robots.txt
   Cache-Control: public, max-age=86400

@@ -9,6 +9,8 @@ import {
   limparPedidosAntigos,
   listarPedidosHorario,
   marcarPedidoHorario,
+  type SituacaoPedido,
+  vencimentoGuarda,
 } from './pedidosHorario';
 
 function novo(): Banco {
@@ -106,21 +108,46 @@ describe('pedidos de horário', () => {
     expect(String(pac?.pagador_cpf).replace(/\D/g, '')).toBe('52998224725');
   });
 
-  it('pedido que não virou atendimento tem os dados apagados em 90 dias; o agendado fica', () => {
+  it('pedido que não virou atendimento tem os dados apagados no prazo aceito; o agendado fica', () => {
     const b = novo();
-    pedido(b, 'velho');
+    pedido(b, 'velho'); // 6 meses (padrão): vence em 15/05/2027
     pedido(b, 'agendado');
+    pedido(b, 'tres', { guarda_meses: 3 }); // vence em 15/02/2027
     pedido(b, 'recente', { recebido_em: '2027-02-01T12:00:00.000Z' });
     marcarPedidoHorario(b, 'agendado', 'agendado', {}, AGORA);
-    const depois = new Date('2027-02-20T12:00:00Z');
-    expect(limparPedidosAntigos(b, depois)).toBe(1);
+    marcarPedidoHorario(b, 'velho', 'nao_converteu', {}, AGORA);
+    const fev = new Date('2027-02-20T12:00:00Z');
+    expect(limparPedidosAntigos(b, fev)).toBe(1);
     expect(
-      listarPedidosHorario(b, depois)
+      listarPedidosHorario(b, fev)
         .map((p) => p.id)
         .sort(),
-    ).toEqual(['agendado', 'recente']);
+    ).toEqual(['agendado', 'recente', 'velho']);
+    const lista = listarPedidosHorario(b, fev);
+    expect(lista.find((p) => p.id === 'velho')?.apagaEm).toBe('2027-05-15T12:00:00.000Z');
+    expect(lista.find((p) => p.id === 'agendado')?.apagaEm).toBeNull();
+    const jun = new Date('2027-06-01T12:00:00Z');
+    expect(limparPedidosAntigos(b, jun)).toBe(1);
     expect(
       b.all("SELECT nome, cpf, email, celular FROM pedidos_horario WHERE id = 'velho'"),
     ).toEqual([{ nome: '', cpf: '', email: '', celular: '' }]);
+    expect(listarPedidosHorario(b, jun).map((p) => p.id)).toContain('agendado');
+  });
+
+  it('vencimento da guarda cai no último dia do mês curto', () => {
+    expect(vencimentoGuarda('2026-08-31T10:00:00.000Z', 6)).toBe('2027-02-28T10:00:00.000Z');
+    expect(vencimentoGuarda('2026-11-15T10:00:00.000Z', 12)).toBe('2027-11-15T10:00:00.000Z');
+  });
+
+  it('em conversa continua em aberto; situação desconhecida é recusada', () => {
+    const b = novo();
+    pedido(b, 'p1');
+    const p = marcarPedidoHorario(b, 'p1', 'conversa', {}, AGORA);
+    expect(p.situacao).toBe('conversa');
+    expect(p.resolvidoEm).toBeNull();
+    expect(contarPedidosNovos(b)).toBe(0);
+    expect(() =>
+      marcarPedidoHorario(b, 'p1', 'qualquer' as unknown as SituacaoPedido, {}, AGORA),
+    ).toThrow('Situação inválida.');
   });
 });

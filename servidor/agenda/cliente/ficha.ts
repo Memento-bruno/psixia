@@ -9,6 +9,7 @@ import {
   conferirFicha,
   type EntradaFicha,
   type FichaPedido,
+  guardaMesesValida,
   linkWhatsAppPedido,
   mensagemDoPedido,
   textoConsentimento,
@@ -24,6 +25,8 @@ export type DadosPagina = {
   titulo: 'Psicóloga' | 'Psicólogo';
   crp: string;
   chaveCaixa: string;
+  /** Meses de guarda do pedido que não vira atendimento (padrão 6). */
+  guardaMeses?: number;
   turnstile?: string;
 };
 
@@ -296,6 +299,7 @@ export async function abrirPedido(
           menor: r.menor,
           consentimento,
           contatoFuturo: contatoFuturo.checked,
+          guardaMeses: guardaMesesValida(dados.guardaMeses),
         };
         await prontoCaixa();
         const pacote = paraBase64(

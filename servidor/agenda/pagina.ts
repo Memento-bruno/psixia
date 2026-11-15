@@ -207,8 +207,9 @@ ${livres ? grade : '<p class="vazio">Nenhum horário livre nos próximos dias. V
 <form method="dialog"><button type="submit">Fechar</button></form>
 </dialog>
 <footer>
+<p class="emergencia"><strong>Esta página não é um serviço de emergência.</strong> Em crise, ligue <a href="tel:188">188</a> (CVV) ou <a href="tel:192">192</a> (SAMU).</p>
 <p>Os horários são atualizados de hora em hora. Um horário livre aqui ainda não está reservado.</p>
-<p>Esta página não usa cookies nem rastreadores.</p>
+<p>Esta página não usa cookies nem rastreadores. <a href="/_/privacidade.html">Aviso de privacidade</a></p>
 </footer>
 </div>`;
   return casca({
@@ -226,6 +227,7 @@ ${livres ? grade : '<p class="vazio">Nenhum horário livre nos próximos dias. V
       titulo: p.titulo,
       crp: p.crp,
       chaveCaixa: v.chaveCaixa,
+      ...(v.regras.guardaMeses ? { guardaMeses: v.regras.guardaMeses } : {}),
       ...(turnstile ? { turnstile } : {}),
     },
   });

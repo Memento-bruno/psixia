@@ -9,7 +9,7 @@
   "main": "./servidor/agenda/worker.ts",
   // CSS, JS e robots.txt da página pública: servidos pelo Cloudflare sem acordar o Worker (grátis,
   // sem limite). O resto (/<apelido>) cai no Worker.
-  "assets": { "directory": "./servidor/agenda/publico" },
+  "assets": { "directory": "./servidor/agenda/publico", "html_handling": "none" },
   // Logs só do que o Worker escreve (falhas sem dados); nunca corpo de pedido nem ficha.
   "observability": { "enabled": true },
   "durable_objects": {

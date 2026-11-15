@@ -2,19 +2,25 @@
 // pedido mostra quem pediu, o horário, de qual link veio e se o horário ainda está livre na agenda
 // dela. "Cadastrar e agendar" faz o cadastro rápido (ou acha quem já é paciente pelo CPF) e abre o
 // agendar no horário pedido; nada vira sessão sozinho. Responder pelo WhatsApp abre a conversa com
-// o texto escrito: ela revisa e decide se manda.
+// o texto escrito (ela revisa e decide se manda) e passa o pedido para "Em conversa". Antes de a
+// guarda vencer, a tela avisa quais pedidos vão ter os dados apagados.
 import { dataBr, formatarCpf, paraHora } from '@psixia/core';
 import { Botao, Info } from '@psixia/ui';
-import { Archive, CalendarCheck, Inbox, MessageCircle, RefreshCw, X } from 'lucide-react';
+import { Archive, CalendarCheck, Inbox, MessageCircle, RefreshCw, UserX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { buscarPedidosAgenda } from '../app/agendaPublica';
+import { buscarPedidosAgenda, enderecoDaAgenda } from '../app/agendaPublica';
 import { diaPorExtenso } from '../app/avisoSessao';
 import { linkWhatsApp } from '../app/mensagens';
 import { useSessao } from '../app/sessao';
 import type { ConfigAgendaPublica } from '../banco/agendaPublica';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
-import type { PedidoHorario } from '../banco/pedidosHorario';
+import {
+  emAberto,
+  NOME_SITUACAO,
+  type PedidoHorario,
+  type SituacaoPedido,
+} from '../banco/pedidosHorario';
 import { AgendarSessao } from './AgendarSessao';
 import { CabecalhoInterno } from './comum';
 
@@ -43,6 +49,9 @@ const idade = (nascimento: string) => {
     (hoje.getMonth() + 1 < m || (hoje.getMonth() + 1 === m && hoje.getDate() < d) ? 1 : 0)
   );
 };
+
+/** Quantos dias antes de apagar a tela começa a avisar. */
+const AVISAR_DIAS = 14;
 
 export function TelaPedidosHorario() {
   const { pacientes } = useSessao();
@@ -90,8 +99,10 @@ export function TelaPedidosHorario() {
     return (id: string) => m.get(id) ?? (id === 'principal' ? 'Link principal' : 'Link apagado');
   }, [config]);
 
-  const novos = lista?.filter((p) => p.situacao === 'novo') ?? [];
-  const resolvidos = lista?.filter((p) => p.situacao !== 'novo') ?? [];
+  const novos = lista?.filter((p) => emAberto(p.situacao)) ?? [];
+  const resolvidos = lista?.filter((p) => !emAberto(p.situacao)) ?? [];
+  const limiteAviso = new Date(Date.now() + AVISAR_DIAS * 86_400_000).toISOString();
+  const vaoApagar = lista?.filter((p) => p.apagaEm && p.apagaEm <= limiteAviso) ?? [];
 
   async function cadastrarEAgendar(p: PedidoHorario) {
     const r = await pedir('cadastrarDoPedido', { id: p.id });
@@ -99,7 +110,7 @@ export function TelaPedidosHorario() {
     setAgendar({ p, pacienteId: r.pacienteId });
   }
 
-  async function marcar(p: PedidoHorario, situacao: 'recusado' | 'arquivado' | 'novo') {
+  async function marcar(p: PedidoHorario, situacao: SituacaoPedido) {
     await pedir('marcarPedidoHorario', { id: p.id, situacao });
     await recarregar();
   }
@@ -109,7 +120,7 @@ export function TelaPedidosHorario() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Agenda', link: { to: '/agenda' } }}
         titulo="Pedidos de horário"
-        info="As fichas que chegaram pela sua agenda pública. Elas viajam seladas: só este app abre. O horário só fica reservado quando você agenda; antes disso, continua livre na página. Pedido que não vira atendimento tem os dados apagados em 90 dias."
+        info={`As fichas que chegaram pela sua agenda pública. Elas viajam seladas: só este app abre. O horário só fica reservado quando você agenda; antes disso, continua livre na página. Pedido que não vira atendimento tem os dados apagados no prazo da autorização (hoje, ${config?.guardaMeses ?? 6} meses; mude na agenda pública).`}
         acao={
           <Botao onClick={() => void buscar(true)} disabled={buscando}>
             <RefreshCw size={16} aria-hidden className={buscando ? 'animate-spin' : ''} />
@@ -128,8 +139,17 @@ export function TelaPedidosHorario() {
             Você ainda não tem agenda pública. Crie em Configurações › Google Agenda e Outlook.
           </p>
         )}
-        <section aria-label="Pedidos novos" className="flex flex-col gap-2">
-          <h2 className="m-0 text-[15px] font-semibold">Novos ({novos.length})</h2>
+        {vaoApagar.length > 0 && (
+          <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+            {vaoApagar.length === 1
+              ? '1 pedido sem atendimento vai ter os dados apagados'
+              : `${vaoApagar.length} pedidos sem atendimento vão ter os dados apagados`}{' '}
+            nos próximos {AVISAR_DIAS} dias, como prometido na autorização. Se a pessoa virou
+            paciente, use "Cadastrar e agendar" antes.
+          </p>
+        )}
+        <section aria-label="Pedidos em aberto" className="flex flex-col gap-2">
+          <h2 className="m-0 text-[15px] font-semibold">Em aberto ({novos.length})</h2>
           {lista !== null && novos.length === 0 && (
             <p className="m-0 flex items-center gap-2 text-sm text-texto-suave">
               <Inbox size={16} aria-hidden /> Nenhum pedido esperando resposta.
@@ -141,9 +161,13 @@ export function TelaPedidosHorario() {
                 key={p.id}
                 p={p}
                 link={nomeDoLink(p.linkId)}
+                endereco={config ? enderecoDaAgenda(config.apelido, p.linkId) : null}
                 ocupado={horarioOcupado(pacientes, p)}
                 aoAgendar={() => void cadastrarEAgendar(p)}
-                aoRecusar={() => void marcar(p, 'recusado')}
+                aoResponder={() => {
+                  if (p.situacao === 'novo') void marcar(p, 'conversa');
+                }}
+                aoNaoConverteu={() => void marcar(p, 'nao_converteu')}
                 aoArquivar={() => void marcar(p, 'arquivado')}
               />
             ))}
@@ -169,15 +193,12 @@ export function TelaPedidosHorario() {
                   >
                     <span>
                       <strong>{p.para === 'menor' && p.menorNome ? p.menorNome : p.nome}</strong> ·{' '}
-                      {diaPorExtenso(p.data)} às {paraHora(p.minuto)} ·{' '}
-                      {
-                        {
-                          agendado: 'Agendado',
-                          recusado: 'Recusado',
-                          arquivado: 'Arquivado',
-                          novo: 'Novo',
-                        }[p.situacao]
-                      }
+                      {diaPorExtenso(p.data)} às {paraHora(p.minuto)} · {NOME_SITUACAO[p.situacao]}
+                      {p.apagaEm && (
+                        <span className="block text-xs text-texto-suave">
+                          Dados apagados em {dataBr(p.apagaEm.slice(0, 10))}
+                        </span>
+                      )}
                     </span>
                     {p.situacao !== 'agendado' && (
                       <Botao
@@ -185,7 +206,7 @@ export function TelaPedidosHorario() {
                         variante="fantasma"
                         onClick={() => void marcar(p, 'novo')}
                       >
-                        Voltar para novos
+                        Voltar para em aberto
                       </Botao>
                     )}
                   </li>
@@ -221,22 +242,27 @@ export function TelaPedidosHorario() {
 function CartaoPedido({
   p,
   link,
+  endereco,
   ocupado,
   aoAgendar,
-  aoRecusar,
+  aoResponder,
+  aoNaoConverteu,
   aoArquivar,
 }: {
   p: PedidoHorario;
   link: string;
+  /** O link da agenda pública por onde a pessoa veio, para escolher outro horário. */
+  endereco: string | null;
   ocupado: boolean;
   aoAgendar: () => void;
-  aoRecusar: () => void;
+  aoResponder: () => void;
+  aoNaoConverteu: () => void;
   aoArquivar: () => void;
 }) {
   const quando = `${diaPorExtenso(p.data)} às ${paraHora(p.minuto)}`;
   const primeiro = p.nome.split(' ')[0] ?? '';
   const textoConfirmar = `Olá, ${primeiro}! Recebi o seu pedido para ${quando}. Está confirmado.`;
-  const textoOutro = `Olá, ${primeiro}! Recebi o seu pedido para ${quando}, mas esse horário não está mais livre. Posso te oferecer outro?`;
+  const textoOutro = `Olá, ${primeiro}! Recebi o seu pedido para ${quando}, mas esse horário não está mais livre. ${endereco ? `Você pode escolher outro aqui: ${endereco}` : 'Posso te oferecer outro?'}`;
   const passou = p.data < new Date().toLocaleDateString('sv-SE');
   return (
     <li
@@ -248,6 +274,11 @@ function CartaoPedido({
           {p.para === 'menor' && p.menorNome ? p.menorNome : p.nome}
         </strong>
         <span className="text-xs text-texto-suave">
+          {p.situacao === 'conversa' && (
+            <>
+              <strong className="text-texto">Em conversa</strong> ·{' '}
+            </>
+          )}
           {link} · chegou {dataBr(p.recebidoEm.slice(0, 10))}
         </span>
       </div>
@@ -297,12 +328,13 @@ function CartaoPedido({
           href={linkWhatsApp(p.celular, ocupado || passou ? textoOutro : textoConfirmar)}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={aoResponder}
           className="inline-flex min-h-11 items-center gap-1.5 rounded-ui px-3 text-sm text-primaria"
         >
           <MessageCircle size={16} aria-hidden /> Responder pelo WhatsApp
         </a>
-        <Botao tamanho="medio" variante="fantasma" onClick={aoRecusar}>
-          <X size={16} aria-hidden /> Recusar
+        <Botao tamanho="medio" variante="fantasma" onClick={aoNaoConverteu}>
+          <UserX size={16} aria-hidden /> Não converteu
         </Botao>
         <Botao tamanho="medio" variante="fantasma" onClick={aoArquivar}>
           <Archive size={16} aria-hidden /> Arquivar

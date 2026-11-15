@@ -90,6 +90,12 @@ describe('ficha do pedido', () => {
     const t = textoConsentimento({ nome: 'Ana Inventada', titulo: 'Psicóloga', crp: '06/000000' });
     expect(t).toContain('Ana Inventada, psicóloga (CRP 06/000000)');
     expect(t).toContain('5 anos');
-    expect(t).toContain('90 dias');
+    expect(t).toContain('6 meses');
+    expect(
+      textoConsentimento({ nome: 'Ana', titulo: 'Psicóloga', crp: '06/1', guardaMeses: 12 }),
+    ).toContain('12 meses');
+    expect(
+      textoConsentimento({ nome: 'Ana', titulo: 'Psicóloga', crp: '06/1', guardaMeses: 99 }),
+    ).toContain('6 meses');
   });
 });

@@ -17,6 +17,7 @@ CREATE TABLE `pedidos_horario` (
 	`menor_nascimento` text,
 	`consentimento` text NOT NULL,
 	`contato_futuro` integer DEFAULT false NOT NULL,
+	`guarda_meses` integer DEFAULT 6 NOT NULL,
 	`situacao` text DEFAULT 'novo' NOT NULL,
 	`paciente_id` text,
 	`sessao_id` text,

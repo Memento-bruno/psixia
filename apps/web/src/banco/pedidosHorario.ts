@@ -1,14 +1,27 @@
 // Pedidos de horário da agenda pública (ADR 0028, fase 6): a ficha aberta no banco dela, a lista da
 // tela "Pedidos de horário", cadastrar quem pediu (ou achar quem já é paciente pelo CPF) e marcar
-// como agendado, recusado ou arquivado. Nada vira sessão sozinho: a psicóloga confirma.
+// a situação: novo, em conversa, virou paciente, não converteu ou arquivado. Nada vira sessão
+// sozinho: a psicóloga confirma.
 //
 // Guarda (o que a página promete no consentimento): pedido que não virou atendimento tem os dados
-// pessoais apagados em 90 dias; o que virou fica com o paciente (5 anos, regra do CFP).
+// pessoais apagados no prazo escolhido por ela (6 meses por padrão, guardado em cada pedido com o
+// prazo que a pessoa aceitou); o que virou fica com o paciente (5 anos, regra do CFP).
 import { formatarCpf } from '@psixia/core';
 import { type Banco, emTransacao, valor } from '@psixia/db';
 import { criarPaciente, type DadosPaciente } from './pacientes';
 
-export type SituacaoPedido = 'novo' | 'agendado' | 'recusado' | 'arquivado';
+export type SituacaoPedido = 'novo' | 'conversa' | 'agendado' | 'nao_converteu' | 'arquivado';
+
+export const NOME_SITUACAO: Record<SituacaoPedido, string> = {
+  novo: 'Novo',
+  conversa: 'Em conversa',
+  agendado: 'Virou paciente',
+  nao_converteu: 'Não converteu',
+  arquivado: 'Arquivado',
+};
+
+/** Ainda pedem resposta dela (aparecem no alto da tela). */
+export const emAberto = (s: SituacaoPedido) => s === 'novo' || s === 'conversa';
 
 export type PedidoHorario = {
   id: string;
@@ -26,16 +39,27 @@ export type PedidoHorario = {
   menorNascimento: string | null;
   consentimento: string;
   contatoFuturo: boolean;
+  guardaMeses: number;
+  /** Quando os dados pessoais são apagados, se não virar atendimento (ISO). */
+  apagaEm: string | null;
   situacao: SituacaoPedido;
   pacienteId: string | null;
   sessaoId: string | null;
   resolvidoEm: string | null;
 };
 
-/** Pedido que não virou atendimento: dados pessoais apagados depois disso (consentimento). */
-export const GUARDAR_PEDIDO_DIAS = 90;
-
 type Linha = Record<string, string | number | null>;
+
+/** Data em que vence a guarda: recebido + meses (no fim do mês mais curto, o último dia dele). */
+export function vencimentoGuarda(recebidoEm: string, meses: number): string {
+  const d = new Date(recebidoEm);
+  const dia = d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + meses);
+  const ultimo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+  d.setUTCDate(Math.min(dia, ultimo));
+  return d.toISOString();
+}
 
 const doBanco = (l: Linha): PedidoHorario => ({
   id: String(l.id),
@@ -53,6 +77,11 @@ const doBanco = (l: Linha): PedidoHorario => ({
   menorNascimento: (l.menor_nascimento as string | null) ?? null,
   consentimento: String(l.consentimento),
   contatoFuturo: Number(l.contato_futuro) === 1,
+  guardaMeses: Number(l.guarda_meses) || 6,
+  apagaEm:
+    l.situacao === 'agendado'
+      ? null
+      : vencimentoGuarda(String(l.recebido_em), Number(l.guarda_meses) || 6),
   situacao: (l.situacao as SituacaoPedido) ?? 'novo',
   pacienteId: (l.paciente_id as string | null) ?? null,
   sessaoId: (l.sessao_id as string | null) ?? null,
@@ -61,15 +90,14 @@ const doBanco = (l: Linha): PedidoHorario => ({
 
 /** Apaga os dados pessoais dos pedidos que não viraram atendimento e passaram do prazo. */
 export function limparPedidosAntigos(banco: Banco, agora = new Date()): number {
-  const corte = new Date(agora.getTime() - GUARDAR_PEDIDO_DIAS * 86_400_000).toISOString();
-  const ids = banco
-    .all<{ id: string }>(
-      `SELECT id FROM pedidos_horario WHERE excluido_em IS NULL AND situacao <> 'agendado'
-       AND recebido_em < ?`,
-      [corte],
-    )
-    .map((l) => l.id);
   const iso = agora.toISOString();
+  const ids = banco
+    .all<{ id: string; recebido_em: string; guarda_meses: number }>(
+      `SELECT id, recebido_em, guarda_meses FROM pedidos_horario
+       WHERE excluido_em IS NULL AND situacao <> 'agendado'`,
+    )
+    .filter((l) => vencimentoGuarda(l.recebido_em, Number(l.guarda_meses) || 6) <= iso)
+    .map((l) => l.id);
   for (const id of ids)
     banco.run(
       `UPDATE pedidos_horario SET nome = '', cpf = '', email = '', celular = '', menor_nome = NULL,
@@ -180,6 +208,7 @@ export function marcarPedidoHorario(
   extra: { sessaoId?: string | undefined; pacienteId?: string | undefined } = {},
   agora = new Date(),
 ): PedidoHorario {
+  if (!(situacao in NOME_SITUACAO)) throw new Error('Situação inválida.');
   obter(banco, id);
   const iso = agora.toISOString();
   banco.run(
@@ -187,7 +216,7 @@ export function marcarPedidoHorario(
      paciente_id = COALESCE(?, paciente_id), atualizado_em = ? WHERE id = ?`,
     [
       situacao,
-      situacao === 'novo' ? null : iso,
+      emAberto(situacao) ? null : iso,
       extra.sessaoId ?? null,
       extra.pacienteId ?? null,
       iso,

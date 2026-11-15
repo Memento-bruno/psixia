@@ -77,7 +77,8 @@ export function TelaLgpd() {
       pedir('modoDeEntrada', {}),
       pedir('obterAgendasExternas', {}),
       pedir('obterCampanhas', {}),
-    ]).then(([modo, agendas, campanhas]) => {
+      pedir('obterAgendaPublica', {}),
+    ]).then(([modo, agendas, campanhas, publica]) => {
       const provedor = modo?.modo === 'conta' ? modo.provedor : null;
       setConta(provedor ? NOME_CONTA[provedor] : null);
       setUso({
@@ -85,6 +86,7 @@ export function TelaLgpd() {
         agendaGoogle: agendas.some((a) => a.provedor === 'google' && a.sessoes),
         agendaOutlook: agendas.some((a) => a.provedor === 'microsoft' && a.sessoes),
         whatsappApi: !!campanhas.whatsappApi,
+        agendaPublica: publica ? { guardaMeses: publica.guardaMeses } : null,
       });
     });
   }, []);

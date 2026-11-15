@@ -30,6 +30,8 @@ export type FichaPedido = {
   consentimento: string;
   /** Aceitou receber contato futuro sobre horários (opcional, caixa separada). */
   contatoFuturo: boolean;
+  /** Prazo de guarda, em meses, prometido no consentimento (se não virar atendimento). */
+  guardaMeses?: number;
 };
 
 export type EntradaFicha = {
@@ -43,9 +45,26 @@ export type EntradaFicha = {
   consentiu: boolean;
 };
 
+/** Quanto tempo o pedido que não vira atendimento fica guardado no app (padrão; ela pode mudar). */
+export const GUARDA_PEDIDO_MESES_PADRAO = 6;
+export const GUARDA_PEDIDO_MESES_OPCOES = [3, 6, 12] as const;
+
+/** Prazo de guarda aceito (1 a 24 meses); fora disso, o padrão. */
+export const guardaMesesValida = (n: unknown): number =>
+  Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 24
+    ? (n as number)
+    : GUARDA_PEDIDO_MESES_PADRAO;
+
 /** O consentimento (LGPD e Código de Ética): quem recebe, para quê e por quanto tempo. */
-export const textoConsentimento = (a: { nome: string; titulo: string; crp: string }) =>
-  `Autorizo que ${a.nome}, ${a.titulo.toLowerCase()} (CRP ${a.crp}), receba estes dados para combinar o atendimento e seja responsável por eles, guardando-os pelo tempo que o Conselho Federal de Psicologia exige (5 anos, se o atendimento acontecer); se não acontecer, os dados são apagados em até 90 dias.`;
+export const textoConsentimento = (a: {
+  nome: string;
+  titulo: string;
+  crp: string;
+  guardaMeses?: number | undefined;
+}) => {
+  const meses = guardaMesesValida(a.guardaMeses);
+  return `Autorizo que ${a.nome}, ${a.titulo.toLowerCase()} (CRP ${a.crp}), receba estes dados para combinar o atendimento e seja responsável por eles, guardando-os pelo tempo que o Conselho Federal de Psicologia exige (5 anos, se o atendimento acontecer); se não acontecer, os dados são apagados em até ${meses} ${meses === 1 ? 'mês' : 'meses'}.`;
+};
 
 const limpo = (s: string | undefined) => (s ?? '').trim().replace(/\s+/g, ' ');
 

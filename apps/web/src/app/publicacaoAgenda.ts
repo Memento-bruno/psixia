@@ -78,6 +78,7 @@ export function montarPublicacao(a: {
       antecedenciaHoras: a.horario.regras.antecedenciaHoras,
       diasAFrente: a.horario.regras.diasAFrente,
       pedidosPorSemana: a.horario.regras.pedidosPorSemana,
+      guardaMeses: a.config.guardaMeses,
     },
     whatsapp: a.config.whatsapp,
     modelo: a.config.modelo,

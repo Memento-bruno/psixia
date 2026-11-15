@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7de39170-d158-47a5-8731-0018d5e4b716",
+  "id": "b957bee5-6992-4eb2-b710-2f1ce36eaca2",
   "prevId": "a044062a-4985-4e46-8def-2b81c0293760",
   "tables": {
     "agenda_eventos": {
@@ -3583,6 +3583,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "guarda_meses": {
+          "name": "guarda_meses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 6
         },
         "situacao": {
           "name": "situacao",

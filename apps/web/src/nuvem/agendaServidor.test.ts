@@ -444,6 +444,23 @@ describe('página pública (fase 4)', () => {
     expect(csp).toContain("script-src 'self'");
     expect(csp).toMatch(/style-src 'self' 'sha256-/);
     expect(csp).not.toContain('unsafe-inline');
+    // Rodapé: não é emergência (CVV e SAMU) e o aviso de privacidade da agenda.
+    expect(t).toContain('Esta página não é um serviço de emergência.');
+    expect(t).toContain('href="tel:188"');
+    expect(t).toContain('href="tel:192"');
+    expect(t).toContain('href="/_/privacidade.html"');
+  });
+
+  it('o prazo de guarda escolhido vai para a ficha; fora de 1 a 24 meses é recusado', async () => {
+    esquecerMemoria();
+    const b = await publicada({
+      regras: { antecedenciaHoras: 12, diasAFrente: 30, guardaMeses: 12 },
+    });
+    const t = await (await abrir(envDe(b, { n: 0 }), '/ana-souza')).text();
+    expect(t).toContain('"guardaMeses":12');
+    await expect(
+      publicada({ regras: { antecedenciaHoras: 12, diasAFrente: 30, guardaMeses: 30 } }),
+    ).rejects.toMatchObject({ codigo: 'invalido' });
   });
 
   it('link desligado, desconhecido, apelido reservado e agenda inexistente: "Agenda fechada"', async () => {

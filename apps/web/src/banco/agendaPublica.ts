@@ -10,6 +10,8 @@ import {
   conferirFicha,
   type FichaPedido,
   fraseAssinada,
+  GUARDA_PEDIDO_MESES_PADRAO,
+  guardaMesesValida,
   MODELO_PADRAO,
   type ModoMascara,
   normalizarCelular,
@@ -49,6 +51,8 @@ export type ConfigAgendaPublica = {
   /** WhatsApp de agendamento, `55…`, entregue só depois da ficha (fase 5). */
   whatsapp: string | null;
   modelo: string;
+  /** Meses que o pedido que não virou atendimento fica guardado (vai no consentimento). */
+  guardaMeses: number;
   links: LinkAgenda[];
   criadaEm: string;
   /** As chaves públicas (as privadas ficam guardadas e nunca vão para a tela). */
@@ -70,7 +74,10 @@ function lerGuardado(banco: Banco): Guardado | null {
   if (!v) return null;
   try {
     const g = JSON.parse(v) as Guardado;
-    return g?.apelido && g.privadaAssinatura ? g : null;
+    if (!g?.apelido || !g.privadaAssinatura) return null;
+    // Guardada antes do prazo de guarda ser escolhido: o padrão.
+    g.guardaMeses = guardaMesesValida(g.guardaMeses);
+    return g;
   } catch {
     return null;
   }
@@ -126,6 +133,7 @@ export async function prepararAgendaPublica(
     apresentacao: null,
     whatsapp: null,
     modelo: MODELO_PADRAO,
+    guardaMeses: GUARDA_PEDIDO_MESES_PADRAO,
     links: [
       { id: 'principal', nome: 'Link principal', ativo: true, criadoEm: agora.toISOString() },
     ],
@@ -140,7 +148,10 @@ export async function prepararAgendaPublica(
 }
 
 export type MudancasAgenda = Partial<
-  Pick<ConfigAgendaPublica, 'ligada' | 'modo' | 'titulo' | 'apresentacao' | 'whatsapp' | 'modelo'>
+  Pick<
+    ConfigAgendaPublica,
+    'ligada' | 'modo' | 'titulo' | 'apresentacao' | 'whatsapp' | 'modelo' | 'guardaMeses'
+  >
 >;
 
 /** Muda o que a psicóloga escolhe na tela (links têm ações próprias). */
@@ -175,6 +186,7 @@ export function salvarAgendaPublica(banco: Banco, m: MudancasAgenda): ConfigAgen
       erros.modelo = `Só dá para usar ${VARIAVEIS_MODELO.join(', ')}. Tire ${desconhecidas.join(', ')}.`;
     g.modelo = t;
   }
+  if (m.guardaMeses !== undefined) g.guardaMeses = guardaMesesValida(Number(m.guardaMeses));
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   gravar(banco, g);
   return semChaves(g);
@@ -338,6 +350,7 @@ export async function receberPedidosAgenda(
       menor_nascimento: c.menor?.nascimento ?? null,
       consentimento: f.consentimento.slice(0, 1000),
       contato_futuro: f.contatoFuturo === true,
+      guarda_meses: guardaMesesValida(f.guardaMeses),
     });
     novos++;
   }
