@@ -28,7 +28,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0026](0026-envelope-cifrado-paciente-responde-de-casa.md) | Envelope cifrado: o paciente responde de casa por uma página estática; pedido e resposta só no fragmento do link; chave X25519 por pedido, uso único e validade; nada em servidor | Aceita (pedido do Bruno em 2026-11-06) |
 | [0027](0027-licenca-mercado-pago-e-autenticador.md) | Licença: teste grátis (dias pela administração), planos de 1, 2 e 3 anos pelo Mercado Pago, licença assinada conferida sem internet, administração escondida com senha e TOTP, código do autenticador opcional no 1º login do dia | Aceita (pedido do Bruno em 2026-11-13) |
 | [0028](0028-agenda-publica-mascara.md) | Agenda pública "máscara": só livre ou indisponível sai do aparelho; ficha selada no navegador e guardada cifrada no Worker até o app buscar; WhatsApp com mensagem pronta; reserva automática por código HMAC por agenda depois da 1ª sessão; Worker separado, plano gratuito | Aceita (pedido do Bruno em 2026-11-15) |
-| [0029](0029-area-do-paciente.md) | Área do paciente: entra com Google ou Microsoft, escolhe a psicóloga, preenche os pedidos; documentos em PDF no Drive/OneDrive dele e, pela caixa de passagem selada, no banco e no Drive dela, sem o servidor ler; plano gratuito | Proposta (pedido do Bruno em 2026-11-15) |
+| [0029](0029-area-do-paciente.md) | Área do paciente: entra com Google ou Microsoft, escolhe a psicóloga, preenche os pedidos; documentos em PDF no Drive/OneDrive dele e, pela caixa de passagem selada, no banco e no Drive dela, sem o servidor ler; plano gratuito | Aceita (pedido do Bruno em 2026-11-15) |
 
 ## Modelo
 
