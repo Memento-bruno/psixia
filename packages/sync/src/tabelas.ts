@@ -71,6 +71,8 @@ export const TABELAS_SYNC: Readonly<Record<string, RegraTabela>> = {
   // Grupo F (06/11): lista de espera e autorizações dos convênios.
   lista_espera: {},
   autorizacoes_convenio: {},
+  // Agenda pública (ADR 0028): o pedido entra pelo id do envio, igual em todos os aparelhos.
+  pedidos_horario: {},
 };
 
 export const ehClinica = (tabela: string, campo: string) =>

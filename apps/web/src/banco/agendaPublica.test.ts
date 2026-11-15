@@ -3,7 +3,7 @@
 // montada só com começo e fim do que ocupa. Só dados INVENTADOS.
 
 import { deBase64Url, fraseAssinada, REGRAS_RESERVA_PADRAO } from '@psixia/core';
-import { assinaturaConfere, deBase64, prontoCaixa } from '@psixia/crypto/caixa';
+import { assinaturaConfere, deBase64, paraBase64, prontoCaixa, selar } from '@psixia/crypto/caixa';
 import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
 import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import {
   mudarLinkAgenda,
   obterAgendaPublica,
   prepararAgendaPublica,
+  receberPedidosAgenda,
   salvarAgendaPublica,
 } from './agendaPublica';
 import type { PacienteLista } from './consultas';
@@ -187,5 +188,91 @@ describe('publicação montada no aparelho', () => {
       ocupados: [],
     });
     expect(pub.mascara.dias).toEqual([]);
+  });
+});
+
+describe('pedidos de horário recebidos (fase 5)', () => {
+  const ficha = (envio: string, extra: Record<string, unknown> = {}) => ({
+    v: 1,
+    envio,
+    em: '2026-11-15T12:00:00.000Z',
+    link: 'principal',
+    horario: { data: '2026-11-24', min: 540, duracao: 50 },
+    para: 'si',
+    pessoa: {
+      nome: 'Maria Inventada Silva',
+      cpf: '52998224725',
+      email: 'maria@example.com',
+      celular: '+5511988887777',
+    },
+    menor: null,
+    consentimento: 'Autorizo (texto de teste).',
+    contatoFuturo: true,
+    ...extra,
+  });
+  const selado = (chave: string, f: unknown) =>
+    paraBase64(selar(deBase64(chave), new TextEncoder().encode(JSON.stringify(f))));
+
+  it('abre com a chave da agenda, guarda uma vez e devolve tudo o que tratou', async () => {
+    const b = novo();
+    const c = await prepararAgendaPublica(b, 'ana-inventada', 'Psicóloga');
+    const pedidos = [
+      {
+        envio: 'envio-aaaaaaaaaaaaaa',
+        link: 'principal',
+        pacote: selado(c.chaveCaixa, ficha('envio-aaaaaaaaaaaaaa')),
+        recebido_em: Date.UTC(2026, 10, 15, 12),
+      },
+      // Selado para outra chave: não abre.
+      {
+        envio: 'envio-bbbbbbbbbbbbbb',
+        link: 'principal',
+        pacote: selado(paraBase64(new Uint8Array(32).fill(3)), ficha('envio-bbbbbbbbbbbbbb')),
+        recebido_em: 0,
+      },
+      // Envio de dentro diferente do de fora (pacote reaproveitado): recusa.
+      {
+        envio: 'envio-cccccccccccccc',
+        link: 'principal',
+        pacote: selado(c.chaveCaixa, ficha('outro-envio-qualquer')),
+        recebido_em: 0,
+      },
+      // CPF inválido (página adulterada): recusa.
+      {
+        envio: 'envio-dddddddddddddd',
+        link: 'principal',
+        pacote: selado(
+          c.chaveCaixa,
+          ficha('envio-dddddddddddddd', {
+            pessoa: {
+              nome: 'Maria Inventada',
+              cpf: '11111111111',
+              email: 'm@example.com',
+              celular: '+5511988887777',
+            },
+          }),
+        ),
+        recebido_em: 0,
+      },
+      { envio: 'envio-eeeeeeeeeeeeee', link: 'principal', pacote: 'lixo', recebido_em: 0 },
+    ];
+    const r = await receberPedidosAgenda(b, pedidos, new Date('2026-11-15T13:00:00Z'));
+    expect(r).toEqual({ tratados: pedidos.map((p) => p.envio), novos: 1, recusados: 4 });
+    const linhas = b.all('SELECT * FROM pedidos_horario');
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({
+      id: 'envio-aaaaaaaaaaaaaa',
+      data: '2026-11-24',
+      minuto: 540,
+      nome: 'Maria Inventada Silva',
+      cpf: '52998224725',
+      celular: '+5511988887777',
+      situacao: 'novo',
+      contato_futuro: 1,
+    });
+    // Outro aparelho busca o mesmo pedido: não duplica.
+    const de_novo = await receberPedidosAgenda(b, pedidos.slice(0, 1));
+    expect(de_novo.novos).toBe(0);
+    expect(b.all('SELECT id FROM pedidos_horario')).toHaveLength(1);
   });
 });

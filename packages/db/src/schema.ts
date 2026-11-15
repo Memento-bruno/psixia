@@ -976,6 +976,45 @@ export const lista_espera = sqliteTable(
   (t) => [index('lista_espera_entrada').on(t.entrada)],
 );
 
+/**
+ * Pedido de horário da agenda pública (ADR 0028, fases 5 e 6): a ficha que a pessoa preencheu na
+ * página, selada para a chave da agenda e aberta só aqui, no banco cifrado. O `id` é o id do envio
+ * (o mesmo nos dois aparelhos, então o pedido nunca entra duas vezes). Nada disso vira paciente
+ * sozinho: a psicóloga confirma e transforma em sessão.
+ */
+export const pedidos_horario = sqliteTable(
+  'pedidos_horario',
+  {
+    ...controle,
+    /** Quando o servidor da agenda recebeu (ISO). */
+    recebido_em: text().notNull(),
+    /** Id do link que trouxe (`principal` ou o id curto); o nome do link está na configuração. */
+    link_id: text().notNull(),
+    /** O horário pedido, em Brasília: `AAAA-MM-DD`, minuto do dia e duração. */
+    data: text().notNull(),
+    minuto: integer().notNull(),
+    duracao_min: integer().notNull(),
+    /** `si` (a própria pessoa) ou `menor` (os dados são do responsável). */
+    para: text().notNull(),
+    nome: text().notNull(),
+    cpf: text().notNull(),
+    email: text().notNull(),
+    /** `+55…`. */
+    celular: text().notNull(),
+    menor_nome: text(),
+    menor_nascimento: text(),
+    /** O texto do consentimento que a pessoa marcou, como estava na página. */
+    consentimento: text().notNull(),
+    contato_futuro: booleano('contato_futuro').notNull().default(false),
+    /** `novo`, `agendado`, `recusado` ou `arquivado`. */
+    situacao: text().notNull().default('novo'),
+    paciente_id: text().references(() => pacientes.id, { onDelete: 'set null' }),
+    sessao_id: text(),
+    resolvido_em: text(),
+  },
+  (t) => [index('pedidos_horario_recebido').on(t.recebido_em)],
+);
+
 /** Autorização do convênio (guia/senha): quantas sessões e até quando. */
 export const autorizacoes_convenio = sqliteTable(
   'autorizacoes_convenio',

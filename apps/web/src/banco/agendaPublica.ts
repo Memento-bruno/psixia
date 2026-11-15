@@ -7,6 +7,8 @@
 // assinatura de cada publicação por aqui.
 import {
   apelidoValido,
+  conferirFicha,
+  type FichaPedido,
   fraseAssinada,
   MODELO_PADRAO,
   type ModoMascara,
@@ -15,6 +17,7 @@ import {
   VARIAVEIS_MODELO,
 } from '@psixia/core';
 import {
+  abrirSelado,
   assinar,
   deBase64,
   novoParAssinatura,
@@ -22,7 +25,7 @@ import {
   paraBase64,
   prontoCaixa,
 } from '@psixia/crypto/caixa';
-import { type Banco, uuidv7, valor } from '@psixia/db';
+import { type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export const CHAVE_AGENDA_PUBLICA = 'agenda.publica';
@@ -233,7 +236,7 @@ export function esquecerAgendaPublica(banco: Banco): void {
  */
 export async function assinarPedidoAgenda(
   banco: Banco,
-  acao: 'criar' | 'publicar' | 'excluir',
+  acao: 'criar' | 'publicar' | 'excluir' | 'buscar',
   corpo: string,
   ts: number,
 ): Promise<{ apelido: string; assinatura: string }> {
@@ -243,4 +246,100 @@ export async function assinarPedidoAgenda(
   const frase = await fraseAssinada(acao, g.apelido, ts, corpo);
   const s = assinar(deBase64(g.privadaAssinatura), frase);
   return { apelido: g.apelido, assinatura: paraBase64Url(s) };
+}
+
+// ─── Pedidos de horário (fase 5) ─────────────────────────────────────────────────────────────
+
+export type PedidoDoServidor = {
+  envio: string;
+  link: string;
+  pacote: string;
+  recebido_em: number;
+};
+
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Abre as fichas que vieram do servidor da agenda (seladas para a chave dela) e guarda como pedidos
+ * de horário. Devolve os envios já tratados (para o servidor apagar), inclusive os que não abriram
+ * ou não passaram na conferência (lixo não fica lá 30 dias). O mesmo envio nunca entra duas vezes.
+ */
+export async function receberPedidosAgenda(
+  banco: Banco,
+  pedidos: readonly PedidoDoServidor[],
+  agora = new Date(),
+): Promise<{ tratados: string[]; novos: number; recusados: number }> {
+  const g = lerGuardado(banco);
+  if (!g) throw new Error('Agenda pública não criada.');
+  await prontoCaixa();
+  const par = { publica: deBase64(g.chaveCaixa), privada: deBase64(g.privadaCaixa) };
+  const tratados: string[] = [];
+  let novos = 0;
+  let recusados = 0;
+  for (const p of pedidos) {
+    if (typeof p?.envio !== 'string') continue;
+    tratados.push(p.envio);
+    let f: FichaPedido;
+    try {
+      f = JSON.parse(new TextDecoder().decode(abrirSelado(par, deBase64(p.pacote)))) as FichaPedido;
+    } catch {
+      recusados++;
+      continue;
+    }
+    // Confere de novo (a página pode ter sido adulterada) e que o envio de dentro é o de fora.
+    const hoje = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const c = conferirFicha(
+      {
+        para: f?.para === 'menor' ? 'menor' : 'si',
+        nome: String(f?.pessoa?.nome ?? ''),
+        cpf: String(f?.pessoa?.cpf ?? ''),
+        email: String(f?.pessoa?.email ?? ''),
+        celular: String(f?.pessoa?.celular ?? ''),
+        menorNome: String(f?.menor?.nome ?? ''),
+        menorNascimento: String(f?.menor?.nascimento ?? ''),
+        consentiu: typeof f?.consentimento === 'string' && f.consentimento.length > 0,
+      },
+      hoje,
+    );
+    const h = f?.horario;
+    if (
+      !c.ok ||
+      f.envio !== p.envio ||
+      !h ||
+      !DATA.test(String(h.data)) ||
+      !Number.isInteger(h.min) ||
+      h.min < 0 ||
+      h.min >= 1440 ||
+      !Number.isInteger(h.duracao) ||
+      h.duracao < 10 ||
+      h.duracao > 240
+    ) {
+      recusados++;
+      continue;
+    }
+    const existe = valor<string>(banco, 'SELECT id FROM pedidos_horario WHERE id = ?', [p.envio]);
+    if (existe) continue;
+    const iso = agora.toISOString();
+    inserir(banco, schema.pedidos_horario, {
+      id: p.envio,
+      criado_em: iso,
+      atualizado_em: iso,
+      recebido_em: new Date(p.recebido_em).toISOString(),
+      link_id: String(p.link).slice(0, 12),
+      data: h.data,
+      minuto: h.min,
+      duracao_min: h.duracao,
+      para: c.menor ? 'menor' : 'si',
+      nome: c.pessoa.nome,
+      cpf: c.pessoa.cpf,
+      email: c.pessoa.email,
+      celular: c.pessoa.celular,
+      menor_nome: c.menor?.nome ?? null,
+      menor_nascimento: c.menor?.nascimento ?? null,
+      consentimento: f.consentimento.slice(0, 1000),
+      contato_futuro: f.contatoFuturo === true,
+    });
+    novos++;
+  }
+  return { tratados, novos, recusados };
 }

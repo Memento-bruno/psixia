@@ -13,6 +13,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Inbox,
   NotebookText,
   Plus,
   UserPlus,
@@ -162,6 +163,7 @@ export function TelaAgenda() {
         titulo="Agenda"
         acao={
           <div className="flex justify-end gap-2">
+            <LinkPedidos />
             <Botao onClick={() => setAgendar({ data: dia })} aria-label="Agendar nova sessão">
               <CalendarClock size={16} aria-hidden />
               <span className="sm:hidden">Agendar</span>
@@ -1631,5 +1633,30 @@ function LigacaoAgenda() {
         </Link>
       ))}
     </>
+  );
+}
+
+/** Agenda pública (ADR 0028): o atalho para os pedidos de horário, com quantos estão esperando. */
+function LinkPedidos() {
+  const [novos, setNovos] = useState<number | null>(null);
+  const [tem, setTem] = useState(false);
+  useEffect(() => {
+    void pedir('obterAgendaPublica', {}).then((c) => setTem(!!c));
+    void pedir('contarPedidosNovos', {}).then(setNovos);
+  }, []);
+  if (!tem && !novos) return null;
+  const rotulo = novos
+    ? `Pedidos de horário (${novos} novo${novos > 1 ? 's' : ''})`
+    : 'Pedidos de horário';
+  return (
+    <Link to="/agenda/pedidos" aria-label={rotulo} title={rotulo} className={estiloBotao({})}>
+      <Inbox size={16} aria-hidden />
+      <span className="max-sm:sr-only">Pedidos</span>
+      {!!novos && (
+        <span className="rounded-full bg-primaria px-1.5 text-xs font-semibold text-white">
+          {novos}
+        </span>
+      )}
+    </Link>
   );
 }
