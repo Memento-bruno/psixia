@@ -2041,6 +2041,25 @@ const tratadores: {
   mudarLiberacao: async ({ pacienteId, liberar }) => mudarLiberacao(aberto(), pacienteId, liberar),
   receberReservasAgenda: async ({ reservas }) => receberReservasAgenda(aberto(), reservas),
   listarReservasAgenda: async ({ desde }) => listarReservasAgenda(aberto(), desde),
+  situacaoArea: async ({ pacienteId }) => areaPaciente.situacaoArea(aberto(), pacienteId),
+  convidarArea: async ({ pacienteId }) => {
+    // O convite vai pela caixa da agenda online: sem ela, não há por onde o paciente responder.
+    const agenda = obterAgendaPublica(aberto());
+    if (!agenda)
+      throw new ErroValidacao({
+        area: 'Crie a sua agenda online primeiro: a área do paciente usa o endereço dela.',
+      });
+    return areaPaciente.convidarArea(aberto(), pacienteId, agenda.apelido);
+  },
+  liberarNaArea: async (p) => areaPaciente.liberarNaArea(aberto(), p),
+  recolherDaArea: async ({ id }) => {
+    await areaPaciente.recolherDaArea(aberto(), id);
+    return true;
+  },
+  desligarArea: async ({ pacienteId }) => {
+    await areaPaciente.desligarArea(aberto(), pacienteId);
+    return true;
+  },
   envelopesParaEnviar: async ({ limite }) => areaPaciente.envelopesParaEnviar(aberto(), limite),
   marcarEntregues: async ({ ids }) => {
     areaPaciente.marcarEntregues(aberto(), ids);

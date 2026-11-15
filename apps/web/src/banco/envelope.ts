@@ -124,6 +124,8 @@ export type PedidoPaciente = {
   assinatura: AssinaturaPaciente | null;
   /** Diário: quantos envios chegaram. */
   envios: number;
+  /** Liberado na área do paciente (ADR 0029), não por link. */
+  naArea: boolean;
 };
 
 export type NovoPedido = {
@@ -171,10 +173,11 @@ type Linha = {
   resposta: string | null;
   envios: string | null;
   decisoes: string | null;
+  na_area: number | null;
 };
 
 const COLUNAS = `id, paciente_id, tipo, titulo, conteudo, referencia, chave_publica, chave_privada,
-  criado_em, expira_em, recebido_em, cancelado_em, resposta, envios, decisoes`;
+  criado_em, expira_em, recebido_em, cancelado_em, resposta, envios, decisoes, na_area`;
 
 function lerJson<T>(t: string | null, padrao: T): T {
   if (!t) return padrao;
@@ -223,6 +226,7 @@ function paraPedido(l: Linha, agora: Date): PedidoPaciente {
     decisoes: lerJson<Record<string, Decisao>>(l.decisoes, {}),
     assinatura: ref.assinatura ?? null,
     envios: lerJson<string[]>(l.envios, []).length,
+    naArea: !!l.na_area,
   };
 }
 

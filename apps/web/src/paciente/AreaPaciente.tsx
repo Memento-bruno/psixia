@@ -356,6 +356,13 @@ export function AreaPaciente({ dados }: { dados: DadosPagina }) {
           {sessao ? NOME_NUVEM[sessao.provedor] : 'Google Drive ou OneDrive'}), na pasta Psixia. O
           nosso servidor não lê nada disso.
         </p>
+        <p className="mt-2 mb-0">
+          <a href="/_/privacidade.html" className="text-primaria underline">
+            Aviso de privacidade
+          </a>{' '}
+          · Não é um serviço de emergência: em crise, ligue <a href="tel:188">188</a> (CVV) ou{' '}
+          <a href="tel:192">192</a> (SAMU).
+        </p>
       </footer>
     </div>
   );
