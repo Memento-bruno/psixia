@@ -241,3 +241,114 @@ export async function abrirResposta(
     throw new PacoteInvalido('Resposta de outro pedido ou de formato desconhecido');
   return c as ConteudoResposta;
 }
+
+// ─── Área do paciente (ADR 0029): envelope selado PARA o paciente ────────────────────────────
+//
+// O caminho de volta do 0026. A psicóloga libera um item (pedido, diário) ou responde algo, e o
+// app sela para a chave pública do PACIENTE (par X25519 que nasce no navegador dele e mora na pasta
+// escondida do Drive/OneDrive dele). O envelope passa pela caixa da agenda (Durable Object), que só
+// vê `PSIXIA-P1.<dados>` e o tamanho. Só o navegador do paciente abre.
+
+/** Começo de todo envelope para o paciente: o formato e a versão. */
+export const PREFIXO_PACIENTE = 'PSIXIA-P1';
+/** Maior envelope aceito na caixa de passagem (texto inteiro, com o prefixo). */
+export const LIMITE_ENVELOPE_CAIXA = 64 * 1024;
+
+/** Chaves do paciente: o mesmo formato das do pedido. A privada fica só no Drive dele. */
+export type ChavesPaciente = ChavesPedido;
+
+/** O que vai selado dentro do envelope para o paciente. */
+export type ConteudoParaPaciente<T = unknown> = {
+  v: 1;
+  /** Aleatório, um por envio: o mesmo envelope lido duas vezes conta uma vez. */
+  envio: string;
+  /** Relógio do aparelho da psicóloga (informativo). */
+  enviadoEm: string;
+  dados: T;
+};
+
+/** Par de chaves novo do paciente (feito uma vez, no navegador dele). */
+export const novasChavesPaciente = novasChavesPedido;
+
+/** Confere se o texto é uma chave pública X25519 em base64 URL (sem abrir nada). */
+export async function chavePublicaValida(publica: unknown): Promise<boolean> {
+  if (typeof publica !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(publica)) return false;
+  await sodium.ready;
+  try {
+    return deB64(publica).length === sodium.crypto_box_PUBLICKEYBYTES;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Sela `dados` para a chave pública do paciente. Devolve `PSIXIA-P1.<dados>`. Lança
+ * `PacoteInvalido` se a chave não presta ou se o envelope passa do limite da caixa.
+ */
+export async function selarParaPaciente(
+  publicaPaciente: string,
+  dados: unknown,
+  agora = new Date(),
+): Promise<string> {
+  await sodium.ready;
+  if (!(await chavePublicaValida(publicaPaciente)))
+    throw new PacoteInvalido('Chave do paciente inválida');
+  const conteudo: ConteudoParaPaciente = {
+    v: 1,
+    envio: b64(sodium.randombytes_buf(16)),
+    enviadoEm: agora.toISOString(),
+    dados,
+  };
+  const selado = sodium.crypto_box_seal(
+    await comprimir(JSON.stringify(conteudo)),
+    deB64(publicaPaciente),
+  );
+  const envelope = `${PREFIXO_PACIENTE}.${b64(selado)}`;
+  if (envelope.length > LIMITE_ENVELOPE_CAIXA) throw new PacoteInvalido('Conteúdo grande demais');
+  return envelope;
+}
+
+const ENVELOPE_PACIENTE = new RegExp(`^${PREFIXO_PACIENTE}\\.([A-Za-z0-9_-]+)$`);
+
+/**
+ * Abre, no navegador do paciente, um envelope que veio da caixa. Lança `PacoteInvalido` se foi
+ * alterado, se é para outra chave, se passa do limite ou se o conteúdo não tem o formato esperado.
+ */
+export async function abrirParaPaciente(
+  chaves: ChavesPaciente,
+  envelope: string,
+): Promise<ConteudoParaPaciente> {
+  await sodium.ready;
+  if (typeof envelope !== 'string' || envelope.length > LIMITE_ENVELOPE_CAIXA)
+    throw new PacoteInvalido('Conteúdo grande demais');
+  const m = ENVELOPE_PACIENTE.exec(envelope.trim());
+  if (!m) throw new PacoteInvalido('Envelope de formato desconhecido');
+  const publica = deB64(chaves.publica);
+  const privada = deB64(chaves.privada);
+  let aberto: Uint8Array;
+  try {
+    aberto = sodium.crypto_box_seal_open(deB64(m[1] as string), publica, privada);
+  } catch {
+    throw new PacoteInvalido('Envelope alterado ou de outra pessoa');
+  } finally {
+    sodium.memzero(privada);
+  }
+  let conteudo: unknown;
+  try {
+    conteudo = JSON.parse(await descomprimir(aberto));
+  } catch (e) {
+    if (e instanceof PacoteInvalido) throw e;
+    throw new PacoteInvalido('Envelope estragado');
+  }
+  const c = conteudo as Partial<ConteudoParaPaciente>;
+  if (
+    !c ||
+    typeof c !== 'object' ||
+    c.v !== 1 ||
+    typeof c.envio !== 'string' ||
+    typeof c.enviadoEm !== 'string' ||
+    !('dados' in c)
+  )
+    throw new PacoteInvalido('Envelope de formato desconhecido');
+  return c as ConteudoParaPaciente;
+}

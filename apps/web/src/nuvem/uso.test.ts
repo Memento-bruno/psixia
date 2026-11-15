@@ -1,7 +1,13 @@
 // Monitor de uso (servidor/uso.ts e apps/web/src/nuvem/usoApi.ts).
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it, vi } from 'vitest';
-import { type Banco, preparar } from '../../../../servidor/licencas';
+import {
+  type Banco,
+  listarUsuarios,
+  preparar,
+  registrarAcesso,
+  resumo,
+} from '../../../../servidor/licencas';
 import { executar } from '../../../../servidor/rotasLicenca';
 import { LIMITE_WORKERS_DIA, montarPainel, nivelDe, somarUso } from '../../../../servidor/uso';
 import { apiDaUrl, contarBusca } from './usoApi';
@@ -145,5 +151,26 @@ describe('contador do app', () => {
     const f = contarBusca((async () => r) as never);
     expect(await f('https://www.googleapis.com/drive/v3/files')).toBe(r);
     expect(await f('https://exemplo.com/')).toBe(r);
+  });
+});
+
+describe('quem usa e com que frequência', () => {
+  it('conta dias de uso por pessoa e as pessoas ativas', () => {
+    const b = novoBanco();
+    const DIA = 86_400_000;
+    for (let i = 0; i < 10; i++) {
+      registrarAcesso(b, 'ana@exemplo.com', 'google', T0 - i * DIA);
+      registrarAcesso(b, 'ana@exemplo.com', 'google', T0 - i * DIA + 1000); // mesmo dia não duplica
+    }
+    registrarAcesso(b, 'bia@exemplo.com', 'microsoft', T0 - 20 * DIA);
+    registrarAcesso(b, 'cris@exemplo.com', 'google', T0 - 90 * DIA);
+    const u = listarUsuarios(b, '');
+    const por = (e: string) => u.find((x) => x.email === e);
+    expect(por('ana@exemplo.com')).toMatchObject({ dias30: 10, dias7: 7 });
+    expect(por('bia@exemplo.com')).toMatchObject({ dias30: 1, dias7: 0 });
+    expect(por('cris@exemplo.com')).toMatchObject({ dias30: 0 });
+    expect(por('ana@exemplo.com')?.cadastro).toBe(T0);
+    const r = resumo(b, T0);
+    expect(r).toMatchObject({ usuarios: 3, ativosHoje: 1, ativos7: 1, ativos30: 2 });
   });
 });
