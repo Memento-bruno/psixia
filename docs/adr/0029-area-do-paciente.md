@@ -44,6 +44,12 @@ No Drive dele ficam:
   preencheu (e, se o Bruno quiser, os recibos e declarações que ela mandar). Ele abre esses PDFs sem o
   Psixia, para sempre, mesmo se parar a terapia ou se a psicóloga sair do Psixia.
 - **Pasta escondida do app**: a chave do paciente (par X25519) e a lista das psicólogas ligadas.
+  No OneDrive, a permissão `Files.ReadWrite.AppFolder` só alcança a pasta do app, que aparece como
+  "Aplicativos/Psixia": o cofre e as pastas das psicólogas ficam lá, visíveis.
+
+O PDF é feito no navegador do paciente por um gerador pequeno, só de texto, com as fontes que todo
+leitor já tem (`@psixia/area-paciente`, `pdf.ts`): o compilador Typst do app tem ~28 MB, pesado demais
+para o celular dele.
 
 O nosso servidor nunca guarda a lista "esta conta é paciente desta psicóloga". Cada agenda só conhece
 os próprios códigos embaralhados (HMAC com sal por agenda, ADR 0028), e a lista que junta as
