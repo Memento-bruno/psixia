@@ -180,6 +180,9 @@ export async function convidarArea(
   return { id, fragmento: await codificarFragmento(link), para, de, expiraEm };
 }
 
+/** Título do resultado da resposta ao convite (a tela conta como "entrou na área"). */
+export const TITULO_CONVITE = 'Convite para a área do paciente';
+
 const resultadoConvite = (
   conviteId: string,
   l: LinhaArea | undefined,
@@ -191,7 +194,7 @@ const resultadoConvite = (
   pacienteId: l?.paciente_id ?? null,
   paciente: nome,
   tipo: null,
-  titulo: 'Convite para a área do paciente',
+  titulo: TITULO_CONVITE,
   resultado: r,
   mensagem,
 });
@@ -555,7 +558,11 @@ export async function receberCaixaDaAgenda(
       continue;
     if (r.envelope.startsWith(`${PREFIXO_CHAVE}.`)) {
       if ((await receberChaveDaAgenda(banco, r.codigo, r.envelope, agora)) === 'ligado') ligados++;
-    } else resultados.push(...(await receberNaArea(banco, r.envelope, agora, r.codigo)));
+    } else
+      for (const x of await receberNaArea(banco, r.envelope, agora, r.codigo)) {
+        if (x.titulo === TITULO_CONVITE && x.resultado === 'recebido') ligados++;
+        else resultados.push(x);
+      }
     tratados.push(r.id);
   }
   return { tratados, resultados, ligados };

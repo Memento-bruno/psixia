@@ -1,8 +1,9 @@
 // Área do paciente (ADR 0029), de ponta a ponta no navegador do paciente: o convite que a
 // psicóloga mandou, o login com o Google (de mentira), o cofre e o PDF no Drive (de mentira), o
-// "Meu cadastro" que chega pela caixa da agenda e a resposta que volta para ela. O lado da
-// psicóloga roda no Node com o mesmo banco do app (o cartão na ficha vem na fase seguinte); o
-// servidor da agenda e a página do paciente rodam de verdade. Só dados inventados.
+// "Meu cadastro" que chega pela caixa da agenda e a resposta que volta para ela. No 1º teste o lado
+// da psicóloga roda no Node com o mesmo banco do app; no 2º, pelo cartão "Área do paciente" da
+// ficha, no app de verdade. O servidor da agenda e a página do paciente rodam de verdade. Só dados
+// inventados.
 
 import { type BrowserContext, expect, test } from '@playwright/test';
 import { aplicarMigracoes, type Banco } from '@psixia/db';
@@ -18,7 +19,8 @@ import {
   receberCaixaDaAgenda,
 } from '../src/banco/areaPaciente';
 import { criarPaciente } from '../src/banco/pacientes';
-import { AGENDA, redirecionar, servidorDaAgenda } from './servidorAgenda';
+import { nav, usarExemplo } from './apoio';
+import { AGENDA, dadosProfissionais, redirecionar, servidorDaAgenda } from './servidorAgenda';
 
 const GOOGLE_ID = 'app-de-teste.apps.googleusercontent.com';
 const ACESSO = 'acesso-do-drive-de-mentira';
@@ -263,6 +265,10 @@ test('convite, login com o Drive, "Meu cadastro" pela caixa e PDF no Drive dele'
   await expect(page).toHaveURL(`${AGENDA}/paciente`);
   await expect(page.getByRole('heading', { name: 'Joana Inventada Araújo' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Quase lá' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Aviso de privacidade' })).toHaveAttribute(
+    'href',
+    '/_/privacidade.html',
+  );
   // O cofre (a chave e a lista) foi para a pasta escondida do Drive dele.
   expect(
     drive.arquivos.filter((a) => a.parents.includes('appDataFolder')).map((a) => a.name),
@@ -271,7 +277,7 @@ test('convite, login com o Drive, "Meu cadastro" pela caixa e PDF no Drive dele'
   // O app da psicóloga busca: liga a área e libera o "Meu cadastro"; na busca seguinte, leva.
   const b1 = await buscarComoApp(srv.env, app, {});
   const r1 = await receberCaixaDaAgenda(app, b1.respostas);
-  expect(r1.resultados.map((x) => x.resultado)).toEqual(['recebido']);
+  expect(r1).toMatchObject({ resultados: [], ligados: 1 });
   const b2 = await buscarComoApp(srv.env, app, {
     enviar: envelopesParaEnviar(app),
     confirmar: r1.tratados,
@@ -312,4 +318,145 @@ test('convite, login com o Drive, "Meu cadastro" pela caixa e PDF no Drive dele'
     expect(servidor).not.toContain(x);
   expect(fora).toEqual([]);
   expect(erros).toEqual([]);
+});
+
+test('cartão na ficha: convida, libera o diário, recebe e desliga a área', async ({ page }) => {
+  test.setTimeout(240_000);
+  esquecerChaves();
+  esquecerMemoria();
+  const google = await googleFalso();
+  const srv = servidorDaAgenda(page, {
+    SERVIDOR_SEGREDO: 'segredo-do-servidor-de-teste-com-32-letras-ou-mais',
+    LOGIN_GOOGLE_ID: GOOGLE_ID,
+    LOGIN_GOOGLE_SEGREDO: 'segredo-do-app-de-teste',
+    BUSCAR_LOGIN: google.buscar,
+  });
+  await srv.ligar();
+  await usarExemplo(page);
+  await dadosProfissionais(page);
+
+  // Sem agenda online, o cartão leva para criá-la.
+  const abrirFicha = async () => {
+    await nav(page).getByRole('link', { name: 'Pacientes' }).click();
+    await page
+      .getByRole('list', { name: 'Lista de pacientes' })
+      .getByRole('link', { name: /Juliana Castro/ })
+      .click();
+    await page.getByRole('tab', { name: 'De casa' }).click();
+    return page.getByRole('region', { name: 'Área do paciente' });
+  };
+  let cartao = await abrirFicha();
+  await expect(cartao.getByRole('link', { name: 'Criar a agenda online' })).toBeVisible();
+  await cartao.getByRole('link', { name: 'Criar a agenda online' }).click();
+  await page
+    .getByRole('form', { name: 'Horário de atendimento' })
+    .getByRole('button', { name: 'Salvar horário' })
+    .click();
+  const secao = page.getByRole('region', { name: 'Agenda pública' });
+  await secao.getByLabel('Endereço da sua agenda').fill('joana-inventada');
+  await secao.getByRole('button', { name: 'Criar meu link' }).click();
+  await expect(secao.getByRole('list', { name: 'Links da agenda' })).toBeVisible();
+  await secao.getByRole('button', { name: 'Publicar agora' }).click();
+  await expect(secao.getByRole('status').first()).toContainText(/Publicada|Nada mudou/);
+
+  // O convite: a mensagem pronta com o link de uso único.
+  cartao = await abrirFicha();
+  await cartao.getByRole('button', { name: 'Convidar para a área do paciente' }).click();
+  const mensagem = await cartao.getByLabel('Mensagem do convite').inputValue();
+  expect(mensagem).toContain('Olá, Juliana!');
+  const link = mensagem.match(/https:\/\/\S+\/paciente#\S+/)?.[0];
+  expect(link).toBeTruthy();
+  await expect(cartao).toContainText('Convite mandado.');
+  await expect(cartao.getByRole('button', { name: 'Fazer outro convite' })).toBeVisible();
+
+  // O paciente, em outro navegador.
+  const { viewport, isMobile, hasTouch, userAgent, deviceScaleFactor } = test.info().project.use;
+  const contexto = await page
+    .context()
+    .browser()
+    ?.newContext({
+      locale: 'pt-BR',
+      ...(viewport ? { viewport } : {}),
+      ...(isMobile !== undefined ? { isMobile } : {}),
+      ...(hasTouch !== undefined ? { hasTouch } : {}),
+      ...(userAgent ? { userAgent } : {}),
+      ...(deviceScaleFactor ? { deviceScaleFactor } : {}),
+    });
+  if (!contexto) throw new Error('sem navegador');
+  await srv.ligar(contexto);
+  await google.ligar(contexto);
+  const drive = await ligarDrive(contexto);
+  const v = await contexto.newPage();
+  const erros: string[] = [];
+  v.on('console', (m) => {
+    if (m.type() === 'error') erros.push(m.text());
+  });
+  await v.goto(link as string);
+  await v.getByRole('link', { name: 'Entrar com Google' }).click();
+  await expect(v.getByText('Pronto! Você entrou na área de Joana Inventada Araújo')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // A psicóloga busca: a Juliana entra na área e o "Meu cadastro" vai para lá.
+  const buscar = async () => {
+    await nav(page).getByRole('link', { name: 'Agenda' }).click();
+    await page.getByRole('link', { name: /Pedidos de horário/ }).click();
+    await page.getByRole('button', { name: 'Buscar agora' }).click();
+    await expect(page.getByRole('button', { name: 'Buscar agora' })).toBeEnabled();
+  };
+  await buscar();
+  await buscar();
+  cartao = await abrirFicha();
+  await expect(cartao).toContainText('Na área desde');
+
+  // Libera o diário de humor na área (sem link).
+  await page.getByRole('button', { name: /Diário de humor/ }).click();
+  await page.getByRole('button', { name: 'Liberar na área do paciente' }).click();
+  await expect(page.getByText('"Diário de humor" foi liberado na área do paciente.')).toBeVisible();
+  // "Meu cadastro" e o diário, os dois na área.
+  await expect(
+    page.getByRole('region', { name: 'Pedidos' }).getByText('Na área', { exact: true }),
+  ).toHaveCount(2);
+
+  // O paciente atualiza, anota um dia e envia.
+  await expect
+    .poll(
+      async () => {
+        await v.getByRole('button', { name: 'Atualizar' }).click();
+        return v.getByRole('button', { name: /Diário de humor/ }).count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(1);
+  await v.getByRole('button', { name: /Diário de humor/ }).click();
+  await v.getByRole('button', { name: 'Bem', exact: true }).click();
+  await v.getByLabel('Horas de sono').fill('7');
+  await v.getByRole('button', { name: 'Guardar o dia' }).click();
+  await v.getByRole('button', { name: 'Enviar respostas' }).click();
+  await expect(v.getByText('“Diário de humor” foi para Joana Inventada Araújo')).toBeVisible();
+  expect(drive.arquivos.some((a) => a.mimeType === 'application/pdf')).toBe(true);
+
+  // A psicóloga busca e o diário vira gráfico na ficha.
+  await buscar();
+  await abrirFicha();
+  const diario = page.getByRole('region', { name: 'Diário de humor' });
+  await expect(diario).toContainText('humor médio 4 de 5');
+
+  // Desligar: o paciente vê a área fechada na próxima vez.
+  cartao = page.getByRole('region', { name: 'Área do paciente' });
+  await cartao.getByRole('button', { name: 'Desligar a área' }).click();
+  await cartao.getByRole('button', { name: 'Desligar a área' }).click();
+  await expect(cartao).toContainText('Área desligada em');
+  await buscar();
+  await expect
+    .poll(
+      async () => {
+        await v.getByRole('button', { name: 'Atualizar' }).click();
+        return v.getByRole('heading', { name: 'Área fechada' }).count();
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(1);
+  expect(erros).toEqual([]);
+  await contexto.close();
 });

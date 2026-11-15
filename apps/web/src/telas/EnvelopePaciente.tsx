@@ -37,7 +37,9 @@ import {
   Smile,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { AGENDA_URL, buscarPedidosAgenda } from '../app/agendaPublica';
 import { linkEmail, linkWhatsApp } from '../app/mensagens';
+import type { SituacaoArea } from '../banco/areaPaciente';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Decisao, NovoPedido as NovoPedidoDados, PedidoPaciente } from '../banco/envelope';
 import type { ModeloDocumento } from '../banco/modelosDocumento';
@@ -97,14 +99,20 @@ export function AbaDeCasa({
   const [pedidos, setPedidos] = useState<PedidoPaciente[]>();
   const [diario, setDiario] = useState<DiaDiario[]>([]);
   const [enviar, setEnviar] = useState<Enviar>();
+  const [area, setArea] = useState<SituacaoArea>();
+  const [temAgenda, setTemAgenda] = useState(false);
 
   const recarregar = useCallback(async () => {
-    const [p, d] = await Promise.all([
+    const [p, d, a, ag] = await Promise.all([
       pedir('listarPedidosPaciente', { pacienteId: ficha.id }),
       pedir('diarioDoPaciente', { pacienteId: ficha.id }),
+      pedir('situacaoArea', { pacienteId: ficha.id }),
+      pedir('obterAgendaPublica', {}),
     ]);
     setPedidos(p);
     setDiario(d);
+    setArea(a);
+    setTemAgenda(!!ag);
   }, [ficha.id]);
   const depoisDeDecidir = useCallback(async () => {
     await recarregar();
@@ -117,12 +125,17 @@ export function AbaDeCasa({
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
+        {area && (
+          <CartaoArea ficha={ficha} situacao={area} temAgenda={temAgenda} recarregar={recarregar} />
+        )}
         <NovoPedido
           ficha={ficha}
+          naArea={!!area?.ligado}
           aoCriar={(e) => {
             setEnviar(e);
             void recarregar();
           }}
+          aoLiberar={() => void recarregar()}
         />
         {enviar && <EnviarPedido ficha={ficha} {...enviar} fechar={() => setEnviar(undefined)} />}
       </div>
@@ -166,9 +179,213 @@ function Cartao({
   );
 }
 
+// ─── Área do paciente (ADR 0029) ───────────────────────────────────────────────────────────────
+
+/** A mensagem pronta do convite para a área. */
+export function mensagemDoConvite(p: { para: string; de: string; expiraEm: string; link: string }) {
+  return [
+    `Olá${p.para ? `, ${p.para}` : ''}!`,
+    'Criei a sua área do paciente no Psixia. Lá você atualiza o seu cadastro e responde o que eu liberar, e uma cópia de tudo fica no seu Google Drive ou OneDrive.',
+    `Entre pelo link abaixo com a sua conta Google ou Microsoft. O convite vale até ${dataBr(p.expiraEm.slice(0, 10))}.`,
+    p.link,
+    p.de,
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+function CartaoArea({
+  ficha,
+  situacao,
+  temAgenda,
+  recarregar,
+}: {
+  ficha: FichaPaciente;
+  situacao: SituacaoArea;
+  temAgenda: boolean;
+  recarregar: () => Promise<void>;
+}) {
+  const [convite, setConvite] = useState<{ texto: string; link: string }>();
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  async function convidar() {
+    setErro('');
+    setOcupado(true);
+    try {
+      const r = await pedir('convidarArea', { pacienteId: ficha.id });
+      const link = `${AGENDA_URL}/paciente#${r.fragmento}`;
+      setConvite({ link, texto: mensagemDoConvite({ ...r, link }) });
+      await recarregar();
+    } catch (e) {
+      setErro(
+        e instanceof ErroBanco && Object.keys(e.campos).length
+          ? Object.values(e.campos).join(' ')
+          : (e as Error).message,
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function desligar() {
+    setOcupado(true);
+    try {
+      await pedir('desligarArea', { pacienteId: ficha.id });
+      void buscarPedidosAgenda(true).catch(() => {});
+      setConfirmar(false);
+      await recarregar();
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const data = (iso: string | null) => (iso ? dataBr(iso.slice(0, 10)) : '');
+  return (
+    <Cartao
+      titulo="Área do paciente"
+      info="O paciente entra com a conta Google ou Microsoft dele e vê o cadastro e só o que você liberar. As respostas chegam aqui sozinhas, trancadas, pela agenda online; uma cópia em PDF fica no Drive ou OneDrive dele. O servidor não lê nada."
+    >
+      {situacao.ligado ? (
+        <>
+          <p className="m-0 text-sm">
+            Na área desde {data(situacao.ligadoEm)}. O cadastro dele já está lá; use{' '}
+            <strong>Liberar na área do paciente</strong> abaixo para o resto.
+          </p>
+          {situacao.aEnviar > 0 && (
+            <p className="m-0 text-xs text-texto-suave">
+              {situacao.aEnviar === 1
+                ? '1 envio esperando ir para a área'
+                : `${situacao.aEnviar} envios esperando ir para a área`}{' '}
+              (vai com o app aberto, em até 10 minutos).
+            </p>
+          )}
+          {confirmar ? (
+            <div className="flex flex-col gap-2 rounded-xl border border-borda p-3">
+              <p className="m-0 text-sm">
+                Desligar recolhe o que está aberto e avisa o paciente. O que ele já mandou continua
+                aqui, e o que ele guardou continua com ele.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Botao variante="perigo" disabled={ocupado} onClick={() => void desligar()}>
+                  Desligar a área
+                </Botao>
+                <Botao variante="fantasma" onClick={() => setConfirmar(false)}>
+                  Manter
+                </Botao>
+              </div>
+            </div>
+          ) : (
+            <Botao
+              variante="fantasma"
+              tamanho="pequeno"
+              className="w-fit"
+              onClick={() => setConfirmar(true)}
+            >
+              Desligar a área
+            </Botao>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="m-0 text-sm text-texto-suave">
+            {situacao.desligadoEm
+              ? `Área desligada em ${data(situacao.desligadoEm)}. Para religar, mande um convite novo.`
+              : situacao.convite
+                ? `Convite mandado. Vale até ${data(situacao.convite.expiraEm)}; quando ele entrar, o cadastro dele aparece lá sozinho.`
+                : 'Convide o paciente para entrar com a conta Google ou Microsoft dele. Quem já marcou horário pela sua agenda com login entra sozinho, pela própria agenda.'}
+          </p>
+          {temAgenda ? (
+            <Botao
+              variante={situacao.convite ? 'secundaria' : 'primaria'}
+              className="w-fit"
+              disabled={ocupado}
+              onClick={() => void convidar()}
+            >
+              {ocupado
+                ? 'Criando…'
+                : situacao.convite
+                  ? 'Fazer outro convite'
+                  : 'Convidar para a área do paciente'}
+            </Botao>
+          ) : (
+            <p className="m-0 text-sm">
+              A área usa o endereço da sua agenda online.{' '}
+              <Link to="/configuracoes/agenda" className="text-primaria">
+                Criar a agenda online
+              </Link>
+            </p>
+          )}
+        </>
+      )}
+      {erro && (
+        <p role="alert" className="m-0 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+      {convite && (
+        <div className="flex flex-col gap-2">
+          <textarea
+            readOnly
+            aria-label="Mensagem do convite"
+            value={convite.texto}
+            rows={7}
+            className="w-full rounded-ui bg-superficie p-3 text-sm break-words text-texto"
+          />
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {ficha.celular_e164 && (
+              <a
+                href={linkWhatsApp(ficha.celular_e164, convite.texto)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={estiloBotao({ variante: 'primaria' })}
+              >
+                <MessageCircle size={16} aria-hidden /> WhatsApp
+              </a>
+            )}
+            {ficha.email && (
+              <a
+                href={linkEmail(ficha.email, 'Sua área do paciente', convite.texto)}
+                className={estiloBotao({ variante: 'secundaria' })}
+              >
+                <Mail size={16} aria-hidden /> E-mail
+              </a>
+            )}
+            <Botao
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(convite.texto);
+                  setCopiado(true);
+                } catch {
+                  setCopiado(false);
+                }
+              }}
+            >
+              <Copy size={16} aria-hidden /> {copiado ? 'Copiada' : 'Copiar mensagem'}
+            </Botao>
+          </div>
+        </div>
+      )}
+    </Cartao>
+  );
+}
+
 // ─── Criar o pedido ──────────────────────────────────────────────────────────────────────────
 
-function NovoPedido({ ficha, aoCriar }: { ficha: FichaPaciente; aoCriar: (e: Enviar) => void }) {
+function NovoPedido({
+  ficha,
+  naArea,
+  aoCriar,
+  aoLiberar,
+}: {
+  ficha: FichaPaciente;
+  /** O paciente está na área (ADR 0029): dá para liberar lá, sem link. */
+  naArea: boolean;
+  aoCriar: (e: Enviar) => void;
+  aoLiberar: () => void;
+}) {
   const [tipo, setTipo] = useState<TipoPedido>();
   const [dias, setDias] = useState('');
   const [questionarios, setQuestionarios] = useState<ResumoQuestionario[]>([]);
@@ -179,6 +396,7 @@ function NovoPedido({ ficha, aoCriar }: { ficha: FichaPaciente; aoCriar: (e: Env
   const [tarefa, setTarefa] = useState<ModeloTarefa>();
   const [erro, setErro] = useState<ReactNode>('');
   const [ocupado, setOcupado] = useState(false);
+  const [liberado, setLiberado] = useState('');
 
   useEffect(() => {
     void pedir('listarQuestionarios', {}).then((q) =>
@@ -196,9 +414,10 @@ function NovoPedido({ ficha, aoCriar }: { ficha: FichaPaciente; aoCriar: (e: Env
     setDias(String(VALIDADE_PADRAO[t]));
   }
 
-  async function criar() {
+  async function criar(onde: 'link' | 'area' = 'link') {
     if (!tipo) return;
     setErro('');
+    setLiberado('');
     setOcupado(true);
     try {
       let termo: NovoPedidoDados['termo'];
@@ -209,25 +428,29 @@ function NovoPedido({ ficha, aoCriar }: { ficha: FichaPaciente; aoCriar: (e: Env
       }
       if (tipo === 'questionario' && !questionario) throw new Error('Escolha o questionário.');
       if (tipo === 'tarefa' && !tarefa) throw new Error('Escolha a tarefa.');
-      const r = await pedir('criarPedidoPaciente', {
+      const novo = {
         pacienteId: ficha.id,
         tipo,
         dias: Number(dias) || VALIDADE_PADRAO[tipo],
         ...(tipo === 'questionario' ? { questionarioId: questionario } : {}),
         ...(termo ? { termo } : {}),
         ...(tipo === 'tarefa' && tarefa ? { tarefa } : {}),
-      });
-      aoCriar({
-        titulo:
-          tipo === 'questionario'
-            ? (questionarios.find((q) => q.id === questionario)?.nome ?? 'Questionário')
-            : tipo === 'termo'
-              ? (termo?.dados.titulo ?? 'Termo')
-              : tipo === 'tarefa'
-                ? (tarefa?.titulo ?? 'Tarefa')
-                : NOME_TIPO_PEDIDO[tipo],
-        ...r,
-      });
+      };
+      const titulo =
+        tipo === 'questionario'
+          ? (questionarios.find((q) => q.id === questionario)?.nome ?? 'Questionário')
+          : tipo === 'termo'
+            ? (termo?.dados.titulo ?? 'Termo')
+            : tipo === 'tarefa'
+              ? (tarefa?.titulo ?? 'Tarefa')
+              : NOME_TIPO_PEDIDO[tipo];
+      if (onde === 'area') {
+        await pedir('liberarNaArea', novo);
+        // Vai já para a caixa da agenda (sem esperar a próxima busca).
+        void buscarPedidosAgenda(true).catch(() => {});
+        setLiberado(`"${titulo}" foi liberado na área do paciente.`);
+        aoLiberar();
+      } else aoCriar({ titulo, ...(await pedir('criarPedidoPaciente', novo)) });
       setTipo(undefined);
     } catch (e) {
       if (e instanceof FaltaProfissional)
@@ -377,15 +600,32 @@ function NovoPedido({ ficha, aoCriar }: { ficha: FichaPaciente; aoCriar: (e: Env
               {erro}
             </p>
           )}
-          <Botao
-            variante="primaria"
-            className="w-fit"
-            disabled={ocupado}
-            onClick={() => void criar()}
-          >
-            {ocupado ? 'Criando…' : 'Criar o link'}
-          </Botao>
+          <div className="flex flex-wrap gap-2">
+            {naArea && (
+              <Botao
+                variante="primaria"
+                className="w-fit"
+                disabled={ocupado}
+                onClick={() => void criar('area')}
+              >
+                {ocupado ? 'Liberando…' : 'Liberar na área do paciente'}
+              </Botao>
+            )}
+            <Botao
+              variante={naArea ? 'secundaria' : 'primaria'}
+              className="w-fit"
+              disabled={ocupado}
+              onClick={() => void criar()}
+            >
+              {ocupado && !naArea ? 'Criando…' : 'Criar o link'}
+            </Botao>
+          </div>
         </div>
+      )}
+      {liberado && (
+        <p role="status" className="m-0 text-sm text-sucesso">
+          {liberado}
+        </p>
       )}
     </Cartao>
   );
@@ -534,6 +774,7 @@ function ItemPedido({
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold break-words">{p.titulo}</span>
             <Etiqueta tom={e.tom}>{e.texto}</Etiqueta>
+            {p.naArea && <Etiqueta tom="neutro">Na área</Etiqueta>}
           </span>
           <span className="text-xs text-texto-suave">
             {NOME_TIPO_PEDIDO[p.tipo]} · {quando}
@@ -546,7 +787,20 @@ function ItemPedido({
             {aberto ? 'Esconder' : p.tipo === 'cadastro' ? 'Revisar e aceitar' : 'Ver resposta'}
           </Botao>
         )}
-        {p.situacao === 'aguardando' && (
+        {p.situacao === 'aguardando' && p.naArea && (
+          <Botao
+            tamanho="pequeno"
+            variante="fantasma"
+            onClick={async () => {
+              await pedir('recolherDaArea', { id: p.id });
+              void buscarPedidosAgenda(true).catch(() => {});
+              await recarregar();
+            }}
+          >
+            {p.tipo === 'diario' ? 'Fechar o diário' : 'Recolher'}
+          </Botao>
+        )}
+        {p.situacao === 'aguardando' && !p.naArea && (
           <>
             <Botao
               tamanho="pequeno"

@@ -517,7 +517,7 @@ describe('caixa de passagem', () => {
     );
     const b1 = await buscar(servidor, 'ana-souza', {});
     const r1 = await receberCaixaDaAgenda(app, b1.respostas);
-    expect(r1.resultados.map((x) => x.resultado)).toEqual(['recebido']);
+    expect(r1).toMatchObject({ resultados: [], ligados: 1 });
     expect(envelopesParaEnviar(app).map((e) => e.codigo)).toEqual([codigo]);
 
     // Desligada pela Ana: a chave que chega depois (mesmo de conta ligada) não religa.
@@ -697,7 +697,7 @@ describe('a página do paciente (pacote da área)', () => {
     // O app da Ana busca, liga e libera o "Meu cadastro"; na busca seguinte, leva a carta.
     const b1 = await buscar(servidor, 'ana-souza', {});
     const r1 = await receberCaixaDaAgenda(app, b1.respostas);
-    expect(r1.resultados.map((x) => x.resultado)).toEqual(['recebido']);
+    expect(r1).toMatchObject({ resultados: [], ligados: 1 });
     const b2 = await buscar(servidor, 'ana-souza', {
       enviar: envelopesParaEnviar(app),
       confirmar: r1.tratados,
