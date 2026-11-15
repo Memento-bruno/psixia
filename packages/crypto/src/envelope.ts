@@ -251,8 +251,8 @@ export async function abrirResposta(
 
 /** Começo de todo envelope para o paciente: o formato e a versão. */
 export const PREFIXO_PACIENTE = 'PSIXIA-P1';
-/** Maior envelope aceito na caixa de passagem (texto inteiro, com o prefixo). */
-export const LIMITE_ENVELOPE_CAIXA = 64 * 1024;
+/** Maior envelope aceito na caixa de passagem (texto inteiro, com o prefixo; o mesmo do servidor). */
+export const LIMITE_ENVELOPE_CAIXA = 48 * 1024;
 
 /** Chaves do paciente: o mesmo formato das do pedido. A privada fica só no Drive dele. */
 export type ChavesPaciente = ChavesPedido;
@@ -351,4 +351,75 @@ export async function abrirParaPaciente(
   )
     throw new PacoteInvalido('Envelope de formato desconhecido');
   return c as ConteudoParaPaciente;
+}
+
+// ─── Área do paciente: a chave do paciente para a agenda (PSIXIA-K1) ────────────────────────
+//
+// Quando o paciente entra na área a partir da agenda pública, a página sela a chave pública dele
+// para a chave da caixa da agenda (a mesma das fichas de pedido). O servidor guarda com o código
+// da conta; o app abre, acha o paciente pela conta já ligada (ADR 0028) e liga a área.
+
+export const PREFIXO_CHAVE = 'PSIXIA-K1';
+
+export type ChaveDoPaciente = {
+  v: 1;
+  tipo: 'chave';
+  /** A chave pública X25519 do paciente (base64 URL). */
+  chave: string;
+  envio: string;
+  enviadoEm: string;
+};
+
+/** Sela a chave pública do paciente para a chave da caixa da agenda (base64 URL). */
+export async function selarChaveParaAgenda(
+  chaveCaixa: string,
+  chavePaciente: string,
+  agora = new Date(),
+): Promise<string> {
+  await sodium.ready;
+  if (!(await chavePublicaValida(chavePaciente)))
+    throw new PacoteInvalido('Chave do paciente inválida');
+  const caixa = deB64(chaveCaixa);
+  if (caixa.length !== sodium.crypto_box_PUBLICKEYBYTES)
+    throw new PacoteInvalido('Chave da agenda inválida');
+  const conteudo: ChaveDoPaciente = {
+    v: 1,
+    tipo: 'chave',
+    chave: chavePaciente,
+    envio: b64(sodium.randombytes_buf(16)),
+    enviadoEm: agora.toISOString(),
+  };
+  const selado = sodium.crypto_box_seal(sodium.from_string(JSON.stringify(conteudo)), caixa);
+  return `${PREFIXO_CHAVE}.${b64(selado)}`;
+}
+
+const ENVELOPE_CHAVE = new RegExp(`^${PREFIXO_CHAVE}\\.([A-Za-z0-9_-]{1,2048})$`);
+
+/** Abre, no app da psicóloga, a chave do paciente que veio pela caixa da agenda. */
+export async function abrirChaveDaAgenda(
+  par: { publica: Uint8Array; privada: Uint8Array },
+  envelope: string,
+): Promise<ChaveDoPaciente> {
+  await sodium.ready;
+  const m = typeof envelope === 'string' ? ENVELOPE_CHAVE.exec(envelope.trim()) : null;
+  if (!m) throw new PacoteInvalido('Envelope de formato desconhecido');
+  let c: Partial<ChaveDoPaciente>;
+  try {
+    c = JSON.parse(
+      sodium.to_string(
+        sodium.crypto_box_seal_open(deB64(m[1] as string), par.publica, par.privada),
+      ),
+    ) as Partial<ChaveDoPaciente>;
+  } catch {
+    throw new PacoteInvalido('Envelope alterado ou de outra agenda');
+  }
+  if (
+    c?.v !== 1 ||
+    c.tipo !== 'chave' ||
+    !(await chavePublicaValida(c.chave)) ||
+    typeof c.envio !== 'string' ||
+    typeof c.enviadoEm !== 'string'
+  )
+    throw new PacoteInvalido('Envelope de formato desconhecido');
+  return c as ChaveDoPaciente;
 }

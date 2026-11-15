@@ -326,6 +326,16 @@ export function preparar(b: Banco): void {
     entregue INTEGER NOT NULL DEFAULT 0
   )`);
   b.exec('CREATE INDEX IF NOT EXISTS reservas_data ON reservas (data)');
+  // Área do paciente (ADR 0029): caixa de passagem. Envelopes selados por código de conta, nas
+  // duas direções; o servidor não abre nenhum. Some ao ser buscado ou em 30 dias.
+  b.exec(`CREATE TABLE IF NOT EXISTS caixa (
+    id TEXT PRIMARY KEY,
+    codigo TEXT NOT NULL,
+    para TEXT NOT NULL CHECK (para IN ('paciente', 'psicologa')),
+    envelope TEXT NOT NULL,
+    criado_em INTEGER NOT NULL
+  )`);
+  b.exec('CREATE INDEX IF NOT EXISTS caixa_codigo ON caixa (codigo, para, criado_em)');
   b.exec(`CREATE TABLE IF NOT EXISTS contadores (
     dia TEXT NOT NULL, nome TEXT NOT NULL, valor INTEGER NOT NULL,
     PRIMARY KEY (dia, nome)
@@ -466,6 +476,7 @@ export async function executar(
       b.exec('DELETE FROM pedidos');
       b.exec('DELETE FROM contas');
       b.exec('DELETE FROM reservas');
+      b.exec('DELETE FROM caixa');
       return { ok: true };
     }
     case 'pedir':
@@ -480,7 +491,9 @@ export async function executar(
         liberar?: unknown;
         revogar?: unknown;
         vistas?: unknown;
+        caixa?: unknown;
       };
+      const caixa = caixaDoApp(b, c.caixa, agora);
       if (Array.isArray(c.apagar))
         for (const id of c.apagar.slice(0, 500))
           if (typeof id === 'string' && ENVIO.test(id))
@@ -508,7 +521,7 @@ export async function executar(
          entregue FROM reservas WHERE entregue = 0 OR (entregue = 1 AND cancelada_em IS NOT NULL)
          ORDER BY criada_em LIMIT 100`,
       );
-      return { pedidos, reservas };
+      return { pedidos, reservas, caixa };
     }
     case 'ver':
       return verPublica(b, linha, typeof d.link === 'string' ? d.link : '', agora);
@@ -534,6 +547,11 @@ export async function executar(
       return reservar(b, linha, codigoDe(d), d, agora);
     case 'cancelar':
       return cancelar(b, linha, codigoDe(d), d, agora);
+    // Área do paciente (ADR 0029): o Worker já conferiu a sessão e calculou o código.
+    case 'caixaPaciente':
+      return caixaDoPaciente(b, linha, codigoDe(d), agora);
+    case 'depositarPaciente':
+      return depositarDoPaciente(b, linha, codigoDe(d), d, agora);
     default:
       throw new ErroAgenda('acao', 'Ação desconhecida.', 404);
   }
@@ -934,4 +952,175 @@ function cancelar(
     contar(b, 'cancelamentos', agora);
   }
   return verConta(b, linha, codigo, agora);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Área do paciente (ADR 0029): caixa de passagem
+
+/** Maior envelope aceito (o mesmo teto de `@psixia/crypto/envelope`, LIMITE_ENVELOPE_CAIXA). */
+export const LIMITE_ENVELOPE = 48 * 1024;
+/** Esperando o paciente, por código (o app manda de novo depois, se passar). */
+export const MAX_PARA_PACIENTE = 50;
+/** Esperando a psicóloga, por código (contra quem tenta encher a caixa dela). */
+export const MAX_PARA_PSICOLOGA = 20;
+/** Envelopes que o paciente manda numa chamada. */
+const MAX_DEPOSITO = 5;
+const ID_CAIXA = /^[A-Za-z0-9_-]{8,64}$/;
+/** Para o paciente: PSIXIA-P1. Para a psicóloga: resposta a pedido (R1) ou a chave dele (K1). */
+const ENVELOPE_PACIENTE = /^PSIXIA-P1\.[A-Za-z0-9_-]+$/;
+const ENVELOPE_PSICOLOGA =
+  /^(?:PSIXIA-R1\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|PSIXIA-K1)\.[A-Za-z0-9_-]+$/;
+
+const limparCaixa = (b: Banco, agora: number) =>
+  b.exec('DELETE FROM caixa WHERE criado_em < ?', agora - GUARDAR_PEDIDO_MS);
+
+const pendentes = (b: Banco, codigo: string, para: 'paciente' | 'psicologa') =>
+  Number(
+    b.exec('SELECT count(*) AS n FROM caixa WHERE codigo = ? AND para = ?', codigo, para)[0]?.n ??
+      0,
+  );
+
+/**
+ * Na busca assinada do app: guarda os envelopes para os pacientes, apaga as respostas que o app já
+ * guardou e devolve as que esperam. `aceitos` diz ao app quais pode tirar da fila dele.
+ */
+function caixaDoApp(
+  b: Banco,
+  x: unknown,
+  agora: number,
+): {
+  aceitos: string[];
+  recusados: string[];
+  respostas: { id: string; codigo: string; envelope: string }[];
+} {
+  limparCaixa(b, agora);
+  const c = (x ?? {}) as { enviar?: unknown; confirmar?: unknown };
+  const aceitos: string[] = [];
+  const recusados: string[] = [];
+  if (Array.isArray(c.confirmar))
+    for (const id of c.confirmar.slice(0, 500))
+      if (typeof id === 'string' && ID_CAIXA.test(id))
+        b.exec("DELETE FROM caixa WHERE id = ? AND para = 'psicologa'", id);
+  if (Array.isArray(c.enviar))
+    for (const e of c.enviar.slice(0, 200)) {
+      const { id, codigo, envelope } = (e ?? {}) as Record<string, unknown>;
+      if (typeof id !== 'string' || !ID_CAIXA.test(id)) continue;
+      if (
+        typeof codigo !== 'string' ||
+        !CODIGO.test(codigo) ||
+        typeof envelope !== 'string' ||
+        envelope.length > LIMITE_ENVELOPE ||
+        !ENVELOPE_PACIENTE.test(envelope)
+      ) {
+        recusados.push(id);
+        continue;
+      }
+      // O mesmo envio de novo (a resposta se perdeu): já está guardado.
+      if (b.exec('SELECT 1 FROM caixa WHERE id = ?', id).length) {
+        aceitos.push(id);
+        continue;
+      }
+      if (pendentes(b, codigo, 'paciente') >= MAX_PARA_PACIENTE) continue;
+      b.exec(
+        "INSERT INTO caixa (id, codigo, para, envelope, criado_em) VALUES (?, ?, 'paciente', ?, ?)",
+        id,
+        codigo,
+        envelope,
+        agora,
+      );
+      aceitos.push(id);
+      contar(b, 'caixa_para_paciente', agora);
+    }
+  const respostas = b.exec(
+    `SELECT id, codigo, envelope FROM caixa WHERE para = 'psicologa' ORDER BY criado_em LIMIT 50`,
+  ) as { id: string; codigo: string; envelope: string }[];
+  return { aceitos, recusados, respostas };
+}
+
+export type CaixaDoPaciente =
+  | { existe: false }
+  | {
+      existe: true;
+      /** Nome e título como na página pública (para a lista e a pasta dos PDFs). */
+      nome: string;
+      titulo: string;
+      /** Para selar a chave do paciente (K1) para esta agenda. */
+      chaveCaixa: string;
+      envelopes: { id: string; envelope: string }[];
+    };
+
+/** O que espera este paciente nesta agenda (só os envelopes do código dele). */
+function caixaDoPaciente(
+  b: Banco,
+  linha: Linha | null,
+  codigo: string,
+  agora: number,
+): CaixaDoPaciente {
+  if (!linha) return { existe: false };
+  limparCaixa(b, agora);
+  const pub = linha.publicacao
+    ? (JSON.parse(linha.publicacao) as Omit<Publicacao, 'mascara'>)
+    : null;
+  const envelopes = b.exec(
+    `SELECT id, envelope FROM caixa WHERE codigo = ? AND para = 'paciente'
+     ORDER BY criado_em LIMIT ?`,
+    codigo,
+    MAX_PARA_PACIENTE,
+  ) as { id: string; envelope: string }[];
+  contar(b, 'caixa_visitas', agora);
+  return {
+    existe: true,
+    nome: pub?.perfil.nome ?? linha.apelido,
+    titulo: pub?.perfil.titulo ?? 'Psicóloga',
+    chaveCaixa: linha.chave_caixa,
+    envelopes,
+  };
+}
+
+/** O paciente deixa respostas e a chave dele, e apaga o que já guardou no Drive dele. */
+function depositarDoPaciente(
+  b: Banco,
+  linha: Linha | null,
+  codigo: string,
+  d: Record<string, unknown>,
+  agora: number,
+): { ok: true; guardados: number } {
+  if (!linha) throw new ErroAgenda('sem_agenda', 'Agenda não encontrada.', 404);
+  limparCaixa(b, agora);
+  if (Array.isArray(d.apagar))
+    for (const id of d.apagar.slice(0, MAX_PARA_PACIENTE))
+      if (typeof id === 'string' && ID_CAIXA.test(id))
+        b.exec("DELETE FROM caixa WHERE id = ? AND codigo = ? AND para = 'paciente'", id, codigo);
+  let guardados = 0;
+  const lista = Array.isArray(d.envelopes) ? d.envelopes : [];
+  if (lista.length > MAX_DEPOSITO)
+    throw new ErroAgenda('grande', 'Muitos documentos de uma vez.', 413);
+  for (const e of lista) {
+    const { id, envelope } = (e ?? {}) as Record<string, unknown>;
+    if (
+      typeof id !== 'string' ||
+      !ID_CAIXA.test(id) ||
+      typeof envelope !== 'string' ||
+      envelope.length > LIMITE_ENVELOPE ||
+      !ENVELOPE_PSICOLOGA.test(envelope)
+    )
+      throw new ErroAgenda('invalido', 'Documento inválido.');
+    if (b.exec('SELECT 1 FROM caixa WHERE id = ?', id).length) continue;
+    if (pendentes(b, codigo, 'psicologa') >= MAX_PARA_PSICOLOGA)
+      throw new ErroAgenda(
+        'cheia',
+        'Você já mandou muitos documentos que ainda não foram abertos. Tente de novo depois.',
+        429,
+      );
+    b.exec(
+      "INSERT INTO caixa (id, codigo, para, envelope, criado_em) VALUES (?, ?, 'psicologa', ?, ?)",
+      id,
+      codigo,
+      envelope,
+      agora,
+    );
+    guardados++;
+    contar(b, 'caixa_para_psicologa', agora);
+  }
+  return { ok: true, guardados };
 }

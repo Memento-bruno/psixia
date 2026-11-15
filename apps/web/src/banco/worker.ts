@@ -2041,6 +2041,13 @@ const tratadores: {
   mudarLiberacao: async ({ pacienteId, liberar }) => mudarLiberacao(aberto(), pacienteId, liberar),
   receberReservasAgenda: async ({ reservas }) => receberReservasAgenda(aberto(), reservas),
   listarReservasAgenda: async ({ desde }) => listarReservasAgenda(aberto(), desde),
+  envelopesParaEnviar: async ({ limite }) => areaPaciente.envelopesParaEnviar(aberto(), limite),
+  marcarEntregues: async ({ ids }) => {
+    areaPaciente.marcarEntregues(aberto(), ids);
+    return true;
+  },
+  receberCaixaDaAgenda: async ({ respostas }) =>
+    areaPaciente.receberCaixaDaAgenda(aberto(), respostas),
   marcarConflitoReserva: async ({ id }) => {
     marcarConflitoReserva(aberto(), id);
     return true;

@@ -10,6 +10,7 @@
 import { somarDiasIso } from '@psixia/core';
 import { useEffect, useRef } from 'react';
 import type { ConfigAgendaPublica, PedidoDoServidor } from '../banco/agendaPublica';
+import type { EnvelopeParaEnviar, RespostaDaCaixa } from '../banco/areaPaciente';
 import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import type { ReservaDoServidor } from '../banco/reservaAgenda';
@@ -96,9 +97,18 @@ export async function apagarAgendaNoServidor(): Promise<void> {
 /** Buscar pedidos novos no máximo a cada 10 min por aparelho (ADR 0028: conta do plano gratuito). */
 export const INTERVALO_BUSCAR_MS = 10 * 60_000;
 const CHAVE_BUSCA = 'psixia.agendaPublica.busca';
-type Busca = { quando: number; apagar: string[]; vistas?: { id: string; ate: 1 | 2 }[] };
+type Busca = {
+  quando: number;
+  apagar: string[];
+  vistas?: { id: string; ate: 1 | 2 }[];
+  /** Área do paciente: o que já veio da caixa e foi guardado (o servidor apaga na próxima). */
+  confirmar?: string[];
+};
 export type ResultadoBusca = {
   novos: number;
+  /** Área do paciente (ADR 0029): respostas que chegaram pela caixa e áreas ligadas. */
+  documentos: number;
+  ligados: number;
   /** Reservas automáticas (fase 7) que viraram sessão, conflitos e cancelamentos. */
   reservas: number;
   conflitos: number;
@@ -121,6 +131,20 @@ function gravarBusca(b: Busca) {
 
 let buscando: Promise<ResultadoBusca | null> | null = null;
 
+/** O corpo assinado tem teto (64 KB no servidor): os envelopes que não cabem ficam para a próxima. */
+const ESPACO_ENVELOPES = 56 * 1024;
+function cabeNoCorpo(fila: readonly EnvelopeParaEnviar[]): EnvelopeParaEnviar[] {
+  const cabem: EnvelopeParaEnviar[] = [];
+  let usado = 0;
+  for (const e of fila) {
+    const tamanho = e.envelope.length + e.id.length + e.codigo.length + 40;
+    if (usado + tamanho > ESPACO_ENVELOPES) break;
+    usado += tamanho;
+    cabem.push(e);
+  }
+  return cabem;
+}
+
 /**
  * Traz as fichas novas do servidor da agenda (seladas: só o banco dela abre), guarda como pedidos
  * de horário e, na busca seguinte, manda apagar do servidor as que já guardou. Devolve quantas
@@ -136,16 +160,36 @@ export function buscarPedidosAgenda(forcar = false): Promise<ResultadoBusca | nu
     // Na mesma ida: apagar as fichas já guardadas, dizer quais reservas já viraram sessão e
     // liberar ou revogar contas de pacientes (fase 7).
     const contas = await pedir('contasParaAvisar', {});
+    // Área do paciente (ADR 0029): o que ela liberou vai para a caixa na mesma ida.
+    const enviar = cabeNoCorpo(await pedir('envelopesParaEnviar', { limite: 50 }));
     const r = (await assinado(
       'POST',
       'buscar',
-      { apagar: b?.apagar ?? [], vistas: b?.vistas ?? [], ...contas },
+      {
+        apagar: b?.apagar ?? [],
+        vistas: b?.vistas ?? [],
+        ...contas,
+        caixa: { enviar, confirmar: b?.confirmar ?? [] },
+      },
       '/buscar',
-    )) as { pedidos: PedidoDoServidor[]; reservas?: ReservaDoServidor[] };
+    )) as {
+      pedidos: PedidoDoServidor[];
+      reservas?: ReservaDoServidor[];
+      caixa?: { aceitos?: string[]; recusados?: string[]; respostas?: RespostaDaCaixa[] };
+    };
     if (contas.liberar.length || contas.revogar.length) await pedir('contasAvisadas', contas);
+    // Recusado pelo servidor é envelope estragado: sai da fila também (não adianta mandar de novo).
+    const entregues = [...(r.caixa?.aceitos ?? []), ...(r.caixa?.recusados ?? [])];
+    if (entregues.length) await pedir('marcarEntregues', { ids: entregues });
     const res = await pedir('receberPedidosAgenda', { pedidos: r.pedidos ?? [] });
     const rs = await pedir('receberReservasAgenda', { reservas: r.reservas ?? [] });
-    gravarBusca({ quando: Date.now(), apagar: res.tratados, vistas: rs.vistas });
+    const area = await pedir('receberCaixaDaAgenda', { respostas: r.caixa?.respostas ?? [] });
+    gravarBusca({
+      quando: Date.now(),
+      apagar: res.tratados,
+      vistas: rs.vistas,
+      confirmar: area.tratados,
+    });
     // Reserva que cruza um compromisso das outras agendas dela (que a máscara não sabia).
     let conflitos = rs.conflitos;
     for (const c of rs.criadas) {
@@ -162,6 +206,8 @@ export function buscarPedidosAgenda(forcar = false): Promise<ResultadoBusca | nu
     }
     return {
       novos: res.novos,
+      documentos: area.resultados.filter((x) => x.resultado === 'recebido').length,
+      ligados: area.ligados,
       reservas: rs.novas + rs.conflitos,
       conflitos,
       canceladas: rs.canceladas,
