@@ -26,6 +26,7 @@ import {
   primeiroNome,
   sha256Hex,
   TAREFAS_PADRAO,
+  TITULO_MEU_CADASTRO,
   type TipoPedido,
   textoAssinado,
   VALIDADE_PADRAO,
@@ -56,26 +57,27 @@ const CHAVE_TAREFAS = 'envelope.tarefas';
 // ─── Campos do cadastro que o paciente pode preencher ────────────────────────────────────────
 
 type CampoCadastro = 'nascimento' | 'cpf' | 'email' | 'celular' | 'profissao' | 'contato_nome';
-const CAMPOS_CADASTRO: readonly (CampoEnvelope & { coluna: CampoCadastro | 'contato_telefone' })[] =
-  [
-    { id: 'cad.nascimento', coluna: 'nascimento', rotulo: 'Data de nascimento', tipo: 'data' },
-    { id: 'cad.cpf', coluna: 'cpf', rotulo: 'CPF', tipo: 'texto_curto' },
-    { id: 'cad.email', coluna: 'email', rotulo: 'E-mail', tipo: 'texto_curto' },
-    { id: 'cad.celular', coluna: 'celular', rotulo: 'Celular com DDD', tipo: 'texto_curto' },
-    { id: 'cad.profissao', coluna: 'profissao', rotulo: 'Profissão', tipo: 'texto_curto' },
-    {
-      id: 'cad.contato_nome',
-      coluna: 'contato_nome',
-      rotulo: 'Contato de emergência: nome',
-      tipo: 'texto_curto',
-    },
-    {
-      id: 'cad.contato_telefone',
-      coluna: 'contato_telefone',
-      rotulo: 'Contato de emergência: telefone',
-      tipo: 'texto_curto',
-    },
-  ];
+export const CAMPOS_CADASTRO: readonly (CampoEnvelope & {
+  coluna: CampoCadastro | 'contato_telefone';
+})[] = [
+  { id: 'cad.nascimento', coluna: 'nascimento', rotulo: 'Data de nascimento', tipo: 'data' },
+  { id: 'cad.cpf', coluna: 'cpf', rotulo: 'CPF', tipo: 'texto_curto' },
+  { id: 'cad.email', coluna: 'email', rotulo: 'E-mail', tipo: 'texto_curto' },
+  { id: 'cad.celular', coluna: 'celular', rotulo: 'Celular com DDD', tipo: 'texto_curto' },
+  { id: 'cad.profissao', coluna: 'profissao', rotulo: 'Profissão', tipo: 'texto_curto' },
+  {
+    id: 'cad.contato_nome',
+    coluna: 'contato_nome',
+    rotulo: 'Contato de emergência: nome',
+    tipo: 'texto_curto',
+  },
+  {
+    id: 'cad.contato_telefone',
+    coluna: 'contato_telefone',
+    rotulo: 'Contato de emergência: telefone',
+    tipo: 'texto_curto',
+  },
+];
 
 const campoParaEnvelope = (c: CampoFormulario): CampoEnvelope => ({
   id: c.id,
@@ -135,6 +137,10 @@ export type NovoPedido = {
   termo?: { dados: DadosDocumento; modelo: { id: string; versao: number } };
   /** Tarefa: o texto (da biblioteca, já editado se a psicóloga quis). */
   tarefa?: ModeloTarefa;
+  /** Área do paciente (ADR 0029): liberado na área, não mandado por link. */
+  naArea?: boolean;
+  /** Área do paciente: o "Meu cadastro" (só os dados do cadastro, sem a anamnese). */
+  meuCadastro?: boolean;
 };
 
 export type ResultadoRecebimento = {
@@ -194,6 +200,8 @@ function situacao(l: Linha, agora: Date): SituacaoPedido {
 }
 
 type Referencia = {
+  /** Área do paciente: o "Meu cadastro" permanente. */
+  meuCadastro?: boolean;
   modeloId?: string;
   questionarioId?: string;
   termo?: { dados: DadosDocumento; modelo: { id: string; versao: number }; hash: string };
@@ -260,6 +268,16 @@ async function montarConteudo(
 ): Promise<{ titulo: string; conteudo: ConteudoPedido; referencia: Referencia }> {
   switch (p.tipo) {
     case 'cadastro': {
+      const seusDados = {
+        titulo: 'Seus dados',
+        campos: CAMPOS_CADASTRO.map(({ coluna: _c, ...c }) => c),
+      };
+      if (p.meuCadastro)
+        return {
+          titulo: TITULO_MEU_CADASTRO,
+          conteudo: { tipo: 'cadastro', secoes: [seusDados] },
+          referencia: { meuCadastro: true },
+        };
       const modeloId = idModelo(banco, 'anamnese', agora.toISOString());
       const { secoes } = lerEstrutura(banco, modeloId);
       return {
@@ -267,10 +285,7 @@ async function montarConteudo(
         conteudo: {
           tipo: 'cadastro',
           secoes: [
-            {
-              titulo: 'Seus dados',
-              campos: CAMPOS_CADASTRO.map(({ coluna: _c, ...c }) => c),
-            },
+            seusDados,
             ...secoes
               .map((s) => ({ titulo: s.titulo, campos: s.campos.map(campoParaEnvelope) }))
               .filter((s) => s.campos.length > 0),
@@ -341,7 +356,14 @@ export async function criarPedido(
   banco: Banco,
   p: NovoPedido,
   agora = new Date(),
-): Promise<{ id: string; fragmento: string; expiraEm: string; para: string; de: string }> {
+): Promise<{
+  id: string;
+  fragmento: string;
+  expiraEm: string;
+  para: string;
+  de: string;
+  link: PedidoLink;
+}> {
   const paciente = obterPaciente(banco, p.pacienteId);
   if (!paciente) throw new Error('Paciente não encontrado.');
   const dias = Math.min(
@@ -368,6 +390,7 @@ export async function criarPedido(
     chave_publica: chaves.publica,
     chave_privada: chaves.privada,
     expira_em: expiraEm,
+    ...(p.naArea ? { na_area: true } : {}),
   });
   const de = obterProfissional(banco)?.nome?.trim() ?? '';
   const para = primeiroNome(paciente.nome);
@@ -381,7 +404,7 @@ export async function criarPedido(
     de,
     conteudo,
   };
-  return { id, fragmento: await codificarFragmento(link), expiraEm, para, de };
+  return { id, fragmento: await codificarFragmento(link), expiraEm, para, de, link };
 }
 
 /** O link de novo (reenviar): só enquanto o pedido espera resposta. */

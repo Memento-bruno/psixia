@@ -63,6 +63,7 @@ import {
 import { contarBusca } from '../nuvem/usoApi';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import { apagarDadosDePacientes, contarDadosDePacientes } from './apagarDados';
+import * as areaPaciente from './areaPaciente';
 // Grupo F (06/11).
 import { excluirAutorizacao, listarAutorizacoes, salvarAutorizacao } from './autorizacoes';
 import {
@@ -1677,7 +1678,8 @@ const tratadores: {
     envelope.apagarPedido(aberto(), id);
     return true;
   },
-  receberRespostas: async ({ texto }) => envelope.receberRespostas(aberto(), texto),
+  // Área do paciente (ADR 0029): o mesmo recebimento, mais a resposta ao convite.
+  receberRespostas: async ({ texto }) => areaPaciente.receberNaArea(aberto(), texto),
   decidirCampos: async ({ pedidoId, decisoes }) => {
     envelope.decidirCampos(aberto(), pedidoId, decisoes);
     return true;

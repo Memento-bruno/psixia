@@ -353,7 +353,7 @@ export function valorPreenchido(v: ValorEnvelope | undefined): boolean {
   );
 }
 
-function limparValores(campos: CampoEnvelope[], x: unknown): Record<string, ValorEnvelope> {
+export function limparValores(campos: CampoEnvelope[], x: unknown): Record<string, ValorEnvelope> {
   const recebidos = ehObjeto(x) ? x : {};
   const saida: Record<string, ValorEnvelope> = {};
   for (const c of campos) {
