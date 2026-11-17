@@ -1,6 +1,6 @@
 // Leitura do banco antigo: confere se é mesmo um SQLite íntegro, descobre quais tabelas e colunas
 // existem (bancos de versões antigas podem ser diferentes, mapa do banco §10) e lê as linhas.
-import { type Banco, identificador, type Linha, type ValorSql, valor } from '@psixia/db';
+import { type Banco, identificador, type Linha, type ValorSql, valor } from '@solaf/db';
 import { MAPA_COLUNAS, TABELAS_LEGADAS, type TabelaLegada } from './legado';
 
 export type CodigoErro =

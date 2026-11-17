@@ -148,6 +148,13 @@
       "when": 1794761524140,
       "tag": "0020_reserva_automatica",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1794908741191,
+      "tag": "0021_modelos_padrao_solaf",
+      "breakpoints": true
     }
   ]
 }

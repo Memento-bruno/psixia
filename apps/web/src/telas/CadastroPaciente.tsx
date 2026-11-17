@@ -1,8 +1,8 @@
 // A aba Cadastro da ficha (redesenho de 25/10): os dados em blocos, na ordem em que se conhece a
 // pessoa, e cada bloco se edita ali mesmo, sem ir para outra tela. Embaixo, as ações sobre o
 // paciente (alta, inativo, planilha, lixeira).
-import { dataBr, formatarCpf, formatarReais, hojeLocal, idade } from '@psixia/core';
-import { Botao, estiloBotao } from '@psixia/ui';
+import { dataBr, formatarCpf, formatarReais, hojeLocal, idade } from '@solaf/core';
+import { Botao, estiloBotao } from '@solaf/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
   BriefcaseBusiness,

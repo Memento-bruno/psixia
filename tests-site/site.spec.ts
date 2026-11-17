@@ -193,7 +193,7 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   await simularGoogle(context, undefined, undefined, { ponte: true });
   const fora: string[] = [];
   page.on('request', (r) => {
-    // Só o Drive (cifrado) sai do site: entrar no Psixia é entrar na conta.
+    // Só o Drive (cifrado) sai do site: entrar no Solaf é entrar na conta.
     if (!r.url().startsWith(baseURL ?? '') && !cifrado(r.url())) fora.push(r.url());
   });
   const erros: string[] = [];
@@ -204,7 +204,7 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   await tocarEntrarComGoogle(page);
   await pularDigital(page, 'Pacientes');
   // No site de verdade o tutorial da primeira vez aparece; "Pular" fecha e ele não volta.
-  const tutorial = page.getByRole('dialog', { name: 'Conheça o Psixia' });
+  const tutorial = page.getByRole('dialog', { name: 'Conheça o Solaf' });
   await tutorial.getByRole('button', { name: 'Pular' }).click();
   await expect(tutorial).toBeHidden();
   await page.getByRole('button', { name: /pacientes de exemplo/ }).click();
@@ -281,7 +281,7 @@ test('sem a ponte, o login do Google fica fora do ar (sem o acesso no endereço,
   expect(logins).toEqual([]);
 });
 
-test('site do Psixia: início, privacidade e termos, sem erro de CSP, com sumário', async ({
+test('site do Solaf: início, privacidade e termos, sem erro de CSP, com sumário', async ({
   page,
 }) => {
   const erros: string[] = [];

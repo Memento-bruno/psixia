@@ -3,7 +3,7 @@
 // posto de volta em "ativo" à mão ganha outros 90 dias a contar desse dia (guardado em
 // `configuracoes`, então vale também no outro aparelho). Um paciente por linha (ver itensConfig.ts):
 // reativados em aparelhos diferentes sem internet ficam todos.
-import { type Banco, emTransacao } from '@psixia/db';
+import { type Banco, emTransacao } from '@solaf/db';
 import { DIAS_PARA_INATIVAR } from '../app/regras';
 import { deObjeto, gravarItens, type ListaPorItem, lerItens } from './itensConfig';
 

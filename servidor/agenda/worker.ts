@@ -19,7 +19,7 @@
 // - POST   /api/agendas/<apelido>/sair      apaga a sessão
 // Área do paciente (ADR 0029):
 // - GET    /paciente                         a página (a interface vem em /_/paciente.js)
-// - GET    /_/paciente/entrar?provedor=&adicionar=  login com a pasta do Psixia no Drive/OneDrive
+// - GET    /_/paciente/entrar?provedor=&adicionar=  login com a pasta do Solaf no Drive/OneDrive
 // - GET    /_/paciente/volta                 volta do login: a página já com o acesso do Drive
 // - POST   /api/paciente/caixa               o que espera o paciente nas agendas da lista dele
 // - POST   /api/paciente/enviar              respostas e a chave dele para a caixa de uma agenda

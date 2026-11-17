@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from 'react';
 
 /*
- * Botões do Psixia (padronizados em 31/10, "raio X" pedido pelo Bruno). Todo botão do app,
+ * Botões do Solaf (padronizados em 31/10, "raio X" pedido pelo Bruno). Todo botão do app,
  * e todo link que tem cara de botão, sai daqui: mesmas alturas, cantos de 8 px, mesmas cores.
  * Em links (<Link>, <a>, <label>) use `estiloBotao(...)` direto no className.
  *
@@ -64,7 +64,7 @@ export type EstiloBotao = {
   redondo?: boolean;
 };
 
-/** As classes de um botão do Psixia; serve também para <Link>, <a> e <label>. */
+/** As classes de um botão do Solaf; serve também para <Link>, <a> e <label>. */
 export function estiloBotao({
   variante = 'secundaria',
   tamanho = 'normal',

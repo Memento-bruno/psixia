@@ -1,7 +1,7 @@
 // O Whisper rodando no aparelho (pedido do Bruno, 02/11, ADR 0025): recebe trechos de áudio (16 kHz,
 // mono) e devolve o texto. Fica num worker para a tela não travar enquanto a placa de vídeo trabalha.
 //
-// - A biblioteca (transformers.js) e o motor ONNX vão dentro do Psixia, com versão fixa: nada de
+// - A biblioteca (transformers.js) e o motor ONNX vão dentro do Solaf, com versão fixa: nada de
 //   código baixado de fora. O motor (.mjs + .wasm) é servido pelo próprio app (vite.config.ts).
 // - Do Hugging Face vêm só os pesos do modelo (arquivos de dados), numa versão fixa (REVISAO), uma
 //   vez; o navegador guarda no Cache e depois funciona sem internet.
@@ -32,7 +32,7 @@ async function carregar(p: Extract<PedidoWhisper, { tipo: 'carregar' }>): Promis
     wasm?: { wasmPaths?: unknown; wasmBinary?: ArrayBuffer; numThreads?: number; proxy?: boolean };
   };
   if (onnx.wasm) {
-    // O motor vem do próprio Psixia (sem o endereço de CDN que a biblioteca usa por padrão).
+    // O motor vem do próprio Solaf (sem o endereço de CDN que a biblioteca usa por padrão).
     onnx.wasm.wasmPaths = { mjs: p.ortMjs };
     onnx.wasm.wasmBinary = await baixarWasm(p.ortWasmGz);
     onnx.wasm.numThreads = 1;

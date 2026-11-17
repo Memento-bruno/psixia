@@ -7,7 +7,7 @@ import {
   type Mascara,
   type Ocupado,
   somarDiasIso,
-} from '@psixia/core';
+} from '@solaf/core';
 import type { ConfigAgendaPublica } from '../banco/agendaPublica';
 import type { PacienteLista } from '../banco/consultas';
 import type { CompromissoExterno } from '../nuvem/calendario';

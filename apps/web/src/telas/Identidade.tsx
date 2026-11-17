@@ -6,8 +6,8 @@ import {
   hojeLocal,
   type PaletaClinica,
   paletaClinica,
-} from '@psixia/core';
-import { aplicarCorClinica, Botao, Info } from '@psixia/ui';
+} from '@solaf/core';
+import { aplicarCorClinica, Botao, Info } from '@solaf/ui';
 import { Check, FileText, Pipette, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { carregarModulo } from '../app/carregarModulo';
@@ -19,7 +19,7 @@ import { CabecalhoInterno, Carregando } from './comum';
 import { EscolherImagem } from './Profissional';
 
 const SUGESTOES: { nome: string; cor: string }[] = [
-  { nome: 'Azul do Psixia', cor: COR_PADRAO },
+  { nome: 'Azul do Solaf', cor: COR_PADRAO },
   { nome: 'Azul-petróleo', cor: '#0e6b7c' },
   { nome: 'Verde-água', cor: '#0f766e' },
   { nome: 'Verde', cor: '#2e7d32' },
@@ -247,7 +247,7 @@ export function TelaIdentidade() {
           {cor && (
             <Botao variante="fantasma" onClick={() => void escolher(null)}>
               <RotateCcw size={16} aria-hidden />
-              Voltar à cor do Psixia
+              Voltar à cor do Solaf
             </Botao>
           )}
         </div>

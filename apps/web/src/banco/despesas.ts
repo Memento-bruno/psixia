@@ -1,8 +1,8 @@
 // Despesas, impostos e formação no banco (grupo B, 06/11/2026): o livro-caixa, os comprovantes e
 // certificados (na tabela `arquivos`, como a logo e a assinatura), a supervisão e os cursos, a
 // configuração fiscal e o pacote do contador (um .zip feito aqui mesmo, no aparelho).
-import { dataBr, formatarReais } from '@psixia/core';
-import { type Banco, emTransacao, inserir, type Linha, schema, uuidv7, valor } from '@psixia/db';
+import { dataBr, formatarReais } from '@solaf/core';
+import { type Banco, emTransacao, inserir, type Linha, schema, uuidv7, valor } from '@solaf/db';
 import {
   type ConfigSala,
   carneLeaoDoAno,
@@ -428,7 +428,7 @@ export type ConfigFiscal = {
   incluirConvenios: boolean;
   /** Lembrar das obrigações no Início e na Agenda. */
   lembretes: boolean;
-  /** Copiar os lembretes para a agenda "Psixia" do Google ou do Outlook (quando ligada). */
+  /** Copiar os lembretes para a agenda "Solaf" do Google ou do Outlook (quando ligada). */
   copiarAgenda: boolean;
 };
 
@@ -625,7 +625,7 @@ export function pacoteContador(
             dataBr(m.vencimento),
           ]),
           [],
-          ['Estimativa feita pelo Psixia. Confira com seu contador antes de pagar.'],
+          ['Estimativa feita pelo Solaf. Confira com seu contador antes de pagar.'],
         ],
       ),
     ),
@@ -676,7 +676,7 @@ export function pacoteContador(
     bytes: texto(
       [
         `Pacote do contador: ${mes ? nomeDoMes(periodo) : `ano de ${ano}`}`,
-        `Gerado pelo Psixia em ${dataBr(agora.toISOString().slice(0, 10))}.`,
+        `Gerado pelo Solaf em ${dataBr(agora.toISOString().slice(0, 10))}.`,
         '',
         '- receitas: as sessões de cada mês, com o CPF do paciente e a situação do pagamento.',
         '- despesas: o livro-caixa, com a parte do consultório e o que é dedutível.',
@@ -687,5 +687,5 @@ export function pacoteContador(
       ].join('\r\n'),
     ),
   });
-  return { nome: `Psixia contador ${periodo}.zip`, bytes: montarZip(arquivos, agora) };
+  return { nome: `Solaf contador ${periodo}.zip`, bytes: montarZip(arquivos, agora) };
 }

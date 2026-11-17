@@ -1,9 +1,9 @@
 // As agendas de fora (Google Agenda e Outlook, as duas ao mesmo tempo desde 28/10) ligadas à Agenda
-// do Psixia (redesign, 2026-10-23).
+// do Solaf (redesign, 2026-10-23).
 // Fica em `configuracoes`, então sincroniza: ligada no computador, o celular sabe qual é a agenda
-// "Psixia" e não cria outra. O acesso (token de 1 hora) é de cada aba; só a renovação do Google
+// "Solaf" e não cria outra. O acesso (token de 1 hora) é de cada aba; só a renovação do Google
 // (pela ponte, 26/10) e a do Outlook ficam aqui, no banco cifrado, para não entrar de novo toda hora.
-import { type Banco, uuidv7, valor } from '@psixia/db';
+import { type Banco, uuidv7, valor } from '@solaf/db';
 import type { Provedor } from './protocolo';
 
 /** Até 28/10 havia uma agenda só, nesta chave; daí em diante, uma chave por conta. */
@@ -16,12 +16,12 @@ export type TituloEvento = 'iniciais' | 'sessao';
 
 export type AgendaExterna = {
   provedor: Provedor;
-  /** A agenda "Psixia" criada pelo app na conta da psicóloga. */
+  /** A agenda "Solaf" criada pelo app na conta da psicóloga. */
   calendarioId: string | null;
   titulo: TituloEvento;
-  /** Copiar as sessões para a agenda "Psixia" desta conta. */
+  /** Copiar as sessões para a agenda "Solaf" desta conta. */
   sessoes: boolean;
-  /** Mostrar na Agenda do Psixia os compromissos das outras agendas da conta (só leitura). */
+  /** Mostrar na Agenda do Solaf os compromissos das outras agendas da conta (só leitura). */
   compromissos: boolean;
   /** Renova o acesso sem abrir o login. Ao salvar, `undefined` mantém a que já estava e `null` apaga. */
   renovacao?: string | null;
@@ -67,7 +67,7 @@ function apagar(banco: Banco, chave: string, iso: string) {
   );
 }
 
-/** Desliga a agenda desta conta (a agenda "Psixia" fica na conta, sem atualizar mais). */
+/** Desliga a agenda desta conta (a agenda "Solaf" fica na conta, sem atualizar mais). */
 export function desligarAgendaExterna(banco: Banco, provedor: Provedor, agora = new Date()): void {
   const iso = agora.toISOString();
   apagar(banco, chaveDa(provedor), iso);

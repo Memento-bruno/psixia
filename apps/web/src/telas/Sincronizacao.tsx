@@ -1,7 +1,7 @@
 // Sincronização com a nuvem do psicólogo (Fase 3): a situação, os aparelhos do consultório e os
 // conflitos de texto clínico. Desde 28/10 (ADR 0018), liga sozinha ao entrar pela conta.
-import { dataBr } from '@psixia/core';
-import { Botao, CampoArea, Info } from '@psixia/ui';
+import { dataBr } from '@solaf/core';
+import { Botao, CampoArea, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -238,7 +238,7 @@ export function TelaSincronizacao() {
             <div className="flex items-center gap-1.5 px-4 pt-4 pb-1">
               <h2 className="m-0 text-sm font-semibold">Aparelhos do consultório</h2>
               <Info rotulo="Como pôr outro aparelho">
-                Para pôr outro aparelho, abra o Psixia nele e entre com a mesma conta.
+                Para pôr outro aparelho, abra o Solaf nele e entre com a mesma conta.
               </Info>
             </div>
             <ul className="m-0 list-none p-0">

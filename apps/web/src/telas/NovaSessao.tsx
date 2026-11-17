@@ -1,8 +1,8 @@
 // "Nova sessão" no meio da ficha (redesign da ficha, 2026-10-24): a psicóloga anota sem sair do
 // paciente. Mesmos campos, rascunho e regras da tela da sessão (useCamposSessao). "Destacar" deixa
 // só as anotações à vista durante a chamada de vídeo (Destacar.tsx).
-import { hojeLocal, type Presenca } from '@psixia/core';
-import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psixia/ui';
+import { hojeLocal, type Presenca } from '@solaf/core';
+import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@solaf/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { Check } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';

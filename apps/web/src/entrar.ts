@@ -27,7 +27,7 @@ concluirLogin().then(
             mensagem.textContent = r.erro;
             return;
           }
-          mensagem.textContent = 'Volte ao Psixia e digite este código:';
+          mensagem.textContent = 'Volte ao Solaf e digite este código:';
           codigo.textContent = `${r.codigo.slice(0, 3)} ${r.codigo.slice(3)}`;
           caixaCodigo.hidden = false;
         });

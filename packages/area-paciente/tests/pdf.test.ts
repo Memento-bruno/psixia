@@ -1,5 +1,5 @@
 // PDF do documento preenchido: estrutura válida, acentos em WinAnsi, quebra de linha e páginas.
-import type { DocumentoPreenchido } from '@psixia/core';
+import type { DocumentoPreenchido } from '@solaf/core';
 import { describe, expect, it } from 'vitest';
 import { larguraDoTexto, pdfDoDocumento, quebrarLinhas } from '../src/pdf';
 

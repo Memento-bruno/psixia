@@ -4,7 +4,7 @@
 // - o link da página de agendamento da própria psicóloga (Google Agenda ou Calendly), que vira a
 //   variável {link_agendamento} das mensagens. Os horários que os pacientes reservam por lá já
 //   aparecem na Agenda pela leitura das outras agendas; num deles, "Transformar em sessão".
-import { Botao, CampoTexto, Info } from '@psixia/ui';
+import { Botao, CampoTexto, Info } from '@solaf/ui';
 import { CalendarCheck } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { gravarPreferencias, usePreferencias } from '../app/preferencias';
@@ -68,7 +68,7 @@ function LinkAgendamento() {
             </span>
             <span>
               Cole o link aqui. Ele vira {'{link_agendamento}'} nas mensagens das campanhas e no Kit
-              WhatsApp Business. Quando alguém marca, o horário aparece na Agenda do Psixia (com o
+              WhatsApp Business. Quando alguém marca, o horário aparece na Agenda do Solaf (com o
               Google Agenda ou o Outlook ligado acima); toque nele e em “Transformar em sessão”.
             </span>
           </span>

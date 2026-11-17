@@ -1,7 +1,7 @@
 // Grupo F (06/11): as contas puras da lista de espera, da confirmação, das autorizações do convênio,
 // da guia TISS e do Kit WhatsApp Business. Só dados INVENTADOS.
 import { createHash } from 'node:crypto';
-import { deExpedienteAntigo } from '@psixia/core';
+import { deExpedienteAntigo } from '@solaf/core';
 import { describe, expect, it } from 'vitest';
 import type { Autorizacao } from '../banco/autorizacoes';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';

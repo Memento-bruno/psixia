@@ -1,5 +1,5 @@
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { describe, expect, it } from 'vitest';
 import { obterIdentidade, salvarIdentidade } from './identidade';
 
@@ -10,7 +10,7 @@ function novo(): Banco {
 }
 
 describe('identidade da clínica', () => {
-  it('começa sem cor (a do Psixia) e guarda a cor escolhida, normalizada', () => {
+  it('começa sem cor (a do Solaf) e guarda a cor escolhida, normalizada', () => {
     const b = novo();
     expect(obterIdentidade(b)).toEqual({ cor: null });
     salvarIdentidade(b, { cor: '#2E8B57' });

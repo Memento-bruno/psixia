@@ -231,7 +231,7 @@ export function quandoVence(hoje: string, data: string): string {
 export const PREFIXO_LEMBRETE = 'psixia-lembrete:';
 
 /**
- * Os lembretes como eventos da agenda "Psixia" do Google ou do Outlook: um evento curto às 9h do
+ * Os lembretes como eventos da agenda "Solaf" do Google ou do Outlook: um evento curto às 9h do
  * dia. Só o título e a explicação, nunca valores em reais (a agenda de fora não é cifrada).
  */
 export function eventosDeLembretes(
@@ -244,6 +244,6 @@ export function eventosDeLembretes(
     inicio: `${o.data}T09:00`,
     fim: `${o.data}T09:15`,
     titulo: o.titulo,
-    descricao: `${o.detalhe} Lembrete do Psixia.`,
+    descricao: `${o.detalhe} Lembrete do Solaf.`,
   }));
 }

@@ -1,12 +1,12 @@
-import { aplicarMigracoes } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import {
   aplicarRemotas,
   carimbar,
   formatarCarimbo,
   instalarCaptura,
   semCaptura,
-} from '@psixia/sync';
+} from '@solaf/sync';
 import { describe, expect, it } from 'vitest';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
 import { gravarExemplo, listarPacientes } from './consultas';

@@ -2,7 +2,7 @@
 // o botão "Entrar no Meet" de 15 minutos antes até o fim da sessão; na ficha, o mesmo botão quando
 // o paciente tem sessão online hoje. Nada de consulta nova: usa a lista que o app já tem e recalcula
 // ao abrir, ao voltar para a tela e com um único timer local até o próximo limiar (app/meet.ts).
-import { estiloBotao, Info } from '@psixia/ui';
+import { estiloBotao, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';

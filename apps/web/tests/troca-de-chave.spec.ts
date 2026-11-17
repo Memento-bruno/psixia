@@ -63,7 +63,7 @@ async function aparelhoDeAntes(page: Page) {
 }
 
 async function abrirComDigital(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
   await page.getByRole('button', { name: /Entrar com digital/ }).click();
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
 }
@@ -104,7 +104,7 @@ test('aparelho de antes troca a chave do banco uma vez, sem perder nada', async 
   await abrirComDigital(page);
   console.log(`abrir pela digital sem troca: ${Date.now() - inicio2} ms`);
   await reabrir(page);
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
   await tocarEntrarComGoogle(page);
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
   expect(await chaveAtual(page)).toBe(chaveNova);
@@ -138,7 +138,7 @@ test('sem digital, a troca acontece ao entrar pela conta', async ({ page }) => {
   const antes = await contar(page);
   const chaveAntiga = await chaveAtual(page);
   await reabrir(page);
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
   await tocarEntrarComGoogle(page);
   await expect(nav(page)).toBeVisible({ timeout: 20_000 });
   expect(await arquivos(page)).toEqual(['/psixia.db']);
@@ -171,7 +171,7 @@ for (const queda of ['copia', 'cofre'] as const) {
     expect(await arquivos(page)).toEqual(['/psixia.db']);
     expect(await contar(page)).toEqual(antes);
     await reabrir(page);
-    await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
     await tocarEntrarComGoogle(page);
     await expect(nav(page)).toBeVisible({ timeout: 20_000 });
     expect(await contar(page)).toEqual(antes);

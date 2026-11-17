@@ -1,6 +1,6 @@
 // A internet cai no meio de criar o consultório (primeiro login, restaurar um backup): nada pode
 // travar a conta. E a conta de um acesso só vale se for a do consultório deste aparelho.
-import { prontoCaixa } from '@psixia/crypto/caixa';
+import { prontoCaixa } from '@solaf/crypto/caixa';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   baixarConsultorio,

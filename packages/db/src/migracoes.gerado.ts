@@ -257,5 +257,13 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "CREATE INDEX `reservas_agenda_data` ON `reservas_agenda` (`data`);",
       "ALTER TABLE `pedidos_horario` ADD `conta_codigo` text;"
     ]
+  },
+  {
+    "versao": 22,
+    "nome": "0021_modelos_padrao_solaf",
+    "comandos": [
+      "-- O app passou a se chamar Solaf (17/11/2026). Os formulários e modelos padrão que se chamavam\n-- \"(padrão Psixia)\" passam a \"(padrão Solaf)\". Só troca o final do nome: um formulário que a\n-- psicóloga renomeou fica como está. A coluna padrao_psieasy continua com o mesmo nome.\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Psixia)')) || '(padrão Solaf)'\nWHERE `nome` GLOB '*(padrão Psixia)';",
+      "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Psixia)')) || '(padrão Solaf)'\nWHERE `nome` GLOB '*(padrão Psixia)';"
+    ]
   }
 ];

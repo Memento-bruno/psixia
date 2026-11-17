@@ -9,8 +9,8 @@ import {
   lerReais,
   saldoPacote,
   type TipoPacote,
-} from '@psixia/core';
-import { Botao, CampoTexto, estiloBotao, Info, Segmentado } from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, CampoTexto, estiloBotao, Info, Segmentado } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { Package, Plus, Receipt, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';

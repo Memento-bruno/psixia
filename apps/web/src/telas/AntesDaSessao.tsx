@@ -2,8 +2,8 @@
 // combinados saem sem IA; o resumo das últimas evoluções e das metas é feito pela IA do aparelho só
 // quando a psicóloga toca, e fica guardado neste aparelho até ela gerar de novo. Regras:
 // app/antesDaSessao.ts.
-import { dataBr, hojeLocal } from '@psixia/core';
-import { Info } from '@psixia/ui';
+import { dataBr, hojeLocal } from '@solaf/core';
+import { Info } from '@solaf/ui';
 import { AlertCircle, ClipboardCheck, RefreshCw, Sparkles, Target } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {

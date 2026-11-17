@@ -1,7 +1,7 @@
 // Os números do topo de Pacientes como cards grandes e centralizados (pedido do Bruno, 02/11):
 // sessões de hoje, a receber, aniversariantes e pacientes com risco de evadir. O card de risco abre
 // a lista de quem está em risco, com os motivos, usando a mesma análise do Início (riscoDeAbandono).
-import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
+import { formatarReais, hojeLocal, situacaoFinanceira } from '@solaf/core';
 import { Link } from '@tanstack/react-router';
 import { Cake, CalendarCheck, ChevronDown, TriangleAlert, Wallet } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';

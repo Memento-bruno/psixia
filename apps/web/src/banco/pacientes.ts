@@ -14,8 +14,8 @@ import {
   telefoneValido,
   textoValido,
   UFS,
-} from '@psixia/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
+} from '@solaf/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@solaf/db';
 import type { StatusPaciente } from './consultas';
 import { conferirTipoDoPaciente } from './convenios';
 import { planoTerapeutico } from './formularios';

@@ -1,5 +1,5 @@
 // As chaves que o app guarda no navegador (localStorage e sessionStorage) se chamavam
-// `psieasy.*` antes do nome Psixia (ADR 0023). Na abertura, cada chave antiga vira `psixia.*`, uma
+// `psieasy.*` antes do nome Solaf (ADR 0023). Na abertura, cada chave antiga vira `psixia.*`, uma
 // vez só: tema, cor, conta lembrada e logins em andamento continuam como estavam. Precisa rodar
 // antes de qualquer leitura (primeira linha do main.tsx e do entrar.ts).
 const ANTIGO = 'psieasy.';

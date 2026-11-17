@@ -1,8 +1,8 @@
 // A seção "Prontuário" da ficha (grupo G, 06/11): o que o CFP e a LGPD pedem deste paciente.
 // Exportar o prontuário (para o paciente ou para transferência), a pasta restrita de testes, o
 // registro do atendimento online e a guarda de 5 anos com o pedido de exclusão.
-import { dataBr, hojeLocal, idade } from '@psixia/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, Info } from '@psixia/ui';
+import { dataBr, hojeLocal, idade } from '@solaf/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Copy,

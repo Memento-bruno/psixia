@@ -1,5 +1,5 @@
 // Monitor de uso (pedido do Bruno, 15/11): quanto do limite grátis do Cloudflare e das APIs do
-// Google e da Microsoft o Psixia já usou, para ele saber quando mudar de plano ou pedir mais cota.
+// Google e da Microsoft o Solaf já usou, para ele saber quando mudar de plano ou pedir mais cota.
 //
 // Duas fontes:
 // 1. Cloudflare: a API de análises (GraphQL) lida com um token SÓ DE LEITURA guardado como segredo

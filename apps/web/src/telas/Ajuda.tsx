@@ -1,6 +1,6 @@
 // Configurações › Ajuda e suporte: respostas para as dúvidas mais comuns (vir da versão antiga, conta
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
-import { Botao, estiloBotao } from '@psixia/ui';
+import { Botao, estiloBotao } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -88,7 +88,7 @@ export function TelaAjuda() {
       <h2 className="m-0 px-4 pt-4 pb-1 text-sm font-semibold">Dúvidas comuns</h2>
       <Pergunta titulo="Uso a versão antiga. Como trago meus dados?">
         <p>
-          No computador onde está a versão antiga, abra o Psixia, entre com a sua conta e, na lista
+          No computador onde está a versão antiga, abra o Solaf, entre com a sua conta e, na lista
           de pacientes vazia (ou em{' '}
           <Link to="/configuracoes/banco" className={linkInterno}>
             Configurações › Banco de dados
@@ -97,7 +97,7 @@ export function TelaAjuda() {
         </p>
         <p>
           Escolha o arquivo <code>minhaclinica.db</code>, que fica na pasta <code>data</code> do app
-          antigo, dentro de <code>Documentos</code>. O Psixia lê uma cópia dentro do navegador: o
+          antigo, dentro de <code>Documentos</code>. O Solaf lê uma cópia dentro do navegador: o
           arquivo antigo não muda e a versão antiga continua funcionando como antes.
         </p>
         <p>
@@ -106,9 +106,9 @@ export function TelaAjuda() {
           suporte. Importar o mesmo arquivo de novo não duplica nada.
         </p>
       </Pergunta>
-      <Pergunta titulo="Como entro no Psixia? Preciso de senha?">
+      <Pergunta titulo="Como entro no Solaf? Preciso de senha?">
         <p>
-          Não há senha do Psixia. Você entra com a sua conta Google ou Microsoft (Outlook), e no dia
+          Não há senha do Solaf. Você entra com a sua conta Google ou Microsoft (Outlook), e no dia
           a dia o app abre com a digital ou o rosto do aparelho. Esqueceu a senha da conta? Recupere
           pelo Google ou pela Microsoft, como em qualquer outro app: os dados continuam lá.
         </p>
@@ -131,8 +131,8 @@ export function TelaAjuda() {
       <Pergunta titulo="Onde ficam os dados? Alguém mais vê?">
         <p>
           Os dados ficam no seu aparelho, cifrados, e uma cópia também cifrada vai para uma pasta
-          escondida do seu Google Drive ou OneDrive, só do Psixia. A chave que abre essa cópia fica
-          na mesma pasta: quem tem a sua conta abre os dados, e mais ninguém. O Psixia não tem
+          escondida do seu Google Drive ou OneDrive, só do Solaf. A chave que abre essa cópia fica
+          na mesma pasta: quem tem a sua conta abre os dados, e mais ninguém. O Solaf não tem
           servidor que consiga ler dado de paciente.
         </p>
       </Pergunta>
@@ -155,7 +155,7 @@ export function TelaAjuda() {
         <p>
           Quem não vira paciente tem os dados apagados no prazo que você escolheu (6 meses, se não
           mudar), e a tela avisa antes. As mudanças na agenda aparecem na página na hora cheia
-          seguinte; um compromisso marcado fora do Psixia com o app fechado só entra quando o app
+          seguinte; um compromisso marcado fora do Solaf com o app fechado só entra quando o app
           abrir.
         </p>
       </Pergunta>
@@ -180,13 +180,13 @@ export function TelaAjuda() {
           <Link to="/configuracoes/banco" className={linkInterno}>
             Configurações › Banco de dados
           </Link>
-          , toque em fazer backup e guarde o arquivo <code>.psixia</code> num pen drive ou na nuvem.
+          , toque em fazer backup e guarde o arquivo <code>.solaf</code> num pen drive ou na nuvem.
           Ele só abre entrando na mesma conta Google ou Microsoft.
         </p>
       </Pergunta>
-      <Pergunta titulo="Instalar o Psixia no computador ou no celular">
+      <Pergunta titulo="Instalar o Solaf no computador ou no celular">
         <p>
-          <strong>Computador (Chrome ou Edge):</strong> no endereço do Psixia, clique no ícone de
+          <strong>Computador (Chrome ou Edge):</strong> no endereço do Solaf, clique no ícone de
           instalar no fim da barra de endereço.
         </p>
         <p>
@@ -195,7 +195,7 @@ export function TelaAjuda() {
         <p>
           <strong>iPhone (Safari):</strong> botão Compartilhar › Adicionar à Tela de Início.
         </p>
-        <p>Instalado, o Psixia abre como um app e funciona sem internet.</p>
+        <p>Instalado, o Solaf abre como um app e funciona sem internet.</p>
       </Pergunta>
 
       <section className="flex flex-col gap-3 px-4 py-5">

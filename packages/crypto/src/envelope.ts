@@ -6,7 +6,7 @@
 // - A página do paciente sela a resposta com a chave pública (caixa selada do libsodium:
 //   X25519 + XSalsa20-Poly1305 com chave efêmera). Só a chave privada do pedido abre.
 // - A resposta volta como texto `PSIXIA-R1.<pedido>.<dados>`: num link (de novo no fragmento) ou
-//   num arquivo .psixia-resposta. O app acha esse texto no que a psicóloga colar.
+//   num arquivo .solaf-resposta. O app acha esse texto no que a psicóloga colar.
 //
 // Tudo vai comprimido (deflate) antes de selar ou de codificar, para caber num link.
 import sodium from 'libsodium-wrappers-sumo';

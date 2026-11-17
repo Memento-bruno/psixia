@@ -1,8 +1,8 @@
 // Kit WhatsApp Business (Grupo F, pedido do Bruno, 06/11): os textos prontos para a psicóloga
 // colar no app WhatsApp Business (grátis): saudação, mensagem de ausência, respostas rápidas e
 // etiquetas. Os dados vêm de Dados profissionais e das preferências da agenda. Nada é enviado pelo
-// Psixia. Sem preço como propaganda (Código de Ética do psicólogo, art. 20). Puro para testar.
-import { type HorarioAtendimento, resumoDoHorario } from '@psixia/core';
+// Solaf. Sem preço como propaganda (Código de Ética do psicólogo, art. 20). Puro para testar.
+import { type HorarioAtendimento, resumoDoHorario } from '@solaf/core';
 import type { DadosProfissional } from '../banco/profissional';
 
 export type TextoKit = {

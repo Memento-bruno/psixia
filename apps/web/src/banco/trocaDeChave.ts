@@ -12,7 +12,7 @@
 //   sessionStorage).
 // Os dois só existem juntos se a troca parou no meio (aba fechada, falta de luz). Então vale o que
 // abre com a chave do cofre: veja `escolherArquivo` em worker.ts.
-import type { Sqlite3Static } from '@psixia/sqlite3mc';
+import type { Sqlite3Static } from '@solaf/sqlite3mc';
 
 type BancoBruto = InstanceType<Sqlite3Static['oo1']['DB']>;
 

@@ -1,14 +1,14 @@
 {
-  "name": "@psixia/legacy-import",
+  "name": "@solaf/legacy-import",
   "version": "0.0.0",
   "private": true,
-  "description": "Migrador do banco da versão antiga (1.x) (minhaclinica.db) para o Psixia, com relatório de conferência",
+  "description": "Migrador do banco da versão antiga (1.x) (minhaclinica.db) para o Solaf, com relatório de conferência",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "bin": {
-    "psixia-migrar": "./src/cli.ts"
+    "solaf-migrar": "./src/cli.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
@@ -16,18 +16,18 @@
     "verificar": "tsx src/cli.ts --verificar"
   },
   "dependencies": {
-    "@psixia/core": "workspace:*",
-    "@psixia/db": "workspace:*",
+    "@solaf/core": "workspace:*",
+    "@solaf/db": "workspace:*",
     "fractional-indexing": "3.2.0"
   },
   "devDependencies": {
-    "@psixia/legacy-fixtures": "workspace:*",
+    "@solaf/legacy-fixtures": "workspace:*",
     "@types/node": "^22.20.5",
     "fast-check": "4.10.2",
     "typescript": "7.0.2",
     "vitest": "5.0.5",
     "drizzle-orm": "0.45.4",
     "tsx": "4.21.0",
-    "@psixia/sqlite3mc": "workspace:*"
+    "@solaf/sqlite3mc": "workspace:*"
   }
 }

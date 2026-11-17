@@ -2,7 +2,7 @@
 // vale para todos os widgets: o card e o gráfico de uma medida usam a mesma lista de sessões e a
 // mesma conta de packages/core. No app antigo os cards ignoravam o ano escolhido e o gráfico pulava
 // valores "150,00" (mapa do legado §6.2), então card e gráfico podiam discordar.
-import { hojeLocal, resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
+import { hojeLocal, resumoFinanceiro, situacaoFinanceira } from '@solaf/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import { type Comparar, indicadores, jaAconteceu, mesesDaParte } from './analises';
 

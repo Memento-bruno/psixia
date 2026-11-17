@@ -1,5 +1,5 @@
-import { aplicarMigracoes, uuidv7 } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes, uuidv7 } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { describe, expect, it } from 'vitest';
 import {
   type AgendaExterna,

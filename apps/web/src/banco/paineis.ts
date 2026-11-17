@@ -1,7 +1,7 @@
 // A arrumação do Painel (quais widgets, em que ordem) fica na tabela `paineis`, que sincroniza:
 // arrumado no computador, o celular mostra igual. Hoje é um painel só; se dois aparelhos criarem
 // o seu sem internet, vale o alterado por último.
-import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
+import { type Banco, inserir, schema, uuidv7 } from '@solaf/db';
 
 export function obterArrumacao(banco: Banco): unknown {
   const l = banco.all<{ layout: string }>(

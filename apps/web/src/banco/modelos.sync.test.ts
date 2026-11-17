@@ -1,6 +1,6 @@
 // Dois aparelhos mudando o mesmo formulário sem internet: depois de sincronizar, ficam iguais e
 // nenhuma resposta se perde.
-import { prontoCaixa } from '@psixia/crypto/caixa';
+import { prontoCaixa } from '@solaf/crypto/caixa';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoVazio,

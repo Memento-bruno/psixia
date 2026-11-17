@@ -2,7 +2,7 @@
 // desencontrados, um aparelho que entra no meio pelo retrato e conexões que caem. Em todos os
 // cenários: no fim, os três ficam idênticos e nenhuma versão de texto clínico some sem que alguém a
 // tenha visto.
-import { prontoCaixa } from '@psixia/crypto/caixa';
+import { prontoCaixa } from '@solaf/crypto/caixa';
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { carimbar, identidadeDoAparelho } from '../src';

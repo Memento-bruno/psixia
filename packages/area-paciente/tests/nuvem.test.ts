@@ -1,7 +1,7 @@
-// Drive e OneDrive do paciente, com imitações das duas APIs (só os caminhos que o Psixia usa).
+// Drive e OneDrive do paciente, com imitações das duas APIs (só os caminhos que o Solaf usa).
 // Confere: cofre criado uma vez e lido de volta, pastas visíveis por psicóloga, PDF gravado e
 // listado, acesso vencido vira ErroNuvem.precisaEntrar, e só os endereços do Google/Microsoft.
-import type { DocumentoPreenchido } from '@psixia/core';
+import type { DocumentoPreenchido } from '@solaf/core';
 import { describe, expect, it } from 'vitest';
 import {
   ARQUIVO_COFRE,
@@ -119,13 +119,13 @@ async function percurso(nuvem: NuvemPaciente) {
 }
 
 describe('Google Drive do paciente', () => {
-  it('cofre na pasta escondida, PDFs em "Psixia/<psicóloga>" visível', async () => {
+  it('cofre na pasta escondida, PDFs em "Solaf/<psicóloga>" visível', async () => {
     const g = googleFalso();
     await percurso(nuvemGoogle('tk', g.buscar));
     const cofres = g.arquivos.filter((a) => a.name === ARQUIVO_COFRE);
     expect(cofres).toHaveLength(1);
     expect(cofres[0]?.parents).toEqual(['appDataFolder']);
-    const raiz = g.arquivos.filter((a) => a.name === 'Psixia');
+    const raiz = g.arquivos.filter((a) => a.name === 'Solaf');
     expect(raiz).toHaveLength(1);
     expect(raiz[0]?.parents).toEqual(['root']);
     const pasta = g.arquivos.filter((a) => a.name === 'Ana Souza');
@@ -190,6 +190,6 @@ describe('cofre do paciente', () => {
 
   it('nome de pasta sem caracteres proibidos', () => {
     expect(nomeSeguro('Dra. Ana / Souza: "CRP"')).toBe('Dra. Ana Souza CRP');
-    expect(nomeSeguro('..')).toBe('Psixia');
+    expect(nomeSeguro('..')).toBe('Solaf');
   });
 });

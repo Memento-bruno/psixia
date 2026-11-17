@@ -1,6 +1,6 @@
 // Listas de `configuracoes` mexidas em dois aparelhos sem internet: depois de sincronizar, nenhum
 // item some (antes, a lista inteira era um valor só e vencia a última gravação).
-import { prontoCaixa } from '@psixia/crypto/caixa';
+import { prontoCaixa } from '@solaf/crypto/caixa';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   type Aparelho,

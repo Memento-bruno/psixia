@@ -15,8 +15,8 @@ import {
   mascararTelefone,
   NACIONALIDADES,
   UFS,
-} from '@psixia/core';
-import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, CampoEscolha, CampoTexto, Segmentado } from '@solaf/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';

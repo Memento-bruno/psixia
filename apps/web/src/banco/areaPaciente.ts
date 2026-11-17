@@ -19,7 +19,7 @@ import {
   TITULO_MEU_CADASTRO,
   VALIDADE_CONVITE_DIAS,
   type ValorEnvelope,
-} from '@psixia/core';
+} from '@solaf/core';
 import {
   abrirChaveDaAgenda,
   abrirResposta,
@@ -30,8 +30,8 @@ import {
   PacoteInvalido,
   PREFIXO_CHAVE,
   selarParaPaciente,
-} from '@psixia/crypto/envelope';
-import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
+} from '@solaf/crypto/envelope';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@solaf/db';
 import { chavesDaCaixa } from './agendaPublica';
 import {
   CAMPOS_CADASTRO,

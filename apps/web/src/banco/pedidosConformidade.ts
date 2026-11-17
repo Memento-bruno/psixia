@@ -1,8 +1,8 @@
 // Os pedidos da conformidade (grupo G) entre a tela e o worker do banco, num arquivo só: o
 // protocolo junta `PedidosConformidade` aos outros e o worker espalha `tratadoresConformidade`.
-import { hojeLocal } from '@psixia/core';
-import type { Banco } from '@psixia/db';
-import { pedirRetrato } from '@psixia/sync';
+import { hojeLocal } from '@solaf/core';
+import type { Banco } from '@solaf/db';
+import { pedirRetrato } from '@solaf/sync';
 import { definirNaoContatar } from './campanhas';
 import {
   type AnexoRestrito,

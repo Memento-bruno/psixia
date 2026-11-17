@@ -1,8 +1,8 @@
 // A área do paciente (ADR 0029), no navegador dele:
-// - entra com Google ou Microsoft (login da agenda, com a pasta do Psixia no Drive/OneDrive dele);
+// - entra com Google ou Microsoft (login da agenda, com a pasta do Solaf no Drive/OneDrive dele);
 // - o cofre (a chave dele e a lista das psicólogas) mora nessa pasta; nada disso fica no servidor;
 // - por psicóloga: o "Meu cadastro" primeiro e o que ela liberou; a resposta vai selada para ela
-//   pela caixa da agenda e fica em PDF na pasta "Psixia/<psicóloga>" do Drive/OneDrive dele;
+//   pela caixa da agenda e fica em PDF na pasta "Solaf/<psicóloga>" do Drive/OneDrive dele;
 // - o acesso ao Drive vive só nesta aba (sessionStorage) e vence em até 1 hora.
 import {
   type ArquivoNaNuvem,
@@ -23,15 +23,15 @@ import {
   psicologaDireta,
   sincronizar,
   somarAgenda,
-} from '@psixia/area-paciente';
+} from '@solaf/area-paciente';
 import {
   type DadosResposta,
   documentoPreenchido,
   lerConviteLink,
   TITULO_MEU_CADASTRO,
-} from '@psixia/core';
-import { lerFragmento } from '@psixia/crypto/envelope';
-import { Botao, SeloPsixia } from '@psixia/ui';
+} from '@solaf/core';
+import { lerFragmento } from '@solaf/crypto/envelope';
+import { Botao, SeloSolaf } from '@solaf/ui';
 import {
   ArrowLeft,
   Check,
@@ -291,7 +291,7 @@ export function AreaPaciente({ dados }: { dados: DadosPagina }) {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 px-4 pt-4 pb-10">
       <header className="flex items-center gap-2.5">
-        <SeloPsixia tamanho={32} />
+        <SeloSolaf tamanho={32} />
         <span className="text-base font-bold">Área do paciente</span>
         {sessao && fase.fase !== 'entrar' && (
           <Botao
@@ -351,9 +351,9 @@ export function AreaPaciente({ dados }: { dados: DadosPagina }) {
       <footer className="mt-auto pt-6 text-xs leading-relaxed text-texto-suave">
         <p className="m-0 flex items-start gap-1.5">
           <Lock size={14} className="mt-0.5 shrink-0" aria-hidden />
-          Suas respostas são trancadas no seu aparelho antes de sair, e só o Psixia da sua psicóloga
+          Suas respostas são trancadas no seu aparelho antes de sair, e só o Solaf da sua psicóloga
           abre. Os seus documentos ficam na sua conta (
-          {sessao ? NOME_NUVEM[sessao.provedor] : 'Google Drive ou OneDrive'}), na pasta Psixia. O
+          {sessao ? NOME_NUVEM[sessao.provedor] : 'Google Drive ou OneDrive'}), na pasta Solaf. O
           nosso servidor não lê nada disso.
         </p>
         <p className="mt-2 mb-0">
@@ -392,7 +392,7 @@ function Entrar({ provedores, aviso }: { provedores: Provedor[]; aviso?: string 
       </p>
       <p className="m-0 text-sm leading-relaxed text-texto-suave">
         Ao entrar, o {provedores.includes('google') ? 'Google' : 'provedor'} vai pedir acesso só à
-        pasta do Psixia no seu Drive (ou OneDrive). O Psixia não vê os seus outros arquivos.
+        pasta do Solaf no seu Drive (ou OneDrive). O Solaf não vê os seus outros arquivos.
       </p>
       {provedores.length === 0 ? (
         <p className="m-0 text-sm">O login ainda não está disponível. Tente mais tarde.</p>
@@ -420,7 +420,7 @@ function Entrar({ provedores, aviso }: { provedores: Provedor[]; aviso?: string 
 function SemDrive({ sessao }: { sessao: Sessao }) {
   return (
     <Aviso titulo={`Falta a permissão da pasta no ${NOME_NUVEM[sessao.provedor]}`}>
-      Na tela do {NOME_PROVEDOR[sessao.provedor]}, a opção da pasta do Psixia ficou desmarcada. Sem
+      Na tela do {NOME_PROVEDOR[sessao.provedor]}, a opção da pasta do Solaf ficou desmarcada. Sem
       ela não dá para guardar a sua chave e os seus documentos. Entre de novo e deixe essa opção
       marcada.{' '}
       <a
@@ -586,7 +586,7 @@ function DaPsicologa({
           <p className="m-0 leading-relaxed">
             “{enviado.titulo}” foi para {psicologa.nome}.{' '}
             {enviado.pdf
-              ? `Uma cópia em PDF ficou no seu ${NOME_NUVEM[sessao.provedor]}, na pasta Psixia.`
+              ? `Uma cópia em PDF ficou no seu ${NOME_NUVEM[sessao.provedor]}, na pasta Solaf.`
               : 'Não deu para guardar a cópia em PDF no seu Drive desta vez.'}
           </p>
         </section>
@@ -684,7 +684,7 @@ function Documentos({
       <h1 className="m-0 text-xl font-bold">Meus documentos</h1>
       <p className="m-0 text-sm text-texto-suave">
         Cópias do que você mandou para {psicologa.nome}. Elas ficam no seu{' '}
-        {NOME_NUVEM[sessao.provedor]}, na pasta Psixia.
+        {NOME_NUVEM[sessao.provedor]}, na pasta Solaf.
       </p>
       {erro && (
         <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo">

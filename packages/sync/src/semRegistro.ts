@@ -7,7 +7,7 @@
 // resumo de tabela, linha e campo): dois aparelhos que registrem a mesma linha geram o mesmo
 // carimbo, e quem recebe ignora o repetido. Hora zero perde para qualquer edição de verdade, e
 // esse registro nunca conta como versão em conflito (ver `aplicarRemotas` e `carimbar`).
-import { type Banco, emTransacao, identificador as q } from '@psixia/db';
+import { type Banco, emTransacao, identificador as q } from '@solaf/db';
 import { colunasDaTabela, expressaoDaChave, json } from './captura';
 import { type Carimbo, formatarCarimbo } from './hlc';
 import { TABELAS_SYNC } from './tabelas';

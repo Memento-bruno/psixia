@@ -18,7 +18,7 @@ import {
   normalizarCelular,
   paraBase64Url,
   VARIAVEIS_MODELO,
-} from '@psixia/core';
+} from '@solaf/core';
 import {
   abrirSelado,
   assinar,
@@ -27,8 +27,8 @@ import {
   novoParDeChaves,
   paraBase64,
   prontoCaixa,
-} from '@psixia/crypto/caixa';
-import { type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
+} from '@solaf/crypto/caixa';
+import { type Banco, inserir, schema, uuidv7, valor } from '@solaf/db';
 import { ErroValidacao } from './pacientes';
 
 export const CHAVE_AGENDA_PUBLICA = 'agenda.publica';

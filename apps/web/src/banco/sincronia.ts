@@ -1,12 +1,12 @@
 // O que as telas da sincronização precisam saber do banco: se está ligada, quais aparelhos fazem
 // parte do consultório e os conflitos de texto clínico com o contexto (paciente, data, campo).
-import { type Banco, valor } from '@psixia/db';
+import { type Banco, valor } from '@solaf/db';
 import {
   type Conflito,
   identidadeDoAparelho,
   listarConflitos,
   ultimaSincronizacao,
-} from '@psixia/sync';
+} from '@solaf/sync';
 
 export type AparelhoSync = {
   id: string;

@@ -1,5 +1,5 @@
 {
-  "name": "@psixia/spike-nuvem-drive",
+  "name": "@solaf/spike-nuvem-drive",
   "version": "0.0.0",
   "private": true,
   "description": "Prova 2: pacotes cifrados indo e voltando pela pasta oculta do app no Google Drive e no OneDrive",

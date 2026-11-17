@@ -2,7 +2,7 @@
 // atender. A IA do aparelho resume as últimas evoluções e as metas, só quando a psicóloga toca; o
 // resumo fica guardado neste aparelho (cifrado, como os rascunhos) até ela gerar de novo. As
 // pendências não dependem da IA: saem das sessões e das metas.
-import { dataBr } from '@psixia/core';
+import { dataBr } from '@solaf/core';
 import type { Meta } from '../banco/clinico';
 import { MODELOS_EVOLUCAO } from './evolucao';
 import { REGRAS, textoDosRegistros } from './ia';

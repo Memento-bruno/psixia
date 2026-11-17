@@ -1,9 +1,9 @@
 // Mensagens entre a tela e o Web Worker que guarda o banco. A chave do banco só existe dentro do
 // worker; a tela nunca a vê.
 
-import type { DiaDiario, ModeloTarefa, Presenca } from '@psixia/core';
-import type { Previa } from '@psixia/legacy-import';
-import type { Resumo } from '@psixia/sync';
+import type { DiaDiario, ModeloTarefa, Presenca } from '@solaf/core';
+import type { Previa } from '@solaf/legacy-import';
+import type { Resumo } from '@solaf/sync';
 import type { Campanha, Categoria, Contato, EstadoCampanhas } from '../app/campanhas';
 import type { Despesa } from '../app/despesas';
 import type { ConfigWhatsApp } from '../app/whatsappApi';
@@ -113,7 +113,7 @@ export type Pedidos = PedidosConformidade & {
   modoDeEntrada: { pedido: Record<string, never>; resposta: ModoDeEntrada | null };
   /**
    * Entra pela conta Google ou Microsoft: abre este aparelho, baixa o consultório da conta (aparelho
-   * novo) ou começa um consultório vazio (conta sem dados do Psixia). `senha`: consultório antigo,
+   * novo) ou começa um consultório vazio (conta sem dados do Solaf). `senha`: consultório antigo,
    * que ainda abre com a senha (só na primeira vez). `substituir`: troca os dados daqui pelos da
    * conta. `recomecar`: a conta tem um consultório que não terminou de ser criado (sem retrato,
    * erro `consultorio_incompleto`) e a psicóloga escolheu começar de novo nela, a partir daqui.

@@ -957,7 +957,7 @@ function cancelar(
 // ---------------------------------------------------------------------------------------------
 // Área do paciente (ADR 0029): caixa de passagem
 
-/** Maior envelope aceito (o mesmo teto de `@psixia/crypto/envelope`, LIMITE_ENVELOPE_CAIXA). */
+/** Maior envelope aceito (o mesmo teto de `@solaf/crypto/envelope`, LIMITE_ENVELOPE_CAIXA). */
 export const LIMITE_ENVELOPE = 48 * 1024;
 /** Esperando o paciente, por código (o app manda de novo depois, se passar). */
 export const MAX_PARA_PACIENTE = 50;

@@ -1,7 +1,7 @@
-import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
-import { bancoDeExemplo, escreverBancoLegado } from '@psixia/legacy-fixtures/exemplo';
-import { importarLegado } from '@psixia/legacy-import';
+import { aplicarMigracoes, type Banco, valor } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
+import { bancoDeExemplo, escreverBancoLegado } from '@solaf/legacy-fixtures/exemplo';
+import { importarLegado } from '@solaf/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { apagarDadosDePacientes, TABELAS_DE_PACIENTES } from './apagarDados';
 import { obterCampanhas, registrarContatos } from './campanhas';

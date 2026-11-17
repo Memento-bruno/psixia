@@ -1,4 +1,4 @@
-// Configurações › Sair e limpar este navegador (pedido do Bruno, 01/11): apaga tudo o que o Psixia
+// Configurações › Sair e limpar este navegador (pedido do Bruno, 01/11): apaga tudo o que o Solaf
 // guardou neste navegador e NUNCA apaga nem troca o banco na conta. Entrar de novo traz tudo da
 // nuvem.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
@@ -44,9 +44,9 @@ async function simularPonte(contexto: BrowserContext) {
 
 async function abrirSairLimpando(page: Page) {
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }).click();
+  await page.getByRole('link', { name: /Sair e apagar o Solaf deste aparelho/ }).click();
   await expect(
-    page.getByRole('heading', { name: 'Sair e apagar o Psixia deste aparelho', level: 1 }),
+    page.getByRole('heading', { name: 'Sair e apagar o Solaf deste aparelho', level: 1 }),
   ).toBeVisible();
 }
 
@@ -87,12 +87,12 @@ test('sincroniza, limpa o navegador sem tocar no Drive e, ao entrar de novo, tud
   // Daqui em diante, nenhum arquivo do Drive pode ser apagado ou reescrito.
   const naNuvemAntes = new Map([...nuvem.drive].map(([id, f]) => [id, Buffer.from(f.dados)]));
   const mexeuNaNuvem: string[] = [];
-  // Sem marcar "Desconectar o Psixia da conta Google", nenhum pedido de revogação ao Google.
+  // Sem marcar "Desconectar o Solaf da conta Google", nenhum pedido de revogação ao Google.
   const revogacoes: string[] = [];
   page.on('request', (r) => {
     if (r.url().startsWith('https://oauth2.googleapis.com/')) revogacoes.push(r.url());
   });
-  await expect(page.getByRole('checkbox', { name: /Desconectar o Psixia/ })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Desconectar o Solaf/ })).not.toBeChecked();
   page.on('request', (r) => {
     if (
       r.url().startsWith('https://www.googleapis.com/') &&
@@ -102,7 +102,7 @@ test('sincroniza, limpa o navegador sem tocar no Drive e, ao entrar de novo, tud
     }
   });
   await page.getByRole('button', { name: 'Sincronizar, sair e limpar' }).click();
-  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible({
     timeout: 30_000,
   });
   // O aviso final: sair também da conta Google (noutra aba) e apagar os arquivos baixados.
@@ -177,7 +177,7 @@ test('acesso e renovação da conta nunca ficam no armazenamento da aba; sair e 
     RENOVACAO,
   );
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible();
   expect(await armazenado(page)).not.toContain(RENOVACAO);
 
   await tocarEntrarComGoogle(page);
@@ -207,9 +207,9 @@ test('acesso e renovação da conta nunca ficam no armazenamento da aba; sair e 
   expect(guardado).not.toContain(RENOVACAO);
   expect(guardado).not.toContain(TOKEN_VALIDO);
 
-  // Marcado, Sair e limpar tira do Google a permissão dada ao Psixia (em todos os aparelhos).
+  // Marcado, Sair e limpar tira do Google a permissão dada ao Solaf (em todos os aparelhos).
   await abrirSairLimpando(page);
-  await page.getByRole('checkbox', { name: /Desconectar o Psixia da conta Google/ }).check();
+  await page.getByRole('checkbox', { name: /Desconectar o Solaf da conta Google/ }).check();
   await page.getByRole('button', { name: 'Sincronizar, sair e limpar' }).click();
   await expect(page.getByRole('region', { name: 'Navegador limpo' })).toBeVisible({
     timeout: 30_000,

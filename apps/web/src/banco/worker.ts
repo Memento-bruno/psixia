@@ -8,20 +8,20 @@
 //   embrulhada pela chave do consultório, que fica na pasta do app na conta Google ou Microsoft;
 //   para abrir, entra na conta (ou usa a digital). Aparelhos de antes abrem com a senha uma vez e
 //   passam para a conta.
-import { formatarCpf, hojeLocal } from '@psixia/core';
-import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@psixia/crypto';
+import { formatarCpf, hojeLocal } from '@solaf/core';
+import { abrirCofre, type Cofre, criarCofre, esquecer, hex, SenhaErrada } from '@solaf/crypto';
 import {
   abrirBackup,
   abrirBackupComChave,
   BackupInvalido,
   lerCabecalhoBackup,
   montarBackup,
-} from '@psixia/crypto/backup';
-import { aleatorio, deBase64, prontoCaixa } from '@psixia/crypto/caixa';
-import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@psixia/crypto/embrulho';
-import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
-import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@psixia/db/wasm';
-import { bancoDeExemplo, escreverBancoLegado } from '@psixia/legacy-fixtures/exemplo';
+} from '@solaf/crypto/backup';
+import { aleatorio, deBase64, prontoCaixa } from '@solaf/crypto/caixa';
+import { chaveDaPasskey, desembrulhar, EmbrulhoErrado, embrulhar } from '@solaf/crypto/embrulho';
+import { aplicarMigracoes, type Banco, emTransacao, uuidv7, valor } from '@solaf/db';
+import { abrirCopiaSomenteLeitura, adaptarBancoWasm } from '@solaf/db/wasm';
+import { bancoDeExemplo, escreverBancoLegado } from '@solaf/legacy-fixtures/exemplo';
 import {
   ANAMNESE_PADRAO,
   conferirCabecalho,
@@ -33,8 +33,8 @@ import {
   importarLegado,
   previaImportacao,
   type Relatorio,
-} from '@psixia/legacy-import';
-import { iniciarSqlite3mc, type Sqlite3Static } from '@psixia/sqlite3mc';
+} from '@solaf/legacy-import';
+import { iniciarSqlite3mc, type Sqlite3Static } from '@solaf/sqlite3mc';
 import {
   aparelhoDesligado,
   baixarConsultorio,
@@ -59,7 +59,7 @@ import {
   resolverConflito,
   Sincronizador,
   semCaptura,
-} from '@psixia/sync';
+} from '@solaf/sync';
 import { contarBusca } from '../nuvem/usoApi';
 import { desligarAgendaExterna, obterAgendasExternas, salvarAgendaExterna } from './agendaExterna';
 import {
@@ -242,7 +242,7 @@ const pronto = (async () => {
     if ((erro as Error)?.name === 'NoModificationAllowedError') {
       throw new ErroApp(
         'outra_aba',
-        'O Psixia já está aberto em outra aba ou janela deste navegador. Feche a outra e toque em Tentar de novo.',
+        'O Solaf já está aberto em outra aba ou janela deste navegador. Feche a outra e toque em Tentar de novo.',
       );
     }
     throw erro;
@@ -435,7 +435,7 @@ function conferirBancoDoBackup(bytes: Uint8Array): void {
     if (
       !db.selectValue("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'pacientes'")
     ) {
-      throw new BackupInvalido('O backup não tem os dados do Psixia.');
+      throw new BackupInvalido('O backup não tem os dados do Solaf.');
     }
   } finally {
     db.close();
@@ -776,7 +776,7 @@ async function trocarPeloConsultorio(
   } catch (erro) {
     esquecer(chave);
     if (erro instanceof SenhaErrada) {
-      throw new ErroApp('senha_errada', 'Senha errada: use a senha antiga do Psixia.');
+      throw new ErroApp('senha_errada', 'Senha errada: use a senha antiga do Solaf.');
     }
     throw erro;
   }
@@ -803,7 +803,7 @@ function erroDaConta(erro: unknown): never {
   if (erro instanceof ErroSync && erro.codigo === 'sem_conta') {
     throw new ErroApp(
       'outra_conta',
-      'Esta conta não tem os dados deste aparelho. Entre com a conta onde o Psixia guarda os dados.',
+      'Esta conta não tem os dados deste aparelho. Entre com a conta onde o Solaf guarda os dados.',
     );
   }
   if (erro instanceof EmbrulhoErrado) {
@@ -853,7 +853,7 @@ async function apagarSeDesligado(pasta: PastaRemota, provedor: Provedor): Promis
 }
 
 const OUTRA_CONTA =
-  'Esta conta não é a do seu consultório: ela não tem os dados deste aparelho, e nada foi enviado para ela. Entre com a conta onde o Psixia guarda os seus dados.';
+  'Esta conta não é a do seu consultório: ela não tem os dados deste aparelho, e nada foi enviado para ela. Entre com a conta onde o Solaf guarda os seus dados.';
 
 /** Acessos já conferidos (`token:chave`): a conta deles tem o consultório deste aparelho. */
 const contasConferidas = new Set<string>();
@@ -1103,7 +1103,7 @@ const tratadores: {
         if (!recomecar || cofre) {
           throw new ErroApp(
             'consultorio_incompleto',
-            'Esta conta tem um consultório do Psixia que não terminou de ser criado: falta a cópia do banco. Se ele foi começado em outro aparelho que ainda tem os dados, abra o Psixia nele com internet e depois entre aqui de novo. Se não, comece de novo nesta conta.',
+            'Esta conta tem um consultório do Solaf que não terminou de ser criado: falta a cópia do banco. Se ele foi começado em outro aparelho que ainda tem os dados, abra o Solaf nele com internet e depois entre aqui de novo. Se não, comece de novo nesta conta.',
           );
         }
       }
@@ -1156,7 +1156,7 @@ const tratadores: {
       if ((await pasta.listar(PASTA.cofres)).length > 0) {
         throw new ErroSync(
           'nuvem_ja_tem_consultorio',
-          'Esta conta já tem dados do Psixia, de outro aparelho.',
+          'Esta conta já tem dados do Solaf, de outro aparelho.',
         );
       }
       garantirFormulariosPadrao(b);
@@ -1262,7 +1262,7 @@ const tratadores: {
         );
       }
     }
-    // Só os arquivos deste navegador (banco, cofre, ensaio de restauração). A pasta do Psixia no
+    // Só os arquivos deste navegador (banco, cofre, ensaio de restauração). A pasta do Solaf no
     // Google Drive ou no OneDrive não é lida nem escrita aqui: nenhuma chamada à nuvem.
     fecharBanco();
     await pool.wipeFiles();

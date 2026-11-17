@@ -2,8 +2,8 @@
 // autônoma: o livro-caixa das despesas (com comprovante), a prévia do Carnê-Leão, o calendário de
 // obrigações, a sala sublocada, o simulador PF x PJ, a supervisão e a formação, e o pacote do
 // contador. Tudo roda no aparelho, no banco cifrado; os cálculos são estimativas (ⓘ).
-import { dataBr, formatarReais, hojeLocal, lerReais } from '@psixia/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
+import { dataBr, formatarReais, hojeLocal, lerReais } from '@solaf/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@solaf/ui';
 import { useNavigate } from '@tanstack/react-router';
 import {
   Calculator,
@@ -651,8 +651,8 @@ function FormDespesa({
         />
         Repete todo mês
         <Info rotulo="Sobre despesas que se repetem">
-          No mês seguinte, o Psixia oferece lançar de novo com o mesmo valor e o mesmo dia.
-          Desmarque quando parar de pagar.
+          No mês seguinte, o Solaf oferece lançar de novo com o mesmo valor e o mesmo dia. Desmarque
+          quando parar de pagar.
         </Info>
       </label>
       <div className="flex flex-wrap items-center gap-2 text-sm">

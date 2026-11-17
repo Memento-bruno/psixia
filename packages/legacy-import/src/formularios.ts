@@ -1,6 +1,6 @@
 // Os dois formulários do app antigo, exatamente como aparecem na tela (plano §6.1), viram os modelos
-// "padrão Psixia". Cada pergunta guarda em `chave_legado` o nome da coluna antiga.
-import type { schema } from '@psixia/db';
+// "padrão Solaf". Cada pergunta guarda em `chave_legado` o nome da coluna antiga.
+import type { schema } from '@solaf/db';
 
 export interface CampoPadrao {
   chave: string;
@@ -35,7 +35,7 @@ const simNao = (chave: string, rotulo: string, extra: Partial<CampoPadrao> = {})
 
 export const ANAMNESE_PADRAO: ModeloPadrao = {
   chave: 'anamnese',
-  nome: 'Anamnese (padrão Psixia)',
+  nome: 'Anamnese (padrão Solaf)',
   secoes: [
     {
       titulo: 'Plano Terapêutico',
@@ -89,7 +89,7 @@ export const ANAMNESE_PADRAO: ModeloPadrao = {
 
 export const HISTORICO_PADRAO: ModeloPadrao = {
   chave: 'historico',
-  nome: 'Histórico médico e psicológico (padrão Psixia)',
+  nome: 'Histórico médico e psicológico (padrão Solaf)',
   secoes: [
     {
       titulo: 'Histórico Médico',

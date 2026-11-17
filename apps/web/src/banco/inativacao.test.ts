@@ -1,5 +1,5 @@
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { describe, expect, it } from 'vitest';
 import { diasAntes, inativarAusentes } from './inativacao';
 import { criarPaciente, type DadosPaciente, editarPaciente } from './pacientes';

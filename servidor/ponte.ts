@@ -1,11 +1,11 @@
 // Ponte do Google (pedido do Bruno, 26/10): o acesso do Google feito só pelo navegador dura 1
 // hora. Para durar semanas, o Google exige trocar o código por um "acesso de renovação" usando a
 // chave secreta do app, que não pode ir para o navegador. Este Worker faz só essa troca: recebe o
-// código (ou a renovação) do próprio Psixia, junta a chave guardada como segredo no Cloudflare
+// código (ou a renovação) do próprio Solaf, junta a chave guardada como segredo no Cloudflare
 // (GOOGLE_CLIENT_SECRET, nunca no código) e devolve a resposta do Google. Nenhum dado de paciente
 // passa por aqui, e nada é guardado. Todo o resto continua sendo arquivo estático (site/).
 //
-// Recado do login (28/10): no iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o
+// Recado do login (28/10): no iPhone, o Solaf instalado na tela inicial e o Safari não enxergam o
 // armazenamento um do outro. Quando o login volta no Safari, a página de volta não acha o pedido e
 // deixa aqui o código do login, guardado pelo "state" do pedido (256 bits de acaso), por até 10
 // minutos e para uma leitura só.
@@ -13,7 +13,7 @@
 // o login escolhe o "state", então um golpista podia começar um login, mandar o link para a
 // psicóloga e ler aqui o código que o navegador dela deixava. Agora a página de volta, depois de a
 // psicóloga confirmar, sorteia um código de 6 números, mostra na tela e manda junto só o resumo
-// SHA-256 de "state:código". O recado só sai para quem digitar o código no Psixia; 5 erros apagam o
+// SHA-256 de "state:código". O recado só sai para quem digitar o código no Solaf; 5 erros apagam o
 // recado. O código nasce no aparelho da psicóloga: quem está longe não tem como saber.
 
 import { type EnvLicenca, rotasLicenca } from './rotasLicenca';
@@ -117,7 +117,7 @@ const json = (corpo: unknown, status = 200) =>
   });
 
 /**
- * Só o próprio site pode pedir (outro site não usa a chave do Psixia). O site usa
+ * Só o próprio site pode pedir (outro site não usa a chave do Solaf). O site usa
  * "Referrer-Policy: no-referrer", e com ela o navegador manda "Origin: null" num POST do próprio
  * site; por isso vale também o Sec-Fetch-Site, que o navegador preenche e uma página não forja.
  */

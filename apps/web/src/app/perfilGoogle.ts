@@ -1,11 +1,11 @@
 // Perfil no Google (briefing 2, grupo perfil-google, 06/11): monta, a partir dos Dados profissionais
 // e do horário de atendimento, o que a psicóloga copia para o Perfil da Empresa no Google (grátis):
 // nome, categoria, descrição, serviços, horário, link de agendamento e as fotos. Nada é enviado ao
-// Google pelo Psixia. A descrição segue as regras de publicidade do psicólogo (Código de Ética,
+// Google pelo Solaf. A descrição segue as regras de publicidade do psicólogo (Código de Ética,
 // art. 20, e Resolução CFP 03/2007): sem promessa de cura ou de resultado, sem depoimento, sem preço
 // como propaganda e sem superlativo. Puro para testar.
 
-import { faixasDoDia, type HorarioAtendimento } from '@psixia/core';
+import { faixasDoDia, type HorarioAtendimento } from '@solaf/core';
 import type { ModalidadePerfil } from '../banco/perfilGoogle';
 import type { DadosProfissional } from '../banco/profissional';
 
@@ -168,7 +168,7 @@ export type DadosDescricao = {
   linkAgendamento: string | null;
 };
 
-/** A descrição montada pelo Psixia, que ela revisa antes de colar. */
+/** A descrição montada pelo Solaf, que ela revisa antes de colar. */
 export function descricaoSugerida(d: DadosDescricao): string {
   const nome = d.profissional?.nome?.trim() || '[seu nome]';
   const crp = d.profissional?.crp?.trim() || '[número do CRP]';

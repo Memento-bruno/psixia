@@ -1,4 +1,4 @@
-// A licença do Psixia neste aparelho (13/11). O servidor (servidor/licencas.ts) conta o teste grátis
+// A licença do Solaf neste aparelho (13/11). O servidor (servidor/licencas.ts) conta o teste grátis
 // desde o primeiro login, soma os anos pagos pelo Mercado Pago e as licenças grátis do Bruno, e
 // devolve a licença assinada. O app confere a assinatura com a chave pública abaixo, sem internet,
 // e guarda a licença neste navegador; a cada abertura (e de 12 em 12 horas) pede uma nova.
@@ -27,7 +27,7 @@ const GUARDADA = 'psixia.licenca';
 const DOIS_FATORES = 'psixia.2fa.ligado';
 const INTERVALO_MS = 12 * 60 * 60_000;
 /**
- * Cobrança desligada (Bruno, 15/11: ele pensa em deixar o Psixia grátis, com doações). Desligada:
+ * Cobrança desligada (Bruno, 15/11: ele pensa em deixar o Solaf grátis, com doações). Desligada:
  * nada é barrado, a tela Licença e o aviso do teste somem. O servidor continua respondendo (o código
  * do autenticador usa a mesma conversa). Para religar, basta trocar para true.
  */
@@ -45,7 +45,7 @@ export const CRIAM_REGISTROS: ReadonlySet<TipoPedido> = new Set<TipoPedido>([
   'importarPlanilhaPacientes',
 ]);
 export const MENSAGEM_VENCIDA =
-  'Sua licença do Psixia venceu. Você continua vendo, imprimindo e exportando tudo, mas para criar registros novos é preciso renovar em Configurações › Licença.';
+  'Sua licença do Solaf venceu. Você continua vendo, imprimindo e exportando tudo, mas para criar registros novos é preciso renovar em Configurações › Licença.';
 
 export type EstadoLicenca = {
   licenca: Licenca | null;

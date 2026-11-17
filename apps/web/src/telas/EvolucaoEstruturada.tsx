@@ -2,7 +2,7 @@
 // SOAP, DAP, BIRP ou o dela), a IA do aparelho propõe cada parte a partir das anotações e da
 // transcrição, e ela revisa parte por parte antes de usar. Sem IA no aparelho, as mesmas partes
 // ficam para preencher à mão. Regras e textos: app/evolucao.ts.
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Info } from '@psixia/ui';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Info } from '@solaf/ui';
 import { Check, ListChecks, Sparkles, Undo2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {

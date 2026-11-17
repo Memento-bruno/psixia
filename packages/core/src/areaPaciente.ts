@@ -1,5 +1,5 @@
 // Área do paciente (ADR 0029): o que vai selado do app da psicóloga para o paciente (a "carta") e
-// o convite de uso único. A cifra fica em `@psixia/crypto/envelope` (PSIXIA-P1 para o paciente,
+// o convite de uso único. A cifra fica em `@solaf/crypto/envelope` (PSIXIA-P1 para o paciente,
 // PSIXIA-R1 de volta, igual ao 0026). Aqui só o formato e a conferência, que valem igual no
 // navegador do paciente e no app.
 //

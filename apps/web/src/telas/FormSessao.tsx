@@ -1,7 +1,7 @@
 // Registrar e editar uma sessão. Presença e pagamento começam em branco: no app antigo a sessão
 // nascia como "Faltou" e "Não paga", e esquecer de mudar virava falta e dívida que não existiam.
-import { hojeLocal, lerReais, type Presenca } from '@psixia/core';
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Info, Segmentado } from '@psixia/ui';
+import { hojeLocal, lerReais, type Presenca } from '@solaf/core';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Info, Segmentado } from '@solaf/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { CalendarX, FileText, Trash2 } from 'lucide-react';
 import { type FormEvent, useState } from 'react';

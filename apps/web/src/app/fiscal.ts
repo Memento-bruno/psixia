@@ -16,7 +16,7 @@ import {
   type RecebedorPix,
   type ReciboReceitaSaude,
   situacaoFinanceira,
-} from '@psixia/core';
+} from '@solaf/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import type { IdsPagamento } from '../banco/fiscal';
 import type { ParcelaResumo } from '../banco/pacotes';

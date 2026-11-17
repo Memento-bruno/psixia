@@ -1,7 +1,7 @@
 // Despesas e impostos da psicóloga autônoma (grupo B, pedido do Bruno, 06/11/2026): categorias do
 // livro-caixa, despesas recorrentes, a prévia do Carnê-Leão, o custo da sala sublocada e o simulador
 // PF x PJ. Só contas puras: rodam na tela, no worker do banco e nos testes. Os números da Receita
-// ficam em @psixia/core › impostos. Tudo aqui é ESTIMATIVA: as telas dizem "confira com seu contador".
+// ficam em @solaf/core › impostos. Tudo aqui é ESTIMATIVA: as telas dizem "confira com seu contador".
 import {
   aliquotaEfetivaSimples,
   DARF_MINIMO,
@@ -13,7 +13,7 @@ import {
   SIMPLES_ANEXO_III,
   SIMPLES_ANEXO_V,
   situacaoFinanceira,
-} from '@psixia/core';
+} from '@solaf/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import { DURACAO_PADRAO } from './agenda';
 import { ultimoDiaUtil } from './obrigacoes';

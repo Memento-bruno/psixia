@@ -1,8 +1,8 @@
 {
-  "name": "@psixia/sync",
+  "name": "@solaf/sync",
   "version": "0.0.0",
   "private": true,
-  "description": "Sincronização do Psixia: registro de alterações campo a campo (HLC), conflitos de texto clínico e pacotes cifrados na nuvem do psicólogo",
+  "description": "Sincronização do Solaf: registro de alterações campo a campo (HLC), conflitos de texto clínico e pacotes cifrados na nuvem do psicólogo",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -12,8 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@psixia/crypto": "workspace:*",
-    "@psixia/db": "workspace:*"
+    "@solaf/crypto": "workspace:*",
+    "@solaf/db": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

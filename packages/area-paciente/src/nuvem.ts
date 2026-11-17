@@ -1,10 +1,10 @@
 // Drive e OneDrive do PACIENTE (ADR 0029). O navegador dele fala direto com o Google e a Microsoft,
 // com o acesso que o login da área do paciente pediu; nada passa pelo nosso servidor.
 //
-// - Google: `drive.appdata` (o cofre, na pasta escondida do app) e `drive.file` (a pasta "Psixia"
-//   visível, só com o que o Psixia criou). As duas permissões são "não sensíveis" para o Google.
+// - Google: `drive.appdata` (o cofre, na pasta escondida do app) e `drive.file` (a pasta "Solaf"
+//   visível, só com o que o Solaf criou). As duas permissões são "não sensíveis" para o Google.
 // - Microsoft: `Files.ReadWrite.AppFolder`: tudo na pasta do app, que o OneDrive mostra como
-//   "Aplicativos/Psixia". O cofre fica lá também (o OneDrive não tem pasta escondida).
+//   "Aplicativos/Solaf". O cofre fica lá também (o OneDrive não tem pasta escondida).
 //
 // `fetch` vem de fora para os testes imitarem as duas APIs.
 import { ARQUIVO_COFRE } from './cofre';
@@ -51,7 +51,7 @@ export function nomeSeguro(nome: string, max = 120): string {
       .trim()
       .replace(/^\.+/, '')
       .slice(0, max)
-      .trim() || 'Psixia'
+      .trim() || 'Solaf'
   );
 }
 
@@ -115,8 +115,25 @@ export function nuvemGoogle(token: string, buscar: Buscar = fetch): NuvemPacient
     return achada?.id ?? criarPasta(nome, pai);
   }
 
+  // A pasta visível se chamava "Psixia" até 17/11/2026: se ela existir e a "Solaf" não, é
+  // renomeada, para os PDFs antigos e os novos ficarem juntos.
+  async function pastaRaiz(): Promise<string> {
+    const consulta = (nome: string) =>
+      `name = ${aspas(nome)} and mimeType = '${PASTA}' and 'root' in parents and trashed = false`;
+    const [atual] = await procurar(consulta('Solaf'));
+    if (atual) return atual.id;
+    const [antiga] = await procurar(consulta('Psixia'));
+    if (!antiga) return criarPasta('Solaf', 'root');
+    await buscar(`${DRIVE}/${encodeURIComponent(antiga.id)}?fields=id`, {
+      method: 'PATCH',
+      headers: { ...cab, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Solaf' }),
+    }).catch(() => undefined);
+    return antiga.id;
+  }
+
   const pastaDaPsicologa = async (nomePasta: string) =>
-    pasta(nomeSeguro(nomePasta), await pasta('Psixia', 'root'));
+    pasta(nomeSeguro(nomePasta), await pastaRaiz());
 
   async function idDoCofre(): Promise<string | null> {
     const [f] = await procurar(

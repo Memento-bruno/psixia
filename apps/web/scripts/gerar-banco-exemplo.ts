@@ -1,11 +1,11 @@
 // Grava o banco de EXEMPLO (100 pacientes inventados, formato do minhaclinica.db do app antigo) num
-// arquivo, para importar no Psixia ou abrir na versão antiga. O app monta o mesmo banco sozinho em
+// arquivo, para importar no Solaf ou abrir na versão antiga. O app monta o mesmo banco sozinho em
 // Configurações › Banco de dados › Carregar banco de exemplo.
 // Uso: npx tsx scripts/gerar-banco-exemplo.ts [AAAA-MM-DD de hoje] [arquivo de saída]
 import { mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { abrirBancoNode } from '@psixia/db/node';
-import { bancoDeExemplo, escreverBancoLegado } from '@psixia/legacy-fixtures/exemplo';
+import { abrirBancoNode } from '@solaf/db/node';
+import { bancoDeExemplo, escreverBancoLegado } from '@solaf/legacy-fixtures/exemplo';
 
 const hoje = process.argv[2] ?? new Date().toISOString().slice(0, 10);
 const caminho = process.argv[3] ?? 'bancos-teste/minhaclinica-exemplo.db';

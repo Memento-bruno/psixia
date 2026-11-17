@@ -1,8 +1,8 @@
 // Cancelar uma sessão agendada (pedido do Bruno, 31/10): a sessão com a presença ainda a marcar vai
-// para a lixeira, o horário fica livre e a cópia automática tira o evento da agenda "Psixia" do
+// para a lixeira, o horário fica livre e a cópia automática tira o evento da agenda "Solaf" do
 // Google Agenda e do Outlook (no Google, o paciente convidado recebe o aviso de cancelamento).
 // Restaurar da lixeira traz a sessão e o evento de volta.
-import { dataBr } from '@psixia/core';
+import { dataBr } from '@solaf/core';
 import { pedir } from '../banco/cliente';
 
 type SessaoAgendada = { id: string; data: string | null; hora_inicio: string | null };

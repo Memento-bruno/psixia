@@ -1,8 +1,8 @@
 {
-  "name": "psixia",
+  "name": "solaf",
   "version": "2.0.0-alpha.0",
   "private": true,
-  "description": "Psixia: app local-first para psic\u00f3logos, com sincroniza\u00e7\u00e3o cifrada pela nuvem do pr\u00f3prio psic\u00f3logo",
+  "description": "Solaf: app local-first para psic\u00f3logos, com sincroniza\u00e7\u00e3o cifrada pela nuvem do pr\u00f3prio psic\u00f3logo",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
   "engines": {
@@ -14,10 +14,10 @@
     "typecheck": "tsc -p . && pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "test:e2e": "pnpm -r --workspace-concurrency=1 --if-present test:e2e",
-    "build:provas": "pnpm --filter \"./spikes/sqlite-opfs\" --filter \"./spikes/nuvem-drive\" --filter \"./spikes/typst-pdf\" --filter \"./spikes/passkey-prf\" --filter \"@psixia/verificador\" --filter \"@psixia/web\" build && node scripts/montar-site-provas.mjs",
-    "test:site": "pnpm build:provas && pnpm --filter @psixia/verificador exec tsx scripts/gerar-bancos-teste.ts && playwright test -c playwright.site.config.ts",
+    "build:provas": "pnpm --filter \"./spikes/sqlite-opfs\" --filter \"./spikes/nuvem-drive\" --filter \"./spikes/typst-pdf\" --filter \"./spikes/passkey-prf\" --filter \"@solaf/verificador\" --filter \"@solaf/web\" build && node scripts/montar-site-provas.mjs",
+    "test:site": "pnpm build:provas && pnpm --filter @solaf/verificador exec tsx scripts/gerar-bancos-teste.ts && playwright test -c playwright.site.config.ts",
     "deploy:provas": "wrangler deploy",
-    "build:agenda": "pnpm --filter @psixia/web exec vite build -c vite.agenda.config.ts && pnpm --filter @psixia/web exec vite build -c vite.paciente.config.ts",
+    "build:agenda": "pnpm --filter @solaf/web exec vite build -c vite.agenda.config.ts && pnpm --filter @solaf/web exec vite build -c vite.paciente.config.ts",
     "deploy:agenda": "pnpm build:agenda && wrangler deploy -c wrangler.agenda.jsonc"
   },
   "devDependencies": {

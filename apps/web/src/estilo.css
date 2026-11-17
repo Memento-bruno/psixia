@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@psixia/ui/tokens.css";
+@import "@solaf/ui/tokens.css";
 @source "../../../packages/ui/src";
 
 /*

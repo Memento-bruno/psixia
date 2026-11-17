@@ -2,7 +2,7 @@
 // tipos (declaração, atestado, relatório, relatório multiprofissional, laudo e parecer), a estrutura
 // obrigatória de cada um como seções guiadas, as checagens antes de emitir e a montagem dos dados
 // do PDF (molde cfp.typ). Tudo aqui é lógica pura, sem tela e sem banco, para ser testado à parte.
-import { dataBr } from '@psixia/core';
+import { dataBr } from '@solaf/core';
 import type { DadosDocumento } from './textos';
 
 export const ESPECIES_CFP = [

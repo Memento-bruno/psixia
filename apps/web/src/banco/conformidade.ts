@@ -6,7 +6,7 @@
 // - pasta restrita (testes psicológicos e anexos que só a psicóloga vê);
 // - registro do atendimento online (Res. CFP 11/2018);
 // - e-Psi e o destino dos arquivos (Código de Ética, art. 15), nas configurações.
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@solaf/db';
 
 export const ANOS_DE_GUARDA = 5;
 

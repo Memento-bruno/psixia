@@ -11,7 +11,7 @@ import {
   uuidv7,
   type ValorSql,
   valor,
-} from '@psixia/db';
+} from '@solaf/db';
 import { colunasDaTabela, semCaptura } from './captura';
 import { type Carimbo, horaDoCarimbo, lerCarimbo, proximoCarimbo } from './hlc';
 import { ehSemRegistro } from './semRegistro';

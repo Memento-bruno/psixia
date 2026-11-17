@@ -1,8 +1,8 @@
 // Testes de propriedade: milhares de bancos antigos aleatórios (todas as variações de versão), e
 // para cada um a importação tem que guardar todas as linhas, manter o número de sessões e a soma
 // dos valores de cada paciente, e não duplicar nada quando roda de novo.
-import { valor } from '@psixia/db';
-import { bancoLegadoArb, VARIANTES } from '@psixia/legacy-fixtures';
+import { valor } from '@solaf/db';
+import { bancoLegadoArb, VARIANTES } from '@solaf/legacy-fixtures';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { importarLegado } from '../src';
