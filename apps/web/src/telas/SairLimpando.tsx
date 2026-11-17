@@ -1,10 +1,10 @@
-// Configurações › Sair e limpar este navegador (pedido do Bruno, 01/11): para usar o Psixia num
+// Configurações › Sair e limpar este navegador (pedido do Bruno, 01/11): para usar o Solaf num
 // computador que não é dela. Primeiro sincroniza e confere que nada deste aparelho ficou sem ir
-// para a nuvem; depois apaga tudo o que o Psixia guardou NESTE navegador. A pasta do Psixia no
+// para a nuvem; depois apaga tudo o que o Solaf guardou NESTE navegador. A pasta do Solaf no
 // Google Drive ou no OneDrive nunca é apagada nem trocada: na próxima entrada pela conta, tudo
-// volta de lá. Se a psicóloga marcar, também tira do Google a permissão do Psixia, o que vale para
+// volta de lá. Se a psicóloga marcar, também tira do Google a permissão do Solaf, o que vale para
 // todos os aparelhos (06/11); no fim, a entrada mostra como sair da conta neste navegador.
-import { Botao } from '@psixia/ui';
+import { Botao } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { LogOut, TriangleAlert } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -154,18 +154,18 @@ export function TelaSairLimpando() {
     <>
       <CabecalhoInterno
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
-        titulo="Sair e apagar o Psixia deste aparelho"
-        info="Para quando você usou o Psixia num computador ou celular que não é seu. O banco que fica na sua conta não é apagado."
+        titulo="Sair e apagar o Solaf deste aparelho"
+        info="Para quando você usou o Solaf num computador ou celular que não é seu. O banco que fica na sua conta não é apagado."
       />
       <div className="flex max-w-2xl flex-col gap-4 p-4">
         <p className="m-0 text-sm">
-          O Psixia sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica}, apaga
-          deste navegador o banco, as chaves, os acessos do Psixia à conta e as preferências.
-          Depois, para usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
+          O Solaf sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica}, apaga
+          deste navegador o banco, as chaves, os acessos do Solaf à conta e as preferências. Depois,
+          para usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
         </p>
         <p className="m-0 text-sm">
           A sua conta {provedor ? NOME_CONTA[provedor] : 'Google ou Microsoft'} continua aberta
-          neste navegador. No fim, o Psixia mostra como sair dela também.
+          neste navegador. No fim, o Solaf mostra como sair dela também.
         </p>
         <p className="m-0 rounded-ui bg-superficie p-3 text-sm">
           <strong>O banco de dados {ondeFica} não é apagado nem trocado.</strong> Os seus outros
@@ -181,7 +181,7 @@ export function TelaSairLimpando() {
               className="mt-0.5"
             />
             <span>
-              Desconectar o Psixia da conta Google em todos os aparelhos (os outros vão pedir para
+              Desconectar o Solaf da conta Google em todos os aparelhos (os outros vão pedir para
               entrar de novo)
             </span>
           </label>
@@ -301,7 +301,7 @@ const SAIR_DA_CONTA: Record<Provedor, string> = {
 
 /**
  * Na entrada, logo depois de "Sair e limpar": a conta Google ou Microsoft continua aberta neste
- * navegador (quem abrir o Psixia aqui entraria com um clique), e os arquivos baixados ficam.
+ * navegador (quem abrir o Solaf aqui entraria com um clique), e os arquivos baixados ficam.
  */
 export function AvisoNavegadorLimpo() {
   const [conta] = useState(() => new URLSearchParams(window.location.search).get(LIMPO));
@@ -319,7 +319,7 @@ export function AvisoNavegadorLimpo() {
     >
       <p className="m-0 font-semibold">Este navegador foi limpo.</p>
       <p className="m-0">
-        A sua conta ainda está aberta aqui: saia dela também, para ninguém entrar no Psixia por ela.
+        A sua conta ainda está aberta aqui: saia dela também, para ninguém entrar no Solaf por ela.
       </p>
       {contas.map((p) => (
         <a
@@ -339,7 +339,7 @@ export function AvisoNavegadorLimpo() {
           rel="noopener noreferrer"
           className="w-fit text-primaria"
         >
-          Tirar a permissão do Psixia na conta Microsoft
+          Tirar a permissão do Solaf na conta Microsoft
         </a>
       )}
       <p className="m-0">

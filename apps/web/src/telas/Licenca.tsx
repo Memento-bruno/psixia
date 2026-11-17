@@ -1,7 +1,7 @@
 // Configurações › Licença (13/11): situação da licença (teste grátis, paga ou grátis), os planos de
 // 1, 2 e 3 anos pagos pelo Mercado Pago, e o aviso no alto do app quando o teste está acabando ou
-// a licença venceu. Pagar abre a página do próprio Mercado Pago: o Psixia nunca vê o cartão.
-import { Botao, estiloBotao } from '@psixia/ui';
+// a licença venceu. Pagar abre a página do próprio Mercado Pago: o Solaf nunca vê o cartão.
+import { Botao, estiloBotao } from '@solaf/ui';
 import { Link, Navigate } from '@tanstack/react-router';
 import { BadgeCheck, CreditCard, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -100,7 +100,7 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
       </ul>
       {!estado.vendas && (
         <p className="m-0 text-sm text-texto-suave">
-          A venda ainda não começou. Enquanto isso, o Psixia segue liberado.
+          A venda ainda não começou. Enquanto isso, o Solaf segue liberado.
         </p>
       )}
       {erro && (
@@ -178,7 +178,7 @@ function TelaLicencaLigada() {
         ) : (
           <p className="m-0 text-sm text-texto-suave">
             {semResposta
-              ? 'Não deu para conferir a licença agora (sem internet ou servidor fora do ar). O Psixia segue liberado.'
+              ? 'Não deu para conferir a licença agora (sem internet ou servidor fora do ar). O Solaf segue liberado.'
               : 'Conferindo a licença…'}
           </p>
         )}

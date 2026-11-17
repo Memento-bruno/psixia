@@ -1,6 +1,6 @@
 // Sessões: criar, editar, lixeira e marcar pagamento/presença em lote.
-import { emailValido, hojeLocal, type Presenca } from '@psixia/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
+import { emailValido, hojeLocal, type Presenca } from '@solaf/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@solaf/db';
 import { conferirTipoDoPaciente } from './convenios';
 import { ErroValidacao } from './pacientes';
 import { revincularPacotes, revincularPacotesDasSessoes } from './pacotes';

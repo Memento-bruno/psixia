@@ -1,5 +1,5 @@
 // Envio pela API oficial do WhatsApp (Meta), direto do aparelho para a Meta, com a conta da
-// psicóloga: nenhum servidor nosso no meio e nada pago ao Psixia.
+// psicóloga: nenhum servidor nosso no meio e nada pago ao Solaf.
 import type { ConfigWhatsApp, ModeloMeta } from '../app/whatsappApi';
 
 const GRAPH = 'https://graph.facebook.com/v21.0';

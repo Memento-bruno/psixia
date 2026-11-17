@@ -16,7 +16,7 @@ test('Agendar no alto de uma tela de Configurações com id: abre a escolha do p
 test('endereço que não existe: aviso em português com volta para o Início', async ({ page }) => {
   await usarExemplo(page);
   await page.goto('/#/naoexiste');
-  await expect(page.getByText('Essa tela não existe no Psixia.')).toBeVisible();
+  await expect(page.getByText('Essa tela não existe no Solaf.')).toBeVisible();
   await page.getByRole('link', { name: 'Voltar para o Início' }).click();
   await expect(page).toHaveURL(/#\/painel/);
 });

@@ -1,6 +1,6 @@
 // Abrir o app com digital, rosto ou Windows Hello: ligar em Configurações › Segurança e usar na tela de
 // bloqueio. Sem ela, o app abre entrando na conta.
-import { Botao } from '@psixia/ui';
+import { Botao } from '@solaf/ui';
 import { Fingerprint } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { conferirSeFoiDesligado } from '../app/conta';
@@ -111,7 +111,7 @@ export function SecaoBiometria() {
       ) : tem ? (
         <>
           <p className="m-0 text-sm text-texto-suave">
-            Abre o Psixia sem entrar na conta toda vez, só neste aparelho, e também sem internet.
+            Abre o Solaf sem entrar na conta toda vez, só neste aparelho, e também sem internet.
           </p>
           <Botao className="w-fit" onClick={() => void ligar()} disabled={ocupado}>
             <Fingerprint size={16} aria-hidden />
@@ -120,7 +120,7 @@ export function SecaoBiometria() {
         </>
       ) : (
         <p className="m-0 text-sm text-texto-suave">
-          Este aparelho ou navegador não oferece digital, rosto ou Windows Hello. O Psixia abre
+          Este aparelho ou navegador não oferece digital, rosto ou Windows Hello. O Solaf abre
           entrando na conta.
         </p>
       )}

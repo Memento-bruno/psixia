@@ -1,8 +1,8 @@
 // Modelos de documento (Fase 5): o recibo e a declaração com o texto da psicóloga, e documentos
 // novos (atestado, encaminhamento…). Ficam em `modelos_documento`, que sincroniza. Cada mudança no
 // texto sobe a versão; o documento emitido guarda a versão e a "foto" do texto, então reimprimir um
-// documento antigo sai como foi. Sem modelo personalizado, vale o texto padrão do Psixia.
-import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
+// documento antigo sai como foi. Sem modelo personalizado, vale o texto padrão do Solaf.
+import { type Banco, inserir, schema, uuidv7 } from '@solaf/db';
 import { ehPronto, MODELOS_PRONTOS, type TipoPronto } from '../documentos/prontos';
 import {
   CAMPOS,
@@ -78,7 +78,7 @@ export function obterModeloDocumento(banco: Banco, id: string): ModeloDocumento 
 
 /**
  * O recibo, a declaração ou um modelo pronto (contrato, termos…) da psicóloga, se ela personalizou
- * (o mais recente, se houver dois). Sem personalizar, vale o texto padrão do Psixia.
+ * (o mais recente, se houver dois). Sem personalizar, vale o texto padrão do Solaf.
  */
 export function modeloAtivo(
   banco: Banco,

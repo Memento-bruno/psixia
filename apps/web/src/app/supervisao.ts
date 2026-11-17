@@ -1,7 +1,7 @@
 // O pacote para supervisão já pseudonimizado (06/11), como arquivo cifrado com senha. A cifra é a
-// mesma do cofre do Psixia (@psixia/crypto): a senha passa pelo Argon2id e embrulha uma chave
+// mesma do cofre do Solaf (@solaf/crypto): a senha passa pelo Argon2id e embrulha uma chave
 // aleatória, que cifra o conteúdo com XChaCha20-Poly1305. A senha vai à supervisora por outro
-// caminho (de viva voz, por exemplo). Ela abre o arquivo no Psixia, em Supervisão › Abrir pacote.
+// caminho (de viva voz, por exemplo). Ela abre o arquivo no Solaf, em Supervisão › Abrir pacote.
 import {
   ARGON2_PADRAO,
   abrirCofre,
@@ -9,8 +9,8 @@ import {
   criarCofre,
   esquecer,
   type ParametrosArgon2,
-} from '@psixia/crypto';
-import { cifrarCaixa, deBase64, decifrarCaixa, paraBase64 } from '@psixia/crypto/caixa';
+} from '@solaf/crypto';
+import { cifrarCaixa, deBase64, decifrarCaixa, paraBase64 } from '@solaf/crypto/caixa';
 
 export type PacoteSupervisao = {
   titulo: string;
@@ -24,12 +24,12 @@ export type PacoteSupervisao = {
 
 const FORMATO = 'psixia.supervisao';
 const AD = 'psixia.supervisao.v1';
-export const EXTENSAO_PACOTE = '.psixia-supervisao';
+export const EXTENSAO_PACOTE = '.solaf-supervisao';
 
 type Arquivo = { formato: typeof FORMATO; versao: 1; cofre: Cofre; dados: string };
 
 export class PacoteSupervisaoInvalido extends Error {
-  constructor(m = 'Este arquivo não é um pacote de supervisão do Psixia.') {
+  constructor(m = 'Este arquivo não é um pacote de supervisão do Solaf.') {
     super(m);
     this.name = 'PacoteSupervisaoInvalido';
   }
@@ -50,7 +50,7 @@ export async function cifrarPacote(
   }
 }
 
-/** Senha errada: `SenhaErrada` (de @psixia/crypto). Arquivo de outro tipo: `PacoteSupervisaoInvalido`. */
+/** Senha errada: `SenhaErrada` (de @solaf/crypto). Arquivo de outro tipo: `PacoteSupervisaoInvalido`. */
 export async function abrirPacote(bytes: Uint8Array, senha: string): Promise<PacoteSupervisao> {
   let arquivo: Arquivo;
   try {

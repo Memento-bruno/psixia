@@ -1,5 +1,5 @@
 {
-  "name": "@psixia/legacy-fixtures",
+  "name": "@solaf/legacy-fixtures",
   "version": "0.0.0",
   "private": true,
   "description": "Bancos da versão antiga (1.x) INVENTADOS, com todos os formatos do banco real, para testar o migrador",
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@psixia/db": "workspace:*",
+    "@solaf/db": "workspace:*",
     "fast-check": "4.10.2"
   },
   "devDependencies": {

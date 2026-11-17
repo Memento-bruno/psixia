@@ -12,16 +12,8 @@ import {
   type TipoPedido,
   VALIDADE_PADRAO,
   type ValorEnvelope,
-} from '@psixia/core';
-import {
-  Botao,
-  CampoArea,
-  CampoEscolha,
-  CampoTexto,
-  Etiqueta,
-  estiloBotao,
-  Info,
-} from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, estiloBotao, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import {
   BookOpen,
@@ -185,7 +177,7 @@ function Cartao({
 export function mensagemDoConvite(p: { para: string; de: string; expiraEm: string; link: string }) {
   return [
     `Olá${p.para ? `, ${p.para}` : ''}!`,
-    'Criei a sua área do paciente no Psixia. Lá você atualiza o seu cadastro e responde o que eu liberar, e uma cópia de tudo fica no seu Google Drive ou OneDrive.',
+    'Criei a sua área do paciente no Solaf. Lá você atualiza o seu cadastro e responde o que eu liberar, e uma cópia de tudo fica no seu Google Drive ou OneDrive.',
     `Entre pelo link abaixo com a sua conta Google ou Microsoft. O convite vale até ${dataBr(p.expiraEm.slice(0, 10))}.`,
     p.link,
     p.de,
@@ -477,7 +469,7 @@ function NovoPedido({
   return (
     <Cartao
       titulo="Pedir para responder em casa"
-      info="O Psixia cria um link só para este pedido. O paciente responde no celular dele, sem instalar nada e sem senha; a resposta sai trancada e só abre aqui, com a chave do pedido. Nada fica guardado em servidor. Você manda o link pelo WhatsApp ou e-mail e, quando a resposta voltar, cola em Receber respostas."
+      info="O Solaf cria um link só para este pedido. O paciente responde no celular dele, sem instalar nada e sem senha; a resposta sai trancada e só abre aqui, com a chave do pedido. Nada fica guardado em servidor. Você manda o link pelo WhatsApp ou e-mail e, quando a resposta voltar, cola em Receber respostas."
     >
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {tipos.map((t) => {

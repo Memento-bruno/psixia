@@ -1,8 +1,8 @@
 {
-  "name": "@psixia/db",
+  "name": "@solaf/db",
   "version": "0.0.0",
   "private": true,
-  "description": "Banco do Psixia: tabelas (Drizzle), migrações numeradas e adaptadores de SQLite",
+  "description": "Banco do Solaf: tabelas (Drizzle), migrações numeradas e adaptadores de SQLite",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

@@ -1,7 +1,7 @@
 // O conteúdo do relatório de um formulário (anamnese, histórico ou outro) de um paciente: as
 // perguntas na ordem do formulário com que a resposta foi preenchida (a foto da versão, se o
 // formulário mudou depois) e as respostas em texto. O PDF é montado na tela (documentos/).
-import { type Banco, valor } from '@psixia/db';
+import { type Banco, valor } from '@solaf/db';
 import {
   estruturaDaVersao,
   idModelo,

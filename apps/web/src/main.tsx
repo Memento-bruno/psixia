@@ -1,5 +1,5 @@
 import './chavesAntigas';
-import { aplicarCorClinica, aplicarTema, lerCorClinicaGuardada, lerTema } from '@psixia/ui';
+import { aplicarCorClinica, aplicarTema, lerCorClinicaGuardada, lerTema } from '@solaf/ui';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,7 +14,7 @@ import './estilo.css';
 
 aplicarTema(lerTema());
 aplicarCorClinica(lerCorClinicaGuardada());
-// Um login que voltou no Safari em vez do Psixia instalado (iPhone) deixou recado na ponte.
+// Um login que voltou no Safari em vez do Solaf instalado (iPhone) deixou recado na ponte.
 void retomarLogins();
 // Testes de tela: o atalho para montar um aparelho de antes de 28/10 (com senha).
 if (__TESTE__) {

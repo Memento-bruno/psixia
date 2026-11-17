@@ -4,7 +4,7 @@ export * from './componentes/CampoBusca';
 export * from './componentes/CampoTexto';
 export * from './componentes/Etiqueta';
 export * from './componentes/Info';
-export * from './componentes/LogoPsixia';
+export * from './componentes/LogoSolaf';
 export * from './componentes/Numeros';
 export * from './componentes/Segmentado';
 export * from './componentes/Shell';

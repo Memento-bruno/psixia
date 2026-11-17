@@ -6,8 +6,8 @@
 // Guarda (o que a página promete no consentimento): pedido que não virou atendimento tem os dados
 // pessoais apagados no prazo escolhido por ela (6 meses por padrão, guardado em cada pedido com o
 // prazo que a pessoa aceitou); o que virou fica com o paciente (5 anos, regra do CFP).
-import { formatarCpf } from '@psixia/core';
-import { type Banco, emTransacao, valor } from '@psixia/db';
+import { formatarCpf } from '@solaf/core';
+import { type Banco, emTransacao, valor } from '@solaf/db';
 import { criarPaciente, type DadosPaciente } from './pacientes';
 import { ligarConta } from './reservaAgenda';
 

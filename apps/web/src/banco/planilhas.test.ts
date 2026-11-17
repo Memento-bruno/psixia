@@ -1,5 +1,5 @@
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { describe, expect, it } from 'vitest';
 import { numerosPainel } from '../app/painel';
 import { PACIENTES_EXEMPLO } from '../dados/exemplo';
@@ -60,7 +60,7 @@ describe('planilhas', () => {
     const [mes, n] = [...meses].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
     const c = exportarPlanilha(b, 'contabilidade', { ano: mes.slice(0, 4), mes: mes.slice(5, 7) });
     expect(c.linhas).toBe(n);
-    expect(c.nome).toBe(`Psixia contabilidade ${mes}.csv`);
+    expect(c.nome).toBe(`Solaf contabilidade ${mes}.csv`);
     expect(c.csv.startsWith('﻿Data;Paciente;CPF do paciente;Presença;Situação;Valor (R$)')).toBe(
       true,
     );
@@ -177,7 +177,7 @@ describe('planilhas', () => {
     expect(sem.csv).not.toContain('Evolução');
     expect(sem.csv).not.toContain('Objetivo');
     expect(sem.linhas).toBe(com.linhas);
-    expect(sem.nome).toBe('Psixia sessoes sem texto clinico.csv');
+    expect(sem.nome).toBe('Solaf sessoes sem texto clinico.csv');
     expect(levaTextoClinico('sessoes')).toBe(true);
     expect(levaTextoClinico('sessoes', { semClinico: true })).toBe(false);
     expect(levaTextoClinico('anamnese')).toBe(true);

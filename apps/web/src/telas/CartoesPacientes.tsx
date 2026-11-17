@@ -1,8 +1,8 @@
 // Pacientes em cartões (redesign, 2026-10-23): no computador, cada paciente é um cartão clicável
 // com o resumo dele (idade, desde quando vem, sessões, presença, última sessão) e os sinais que
 // pedem atenção (devendo, aniversário, risco de abandono, alertas da ficha).
-import { formatarReais, hojeLocal, idade } from '@psixia/core';
-import { Etiqueta } from '@psixia/ui';
+import { formatarReais, hojeLocal, idade } from '@solaf/core';
+import { Etiqueta } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { memo, useMemo } from 'react';
 import { riscoDeAbandono } from '../app/analises';

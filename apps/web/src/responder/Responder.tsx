@@ -1,6 +1,6 @@
 // A página que o paciente abre pelo link (ADR 0026). Lê o pedido do fragmento do endereço, mostra
 // as perguntas, cifra a resposta com a chave pública do pedido e entrega um link de volta (para
-// mandar pelo WhatsApp ou e-mail) e um arquivo .psixia-resposta. Nada sai daqui sem cifra, e nada
+// mandar pelo WhatsApp ou e-mail) e um arquivo .solaf-resposta. Nada sai daqui sem cifra, e nada
 // vai para servidor nenhum.
 import {
   cpfValido,
@@ -19,9 +19,9 @@ import {
   textoAssinado,
   type ValorEnvelope,
   valorPreenchido,
-} from '@psixia/core';
-import { lerFragmento, selarResposta } from '@psixia/crypto/envelope';
-import { Botao, CampoArea, CampoTexto, estiloBotao, Info, SeloPsixia } from '@psixia/ui';
+} from '@solaf/core';
+import { lerFragmento, selarResposta } from '@solaf/crypto/envelope';
+import { Botao, CampoArea, CampoTexto, estiloBotao, Info, SeloSolaf } from '@solaf/ui';
 import {
   Angry,
   Check,
@@ -70,7 +70,7 @@ export function Responder() {
       }
       try {
         const pedido = lerPedidoLink(await lerFragmento(frag));
-        document.title = `Psixia · ${pedido.titulo}`;
+        document.title = `Solaf · ${pedido.titulo}`;
         setEstado(
           pedidoVencido(pedido.exp) ? { fase: 'vencido', pedido } : { fase: 'respondendo', pedido },
         );
@@ -89,12 +89,12 @@ export function Responder() {
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col gap-4 px-4 pt-4 pb-10">
       <header className="flex items-center gap-2.5">
-        <SeloPsixia tamanho={32} />
-        <span className="text-base font-bold">Psixia</span>
+        <SeloSolaf tamanho={32} />
+        <span className="text-base font-bold">Solaf</span>
         <span className="ml-auto inline-flex items-center gap-1 text-xs text-texto-suave">
           <Lock size={14} aria-hidden /> Resposta protegida
           <Info rotulo="Como suas respostas são protegidas">
-            Suas respostas são trancadas aqui mesmo, no seu aparelho, antes de sair. Só o Psixia da
+            Suas respostas são trancadas aqui mesmo, no seu aparelho, antes de sair. Só o Solaf da
             sua psicóloga tem a chave para abrir. Nada fica guardado em servidor.
           </Info>
         </span>
@@ -262,7 +262,7 @@ function Formulario({
   enviando,
   enviar,
 }: {
-  secoes: { titulo: string; campos: import('@psixia/core').CampoEnvelope[] }[];
+  secoes: { titulo: string; campos: import('@solaf/core').CampoEnvelope[] }[];
   instrucao?: string;
   tipo: 'cadastro' | 'tarefa';
   iniciais?: Record<string, ValorEnvelope> | undefined;
@@ -615,7 +615,7 @@ function Enviado({
 }) {
   const link = new URL(`../#/receber/${envelope}`, location.href).href;
   const cabeNoLink = link.length <= LIMITE_LINK;
-  const mensagem = `Minhas respostas para "${pedido.titulo}" (protegidas, só abrem no Psixia):\n${link}`;
+  const mensagem = `Minhas respostas para "${pedido.titulo}" (protegidas, só abrem no Solaf):\n${link}`;
   const [copiado, setCopiado] = useState(false);
   const nomeArquivo = `resposta-${hojeLocal()}${EXTENSAO_RESPOSTA}`;
   const arquivo = useMemo(

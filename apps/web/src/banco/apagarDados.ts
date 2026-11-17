@@ -2,7 +2,7 @@
 // consultório fica como novo, com as configurações dele (dados profissionais, modelos, formulários,
 // convênios, identidade, campanhas). Serve para recomeçar, ou para trocar o banco de exemplo pelo
 // real. Não passa pela lixeira: o que sai daqui só volta por um backup.
-import { type Banco, emTransacao, valor } from '@psixia/db';
+import { type Banco, emTransacao, valor } from '@solaf/db';
 import { condicaoDaLista } from './itensConfig';
 
 /** As tabelas com dados de pacientes, na ordem em que podem ser esvaziadas (filhas antes). */

@@ -1,8 +1,8 @@
 // Dados que entraram no banco sem passar pelo registro de alterações (importação da versão antiga,
 // banco de exemplo) precisam chegar também aos aparelhos que já estavam no consultório, não só a
 // quem entra depois pelo retrato (Bruno, 31/10: o celular não recebia os dados do PC).
-import { prontoCaixa } from '@psixia/crypto/caixa';
-import { uuidv7 } from '@psixia/db';
+import { prontoCaixa } from '@solaf/crypto/caixa';
+import { uuidv7 } from '@solaf/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { listarConflitos, pedirRetrato, registrarOQueFalta, semCaptura } from '../src';
 import {

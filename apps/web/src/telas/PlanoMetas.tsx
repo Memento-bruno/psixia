@@ -2,8 +2,8 @@
 // onde sempre esteve), as metas com prazo, indicador e situação, o gráfico da nota de progresso de
 // cada meta e o da aliança. As metas podem nascer das linhas do plano em texto (nada se perde: o
 // texto fica) ou de uma sugestão da IA a partir da anamnese, que a psicóloga escolhe antes.
-import { dataBr } from '@psixia/core';
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, Info } from '@psixia/ui';
+import { dataBr } from '@solaf/core';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, Info } from '@solaf/ui';
 import {
   Check,
   HeartHandshake,
@@ -656,7 +656,7 @@ function GraficoAlianca({ aliancas }: { aliancas: PontoAlianca[] }) {
       titulo="Aliança"
       className="lg:col-span-3"
       icone={<HeartHandshake size={16} aria-hidden className="text-primaria" />}
-      info="Média das quatro perguntas (0 a 10) de cada sessão em que a medida foi feita. É uma medida própria do Psixia para acompanhar a parceria, não uma escala publicada."
+      info="Média das quatro perguntas (0 a 10) de cada sessão em que a medida foi feita. É uma medida própria do Solaf para acompanhar a parceria, não uma escala publicada."
     >
       {aliancas.length === 0 ? (
         <p className="m-0 text-sm text-texto-suave">

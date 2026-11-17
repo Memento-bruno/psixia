@@ -2,8 +2,8 @@
 // verde na sessão marcada, na Agenda e na ficha do paciente. Abre o WhatsApp da psicóloga com a
 // mensagem pronta; nada sai sem ela tocar em enviar. Lembrete de sessão de amanhã conta como contato
 // da campanha "Lembrete da sessão de amanhã", para ela não lembrar duas vezes.
-import { hojeLocal, linkHttps } from '@psixia/core';
-import { estiloBotao, type TamanhoBotao } from '@psixia/ui';
+import { hojeLocal, linkHttps } from '@solaf/core';
+import { estiloBotao, type TamanhoBotao } from '@solaf/ui';
 import { MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { somarDias } from '../app/analises';

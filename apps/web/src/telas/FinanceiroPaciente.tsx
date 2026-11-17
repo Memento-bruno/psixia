@@ -11,8 +11,8 @@ import {
   resumoFinanceiro,
   type SituacaoFinanceira,
   situacaoFinanceira,
-} from '@psixia/core';
-import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, estiloBotao, Info, Segmentado } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarCheck, Check, MessageCircle, PenLine, Receipt, Sheet, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';

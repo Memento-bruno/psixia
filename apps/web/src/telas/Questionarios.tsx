@@ -1,6 +1,6 @@
 // Configurações › Questionários (pedido do Bruno, 31/10): escalas e inventários com pontuação. A
 // psicóloga escreve as perguntas, as respostas com os pontos e as faixas de resultado; ao aplicar
-// na ficha do paciente, o Psixia soma sozinho e diz em que faixa o total caiu.
+// na ficha do paciente, o Solaf soma sozinho e diz em que faixa o total caiu.
 import {
   buracosNasFaixas,
   type EstruturaQuestionario,
@@ -14,8 +14,8 @@ import {
   type OpcaoResposta,
   type QuestionarioLido,
   type TomFaixa,
-} from '@psixia/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@solaf/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Archive,
@@ -42,7 +42,7 @@ const mensagemDe = (e: unknown) => String((e as Error)?.message ?? e);
 
 /** Por que nenhum teste real vem pronto: aparece na lista e no editor. */
 export const AVISO_DIREITOS =
-  'O Psixia dá as ferramentas e um exemplo fictício; nenhum teste real vem pronto. Instrumentos como o Inventário de Ansiedade de Beck têm direitos autorais e, no Brasil, testes psicológicos são regulados pelo CFP (SATEPSI): monte ou importe só o que você tem direito de usar.';
+  'O Solaf dá as ferramentas e um exemplo fictício; nenhum teste real vem pronto. Instrumentos como o Inventário de Ansiedade de Beck têm direitos autorais e, no Brasil, testes psicológicos são regulados pelo CFP (SATEPSI): monte ou importe só o que você tem direito de usar.';
 
 export const NOME_TOM: Record<TomFaixa, string> = {
   sucesso: 'Verde',
@@ -89,7 +89,7 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
             : { rotulo: 'Configurações', link: { to: '/configuracoes' } }
         }
         titulo="Questionários"
-        info="Escalas e inventários com pontuação. Você monta as perguntas, os pontos de cada resposta e as faixas de resultado; na ficha do paciente, em Questionários, o Psixia soma sozinho, mostra a faixa e guarda o histórico com gráfico e PDF."
+        info="Escalas e inventários com pontuação. Você monta as perguntas, os pontos de cada resposta e as faixas de resultado; na ficha do paciente, em Questionários, o Solaf soma sozinho, mostra a faixa e guarda o histórico com gráfico e PDF."
       />
       {ativos.length > 0 ? (
         <ul aria-label="Questionários" className="m-0 list-none p-0">
@@ -774,7 +774,7 @@ export const tomDaFaixa = (f: FaixaResultado | null | undefined): TomFaixa => f?
 
 // ─── Importar de um PDF ──────────────────────────────────────────────────────────────────
 
-/** Sobe o PDF do questionário (ou cola o texto) e o Psixia monta as perguntas para revisar. */
+/** Sobe o PDF do questionário (ou cola o texto) e o Solaf monta as perguntas para revisar. */
 function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
   const [lido, setLido] = useState<{ q: QuestionarioLido; texto: string; arquivo: string }>();
   const [colado, setColado] = useState('');
@@ -861,7 +861,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       <div className="flex items-center gap-1.5">
         <h2 className="m-0 text-base font-semibold">Importar de um PDF</h2>
         <Info rotulo="Sobre importar de um PDF">
-          Suba o PDF do teste que você tem e o Psixia monta as perguntas, as respostas com os pontos
+          Suba o PDF do teste que você tem e o Solaf monta as perguntas, as respostas com os pontos
           e as faixas para você revisar. O arquivo é lido aqui no aparelho e não é enviado para
           lugar nenhum. Use só material que você tem direito de usar (cópia licenciada).
         </Info>
@@ -915,7 +915,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       )}
       {q && lido && (
         <section
-          aria-label="O que o Psixia leu"
+          aria-label="O que o Solaf leu"
           className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
         >
           <div className="flex flex-wrap items-center gap-2">

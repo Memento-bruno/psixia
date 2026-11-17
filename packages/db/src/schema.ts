@@ -1,5 +1,5 @@
-// Tabelas do Psixia (plano de arquitetura §5.4). Fonte única: as migrações SQL em drizzle/ são
-// geradas a partir deste arquivo com `pnpm --filter @psixia/db db:gerar`.
+// Tabelas do Solaf (plano de arquitetura §5.4). Fonte única: as migrações SQL em drizzle/ são
+// geradas a partir deste arquivo com `pnpm --filter @solaf/db db:gerar`.
 //
 // Convenções (plano §5.1):
 // - `id` é UUIDv7 em texto; quem referencia outra tabela guarda esse `id`.
@@ -452,7 +452,7 @@ export const valores_resposta = sqliteTable(
 /**
  * Um questionário que a psicóloga monta (do zero, do exemplo fictício ou importado de um PDF):
  * perguntas, respostas com pontos e faixas de resultado. A estrutura inteira fica em JSON (ver
- * `@psixia/core` › questionarios): é pequena e muda de uma vez só no editor.
+ * `@solaf/core` › questionarios): é pequena e muda de uma vez só no editor.
  */
 export const questionarios = sqliteTable('questionarios', {
   ...controle,
@@ -549,7 +549,7 @@ export const progresso_metas = sqliteTable(
 );
 
 /**
- * A medida curta de aliança no fim da sessão, com o instrumento próprio do Psixia (4 itens de 0 a
+ * A medida curta de aliança no fim da sessão, com o instrumento próprio do Solaf (4 itens de 0 a
  * 10, ver `app/alianca.ts`). Registrada pela psicóloga ou respondida pelo paciente no aparelho dela.
  */
 export const aliancas_sessao = sqliteTable(
@@ -1162,7 +1162,7 @@ export const alteracoes = sqliteTable(
 );
 
 /**
- * Fila do que mudou e ainda não ganhou carimbo. Os gatilhos do SQLite (`@psixia/sync`) gravam aqui
+ * Fila do que mudou e ainda não ganhou carimbo. Os gatilhos do SQLite (`@solaf/sync`) gravam aqui
  * a cada INSERT ou UPDATE; o app carimba a fila logo depois e a esvazia em `alteracoes`.
  */
 export const alteracoes_fila = sqliteTable('alteracoes_fila', {

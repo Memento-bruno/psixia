@@ -1,7 +1,7 @@
 // Campanhas guardadas em `configuracoes` (vão para o outro aparelho pela sincronização): os textos
 // de cada campanha, os contatos feitos e quem pediu para não receber mensagens. As listas ficam item
 // a item (ver itensConfig.ts), para dois aparelhos sem internet não apagarem o que o outro marcou.
-import { type Banco, uuidv7, valor } from '@psixia/db';
+import { type Banco, uuidv7, valor } from '@solaf/db';
 import {
   CAMPANHAS_PADRAO,
   CATEGORIAS_PADRAO,

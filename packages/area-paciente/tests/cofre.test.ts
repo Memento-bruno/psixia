@@ -1,6 +1,6 @@
 // O cofre guarda o que a psicóloga liberou: cartas aplicadas uma vez só, "Meu cadastro" único,
 // recolher, desligar e a releitura do arquivo (que pode ter sido mexido). Dados INVENTADOS.
-import type { CartaParaPaciente, PedidoLink } from '@psixia/core';
+import type { CartaParaPaciente, PedidoLink } from '@solaf/core';
 import { describe, expect, it } from 'vitest';
 import {
   adicionarPsicologa,

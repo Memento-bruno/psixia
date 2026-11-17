@@ -2,8 +2,8 @@
 // editável ali mesmo. Um clique no cartão abre a sessão; um mês escolhido no alto filtra a lista;
 // ‹ › e as setas do teclado passam de uma para outra. No celular a lista ocupa a tela e a sessão
 // abre no lugar dela.
-import { type Presenca, situacaoFinanceira } from '@psixia/core';
-import { Botao, CampoArea, CampoTexto, estiloBotao, Segmentado } from '@psixia/ui';
+import { type Presenca, situacaoFinanceira } from '@solaf/core';
+import { Botao, CampoArea, CampoTexto, estiloBotao, Segmentado } from '@solaf/ui';
 import { CalendarDays, ChevronLeft, ChevronRight, Search, Trash2 } from 'lucide-react';
 import { type KeyboardEvent, useMemo, useRef, useState } from 'react';
 import { confirmarApagar } from '../app/guarda';

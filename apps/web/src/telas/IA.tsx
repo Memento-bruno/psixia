@@ -1,7 +1,7 @@
 // Botões da IA do aparelho (ADR 0017 e 0021): no registro da sessão (organizar, corrigir) e na ficha
 // (resumir as últimas sessões, revisar o plano). A resposta aparece como sugestão, com aviso de
 // conferir; no registro só entra se a psicóloga tocar em "Usar este texto".
-import { Botao, estiloBotao } from '@psixia/ui';
+import { Botao, estiloBotao } from '@solaf/ui';
 import { Check, Copy, RefreshCw, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -105,7 +105,7 @@ export function AndamentoLivre({
 
 /** Texto curto que explica por que a IA não está aqui e o que fazer sem ela. */
 export const SEM_IA =
-  'A IA do Psixia roda no próprio aparelho e só existe no Google Chrome e no Microsoft Edge do computador, atualizados. Aqui, preencha à mão.';
+  'A IA do Solaf roda no próprio aparelho e só existe no Google Chrome e no Microsoft Edge do computador, atualizados. Aqui, preencha à mão.';
 
 /** Explica, em uma linha que abre, por que não há IA aqui e onde ela funciona. */
 export function SemIA() {
@@ -113,9 +113,9 @@ export function SemIA() {
     <details className="text-xs text-texto-fraco">
       <summary className="cursor-pointer">IA: não disponível neste navegador</summary>
       <p className="m-0 mt-1 leading-relaxed">
-        A IA do Psixia é a que já vem no navegador e roda no próprio aparelho, sem mandar o texto
+        A IA do Solaf é a que já vem no navegador e roda no próprio aparelho, sem mandar o texto
         para a internet. Ela existe no Google Chrome e no Microsoft Edge do computador, atualizados.
-        Abra o Psixia em um deles para usar a IA.
+        Abra o Solaf em um deles para usar a IA.
       </p>
     </details>
   );

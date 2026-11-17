@@ -1,4 +1,4 @@
-// O mínimo que o Psixia precisa de um SQLite. Cada ambiente tem o seu adaptador:
+// O mínimo que o Solaf precisa de um SQLite. Cada ambiente tem o seu adaptador:
 // node:sqlite (testes e linha de comando) e SQLite3 Multiple Ciphers em WebAssembly (navegador).
 // Tudo é síncrono, como as duas bibliotecas por baixo: uma importação inteira cabe numa transação.
 

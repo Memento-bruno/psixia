@@ -1,7 +1,7 @@
 // Questionários com pontuação: criar dos modelos, aplicar, a foto da versão e a ida ao outro aparelho.
-import { prontoCaixa } from '@psixia/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { prontoCaixa } from '@solaf/crypto/caixa';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoVazio,

@@ -6,8 +6,8 @@
 // inventados.
 
 import { type BrowserContext, expect, test } from '@playwright/test';
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { googleFalso as driveFalso } from '../../../packages/area-paciente/tests/driveFalso';
 import { esquecerChaves } from '../../../servidor/agenda/login';
 import { esquecerMemoria, rotear } from '../../../servidor/agenda/worker';
@@ -295,9 +295,9 @@ test('convite, login com o Drive, "Meu cadastro" pela caixa e PDF no Drive dele'
   await expect(page.getByText('Uma cópia em PDF ficou no seu Google Drive')).toBeVisible();
   await expect(page.getByRole('button', { name: /Meu cadastro/ })).toHaveCount(0);
 
-  // O PDF está na pasta visível Psixia/<psicóloga>.
+  // O PDF está na pasta visível Solaf/<psicóloga>.
   const pastas = drive.arquivos.filter((a) => a.mimeType === 'application/vnd.google-apps.folder');
-  expect(pastas.map((a) => a.name).sort()).toEqual(['Joana Inventada Araújo', 'Psixia']);
+  expect(pastas.map((a) => a.name).sort()).toEqual(['Joana Inventada Araújo', 'Solaf']);
   const pdf = drive.arquivos.find((a) => a.mimeType === 'application/pdf');
   expect(new TextDecoder().decode(pdf?.corpo.slice(0, 5))).toBe('%PDF-');
 

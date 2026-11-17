@@ -1,7 +1,7 @@
 // Gera os PDFs assinados INVENTADOS dos testes (tests/arquivos/assinado-*.pdf), como sai do
 // assinador do gov.br: dicionário /Sig com /ByteRange e /Contents (PKCS#7 destacado). As
 // autoridades certificadoras e as pessoas são de mentira; nada aqui é certificado de verdade.
-// Precisa do openssl. Uso: pnpm --filter @psixia/web exec tsx scripts/gerar-pdf-assinado-teste.ts
+// Precisa do openssl. Uso: pnpm --filter @solaf/web exec tsx scripts/gerar-pdf-assinado-teste.ts
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

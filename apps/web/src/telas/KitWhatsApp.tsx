@@ -2,7 +2,7 @@
 // colar no app WhatsApp Business (grátis): saudação, ausência, respostas rápidas, etiquetas e o passo
 // a passo. Os textos usam os Dados profissionais, o horário de atendimento, o link de agendamento e a
 // chave Pix (que fica guardada aqui, para a resposta /pix).
-import { Botao, CampoTexto, Etiqueta, Info } from '@psixia/ui';
+import { Botao, CampoTexto, Etiqueta, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { Check, Copy, MessageCircle, Tags } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -64,7 +64,7 @@ export function TelaKitWhatsApp() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Campanhas', link: { to: '/campanhas' } }}
         titulo="Kit WhatsApp Business"
-        info="Textos prontos para o app WhatsApp Business, que é grátis: a saudação para quem escreve pela primeira vez, a mensagem de ausência fora do horário, respostas rápidas e etiquetas. Copie aqui e cole lá; o Psixia não envia nada."
+        info="Textos prontos para o app WhatsApp Business, que é grátis: a saudação para quem escreve pela primeira vez, a mensagem de ausência fora do horário, respostas rápidas e etiquetas. Copie aqui e cole lá; o Solaf não envia nada."
       />
       <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
         {faltando.length > 0 && (
@@ -103,7 +103,7 @@ export function TelaKitWhatsApp() {
         >
           <CampoTexto
             rotulo="Sua chave Pix (para a resposta /pix)"
-            ajuda="Fica guardada no Psixia, junto das suas configurações, e só entra no texto da resposta rápida /pix."
+            ajuda="Fica guardada no Solaf, junto das suas configurações, e só entra no texto da resposta rápida /pix."
             value={chavePix}
             onChange={(e) => setPix(e.target.value)}
             onBlur={() => {

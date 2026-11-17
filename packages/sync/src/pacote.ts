@@ -1,4 +1,4 @@
-// Arquivos que o Psixia grava na pasta do app na nuvem (ADR 0009). Todos são gravados uma vez e
+// Arquivos que o Solaf grava na pasta do app na nuvem (ADR 0009). Todos são gravados uma vez e
 // nunca reescritos, e cada aparelho só grava os próprios: não existe disputa de escrita.
 //
 //   v1/cofres/<chave>/<ms>.json          a chave da sincronização embrulhada pela senha (não é segredo)
@@ -8,14 +8,8 @@
 //
 // Pacotes e retratos vão comprimidos (gzip) e cifrados com XChaCha20-Poly1305; o caminho do arquivo
 // é o dado associado, então trocar um arquivo de lugar ou mexer em um byte faz a abertura falhar.
-import type { Cofre } from '@psixia/crypto';
-import {
-  cifrarCaixa,
-  decifrarCaixa,
-  PacoteInvalido,
-  selo,
-  seloConfere,
-} from '@psixia/crypto/caixa';
+import type { Cofre } from '@solaf/crypto';
+import { cifrarCaixa, decifrarCaixa, PacoteInvalido, selo, seloConfere } from '@solaf/crypto/caixa';
 import type { Carimbo } from './hlc';
 import type { Alteracao } from './registro';
 

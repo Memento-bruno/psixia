@@ -195,7 +195,7 @@ test('diário de humor: fica no navegador do paciente, vai cifrado e vira gráfi
   await page.goto('about:blank');
   const app = page;
   await app.goto(volta);
-  const bloqueado = app.getByRole('heading', { name: 'Psixia bloqueado' });
+  const bloqueado = app.getByRole('heading', { name: 'Solaf bloqueado' });
   const recebido = app.getByText('Diário recebido');
   await expect(bloqueado.or(recebido)).toBeVisible({ timeout: 30_000 });
   if (await bloqueado.isVisible()) await tocarEntrarComGoogle(app);

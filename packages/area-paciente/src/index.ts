@@ -1,5 +1,5 @@
 // Área do paciente (ADR 0029), no navegador do paciente.
-import { type DocumentoPreenchido, nomeArquivoDocumento } from '@psixia/core';
+import { type DocumentoPreenchido, nomeArquivoDocumento } from '@solaf/core';
 import { type CofrePaciente, lerCofre, novoCofre, type PsicologaDoPaciente } from './cofre';
 import type { NuvemPaciente } from './nuvem';
 import { pdfDoDocumento } from './pdf';

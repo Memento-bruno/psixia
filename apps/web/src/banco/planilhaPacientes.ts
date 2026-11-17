@@ -1,8 +1,8 @@
 // Cadastrar vários pacientes de uma planilha (CSV), como o "Importar Pacientes" do app antigo
 // (§6.11): mesmo cabeçalho, mas com as validações do cadastro, CPF comparado só pelos números e o
 // CPF opcional (o antigo exigia e quebrava com CPF só de números).
-import { completarZerosCpf, digitos, lerDataBr, lerReais } from '@psixia/core';
-import type { Banco } from '@psixia/db';
+import { completarZerosCpf, digitos, lerDataBr, lerReais } from '@solaf/core';
+import type { Banco } from '@solaf/db';
 import { criarPaciente, type DadosPaciente, ErroValidacao } from './pacientes';
 
 export const COLUNAS_MODELO = ['nome', 'data_nascimento', 'cpf', 'email', 'celular', 'valor'];
@@ -81,7 +81,7 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
     );
   const ler = (l: string[], col: string) => {
     const i = indices.get(col);
-    // Tira o apóstrofo que a planilha do Psixia põe antes de `=`, `+`, `-` e `@` (exportar.ts).
+    // Tira o apóstrofo que a planilha do Solaf põe antes de `=`, `+`, `-` e `@` (exportar.ts).
     const v = (i === undefined ? '' : (l[i] ?? '').trim()).replace(/^'(?=[=+\-@])/, '');
     return v === '' ? null : v;
   };

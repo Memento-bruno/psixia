@@ -1,6 +1,6 @@
 // Código de 6 números que muda a cada 30 segundos (TOTP, RFC 6238), o do Google Authenticator,
 // Microsoft Authenticator e parecidos. Pedido do Bruno (13/11): a página de administração entra com
-// senha e esse código, e cada psicóloga pode ligar o mesmo código para abrir o Psixia pela conta.
+// senha e esse código, e cada psicóloga pode ligar o mesmo código para abrir o Solaf pela conta.
 // Só WebCrypto: roda igual no Worker do Cloudflare, no navegador e nos testes (Node).
 
 const ALFABETO = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
@@ -46,8 +46,8 @@ export function novoSegredo(): string {
   return base32(crypto.getRandomValues(new Uint8Array(20)));
 }
 
-/** O endereço que vira QR: o app de autenticação mostra "Psixia (conta)". */
-export function enderecoOtp(segredo: string, conta: string, emissor = 'Psixia'): string {
+/** O endereço que vira QR: o app de autenticação mostra "Solaf (conta)". */
+export function enderecoOtp(segredo: string, conta: string, emissor = 'Solaf'): string {
   const rotulo = encodeURIComponent(`${emissor}:${conta}`);
   const p = new URLSearchParams({
     secret: segredo,

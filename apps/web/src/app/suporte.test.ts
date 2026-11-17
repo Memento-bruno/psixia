@@ -43,7 +43,7 @@ describe('texto para o suporte', () => {
   it('o e-mail leva o texto no corpo, codificado', () => {
     const link = linkEmailSuporte('Pacientes: 1');
     expect(
-      link.startsWith('mailto:psieasy@outlook.com?subject=Ajuda%20com%20o%20Psixia&body='),
+      link.startsWith('mailto:psieasy@outlook.com?subject=Ajuda%20com%20o%20Solaf&body='),
     ).toBe(true);
     expect(decodeURIComponent(link.split('body=')[1] as string)).toContain('Pacientes: 1');
   });

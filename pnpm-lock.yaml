@@ -26,20 +26,20 @@ importers:
 
   apps/verificador:
     dependencies:
-      '@psixia/db':
+      '@solaf/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@psixia/legacy-import':
+      '@solaf/legacy-import':
         specifier: workspace:*
         version: link:../../packages/legacy-import
-      '@psixia/sqlite3mc':
+      '@solaf/sqlite3mc':
         specifier: workspace:*
         version: link:../../packages/sqlite3mc
     devDependencies:
       '@playwright/test':
         specifier: 1.56.1
         version: 1.56.1
-      '@psixia/legacy-fixtures':
+      '@solaf/legacy-fixtures':
         specifier: workspace:*
         version: link:../../packages/legacy-fixtures
       '@sqlite.org/sqlite-wasm':
@@ -69,31 +69,31 @@ importers:
       '@myriaddreamin/typst.ts':
         specifier: 0.7.0
         version: 0.7.0(@myriaddreamin/typst-ts-web-compiler@0.7.0)
-      '@psixia/area-paciente':
+      '@solaf/area-paciente':
         specifier: workspace:*
         version: link:../../packages/area-paciente
-      '@psixia/core':
+      '@solaf/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@psixia/crypto':
+      '@solaf/crypto':
         specifier: workspace:*
         version: link:../../packages/crypto
-      '@psixia/db':
+      '@solaf/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@psixia/legacy-fixtures':
+      '@solaf/legacy-fixtures':
         specifier: workspace:*
         version: link:../../packages/legacy-fixtures
-      '@psixia/legacy-import':
+      '@solaf/legacy-import':
         specifier: workspace:*
         version: link:../../packages/legacy-import
-      '@psixia/sqlite3mc':
+      '@solaf/sqlite3mc':
         specifier: workspace:*
         version: link:../../packages/sqlite3mc
-      '@psixia/sync':
+      '@solaf/sync':
         specifier: workspace:*
         version: link:../../packages/sync
-      '@psixia/ui':
+      '@solaf/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/react-router':
@@ -160,10 +160,10 @@ importers:
 
   packages/area-paciente:
     dependencies:
-      '@psixia/core':
+      '@solaf/core':
         specifier: workspace:*
         version: link:../core
-      '@psixia/crypto':
+      '@solaf/crypto':
         specifier: workspace:*
         version: link:../crypto
     devDependencies:
@@ -241,7 +241,7 @@ importers:
 
   packages/legacy-fixtures:
     dependencies:
-      '@psixia/db':
+      '@solaf/db':
         specifier: workspace:*
         version: link:../db
       fast-check:
@@ -257,20 +257,20 @@ importers:
 
   packages/legacy-import:
     dependencies:
-      '@psixia/core':
+      '@solaf/core':
         specifier: workspace:*
         version: link:../core
-      '@psixia/db':
+      '@solaf/db':
         specifier: workspace:*
         version: link:../db
       fractional-indexing:
         specifier: 3.2.0
         version: 3.2.0
     devDependencies:
-      '@psixia/legacy-fixtures':
+      '@solaf/legacy-fixtures':
         specifier: workspace:*
         version: link:../legacy-fixtures
-      '@psixia/sqlite3mc':
+      '@solaf/sqlite3mc':
         specifier: workspace:*
         version: link:../sqlite3mc
       '@types/node':
@@ -309,10 +309,10 @@ importers:
 
   packages/sync:
     dependencies:
-      '@psixia/crypto':
+      '@solaf/crypto':
         specifier: workspace:*
         version: link:../crypto
-      '@psixia/db':
+      '@solaf/db':
         specifier: workspace:*
         version: link:../db
     devDependencies:

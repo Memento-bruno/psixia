@@ -1,5 +1,5 @@
 // Ler um questionário a partir do texto de um PDF (pedido do Bruno, 31/10): a psicóloga sobe o
-// arquivo do teste que ela tem (a cópia licenciada dela, que fica só no aparelho) e o Psixia monta
+// arquivo do teste que ela tem (a cópia licenciada dela, que fica só no aparelho) e o Solaf monta
 // as perguntas, as respostas com pontos e as faixas para ela revisar antes de salvar.
 //
 // É uma leitura por regras, sem internet: perguntas numeradas ("1.", "2)"), respostas com pontos

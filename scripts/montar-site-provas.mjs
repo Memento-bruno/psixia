@@ -32,19 +32,19 @@ const PROVAS = [
   {
     pasta: 'sobre',
     origem: 'apps/sobre',
-    titulo: 'Site do Psixia, política de privacidade e termos de uso (rascunho, Fase 6)',
+    titulo: 'Site do Solaf, política de privacidade e termos de uso (rascunho, Fase 6)',
   },
   {
     pasta: 'app',
     origem: 'apps/web/dist',
-    titulo: 'Psixia: o app em construção (Fase 2, dados inventados)',
+    titulo: 'Solaf: o app em construção (Fase 2, dados inventados)',
   },
 ];
 
 rmSync('site', { recursive: true, force: true });
 mkdirSync('site');
 for (const p of PROVAS) cpSync(p.origem, `site/${p.pasta}`, { recursive: true });
-// A página inicial do Psixia (apps/site) fica na raiz do site; a lista das provas passa para /provas/.
+// A página inicial do Solaf (apps/site) fica na raiz do site; a lista das provas passa para /provas/.
 cpSync('apps/site', 'site', { recursive: true });
 mkdirSync('site/provas');
 
@@ -59,7 +59,7 @@ writeFileSync(
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex" />
-    <title>Psixia · Provas técnicas</title>
+    <title>Solaf · Provas técnicas</title>
     <style>
       :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
       body { margin: 0 auto; max-width: 40rem; padding: 1rem; line-height: 1.6; }
@@ -67,7 +67,7 @@ writeFileSync(
     </style>
   </head>
   <body>
-    <h1>Psixia · Provas técnicas</h1>
+    <h1>Solaf · Provas técnicas</h1>
     <p>Páginas descartáveis da Fase 0. Usam só dados inventados e nada sai do aparelho.</p>
     <ul>
 ${itens}

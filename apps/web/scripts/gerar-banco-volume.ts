@@ -4,8 +4,8 @@
 // dezembro e janeiro, faltas, sessões em aberto, aumento do valor a cada ano. Nenhum dado real.
 // Uso: npx tsx scripts/gerar-banco-volume.ts [AAAA-MM-DD de hoje]
 import { mkdirSync, rmSync } from 'node:fs';
-import { abrirBancoNode } from '@psixia/db/node';
-import { type BancoLegado, escreverBancoLegado, type Linha } from '@psixia/legacy-fixtures';
+import { abrirBancoNode } from '@solaf/db/node';
+import { type BancoLegado, escreverBancoLegado, type Linha } from '@solaf/legacy-fixtures';
 
 const hoje = process.argv[2] ?? new Date().toISOString().slice(0, 10);
 let semente = 20261023;

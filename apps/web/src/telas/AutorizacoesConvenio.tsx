@@ -4,16 +4,8 @@
 //   pouco ou vai vencer.
 // - Em Configurações › Tipos de paciente e convênios: os avisos de todos os pacientes e a
 //   exportação do lote de guias TISS em XML, para conferir e enviar pelo portal do convênio.
-import { dataBr, formatarReais, hojeLocal, lerReais } from '@psixia/core';
-import {
-  Botao,
-  CampoArea,
-  CampoEscolha,
-  CampoTexto,
-  Etiqueta,
-  estiloBotao,
-  Info,
-} from '@psixia/ui';
+import { dataBr, formatarReais, hojeLocal, lerReais } from '@solaf/core';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, estiloBotao, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { FileCode2, PenLine, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';

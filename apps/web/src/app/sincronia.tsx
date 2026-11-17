@@ -4,7 +4,7 @@
 // o app escondido; o Bruno pediu (01/11) para gastar menos e ficar no limite gratuito das contas.
 // Sem internet, nada acontece e nada se perde: as alterações ficam guardadas e vão na próxima
 // rodada.
-import type { Resumo } from '@psixia/sync';
+import type { Resumo } from '@solaf/sync';
 import {
   createContext,
   type ReactNode,

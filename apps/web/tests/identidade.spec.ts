@@ -36,15 +36,15 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
 
   // Reabrir: a tela de entrada já abre na cor da clínica, e o app também.
   await reabrir(page);
-  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
   await expect.poll(() => primaria(page)).toBe('#6d28d9');
   await desbloquear(page, 'Identidade da clínica');
   await expect.poll(() => primaria(page)).toBe('#6d28d9');
-  await page.getByRole('button', { name: 'Voltar à cor do Psixia' }).click();
+  await page.getByRole('button', { name: 'Voltar à cor do Solaf' }).click();
   await expect.poll(() => primaria(page)).toBe('#2549b8');
 });
 
-test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a direita', async ({
+test('logo da clínica: aparece no alto à esquerda e o do Solaf vai para a direita', async ({
   page,
 }) => {
   await usarExemplo(page);
@@ -62,7 +62,7 @@ test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a dir
   });
   const topo = page.locator('header:visible');
   await expect(topo.getByRole('img', { name: 'Logo da clínica' })).toBeVisible();
-  const psixia = topo.getByTitle('Psixia');
+  const psixia = topo.getByTitle('Solaf');
   await expect(psixia).toBeVisible();
   const clinica = await topo.getByRole('img', { name: 'Logo da clínica' }).boundingBox();
   const selo = await psixia.boundingBox();

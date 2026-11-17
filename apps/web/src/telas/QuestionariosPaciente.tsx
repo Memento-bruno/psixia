@@ -10,8 +10,8 @@ import {
   pontosDaResposta,
   type RespostasQuestionario,
   type ResultadoQuestionario,
-} from '@psixia/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info } from '@psixia/ui';
+} from '@solaf/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ClipboardCheck,
@@ -114,7 +114,7 @@ export function AbaQuestionarios({
         <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
           Aplicar questionário
           <Info rotulo="Sobre os questionários">
-            Escalas e inventários com pontuação. Marque as respostas do paciente e o Psixia soma
+            Escalas e inventários com pontuação. Marque as respostas do paciente e o Solaf soma
             sozinho e mostra a faixa do resultado, pelas regras do questionário. Cada aplicação fica
             guardada com a data, para ver a evolução.
           </Info>

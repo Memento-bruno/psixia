@@ -1,8 +1,8 @@
 {
-  "name": "@psixia/verificador",
+  "name": "@solaf/verificador",
   "version": "0.0.0",
   "private": true,
-  "description": "Página que confere, no próprio navegador, se um minhaclinica.db migra para o Psixia sem perder nada",
+  "description": "Página que confere, no próprio navegador, se um minhaclinica.db migra para o Solaf sem perder nada",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,13 +12,13 @@
     "test:e2e": "tsx scripts/gerar-bancos-teste.ts && playwright test"
   },
   "dependencies": {
-    "@psixia/db": "workspace:*",
-    "@psixia/legacy-import": "workspace:*",
-    "@psixia/sqlite3mc": "workspace:*"
+    "@solaf/db": "workspace:*",
+    "@solaf/legacy-import": "workspace:*",
+    "@solaf/sqlite3mc": "workspace:*"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1",
-    "@psixia/legacy-fixtures": "workspace:*",
+    "@solaf/legacy-fixtures": "workspace:*",
     "@sqlite.org/sqlite-wasm": "3.50.4-build1",
     "@types/node": "^22.20.5",
     "tsx": "4.21.0",

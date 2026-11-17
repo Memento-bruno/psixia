@@ -1,9 +1,9 @@
 // Reserva automática no banco dela (ADR 0028, fase 7): ligar a conta ao paciente, liberar depois do
 // 1º atendimento, revogar, receber reservas e cancelamentos sem duplicar sessão. Só dados INVENTADOS.
-import type { PacoteReserva } from '@psixia/core';
-import { deBase64, paraBase64, prontoCaixa, selar } from '@psixia/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@psixia/db';
-import { abrirBancoNode } from '@psixia/db/node';
+import type { PacoteReserva } from '@solaf/core';
+import { deBase64, paraBase64, prontoCaixa, selar } from '@solaf/crypto/caixa';
+import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { abrirBancoNode } from '@solaf/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type ConfigAgendaPublica, prepararAgendaPublica } from './agendaPublica';
 import { criarPaciente } from './pacientes';

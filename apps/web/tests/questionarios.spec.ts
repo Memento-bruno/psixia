@@ -1,5 +1,5 @@
 // Questionários com pontuação: criar de um modelo em Configurações, aplicar na ficha do paciente,
-// o Psixia soma sozinho e guarda o histórico.
+// o Solaf soma sozinho e guarda o histórico.
 import { expect, type Page, test } from '@playwright/test';
 import { nav, usarExemplo } from './apoio';
 
@@ -126,7 +126,7 @@ test('o resultado sai em PDF e fica nos documentos do paciente', async ({ page }
   if (PRINTS) await pdf.saveAs(`${PRINTS}/resultado.pdf`);
 });
 
-test('sobe o PDF de um questionário e o Psixia monta as perguntas para revisar', async ({
+test('sobe o PDF de um questionário e o Solaf monta as perguntas para revisar', async ({
   page,
 }, info) => {
   await usarExemplo(page);
@@ -135,7 +135,7 @@ test('sobe o PDF de um questionário e o Psixia monta as perguntas para revisar'
   await page
     .getByLabel('PDF do questionário')
     .setInputFiles(new URL('./arquivos/escala-inventada.pdf', import.meta.url).pathname);
-  const lido = page.getByRole('region', { name: 'O que o Psixia leu' });
+  const lido = page.getByRole('region', { name: 'O que o Solaf leu' });
   await expect(lido).toContainText('Escala Inventada de Cansaco (EIC)', { timeout: 20_000 });
   await expect(lido).toContainText('4 perguntas');
   await expect(lido).toContainText('Nada (0), Um pouco (1), Bastante (2), Muito (3)');

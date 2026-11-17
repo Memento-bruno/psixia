@@ -1,5 +1,5 @@
 // Financeiro › Despesas e impostos: a prévia do Carnê-Leão e o simulador PF x PJ (grupo B,
-// 06/11/2026). As contas ficam em app/despesas.ts e as tabelas da Receita em @psixia/core ›
+// 06/11/2026). As contas ficam em app/despesas.ts e as tabelas da Receita em @solaf/core ›
 // impostos. Sempre estimativa.
 import {
   CODIGO_DARF_CARNE_LEAO,
@@ -7,8 +7,8 @@ import {
   dataBr,
   hojeLocal,
   lerReais,
-} from '@psixia/core';
-import { CampoTexto, Info } from '@psixia/ui';
+} from '@solaf/core';
+import { CampoTexto, Info } from '@solaf/ui';
 import { Calculator, Scale } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { type InssPf, mediaUltimos12, simularPfPj } from '../app/despesas';
@@ -23,7 +23,7 @@ const porcento = (a: number) =>
   `${(a * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 
 const ESTIMATIVA =
-  'Estimativa feita pelo Psixia com as sessões e parcelas de pacote pagas (pelo dia do pagamento; nas mais antigas, pelo dia da sessão) e o seu livro-caixa. Confira com seu contador antes de pagar: o valor oficial sai no Carnê-Leão Web, no e-CAC.';
+  'Estimativa feita pelo Solaf com as sessões e parcelas de pacote pagas (pelo dia do pagamento; nas mais antigas, pelo dia da sessão) e o seu livro-caixa. Confira com seu contador antes de pagar: o valor oficial sai no Carnê-Leão Web, no e-CAC.';
 
 /** O mês do DARF que vence agora: o anterior ao de hoje. */
 const mesDoProximoDarf = (hoje: string) => {
@@ -116,7 +116,7 @@ export function AbaCarneLeao({ fiscal }: { fiscal: DadosFiscais }) {
                   <Info rotulo="Sobre a redução de 2026">
                     Lei 15.270/2025: quem recebe até R$ 5.000,00 no mês tem o imposto reduzido em
                     até R$ 312,89; de R$ 5.000,01 a R$ 7.350,00, a redução diminui aos poucos. O
-                    Psixia calcula sobre o total recebido no mês (antes do livro-caixa), o que dá o
+                    Solaf calcula sobre o total recebido no mês (antes do livro-caixa), o que dá o
                     valor mais alto.
                   </Info>
                 </dt>

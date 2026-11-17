@@ -4,8 +4,8 @@
 // presença com previsão em três cenários, risco de abandono, aniversários e devedores, nuvem nova,
 // entradas e saídas, horários, faixa etária, e adicionar/remover widgets. As contas ficam em
 // app/painel.ts e app/analises.ts; a arrumação sincroniza (tabela paineis).
-import { formatarReais, hojeLocal } from '@psixia/core';
-import { Botao, Cabecalho, estiloBotao, Info } from '@psixia/ui';
+import { formatarReais, hojeLocal } from '@solaf/core';
+import { Botao, Cabecalho, estiloBotao, Info } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Check,

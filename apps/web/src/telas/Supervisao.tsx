@@ -3,9 +3,9 @@
 // e lugares), revisar lado a lado e exportar em PDF ou em arquivo cifrado com senha. (2) Abrir um
 // pacote recebido. (3) Registro simples das horas de supervisão recebida. O custo da supervisão
 // (financeiro) não fica aqui.
-import { dataBr, hojeLocal } from '@psixia/core';
-import { fraquezaDaSenha, SENHA_MINIMA } from '@psixia/crypto/regras';
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, Info, Segmentado } from '@psixia/ui';
+import { dataBr, hojeLocal } from '@solaf/core';
+import { fraquezaDaSenha, SENHA_MINIMA } from '@solaf/crypto/regras';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, Info, Segmentado } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import { FileDown, FileLock2, FolderOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -482,7 +482,7 @@ function Exportar({
   return (
     <Cartao
       titulo="Exportar"
-      info="PDF: para ler ou imprimir. Arquivo cifrado: só abre com a senha, no Psixia (Supervisão › Abrir pacote). Mande a senha por outro caminho, nunca junto do arquivo."
+      info="PDF: para ler ou imprimir. Arquivo cifrado: só abre com a senha, no Solaf (Supervisão › Abrir pacote). Mande a senha por outro caminho, nunca junto do arquivo."
     >
       <label className="flex items-start gap-2 text-sm">
         <input
@@ -570,13 +570,13 @@ function AbrirPacote() {
     <>
       <Cartao
         titulo="Abrir pacote recebido"
-        info="Para a supervisora (ou para você conferir): o arquivo .psixia-supervisao abre aqui com a senha. Nada é guardado: fechar a tela apaga o que foi aberto."
+        info="Para a supervisora (ou para você conferir): o arquivo .solaf-supervisao abre aqui com a senha. Nada é guardado: fechar a tela apaga o que foi aberto."
       >
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Arquivo
           <input
             type="file"
-            accept=".psixia-supervisao,application/octet-stream"
+            accept=".solaf-supervisao,.psixia-supervisao,application/octet-stream"
             onChange={(e) => {
               setArquivo(e.target.files?.[0]);
               setPacote(undefined);

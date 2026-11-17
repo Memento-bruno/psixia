@@ -1,7 +1,7 @@
 // PDFs da conformidade, no molde do relatório: o prontuário exportado (registrado nos documentos do
 // paciente, como os outros) e os documentos da psicóloga sem paciente (aviso de privacidade,
 // registro das operações, carta para a colega do art. 15).
-import { hojeLocal } from '@psixia/core';
+import { hojeLocal } from '@solaf/core';
 import { carregarModulo } from '../app/carregarModulo';
 import type { SecaoTexto } from '../app/conformidade';
 import { pedir } from '../banco/cliente';

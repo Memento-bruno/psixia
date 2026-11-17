@@ -1,8 +1,8 @@
 // Configurações › Banco de dados: tudo o que mexe no banco num lugar só (pedido do Bruno, 31/10):
 // backup e restauração, importar da versão antiga, planilhas, o banco de exemplo e apagar o banco
 // atual.
-import { hojeLocal } from '@psixia/core';
-import { Botao, CampoTexto } from '@psixia/ui';
+import { hojeLocal } from '@solaf/core';
+import { Botao, CampoTexto } from '@solaf/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ChevronRight,

@@ -4,7 +4,7 @@
 // Em massa (30/10): o e-mail sai pela conta Google ou Outlook dela, um por paciente, depois de ela
 // conferir e confirmar; o WhatsApp vira uma fila que abre um paciente por vez (sem envio automático,
 // que o WhatsApp só permite pago e bane quando feito por fora).
-import { COR_PADRAO, dataBr, hojeLocal } from '@psixia/core';
+import { COR_PADRAO, dataBr, hojeLocal } from '@solaf/core';
 import {
   Botao,
   Cabecalho,
@@ -14,7 +14,7 @@ import {
   Etiqueta,
   estiloBotao,
   Info,
-} from '@psixia/ui';
+} from '@solaf/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowDown,
@@ -1301,7 +1301,7 @@ function EnvioEmail({
           Sai do seu e-mail, com o assunto "{campanha.assunto}" e o nome do paciente no texto. Fica
           nos seus enviados.
           {!acesso &&
-            ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
+            ' Na primeira vez, o Solaf pede permissão para enviar e-mails pela sua conta.'}
         </Info>
       </p>
       {visual && fixos[0] && (

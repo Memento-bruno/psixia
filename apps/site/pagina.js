@@ -1,4 +1,4 @@
-// Página inicial do Psixia: título que sobe, bolha que segue o mouse, funções que trocam ao rolar
+// Página inicial do Solaf: título que sobe, bolha que segue o mouse, funções que trocam ao rolar
 // e entrada suave das seções. Sem JavaScript a página continua completa.
 document.documentElement.classList.add('js');
 

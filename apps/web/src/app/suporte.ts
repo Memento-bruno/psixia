@@ -29,7 +29,7 @@ const simNao = (v: boolean | null) => (v === null ? 'não informado' : v ? 'sim'
 export function textoSuporte(i: InfoSuporte): string {
   const s = i.sincronizacao;
   return [
-    'Informações do Psixia para o suporte (sem dados de pacientes)',
+    'Informações do Solaf para o suporte (sem dados de pacientes)',
     `Versão: ${i.versao}`,
     `Data: ${i.agora.toISOString()}`,
     `Navegador: ${i.navegador}`,
@@ -48,5 +48,5 @@ export function textoSuporte(i: InfoSuporte): string {
 /** Endereço de e-mail já com o assunto e as informações no corpo. */
 export function linkEmailSuporte(texto: string): string {
   const corpo = `Descreva aqui o que aconteceu:\n\n\n\n---\n${texto}`;
-  return `mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Ajuda com o Psixia')}&body=${encodeURIComponent(corpo)}`;
+  return `mailto:${EMAIL_SUPORTE}?subject=${encodeURIComponent('Ajuda com o Solaf')}&body=${encodeURIComponent(corpo)}`;
 }

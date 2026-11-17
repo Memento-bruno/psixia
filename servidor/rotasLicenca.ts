@@ -192,7 +192,7 @@ async function chamarDO(env: EnvLicenca, acao: string, dados: Record<string, unk
 }
 
 /**
- * Quem é a pessoa: o e-mail da conta, lido com o acesso que ela já deu ao Psixia (sem pedir
+ * Quem é a pessoa: o e-mail da conta, lido com o acesso que ela já deu ao Solaf (sem pedir
  * permissão nova). Google: a agenda principal tem o e-mail como id; sem a agenda, o "sobre" do
  * Drive. Microsoft: o dono da agenda; sem ela, o dono do OneDrive.
  */
@@ -361,8 +361,8 @@ async function comprar(req: Request, env: EnvLicenca, url: URL): Promise<Respons
       items: [
         {
           id: `psixia-${anos}-ano${anos > 1 ? 's' : ''}`,
-          title: `Psixia: licença de ${anos} ano${anos > 1 ? 's' : ''}`,
-          description: 'Taxa de utilização do Psixia, paga uma vez, sem mensalidade.',
+          title: `Solaf: licença de ${anos} ano${anos > 1 ? 's' : ''}`,
+          description: 'Taxa de utilização do Solaf, paga uma vez, sem mensalidade.',
           category_id: 'services',
           quantity: 1,
           currency_id: 'BRL',
@@ -461,7 +461,7 @@ async function aviso(req: Request, env: EnvLicenca, url: URL): Promise<Response>
   const p = r.ok ? lerPagamento(r.j) : null;
   if (!p) {
     console.log(JSON.stringify({ mercadoPago: 'aviso', status: r.status }));
-    // 200 mesmo assim: um pagamento que não é do Psixia (sem referência) não deve ser reenviado.
+    // 200 mesmo assim: um pagamento que não é do Solaf (sem referência) não deve ser reenviado.
     return respostaJson({ ok: true }, r.status >= 500 ? 502 : 200);
   }
   const { resultado } = await chamarDO(env, 'pagamento', { pagamento: p });
