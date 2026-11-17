@@ -2,13 +2,13 @@
 // própria origem (/api/paciente/*), com o cookie da sessão da área. Tudo o que sai daqui vai selado:
 // para a chave do pedido (PSIXIA-R1, igual ao 0026) ou, a chave dele, para a caixa da agenda
 // (PSIXIA-K1). O que chega (PSIXIA-P1) só abre com a chave dele, que mora no Drive/OneDrive dele.
-import { type ConviteLink, ErroEnvelope, lerCarta } from '@solaf/core';
+import { type ConviteLink, ErroEnvelope, lerCarta } from '@psixia/core';
 import {
   abrirParaPaciente,
   PacoteInvalido,
   selarChaveParaAgenda,
   selarResposta,
-} from '@solaf/crypto/envelope';
+} from '@psixia/crypto/envelope';
 import {
   adicionarPsicologa,
   aplicarCarta,

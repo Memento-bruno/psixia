@@ -18,7 +18,7 @@ test('modelos de documento: recibo com texto próprio e um atestado novo emitido
   await dadosProfissionais(page);
   await page.getByRole('link', { name: /Modelos de documento/ }).click();
   await expect(page.getByRole('list', { name: 'Modelos de documento' })).toContainText(
-    'texto padrão do Solaf',
+    'texto padrão do Psixia',
   );
 
   // Recibo: troca "psicólogo(a)" por "psicóloga" e vê na prévia.

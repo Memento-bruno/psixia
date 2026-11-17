@@ -1,5 +1,5 @@
 // O banco da versão antiga 1.0.6.0 como o app antigo cria (modules/conexao.py) e o destino de cada uma
-// das 99 colunas no Solaf (mapa-banco-de-dados.md). Um teste falha se alguma coluna ficar sem
+// das 99 colunas no Psixia (mapa-banco-de-dados.md). Um teste falha se alguma coluna ficar sem
 // destino ou se um destino apontar para uma coluna que não existe no banco novo.
 
 /** `CREATE TABLE` exatamente como em `conexao.criar_banco` da versão 1.0.6.0. */

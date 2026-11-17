@@ -4,7 +4,7 @@
 // com o número, um botão para baixar o mesmo PDF de novo e o registro de cada um (finalidade,
 // destinatário, entrega, devolutiva e o PDF assinado anexado; grupo C, 06/11/2026). A assinatura
 // gov.br assistida (baixar, assinar, anexar e o selo) fica em AssinaturaGovBr.tsx.
-import { dataBr, formatarReais, hojeLocal } from '@solaf/core';
+import { dataBr, formatarReais, hojeLocal } from '@psixia/core';
 import {
   Botao,
   CampoArea,
@@ -14,7 +14,7 @@ import {
   estiloBotao,
   Info,
   Segmentado,
-} from '@solaf/ui';
+} from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   CalendarCheck,
@@ -397,9 +397,9 @@ function EscolherCfp({ ficha }: { ficha: FichaPaciente }) {
         Escolha o tipo. O assistente mostra as partes obrigatórias de cada um.
         <Info rotulo="Sobre os documentos psicológicos">
           A Resolução CFP nº 06/2019 define seis documentos, cada um com uma estrutura obrigatória.
-          O Solaf confere os campos e algumas regras (a declaração não registra sintomas, o atestado
-          é em texto corrido, o laudo e o parecer têm referências), numera as folhas e deixa o
-          espaço da rubrica. A IA do aparelho pode rascunhar cada parte; você revisa tudo.
+          O Psixia confere os campos e algumas regras (a declaração não registra sintomas, o
+          atestado é em texto corrido, o laudo e o parecer têm referências), numera as folhas e
+          deixa o espaço da rubrica. A IA do aparelho pode rascunhar cada parte; você revisa tudo.
         </Info>
       </p>
       <ul
@@ -460,7 +460,7 @@ function EscolherTermo({
         <Link to="/configuracoes/documentos/$id" params={{ id: tipo }} className="text-primaria">
           Modelos de documento
         </Link>
-        ; senão, com o padrão do Solaf.
+        ; senão, com o padrão do Psixia.
       </p>
       {campos.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

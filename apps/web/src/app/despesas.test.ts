@@ -1,5 +1,5 @@
 // Dados INVENTADOS.
-import { DESCONTO_SIMPLIFICADO_MENSAL } from '@solaf/core';
+import { DESCONTO_SIMPLIFICADO_MENSAL } from '@psixia/core';
 import { describe, expect, it } from 'vitest';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import {

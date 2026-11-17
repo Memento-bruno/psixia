@@ -2,10 +2,10 @@
 // (fluxos da prova 2). O login abre numa janela à parte, que volta para /app/entrar/ e devolve o
 // acesso a esta aba por um BroadcastChannel: assim o app não recarrega.
 // Onde janelas não funcionam, dá para entrar "nesta janela": a página vai ao login e volta.
-// No iPhone, o Solaf instalado na tela inicial e o Safari não enxergam o armazenamento um do
+// No iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o armazenamento um do
 // outro: se o login voltar no Safari, a página de volta deixa o código com a ponte (recado, em
-// servidor/ponte.ts) e o Solaf que pediu o busca lá. Desde 06/11 (ADR 0018), só depois de a
-// psicóloga confirmar no Safari, que mostra um código de 6 números para ela digitar no Solaf: sem
+// servidor/ponte.ts) e o Psixia que pediu o busca lá. Desde 06/11 (ADR 0018), só depois de a
+// psicóloga confirmar no Safari, que mostra um código de 6 números para ela digitar no Psixia: sem
 // ele, a ponte não entrega o recado (um golpista que mandasse o link de um login começado por ele
 // não tem como saber o código).
 //
@@ -15,7 +15,7 @@
 // perfil levava o acesso a tudo. As renovações ficam só no banco cifrado (app/conta.ts).
 // Exceção (26/10): para a Agenda do Google, se a ponte do Cloudflare (servidor/ponte.ts) tiver a
 // chave secreta, o login troca o código por uma renovação, e o acesso se renova sozinho.
-// A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Solaf" que o app cria
+// A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
 // (Google: calendar.app.created; Microsoft: Calendars.ReadWrite): dá para guardar os dados no
 // Drive e a agenda no Outlook, ou só um dos dois.
 import type { Provedor } from '../banco/protocolo';
@@ -41,7 +41,7 @@ const ID = {
 } as const;
 /**
  * Para que é o acesso: os dados cifrados na nuvem, a agenda, ou os dois juntos ("conta": entrar no
- * Solaf pela conta Google ou Microsoft já liga a agenda, pedido do Bruno em 28/10).
+ * Psixia pela conta Google ou Microsoft já liga a agenda, pedido do Bruno em 28/10).
  */
 export type Finalidade = 'nuvem' | 'agenda' | 'conta' | 'email';
 const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
@@ -50,8 +50,8 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
     microsoft: 'https://graph.microsoft.com/Files.ReadWrite.AppFolder offline_access',
   },
   agenda: {
-    // Criar a agenda "Solaf" e ler as outras, para os compromissos aparecerem na Agenda. E (31/10)
-    // editar os eventos, para cancelar um compromisso pelo Solaf: opcional (ver EDITAR_EVENTOS).
+    // Criar a agenda "Psixia" e ler as outras, para os compromissos aparecerem na Agenda. E (31/10)
+    // editar os eventos, para cancelar um compromisso pelo Psixia: opcional (ver EDITAR_EVENTOS).
     google:
       'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
     microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
@@ -183,7 +183,7 @@ export function apagarAcessosAntigos() {
 }
 
 /**
- * Sair e limpar: tira do Google a permissão dada ao Solaf (renovação e acesso). Sem esperar mais
+ * Sair e limpar: tira do Google a permissão dada ao Psixia (renovação e acesso). Sem esperar mais
  * que uns segundos e sem falhar: a limpeza do navegador nunca para por causa disto. A Microsoft não
  * tem como revogar a partir do navegador (o acesso vence sozinho em 1 hora, a renovação em 24).
  */
@@ -748,11 +748,11 @@ function lerTokenMicrosoft(j: RespostaToken): Acesso | null {
 
 /**
  * No Google, a tela de login deixa desmarcar permissões. Sem a de ler as agendas, os compromissos
- * não aparecem na Agenda do Solaf (Bruno, 27/10): avisa já no login, em vez de falhar calado.
+ * não aparecem na Agenda do Psixia (Bruno, 27/10): avisa já no login, em vez de falhar calado.
  */
 function faltaPermissao(dadas: string | undefined, finalidade: Finalidade | undefined) {
   if (dadas === undefined) return undefined;
-  // Pela conta, só a pasta do app é obrigatória; sem a agenda, o Solaf funciona sem ela.
+  // Pela conta, só a pasta do app é obrigatória; sem a agenda, o Psixia funciona sem ela.
   const exigidos =
     finalidade === 'conta' ? ESCOPOS.nuvem.google : ESCOPOS[finalidade ?? 'nuvem'].google;
   const faltam = exigidos.split(' ').filter((e) => !OPCIONAIS.includes(e) && !dadas.includes(e));
@@ -760,9 +760,9 @@ function faltaPermissao(dadas: string | undefined, finalidade: Finalidade | unde
   if (finalidade === 'email')
     return 'Faltou marcar a permissão de enviar e-mail na tela do Google. Entre de novo e marque a caixa.';
   return finalidade === 'agenda'
-    ? 'Faltou marcar uma permissão na tela do Google. Entre de novo e marque as duas caixas (criar a agenda do Solaf e ver suas agendas).'
+    ? 'Faltou marcar uma permissão na tela do Google. Entre de novo e marque as duas caixas (criar a agenda do Psixia e ver suas agendas).'
     : finalidade === 'conta'
-      ? 'Faltou marcar a permissão do Google Drive na tela do Google: é lá que o Solaf guarda os dados, cifrados. Entre de novo e marque a caixa.'
+      ? 'Faltou marcar a permissão do Google Drive na tela do Google: é lá que o Psixia guarda os dados, cifrados. Entre de novo e marque a caixa.'
       : 'Faltou marcar a permissão na tela do Google. Entre de novo e marque a caixa.';
 }
 
@@ -856,7 +856,7 @@ export function sortearCodigo(): string {
 }
 
 /**
- * O recado só existe para o iPhone e o iPad: lá, o Solaf instalado e o Safari não enxergam o
+ * O recado só existe para o iPhone e o iPad: lá, o Psixia instalado e o Safari não enxergam o
  * armazenamento um do outro. O iPad se apresenta como Mac, mas tem tela de toque.
  */
 export function navegadorDoIphone(ua: string, toques: number): 'iPhone' | 'iPad' | null {
@@ -875,11 +875,11 @@ export type FimDoLogin = {
 };
 
 /**
- * O pedido não está aqui: no iPhone, em geral, o login voltou no Safari em vez do Solaf da tela
+ * O pedido não está aqui: no iPhone, em geral, o login voltou no Safari em vez do Psixia da tela
  * inicial. Mas é assim também que chega o golpe: um login começado por outra pessoa e mandado como
  * link (revisão de segurança, 06/11). Nada vai para a ponte sem a psicóloga confirmar, e só no
  * iPhone ou no iPad. Ao confirmar, o código do login vai para a ponte junto com o resumo de um
- * código de 6 números sorteado aqui, que aparece na tela para ela digitar no Solaf. Tokens nunca
+ * código de 6 números sorteado aqui, que aparece na tela para ela digitar no Psixia. Tokens nunca
  * vão.
  */
 export function voltaSemPedido(
@@ -890,13 +890,13 @@ export function voltaSemPedido(
 ): FimDoLogin {
   const codigo = resposta.get('code');
   if (!ESTADO_VALIDO.test(estado) || (!codigo && !resposta.has('error')))
-    return { texto: 'Este login não foi pedido pelo Solaf. Feche esta janela e tente de novo.' };
+    return { texto: 'Este login não foi pedido pelo Psixia. Feche esta janela e tente de novo.' };
   const aparelho = navegadorDoIphone(ua, toques);
   if (!aparelho) return { texto: RECUSA_OUTRO_NAVEGADOR };
   if (!codigo)
-    return { texto: 'O login não terminou. Volte ao Solaf, toque em Cancelar e tente de novo.' };
+    return { texto: 'O login não terminou. Volte ao Psixia, toque em Cancelar e tente de novo.' };
   return {
-    texto: `Só continue se você acabou de tocar em Entrar no Solaf instalado neste ${aparelho}. Nunca passe o código abaixo para ninguém, nem por WhatsApp.`,
+    texto: `Só continue se você acabou de tocar em Entrar no Psixia instalado neste ${aparelho}. Nunca passe o código abaixo para ninguém, nem por WhatsApp.`,
     confirmar: () => deixarRecado(estado, codigo),
   };
 }
@@ -915,7 +915,7 @@ async function deixarRecado(
     if (!r.ok) throw new Error(String(r.status));
   } catch {
     return {
-      erro: 'O login terminou num navegador diferente do Solaf e não deu para avisá-lo. Volte ao Solaf e tente de novo.',
+      erro: 'O login terminou num navegador diferente do Psixia e não deu para avisá-lo. Volte ao Psixia e tente de novo.',
     };
   }
   return { codigo: numero };
@@ -943,7 +943,7 @@ export async function concluirLogin(): Promise<FimDoLogin> {
     const caminho = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
     location.replace(`../${caminho}`);
-    return { texto: 'Voltando ao Solaf…' };
+    return { texto: 'Voltando ao Psixia…' };
   }
   const r = await responder(pedido, estado, resposta);
   const canal = new BroadcastChannel(CANAL);
@@ -951,5 +951,5 @@ export async function concluirLogin(): Promise<FimDoLogin> {
   canal.close();
   if (r.erro) return { texto: r.erro };
   window.setTimeout(() => window.close(), 300);
-  return { texto: 'Pronto. Pode fechar esta janela e voltar ao Solaf.' };
+  return { texto: 'Pronto. Pode fechar esta janela e voltar ao Psixia.' };
 }

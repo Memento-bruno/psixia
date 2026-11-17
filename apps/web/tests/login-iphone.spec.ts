@@ -1,6 +1,6 @@
-// O login que volta num navegador diferente do Solaf que pediu (o Safari, no iPhone com o Solaf
+// O login que volta num navegador diferente do Psixia que pediu (o Safari, no iPhone com o Psixia
 // na tela inicial). Desde 06/11 (ADR 0018), a página de volta só deixa o recado na ponte depois de
-// a psicóloga confirmar, e o Solaf só o recebe com o código que o Safari mostrou. Fora do iPhone e
+// a psicóloga confirmar, e o Psixia só o recebe com o código que o Safari mostrou. Fora do iPhone e
 // do iPad, a página recusa: é o golpe do link de um login começado por outra pessoa.
 import { type Browser, devices, expect, type Page, test } from '@playwright/test';
 import { aceitarTermos, CODIGO_DO_GOOGLE, pularDigital, simularGoogle } from './apoio';
@@ -19,7 +19,7 @@ async function comecarLogin(page: Page, ponte: PonteFalsa) {
     return route.fulfill({ contentType: 'text/html', body: '<p>Google falso</p>' });
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible();
   await aceitarTermos(page);
   await page.getByRole('button', { name: 'Entrar com Google' }).click();
   await expect.poll(() => login?.searchParams.get('state')).toBeTruthy();
@@ -30,7 +30,7 @@ async function comecarLogin(page: Page, ponte: PonteFalsa) {
   };
 }
 
-/** Outro navegador (o Safari), com o armazenamento separado do Solaf. */
+/** Outro navegador (o Safari), com o armazenamento separado do Psixia. */
 async function outroNavegador(browser: Browser, ponte: PonteFalsa, opcoes = {}) {
   const contexto = await browser.newContext(opcoes);
   await ponte.rotear(contexto);
@@ -41,7 +41,7 @@ async function outroNavegador(browser: Browser, ponte: PonteFalsa, opcoes = {}) 
   return { safari: await contexto.newPage(), gravacoes, contexto };
 }
 
-test('iPhone: o Safari confirma e mostra o código; o Solaf só continua com o código certo', async ({
+test('iPhone: o Safari confirma e mostra o código; o Psixia só continua com o código certo', async ({
   page,
   browser,
 }) => {
@@ -52,16 +52,16 @@ test('iPhone: o Safari confirma e mostra o código; o Solaf só continua com o c
   await safari.goto(`${volta}?code=${CODIGO_DO_GOOGLE}&state=${estado}`);
   await expect(
     safari.getByText(
-      'Só continue se você acabou de tocar em Entrar no Solaf instalado neste iPhone.',
+      'Só continue se você acabou de tocar em Entrar no Psixia instalado neste iPhone.',
     ),
   ).toBeVisible();
-  // Nada foi para a ponte antes do toque, e o Solaf ainda não pede código.
+  // Nada foi para a ponte antes do toque, e o Psixia ainda não pede código.
   expect(gravacoes).toEqual([]);
   await safari.waitForTimeout(2_500);
   await expect(page.getByRole('dialog', { name: 'Continuar o login' })).toBeHidden();
 
   await safari.getByRole('button', { name: 'Fui eu, continuar' }).click();
-  await expect(safari.getByText('Volte ao Solaf e digite este código:')).toBeVisible();
+  await expect(safari.getByText('Volte ao Psixia e digite este código:')).toBeVisible();
   const mostrado = (await safari.locator('#codigo').textContent()) ?? '';
   expect(mostrado).toMatch(/^\d{3} \d{3}$/);
   const codigo = mostrado.replace(' ', '');
@@ -71,7 +71,7 @@ test('iPhone: o Safari confirma e mostra o código; o Solaf só continua com o c
     codigo,
   );
 
-  // De volta ao Solaf: o pedido do código aparece sozinho.
+  // De volta ao Psixia: o pedido do código aparece sozinho.
   const dialogo = page.getByRole('dialog', { name: 'Continuar o login' });
   await expect(dialogo).toBeVisible({ timeout: 10_000 });
   const campo = dialogo.getByLabel('Código do Safari');

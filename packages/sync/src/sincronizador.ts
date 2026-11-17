@@ -9,7 +9,7 @@
 // aplicar numa transação. Um aparelho novo começa pelo retrato mais recente (o banco inteiro) e lê só
 // os pacotes posteriores.
 
-import { abrirCofre, type Cofre, cofreDaChave, type ParametrosArgon2 } from '@solaf/crypto';
+import { abrirCofre, type Cofre, cofreDaChave, type ParametrosArgon2 } from '@psixia/crypto';
 import {
   abrirSelado,
   aleatorio,
@@ -19,9 +19,9 @@ import {
   paraBase64,
   prontoCaixa,
   selar,
-} from '@solaf/crypto/caixa';
-import { desembrulhar, embrulhar } from '@solaf/crypto/embrulho';
-import { type Banco, emTransacao, valor } from '@solaf/db';
+} from '@psixia/crypto/caixa';
+import { desembrulhar, embrulhar } from '@psixia/crypto/embrulho';
+import { type Banco, emTransacao, valor } from '@psixia/db';
 import { lerCarimbo } from './hlc';
 import type { ArquivoRemoto, PastaRemota } from './nuvem';
 import {
@@ -288,8 +288,8 @@ export async function chaveDaConta(
   throw new ErroSync(
     lista.length ? 'precisa_senha' : 'sem_conta',
     lista.length
-      ? 'Este consultório ainda abre com a senha antiga do Solaf.'
-      : 'Esta conta não tem os dados deste aparelho. Entre com a conta onde o Solaf guarda os dados.',
+      ? 'Este consultório ainda abre com a senha antiga do Psixia.'
+      : 'Esta conta não tem os dados deste aparelho. Entre com a conta onde o Psixia guarda os dados.',
   );
 }
 
@@ -421,7 +421,7 @@ export class Sincronizador {
     if (existentes.length > 0 && !substituir) {
       throw new ErroSync(
         'nuvem_ja_tem_consultorio',
-        'Esta conta já tem um consultório do Solaf. Entre nele em vez de criar outro.',
+        'Esta conta já tem um consultório do Psixia. Entre nele em vez de criar outro.',
       );
     }
     const eu = novaIdentidade(nomeAparelho);
@@ -871,8 +871,8 @@ export type Entrada = {
 
 /**
  * Aparelho novo: abre o cofre da nuvem com a senha (ou com a chave do kit, quando a senha se perdeu)
- * e baixa o retrato mais recente. Senha errada: `SenhaErrada` (de @solaf/crypto); kit errado:
- * `EmbrulhoErrado` (de @solaf/crypto/embrulho).
+ * e baixa o retrato mais recente. Senha errada: `SenhaErrada` (de @psixia/crypto); kit errado:
+ * `EmbrulhoErrado` (de @psixia/crypto/embrulho).
  */
 export async function baixarConsultorio(
   pasta: PastaRemota,
@@ -881,7 +881,7 @@ export async function baixarConsultorio(
   await prontoCaixa();
   const doCofre = (await arquivosCofre(pasta)).at(-1);
   if (!doCofre)
-    throw new ErroSync('nuvem_vazia', 'Esta conta ainda não tem um consultório do Solaf.');
+    throw new ErroSync('nuvem_vazia', 'Esta conta ainda não tem um consultório do Psixia.');
   const cofre = JSON.parse(new TextDecoder().decode(await pasta.ler(doCofre.a))) as ArquivoCofre;
   let chave: Uint8Array;
   if ('conta' in acesso) {
@@ -889,7 +889,7 @@ export async function baixarConsultorio(
     if (!aberta) {
       throw new ErroSync(
         'precisa_senha',
-        'Este consultório ainda abre com a senha antiga do Solaf. Digite-a uma vez.',
+        'Este consultório ainda abre com a senha antiga do Psixia. Digite-a uma vez.',
       );
     }
     chave = aberta;

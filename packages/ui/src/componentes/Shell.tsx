@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { PanelLeft } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { SeloSolaf } from './LogoSolaf';
+import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
   rotulo: string;
@@ -34,8 +34,8 @@ export function Shell({
 }: {
   itens: readonly ItemNavegacao[];
   /**
-   * Logo da clínica: no alto à esquerda, e o selo do Solaf vai para a direita (pedido do Bruno,
-   * 26/10). Sem logo da clínica, o Solaf fica à esquerda.
+   * Logo da clínica: no alto à esquerda, e o selo do Psixia vai para a direita (pedido do Bruno,
+   * 26/10). Sem logo da clínica, o Psixia fica à esquerda.
    */
   marca?: ReactNode;
   gaveta?: Gaveta;
@@ -83,9 +83,9 @@ export function Shell({
             <span className="flex shrink-0 items-center">{marca}</span>
           ) : (
             <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <SeloSolaf />
+              <SeloPsixia />
               {/* Entre 768 e 1279 px as abas ocupam o meio: fica só o selo. */}
-              <span className="hidden xl:inline">Solaf</span>
+              <span className="hidden xl:inline">Psixia</span>
             </span>
           )}
         </div>
@@ -93,8 +93,8 @@ export function Shell({
         <div className="flex shrink-0 items-center justify-end gap-2">
           {atalhos}
           {marca && (
-            <span className="ml-1 flex shrink-0 items-center" title="Solaf">
-              <SeloSolaf />
+            <span className="ml-1 flex shrink-0 items-center" title="Psixia">
+              <SeloPsixia />
             </span>
           )}
           {perfil}
@@ -109,15 +109,15 @@ export function Shell({
         <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
           {marca ?? (
             <>
-              <SeloSolaf />
-              Solaf
+              <SeloPsixia />
+              Psixia
             </>
           )}
         </span>
         {atalhos}
         {marca && (
-          <span className="flex shrink-0 items-center" title="Solaf">
-            <SeloSolaf />
+          <span className="flex shrink-0 items-center" title="Psixia">
+            <SeloPsixia />
           </span>
         )}
         {perfil}

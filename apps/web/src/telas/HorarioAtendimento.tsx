@@ -19,8 +19,8 @@ import {
   type RegrasReserva,
   somarDiasIso,
   type TipoExcecao,
-} from '@solaf/core';
-import { Botao, CampoEscolha, CampoTexto, estiloBotao, Info } from '@solaf/ui';
+} from '@psixia/core';
+import { Botao, CampoEscolha, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { CalendarOff, Clock, Copy, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { ehFeriadoNacional } from '../app/listaEspera';

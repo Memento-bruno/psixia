@@ -3,8 +3,8 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aplicarMigracoes, type Banco, valor } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import { montarCfp, rascunhoVazio } from '../documentos/cfp';
 import { MODELOS_PRONTOS, TIPOS_PRONTOS } from '../documentos/prontos';

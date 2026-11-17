@@ -1,11 +1,11 @@
 // Receber respostas (ADR 0026): a psicóloga cola o link ou a mensagem que o paciente mandou, ou
-// abre o arquivo .solaf-resposta. O texto vai para o worker do banco, que abre com a chave privada
+// abre o arquivo .psixia-resposta. O texto vai para o worker do banco, que abre com a chave privada
 // do pedido e grava no lugar certo; a tela só vê o resultado.
 //
 // Quem abre o link de volta (`#/receber/<resposta>`) cai aqui e a resposta entra sozinha; depois o
 // endereço volta a ser só `#/receber`, para a resposta não ficar no histórico do navegador.
-import { EXTENSAO_RESPOSTA, NOME_TIPO_PEDIDO } from '@solaf/core';
-import { Botao, estiloBotao } from '@solaf/ui';
+import { EXTENSAO_RESPOSTA, NOME_TIPO_PEDIDO } from '@psixia/core';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CircleAlert, CircleCheck, FileUp, Inbox } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -22,7 +22,7 @@ async function abrirNoBanco(conteudo: string): Promise<Chegada> {
     const resultados = await pedir('receberRespostas', { texto: conteudo });
     return resultados.length
       ? { resultados }
-      : { erro: 'Não achei nenhuma resposta do Solaf nesse texto. Confira se copiou tudo.' };
+      : { erro: 'Não achei nenhuma resposta do Psixia nesse texto. Confira se copiou tudo.' };
   } catch (e) {
     return { erro: e instanceof ErroBanco ? e.message : 'Não deu para receber agora.' };
   }
@@ -90,7 +90,7 @@ export function TelaReceber({ envelope }: { envelope?: string | undefined }) {
     const textos: string[] = [];
     for (const a of arquivos) {
       if (a.size > MAX_ARQUIVO) {
-        setErro(`O arquivo ${a.name} é grande demais para ser uma resposta do Solaf.`);
+        setErro(`O arquivo ${a.name} é grande demais para ser uma resposta do Psixia.`);
         return;
       }
       textos.push(await a.text());
@@ -131,7 +131,7 @@ export function TelaReceber({ envelope }: { envelope?: string | undefined }) {
               <input
                 type="file"
                 multiple
-                accept={`${EXTENSAO_RESPOSTA},.psixia-resposta,text/plain,application/octet-stream`}
+                accept={`${EXTENSAO_RESPOSTA},.solaf-resposta,text/plain,application/octet-stream`}
                 className="sr-only"
                 onChange={(e) => {
                   void abrirArquivos(e.target.files);

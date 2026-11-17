@@ -5,8 +5,8 @@ import {
   formatarReais,
   hojeLocal,
   resumoFinanceiro,
-} from '@solaf/core';
-import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@solaf/ui';
+} from '@psixia/core';
+import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import {
   ChevronRight,

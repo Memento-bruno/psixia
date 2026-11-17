@@ -1,7 +1,7 @@
 // Lixeira: o que foi "apagado" continua no banco (prazo de guarda do CFP) e pode voltar. Daqui
 // também sai de vez (conformidade.ts › apagarDeVez), com a trava dos 5 anos.
-import { hojeLocal, type Presenca } from '@solaf/core';
-import { type Banco, emTransacao } from '@solaf/db';
+import { hojeLocal, type Presenca } from '@psixia/core';
+import { type Banco, emTransacao } from '@psixia/db';
 import { DURACAO_PADRAO, sessoesNoHorario } from '../app/agenda';
 import { somarDias } from '../app/analises';
 import { avisoDeGuarda, guardas } from './conformidade';

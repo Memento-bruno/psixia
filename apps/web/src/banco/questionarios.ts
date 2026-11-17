@@ -1,5 +1,5 @@
 // Questionários com pontuação (escalas e inventários) e as aplicações em cada paciente. A
-// estrutura e o cálculo ficam em `@solaf/core` › questionarios; aqui só o que vai e vem do banco.
+// estrutura e o cálculo ficam em `@psixia/core` › questionarios; aqui só o que vai e vem do banco.
 //
 // Cada aplicação guarda uma foto da estrutura da hora em que foi feita: se a psicóloga muda o
 // questionário depois, o resultado antigo continua saindo igual (como as versões dos formulários).
@@ -12,8 +12,8 @@ import {
   type RespostasQuestionario,
   type ResultadoQuestionario,
   validarEstrutura,
-} from '@solaf/core';
-import { type Banco, inserir, schema, uuidv7, valor } from '@solaf/db';
+} from '@psixia/core';
+import { type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export type ResumoQuestionario = {

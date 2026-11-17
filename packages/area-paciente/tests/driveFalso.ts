@@ -1,4 +1,4 @@
-// Imitação do Google Drive v3 (só os caminhos que o Solaf usa), para os testes deste pacote e o
+// Imitação do Google Drive v3 (só os caminhos que o Psixia usa), para os testes deste pacote e o
 // teste de ponta a ponta da área do paciente (apps/web/tests/area-paciente.spec.ts).
 
 type Arquivo = {

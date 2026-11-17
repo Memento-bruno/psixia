@@ -1,5 +1,5 @@
 {
-  "name": "@solaf/spike-sync",
+  "name": "@psixia/spike-sync",
   "version": "0.0.0",
   "private": true,
   "description": "Prova 6: sincronização própria (HLC + registro de alterações + pacotes cifrados numa pasta de nuvem simulada)",

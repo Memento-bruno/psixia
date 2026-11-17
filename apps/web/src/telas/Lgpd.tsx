@@ -1,8 +1,8 @@
 // Configurações › Prontuário e LGPD (grupo G, 06/11): a guarda de 5 anos e os pedidos de exclusão,
 // o kit LGPD (aviso de privacidade e registro das operações de tratamento, gerados pelo que o app
 // faz) e o destino dos arquivos (Código de Ética, art. 15), com a carta para a colega.
-import { dataBr } from '@solaf/core';
-import { Botao, CampoTexto, Etiqueta } from '@solaf/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, CampoTexto, Etiqueta } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Copy,
@@ -117,7 +117,7 @@ export function TelaLgpd() {
           <ModeloTexto
             icone={FileText}
             titulo="Registro das operações de tratamento"
-            sobre="O registro que a LGPD pede (art. 37), montado a partir do que está ligado no seu Solaf: nuvem, agenda e WhatsApp. Guarde com seus documentos e atualize quando ligar ou desligar algo."
+            sobre="O registro que a LGPD pede (art. 37), montado a partir do que está ligado no seu Psixia: nuvem, agenda e WhatsApp. Guarde com seus documentos e atualize quando ligar ou desligar algo."
             secoes={registroDeOperacoes(psicologa(prof), uso)}
           />
         </div>
@@ -137,7 +137,7 @@ function Guarda() {
     <Cartao icone={ShieldCheck} titulo="Guarda do prontuário">
       <p className="m-0 text-sm text-texto-suave">
         A Resolução CFP 01/2009 pede a guarda do prontuário por no mínimo 5 anos desde o último
-        atendimento. O Solaf avisa antes de apagar o que ainda está no prazo
+        atendimento. O Psixia avisa antes de apagar o que ainda está no prazo
         {protegidos !== undefined
           ? `: hoje, ${protegidos} ${protegidos === 1 ? 'paciente' : 'pacientes'}.`
           : '.'}
@@ -261,7 +261,7 @@ function ModeloTexto({
           disabled={estado.gerando}
           onClick={() =>
             void baixar(() =>
-              documentoSemPaciente(titulo, 'Modelo gerado pelo Solaf', () => secoes),
+              documentoSemPaciente(titulo, 'Modelo gerado pelo Psixia', () => secoes),
             )
           }
         >
@@ -324,12 +324,12 @@ function Destino({
     <Cartao icone={HeartHandshake} titulo="Destino dos arquivos">
       <p className="m-0 text-sm text-texto-suave">
         O Código de Ética (art. 15) pede que você indique uma colega psicóloga para cuidar dos
-        prontuários se você interromper o trabalho. O Solaf gera a carta para ela; imprima, assine e
-        guarde num envelope lacrado com seus documentos.
+        prontuários se você interromper o trabalho. O Psixia gera a carta para ela; imprima, assine
+        e guarde num envelope lacrado com seus documentos.
       </p>
       <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-xs text-aviso">
         Os dados abrem só pela sua conta {conta ?? 'Google ou Microsoft'}, e os backups também só
-        abrem com ela. Não existe chave reserva nem cópia num servidor do Solaf. Para a colega
+        abrem com ela. Não existe chave reserva nem cópia num servidor do Psixia. Para a colega
         conseguir acessar, quem cuidar das suas coisas precisa chegar à sua conta (por exemplo, pelo
         Gerenciador de contas inativas do Google) e aos backups.
       </p>

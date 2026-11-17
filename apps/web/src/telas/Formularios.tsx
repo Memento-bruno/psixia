@@ -1,7 +1,7 @@
 // Configurações › Formulários: a psicóloga monta a anamnese, o histórico e formulários novos do jeito dela
 // (plano §6.2). Arrastar pela alça reordena seções e perguntas, também com o dedo no celular; cada
 // pergunta abre ali mesmo para editar, com a prévia de como fica na ficha.
-import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, estiloBotao } from '@solaf/ui';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Archive,

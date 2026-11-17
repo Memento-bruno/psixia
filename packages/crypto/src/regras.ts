@@ -25,7 +25,6 @@ const COMUNS = new Set([
   'terapia',
   'paciente',
   'psixia',
-  'solaf',
   'psieasy',
   'mudar',
   'trocar',

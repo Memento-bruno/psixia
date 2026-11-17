@@ -10,8 +10,8 @@
 // Ao abrir o banco, `migrarListas` dá linha própria aos itens que só estão na lista inteira, com o
 // carimbo de "registrado depois" (ver packages/sync/src/semRegistro.ts): igual em todos os
 // aparelhos, e perde para qualquer edição de verdade.
-import { type Banco, emTransacao, uuidv7, valor } from '@solaf/db';
-import { semCaptura } from '@solaf/sync';
+import { type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
+import { semCaptura } from '@psixia/sync';
 
 export type ListaPorItem = {
   /** A chave da linha com a lista inteira (a da versão anterior). */

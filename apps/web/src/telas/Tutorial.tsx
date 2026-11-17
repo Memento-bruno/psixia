@@ -1,7 +1,7 @@
 // Tutorial da primeira vez: uma janela com 5 passos curtos que apresenta as áreas do app pelos
 // nomes do menu. Aparece uma vez só neste navegador; fechar, pular ou terminar marca como visto e
 // ele não volta (relatório de usabilidade com leigos, 05/11; pedido do Bruno em 06/11).
-import { Botao, estiloBotao } from '@solaf/ui';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { CalendarDays, type LucideIcon, Megaphone, Sparkles, Users, Wallet, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -18,7 +18,7 @@ interface Passo {
 const PASSOS: Passo[] = [
   {
     icone: Sparkles,
-    titulo: 'Boas-vindas ao Solaf',
+    titulo: 'Boas-vindas ao Psixia',
     texto:
       'Aqui ficam seus pacientes, a agenda, as sessões e o financeiro do consultório. Seus dados ficam guardados com segurança numa pasta só sua. Em 1 minuto mostramos onde fica cada coisa.',
   },
@@ -87,7 +87,7 @@ export function Tutorial() {
   return (
     <dialog
       ref={dialogo}
-      aria-label="Conheça o Solaf"
+      aria-label="Conheça o Psixia"
       onClose={() => {
         marcarVisto();
         setAberto(false);

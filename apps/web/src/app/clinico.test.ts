@@ -1,5 +1,5 @@
 // Aliança, "Antes da sessão" e o pacote cifrado para supervisão. Dados INVENTADOS.
-import { SenhaErrada } from '@solaf/crypto';
+import { SenhaErrada } from '@psixia/crypto';
 import { describe, expect, it } from 'vitest';
 import type { Meta } from '../banco/clinico';
 import { ITENS_ALIANCA, mediaAlianca, quedaNaAlianca } from './alianca';

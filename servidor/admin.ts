@@ -1,4 +1,4 @@
-// A página de administração do Solaf (pedido do Bruno, 13/11): só no endereço secreto
+// A página de administração do Psixia (pedido do Bruno, 13/11): só no endereço secreto
 // (/api/admin/<ADMIN_CAMINHO>/), fora dos buscadores (X-Robots-Tag), sem nada externo (CSP), e
 // só abre com a senha (segredo ADMIN_SENHA) e o código do Google Authenticator.
 // Nela: tempo do teste grátis, licenças grátis por e-mail, desligar o código de quem perdeu o
@@ -17,7 +17,7 @@ export const ADMIN_HTML = `<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Administração do Solaf</h1>
+  <h1>Administração do Psixia</h1>
 
   <section id="entrar" hidden>
     <form id="form-entrar" autocomplete="on">
@@ -270,7 +270,7 @@ export const ADMIN_JS = `
     if (!semPrazo && !dia) { $('msg-cortesia').textContent = 'Escolha a data ou marque Sem prazo.'; return; }
     try {
       await api('cortesia', { email: $('c-email').value, ate: semPrazo ? 'sem_prazo' : new Date(dia + 'T23:59:59-03:00').getTime(), nota: $('c-nota').value });
-      $('msg-cortesia').textContent = 'Liberada para ' + $('c-email').value + '. A pessoa recebe ao abrir o Solaf com essa conta.';
+      $('msg-cortesia').textContent = 'Liberada para ' + $('c-email').value + '. A pessoa recebe ao abrir o Psixia com essa conta.';
       $('c-email').value = ''; $('c-nota').value = '';
       carregar();
     } catch (e) { $('msg-cortesia').textContent = e.message; }

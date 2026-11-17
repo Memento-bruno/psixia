@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// solaf-migrar --verificar minhaclinica.db
+// psixia-migrar --verificar minhaclinica.db
 // Lê o banco antigo (uma cópia, só leitura), importa para um banco novo só em memória e mostra o
 // relatório de conferência. Não grava nada e não usa a rede. Só contagens e totais aparecem.
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { abrirBancoNode, abrirCopiaNode } from '@solaf/db/node';
+import { abrirBancoNode, abrirCopiaNode } from '@psixia/db/node';
 import { ErroImportacao } from './ler';
 import { formatarRelatorio } from './texto';
 import { verificarBytes } from './verificar';
 
 const [opcao, arquivo] = process.argv.slice(2);
 if (opcao !== '--verificar' || !arquivo) {
-  console.error('Uso: solaf-migrar --verificar caminho/para/minhaclinica.db');
+  console.error('Uso: psixia-migrar --verificar caminho/para/minhaclinica.db');
   process.exit(2);
 }
 try {

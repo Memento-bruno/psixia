@@ -9,7 +9,7 @@ playwright-report/
 *.db
 *.sqlite
 *.sqlite3
-# Backups do Solaf (dados de pacientes) e segredos locais: nunca versionar
+# Backups do Psixia (dados de pacientes) e segredos locais: nunca versionar
 *.psixia
 .env
 .env.*

@@ -1,7 +1,7 @@
 // Configurações › Rede de encaminhamento (grupo C, 06/11/2026): os profissionais e serviços para
 // onde a psicóloga encaminha (psiquiatra, CAPS…). A carta de encaminhamento, na ficha do paciente,
 // já sai com o nome, a especialidade e o contato de quem ela escolher aqui.
-import { Botao, CampoArea, CampoEscolha, CampoTexto, estiloBotao } from '@solaf/ui';
+import { Botao, CampoArea, CampoEscolha, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, Trash2, UserPlus } from 'lucide-react';
 import { useEffect, useState } from 'react';

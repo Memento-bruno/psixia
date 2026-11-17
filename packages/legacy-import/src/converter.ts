@@ -1,5 +1,5 @@
 // Regras de conversão do banco antigo (plano §9.3). Funções puras: recebem o valor como veio do
-// SQLite e devolvem o valor do Solaf, ou `null` com um motivo quando não dá para interpretar.
+// SQLite e devolvem o valor do Psixia, ou `null` com um motivo quando não dá para interpretar.
 // O valor original nunca se perde: a linha inteira fica em `legado_linhas`.
 import {
   completarZerosCpf,
@@ -7,8 +7,8 @@ import {
   digitos,
   nacionalidadeDoPais,
   normalizarCelular,
-} from '@solaf/core';
-import type { ValorSql } from '@solaf/db';
+} from '@psixia/core';
+import type { ValorSql } from '@psixia/db';
 
 export type Conversao<T> = { valor: T | null; aviso?: string };
 
@@ -236,7 +236,7 @@ export function status(v: ValorSql | undefined): Conversao<'ativo' | 'inativo' |
   return { valor: 'ativo', aviso: 'status_desconhecido' };
 }
 
-// CPF e celular seguem as mesmas regras do cadastro do app (`@solaf/core`).
+// CPF e celular seguem as mesmas regras do cadastro do app (`@psixia/core`).
 export { cpfValido, digitos };
 
 /**
@@ -252,7 +252,7 @@ export function cpf(v: ValorSql | undefined): Conversao<string> {
   return cpfValido(d) ? ok(d) : { valor: d, aviso: 'cpf_invalido' };
 }
 
-/** O app antigo gravava o país ("Brasil"); o Solaf usa a nacionalidade ("Brasileira"). */
+/** O app antigo gravava o país ("Brasil"); o Psixia usa a nacionalidade ("Brasileira"). */
 export function nacionalidade(v: ValorSql | undefined): string | null {
   return nacionalidadeDoPais(texto(v));
 }

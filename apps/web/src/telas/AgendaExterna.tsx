@@ -1,9 +1,9 @@
-// Configurações › Google Agenda e Outlook (redesign, 2026-10-23): liga a Agenda do Solaf a uma
-// agenda "Solaf" na conta Google e/ou Microsoft da psicóloga (as duas ao mesmo tempo desde 28/10).
+// Configurações › Google Agenda e Outlook (redesign, 2026-10-23): liga a Agenda do Psixia a uma
+// agenda "Psixia" na conta Google e/ou Microsoft da psicóloga (as duas ao mesmo tempo desde 28/10).
 // Só sai "Sessão" e, se ela quiser, as iniciais do paciente; a agenda de fora não é cifrada.
 
-import { hojeLocal } from '@solaf/core';
-import { Botao, estiloBotao, Info, Segmentado } from '@solaf/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { CalendarDays, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -79,18 +79,18 @@ export function TelaAgendaExterna() {
       />
       <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
         <p className="m-0 text-sm text-texto-suave">
-          O Solaf cria na sua conta uma agenda chamada <strong>Solaf</strong> e mantém nela as
+          O Psixia cria na sua conta uma agenda chamada <strong>Psixia</strong> e mantém nela as
           sessões com horário, do último mês até seis meses à frente. Assim elas aparecem no
-          celular, no relógio e onde mais você usa a agenda. O que muda no Solaf muda lá também. E o
-          caminho contrário: os seus compromissos das outras agendas da conta aparecem na Agenda do
-          Solaf, listrados, para você saber quando não dá para marcar sessão. Eles só são lidos,
-          nunca mudados, e não ficam guardados no Solaf. Dá para ligar o Google e o Outlook ao mesmo
-          tempo: os compromissos dos dois aparecem juntos.
+          celular, no relógio e onde mais você usa a agenda. O que muda no Psixia muda lá também. E
+          o caminho contrário: os seus compromissos das outras agendas da conta aparecem na Agenda
+          do Psixia, listrados, para você saber quando não dá para marcar sessão. Eles só são lidos,
+          nunca mudados, e não ficam guardados no Psixia. Dá para ligar o Google e o Outlook ao
+          mesmo tempo: os compromissos dos dois aparecem juntos.
         </p>
         <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-sm text-texto">
           A agenda do Google e a do Outlook <strong>não são cifradas</strong>. Por isso o evento sai
           só como “Sessão” e, se você quiser, as iniciais do paciente. Nome completo, evolução e
-          valores nunca saem do Solaf.
+          valores nunca saem do Psixia.
         </p>
 
         {configs &&
@@ -133,7 +133,7 @@ export function TelaAgendaExterna() {
           <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
             <p className="m-0">
               O navegador não deixou abrir a janela de login. Você pode entrar nesta mesma janela: o
-              Solaf volta sozinho e pede para abrir de novo.
+              Psixia volta sozinho e pede para abrir de novo.
             </p>
             <Botao
               className="w-fit"
@@ -230,9 +230,9 @@ function CartaoAgenda({
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Sessões do Solaf nesta agenda</span>
+        <span className="text-sm font-medium">Sessões do Psixia nesta agenda</span>
         <Segmentado<'sim' | 'nao'>
-          rotulo={`Sessões do Solaf no ${nome}`}
+          rotulo={`Sessões do Psixia no ${nome}`}
           valor={config.sessoes ? 'sim' : 'nao'}
           aoMudar={(v) => void mudarSessoes(v === 'sim')}
           opcoes={[
@@ -256,9 +256,9 @@ function CartaoAgenda({
         </div>
       )}
       <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Meus compromissos na Agenda do Solaf</span>
+        <span className="text-sm font-medium">Meus compromissos na Agenda do Psixia</span>
         <Segmentado<'sim' | 'nao'>
-          rotulo={`Meus compromissos do ${nome} na Agenda do Solaf`}
+          rotulo={`Meus compromissos do ${nome} na Agenda do Psixia`}
           valor={config.compromissos ? 'sim' : 'nao'}
           aoMudar={(v) => void mudarCompromissos(v === 'sim')}
           opcoes={[
@@ -280,7 +280,7 @@ function CartaoAgenda({
         )}
         <Botao onClick={() => void desligar()}>Desligar o {nome}</Botao>
         <Info rotulo="Sobre desligar">
-          Desligar só para de atualizar: a agenda Solaf continua na sua conta, e você pode apagá-la
+          Desligar só para de atualizar: a agenda Psixia continua na sua conta, e você pode apagá-la
           por lá.
         </Info>
       </div>

@@ -1,8 +1,8 @@
 // Grupo fiscal (06/11): data do pagamento, quem paga, pacotes com parcelas, Pix e a marca de
 // lançado no Receita Saúde, gravados no banco e levados ao outro aparelho. Pessoas INVENTADAS.
-import { prontoCaixa } from '@solaf/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoVazio,

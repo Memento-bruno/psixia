@@ -1,7 +1,7 @@
 // Palavras mais frequentes nas evoluções e objetivos (a "nuvem de palavras" do app antigo, §9.6).
 // Cada palavra conta uma vez por sessão. Diferente do antigo, já vem com uma lista de palavras comuns
 // do português para "que", "com" e "para" não dominarem; a psicóloga ainda pode ignorar outras.
-import type { Banco } from '@solaf/db';
+import type { Banco } from '@psixia/db';
 import { deLista, diferencas, gravarItens, type ListaPorItem, lerItens } from './itensConfig';
 
 const COMUNS = new Set(

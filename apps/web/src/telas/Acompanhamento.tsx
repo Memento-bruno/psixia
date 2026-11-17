@@ -1,7 +1,7 @@
 // No fim do registro da sessão (06/11), tudo opcional e rápido: a nota de progresso (0 a 10) de cada
-// meta do plano e a medida curta de aliança (instrumento próprio do Solaf, app/alianca.ts), que a
+// meta do plano e a medida curta de aliança (instrumento próprio do Psixia, app/alianca.ts), que a
 // psicóloga registra ou passa o aparelho para o paciente responder. Grava junto com a sessão.
-import { Botao, Info } from '@solaf/ui';
+import { Botao, Info } from '@psixia/ui';
 import { HeartHandshake, Target, Trash2, UserRound } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ITENS_ALIANCA, mediaAlianca, NOME_INSTRUMENTO } from '../app/alianca';
@@ -167,7 +167,7 @@ export function AcompanhamentoSessao({ a }: { a: EstadoAcompanhamento }) {
             <HeartHandshake size={15} aria-hidden className="text-primaria" />
             Aliança
             <Info rotulo="Sobre a medida de aliança">
-              {NOME_INSTRUMENTO}: quatro perguntas de 0 a 10, escritas para o Solaf (não é uma
+              {NOME_INSTRUMENTO}: quatro perguntas de 0 a 10, escritas para o Psixia (não é uma
               escala publicada nem teste psicológico). Serve para acompanhar a parceria ao longo do
               tempo e conversar sobre ela. Você pode registrar o que percebeu ou passar o aparelho
               para o paciente responder.

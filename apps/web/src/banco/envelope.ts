@@ -31,7 +31,7 @@ import {
   textoAssinado,
   VALIDADE_PADRAO,
   type ValorEnvelope,
-} from '@solaf/core';
+} from '@psixia/core';
 import {
   abrirResposta,
   acharEnvelopes,
@@ -39,8 +39,8 @@ import {
   type EnvelopeAchado,
   novasChavesPedido,
   PacoteInvalido,
-} from '@solaf/crypto/envelope';
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@solaf/db';
+} from '@psixia/crypto/envelope';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import type { DadosDocumento } from '../documentos/textos';
 import { type CampoFormulario, idModelo, lerEstrutura, salvarFormulario } from './formularios';
 import { type DadosPaciente, ErroValidacao, editarPaciente, obterPaciente } from './pacientes';
@@ -560,7 +560,7 @@ async function receberUm(
           dados: {
             aplicadoEm: hojeLocal(new Date(Math.min(respondido, agora.getTime()))),
             respostas: dados.respostas,
-            observacoes: 'Respondido pelo paciente em casa (link do Solaf).',
+            observacoes: 'Respondido pelo paciente em casa (link do Psixia).',
           },
         },
         agora,
@@ -628,7 +628,7 @@ export function textoComAssinatura(texto: string, a: AssinaturaPaciente): string
     a.cpf.length === 11
       ? `, CPF ${a.cpf.slice(0, 3)}.${a.cpf.slice(3, 6)}.${a.cpf.slice(6, 9)}-${a.cpf.slice(9)}`
       : '';
-  return `${texto.trim()}\n\nAssinado eletronicamente por ${a.nome}${cpf}, em ${data} às ${hora}, pelo link enviado pelo Solaf (assinatura eletrônica simples, Lei 14.063/2020). Código do texto lido (SHA-256): ${a.hash}`;
+  return `${texto.trim()}\n\nAssinado eletronicamente por ${a.nome}${cpf}, em ${data} às ${hora}, pelo link enviado pelo Psixia (assinatura eletrônica simples, Lei 14.063/2020). Código do texto lido (SHA-256): ${a.hash}`;
 }
 
 /** Acha e recebe todas as respostas num texto colado ou no conteúdo de um arquivo. */

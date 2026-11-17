@@ -1,8 +1,8 @@
 // Lixeira: pacientes, sessões e itens da pasta restrita mandados para lá continuam guardados e
 // podem voltar com um toque. Daqui também se apaga de vez (06/11), com a trava dos 5 anos de guarda
 // do CFP: o que ainda está no prazo fica marcado e só sai com a confirmação explícita.
-import { dataBr } from '@solaf/core';
-import { Botao, Etiqueta } from '@solaf/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, Etiqueta } from '@psixia/ui';
 import { Lock, RotateCcw, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useSessao } from '../app/sessao';

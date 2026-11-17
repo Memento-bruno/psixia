@@ -1,7 +1,7 @@
 // Rubrica desenhada com o dedo, a caneta ou o mouse. Guarda os traços (pontos), não uma imagem:
 // fica pequena para caber no link e o app a desenha igual em qualquer tamanho.
-import { caminhoRubrica, LIMITES_ENVELOPE, type Rubrica as Tracos } from '@solaf/core';
-import { Botao } from '@solaf/ui';
+import { caminhoRubrica, LIMITES_ENVELOPE, type Rubrica as Tracos } from '@psixia/core';
+import { Botao } from '@psixia/ui';
 import { Eraser } from 'lucide-react';
 import { useRef, useState } from 'react';
 

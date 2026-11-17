@@ -1,7 +1,7 @@
 // Campos que o paciente preenche (cadastro, anamnese e tarefas). Os mesmos tipos do motor de
 // formulários, numa versão simples para o celular: tudo empilhado, alvos de toque grandes.
-import type { CampoEnvelope, Medicamento, ValorEnvelope } from '@solaf/core';
-import { Botao, CampoArea, CampoTexto, Info } from '@solaf/ui';
+import type { CampoEnvelope, Medicamento, ValorEnvelope } from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Info } from '@psixia/ui';
 import { Plus, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 

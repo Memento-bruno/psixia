@@ -1,10 +1,10 @@
-// Mantém a agenda "Solaf" do Google Agenda e do Outlook iguais à Agenda do app (redesign,
+// Mantém a agenda "Psixia" do Google Agenda e do Outlook iguais à Agenda do app (redesign,
 // 2026-10-23; as duas contas ao mesmo tempo desde 28/10). Roda sozinha só quando as sessões que vão
 // para a agenda mudam (uma sessão nova, outro horário, outro dia) e ao abrir a Agenda do app; antes
 // rodava também a cada 10 minutos, sem nada mudar (Bruno, 01/11: ficar no limite gratuito; ADR
 // 0024). O acesso dura 1 hora; a renovação fica no banco cifrado e o app renova sozinho, nesta aba,
 // nas outras e nos outros aparelhos.
-import { hojeLocal } from '@solaf/core';
+import { hojeLocal } from '@psixia/core';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { AgendaExterna } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
@@ -87,7 +87,7 @@ async function guardarRenovacao(config: AgendaExterna, renovacao: string | null)
  * entrar).
  */
 async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
-  // Primeiro os que já estão na aba, sem renovar: o da conta por onde o Solaf entra já vale para a
+  // Primeiro os que já estão na aba, sem renovar: o da conta por onde o Psixia entra já vale para a
   // agenda (ADR 0018), e assim o app não renova dois acessos da mesma conta a cada hora.
   const naAba = acessoGuardado('agenda', config.provedor);
   if (naAba) return naAba;
@@ -107,7 +107,7 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
     // A conta recusou (permissão tirada ou renovação vencida): esquece e pede para entrar.
     else await guardarRenovacao(config, null);
   }
-  // A mesma conta por onde o Solaf entra (ADR 0018): o acesso dela já vale para a agenda.
+  // A mesma conta por onde o Psixia entra (ADR 0018): o acesso dela já vale para a agenda.
   if (!acesso) {
     const daConta = await acessoDaConta();
     if (daConta?.provedor === config.provedor && deuAgenda(daConta)) return daConta;
@@ -117,7 +117,7 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
   return acesso;
 }
 
-/** Copia as sessões para a agenda "Solaf" de uma conta. */
+/** Copia as sessões para a agenda "Psixia" de uma conta. */
 async function rodadaDe(
   config: AgendaExterna,
   pacientes: readonly PacienteLista[],
@@ -184,7 +184,7 @@ async function rodadaDe(
       tipo: 'erro',
       config,
       mensagem: /has not been used|is disabled|accessNotConfigured/i.test(m)
-        ? 'A Google Calendar API ainda não está ativada no projeto do Solaf no Google Cloud.'
+        ? 'A Google Calendar API ainda não está ativada no projeto do Psixia no Google Cloud.'
         : /Failed to fetch|NetworkError/i.test(m)
           ? 'Sem internet agora. Tenta de novo sozinho daqui a pouco.'
           : m,
@@ -423,11 +423,11 @@ export const useLeituraAgendas = (p: Provedor) =>
 
 // ─── Cancelar um compromisso do Google Agenda ou do Outlook (pedido do Bruno, 31/10) ──────────
 
-/** O Google ainda não deu ao Solaf a permissão de editar eventos: é preciso entrar de novo. */
+/** O Google ainda não deu ao Psixia a permissão de editar eventos: é preciso entrar de novo. */
 export class SemPermissaoDeEditar extends Error {
   constructor() {
     super(
-      'O Google ainda não deu ao Solaf a permissão de editar seus eventos. Entre de novo no Google e marque a caixa de ver e editar eventos.',
+      'O Google ainda não deu ao Psixia a permissão de editar seus eventos. Entre de novo no Google e marque a caixa de ver e editar eventos.',
     );
   }
 }
@@ -455,7 +455,7 @@ async function editarNaConta(
 ): Promise<void> {
   const p: Provedor = c.conta === 'Google' ? 'google' : 'microsoft';
   const config = (await pedir('obterAgendasExternas', {})).find((x) => x.provedor === p);
-  if (!config) throw new Error(`O ${NOME_AGENDA_EXTERNA[p]} não está mais ligado ao Solaf.`);
+  if (!config) throw new Error(`O ${NOME_AGENDA_EXTERNA[p]} não está mais ligado ao Psixia.`);
   const acesso = await acessoDaAgenda(config);
   if (!acesso)
     throw new Error(

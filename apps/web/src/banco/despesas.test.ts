@@ -1,6 +1,6 @@
 // Despesas, formação, configuração fiscal e o pacote do contador no banco. Dados INVENTADOS.
-import { aplicarMigracoes, type Banco } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import {
   type DadosDespesa,
@@ -226,7 +226,7 @@ describe('pacote do contador', () => {
     criarSessao(b, p, SESSAO);
     await salvarDespesa(b, { id: null, dados: ALUGUEL, comprovante: PDF });
     const { nome, bytes } = pacoteContador(b, '2026', '03', new Date('2026-04-02T12:00:00Z'));
-    expect(nome).toBe('Solaf contador 2026-03.zip');
+    expect(nome).toBe('Psixia contador 2026-03.zip');
     const z = arquivosDoZip(bytes);
     expect([...z.keys()].sort()).toEqual([
       'LEIA-ME.txt',

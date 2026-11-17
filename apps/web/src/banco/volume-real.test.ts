@@ -3,10 +3,10 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { prontoCaixa } from '@solaf/crypto/caixa';
-import { aplicarMigracoes, type Banco } from '@solaf/db';
-import { abrirBancoNode, abrirCopiaNode } from '@solaf/db/node';
-import { importarLegado } from '@solaf/legacy-import';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode, abrirCopiaNode } from '@psixia/db/node';
+import { importarLegado } from '@psixia/legacy-import';
 import {
   baixarConsultorio,
   configurarAparelhoNovo,
@@ -15,7 +15,7 @@ import {
   pedirRetrato,
   Sincronizador,
   semCaptura,
-} from '@solaf/sync';
+} from '@psixia/sync';
 import { describe, expect, it } from 'vitest';
 
 const ARQUIVO = process.env.PSIXIA_BANCO_REAL;

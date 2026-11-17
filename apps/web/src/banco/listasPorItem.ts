@@ -1,7 +1,7 @@
 // As listas de `configuracoes` guardadas item a item (ver itensConfig.ts). Ao abrir o banco, o que
 // ainda está só na lista inteira (da versão anterior) ganha linha própria.
-import { type Banco, emTransacao, uuidv7 } from '@solaf/db';
-import { semCaptura } from '@solaf/sync';
+import { type Banco, emTransacao, uuidv7 } from '@psixia/db';
+import { semCaptura } from '@psixia/sync';
 import { LISTAS_CAMPANHAS } from './campanhas';
 import { REATIVADOS } from './inativacao';
 import { migrarListas } from './itensConfig';

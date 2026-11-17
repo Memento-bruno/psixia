@@ -1,7 +1,7 @@
 // Clínico com IA no aparelho (06/11): metas do plano terapêutico com nota de progresso por sessão,
 // a medida curta de aliança no fim da sessão, horas de supervisão recebida e o modelo de evolução
 // escolhido em Configurações. Tudo no banco cifrado; sincroniza como o resto.
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@solaf/db';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { generateKeyBetween } from 'fractional-indexing';
 import { ITENS_ALIANCA, mediaAlianca } from '../app/alianca';
 import type { EscolhaModelo, PreferenciasEvolucao } from '../app/evolucao';

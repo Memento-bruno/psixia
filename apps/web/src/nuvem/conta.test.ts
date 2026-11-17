@@ -236,7 +236,7 @@ describe('volta do login sem o pedido neste navegador (golpe do link)', () => {
   it('no iPhone, avisa e só manda depois do toque, com a prova e sem o código de 6 números', async () => {
     const f = espiarFetch();
     const r = voltaSemPedido(ESTADO, volta(`code=codigo-do-google&state=${ESTADO}`), UA.iphone, 5);
-    expect(r.texto).toContain('Só continue se você acabou de tocar em Entrar no Solaf');
+    expect(r.texto).toContain('Só continue se você acabou de tocar em Entrar no Psixia');
     expect(r.texto).toContain('Nunca passe o código abaixo para ninguém, nem por WhatsApp.');
     expect(r.confirmar).toBeTypeOf('function');
     await Promise.resolve();

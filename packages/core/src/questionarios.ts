@@ -1,5 +1,5 @@
 // Questionários com pontuação: escalas e inventários (pedido do Bruno, 31/10). A psicóloga monta as
-// perguntas, as respostas com pontos e as faixas de resultado; o Solaf soma sozinho e diz em que
+// perguntas, as respostas com pontos e as faixas de resultado; o Psixia soma sozinho e diz em que
 // faixa o total caiu.
 //
 // O app dá só as ferramentas (pedido do Bruno, 01/11): nenhum instrumento real vem pronto, apenas um
@@ -269,7 +269,7 @@ export type ModeloPronto = {
 /**
  * O único questionário que vem com o app (pedido do Bruno, 01/11): FICTÍCIO, só para mostrar as
  * ferramentas (respostas com pontos, pergunta invertida, alerta, faixas com interpretação). Segue o
- * formato comum das escalas de frequência, mas as perguntas foram escritas para o Solaf e não têm
+ * formato comum das escalas de frequência, mas as perguntas foram escritas para o Psixia e não têm
  * validade clínica.
  */
 export const MODELOS_PRONTOS: readonly ModeloPronto[] = [
@@ -334,7 +334,7 @@ export const MODELOS_PRONTOS: readonly ModeloPronto[] = [
         },
       ],
       referencia:
-        'Questionário fictício, criado pelo Solaf só como exemplo das ferramentas. Não use para avaliar pacientes.',
+        'Questionário fictício, criado pelo Psixia só como exemplo das ferramentas. Não use para avaliar pacientes.',
     },
   },
 ];

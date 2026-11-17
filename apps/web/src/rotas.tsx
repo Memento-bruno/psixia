@@ -1,7 +1,7 @@
 // Cada tela tem seu endereço (rota). No app antigo, telas abertas podiam continuar valendo para o
 // paciente anterior (mapa do legado §14); aqui a tela sempre sabe de quem é pelo endereço.
 // Endereços com # (hash): funcionam offline e em qualquer subpasta, sem configurar o servidor.
-import { Shell } from '@solaf/ui';
+import { Shell } from '@psixia/ui';
 import {
   createHashHistory,
   createRootRoute,
@@ -593,7 +593,7 @@ const rotas = [
 function TelaNaoExiste() {
   return (
     <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
-      <p className="m-0 text-sm text-texto-suave">Essa tela não existe no Solaf.</p>
+      <p className="m-0 text-sm text-texto-suave">Essa tela não existe no Psixia.</p>
       <Link to="/painel" className="text-sm text-primaria">
         Voltar para o Início
       </Link>

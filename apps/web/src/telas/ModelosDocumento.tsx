@@ -1,8 +1,8 @@
 // Configurações › Modelos de documento (Fase 5): o recibo e a declaração com o texto da psicóloga, e
 // modelos novos (atestado, encaminhamento…) com campos que se preenchem sozinhos. No app antigo
 // os textos eram fixos no código, no masculino e com 50 minutos fixos (mapa do legado §7.1).
-import { hojeLocal } from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao } from '@solaf/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Archive, ChevronRight, FilePlus2, FileText, RotateCcw } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -33,7 +33,7 @@ import { CabecalhoInterno, Carregando } from './comum';
 const FIXOS = [
   { id: 'recibo', nome: 'Recibo', sobre: 'Sai das sessões pagas' },
   { id: 'declaracao', nome: 'Declaração de comparecimento', sobre: 'Sai das sessões com presença' },
-  // Os prontos do Solaf (grupo C): contrato, termos e carta de encaminhamento.
+  // Os prontos do Psixia (grupo C): contrato, termos e carta de encaminhamento.
   ...TIPOS_PRONTOS.map((t) => ({
     id: t,
     nome: MODELOS_PRONTOS[t].nome,
@@ -90,7 +90,7 @@ export function TelaModelosDocumento() {
               <span className="flex flex-1 flex-col gap-px">
                 <span className="text-sm font-semibold">{f.nome}</span>
                 <span className="text-xs text-texto-suave">
-                  {f.sobre} · {ativo(f.id) ? 'texto seu' : 'texto padrão do Solaf'}
+                  {f.sobre} · {ativo(f.id) ? 'texto seu' : 'texto padrão do Psixia'}
                 </span>
               </span>
               <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
@@ -240,7 +240,7 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
     setModelo(null);
     setTitulo(padraoDo(fixo).titulo);
     setTexto(padraoDo(fixo).texto);
-    setAviso('Voltou ao texto padrão do Solaf.');
+    setAviso('Voltou ao texto padrão do Psixia.');
   }
 
   async function arquivar(arquivar: boolean) {
@@ -287,7 +287,7 @@ export function TelaEditarModeloDocumento({ id }: { id: string }) {
           fixo
             ? modelo
               ? `Texto seu · versão ${modelo.versao}`
-              : 'Texto padrão do Solaf: mude e salve para usar o seu'
+              : 'Texto padrão do Psixia: mude e salve para usar o seu'
             : modelo
               ? `Versão ${modelo.versao}${modelo.arquivado ? ' · arquivado' : ''}`
               : 'Atestado, encaminhamento, contrato… Sai da ficha do paciente.'

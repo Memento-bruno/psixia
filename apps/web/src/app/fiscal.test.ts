@@ -1,5 +1,5 @@
 // Pessoas e CPFs INVENTADOS.
-import { crcPixConfere } from '@solaf/core';
+import { crcPixConfere } from '@psixia/core';
 import { describe, expect, it } from 'vitest';
 import type { PacienteLista } from '../banco/consultas';
 import {

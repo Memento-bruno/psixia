@@ -7,7 +7,7 @@ import {
   formatarReais,
   type RecebedorPix,
   situacaoFinanceira,
-} from '@solaf/core';
+} from '@psixia/core';
 import type { SessaoResumo } from '../banco/consultas';
 import { diasEntre, somarDias, veio } from './analises';
 

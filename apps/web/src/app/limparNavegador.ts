@@ -1,5 +1,5 @@
 // "Sair e limpar este navegador" (pedido do Bruno, 01/11): depois de o worker apagar o banco e o
-// cofre, a tela apaga o resto do que o Solaf guardou neste navegador. Só o navegador: nada aqui
+// cofre, a tela apaga o resto do que o Psixia guardou neste navegador. Só o navegador: nada aqui
 // fala com o Google Drive ou o OneDrive, onde a cópia do consultório continua inteira.
 
 async function semFalhar(passo: () => unknown): Promise<void> {

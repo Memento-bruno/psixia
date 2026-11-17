@@ -2,14 +2,14 @@
 // e quer guardar (a descrição revisada, os temas, os serviços e as fotos já feitas). Fica em
 // `configuracoes`, então sincroniza com os outros aparelhos pelo motor que já existe. Nada vai para o
 // Google: o assistente só monta os textos para ela copiar.
-import { type Banco, uuidv7, valor } from '@solaf/db';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 
 export const CHAVE_PERFIL_GOOGLE = 'perfil.google';
 
 export type ModalidadePerfil = 'presencial' | 'online' | 'ambos';
 
 export type PerfilGoogle = {
-  /** A descrição que ela revisou; `null` usa a montada pelo Solaf. */
+  /** A descrição que ela revisou; `null` usa a montada pelo Psixia. */
   descricao: string | null;
   /** Público e temas, em poucas palavras (ex.: "adultos, ansiedade, luto"). */
   temas: string | null;

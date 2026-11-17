@@ -1,6 +1,6 @@
 /* biome-ignore-all lint/style/noDescendingSpecificity: a página é organizada por seção, não por especificidade. */
 /*
- * Página inicial do Solaf (apps/site). Estilo pedido pelo Bruno em 02/11: cartão grande com bolha
+ * Página inicial do Psixia (apps/site). Estilo pedido pelo Bruno em 02/11: cartão grande com bolha
  * fluida animada e cartões de vidro, títulos grandes e finos, ícones de linha, muito espaço.
  * Cores, fonte (Inter) e logo são os do app (packages/ui/src/tokens.css, estilo "Clínico").
  */
@@ -1605,7 +1605,7 @@ details p {
 .chamada .lead {
   margin: 18px auto 0;
 }
-/* Fundo da chamada final: vídeo da psicóloga usando o Solaf (feito com IA pelo Bruno, sem som). Só carrega
+/* Fundo da chamada final: vídeo da psicóloga usando o Psixia (feito com IA pelo Bruno, sem som). Só carrega
    e toca quando a seção aparece na tela. */
 .video-chamada {
   position: absolute;

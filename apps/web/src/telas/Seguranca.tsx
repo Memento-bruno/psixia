@@ -1,4 +1,4 @@
-// Configurações › Segurança (ADR 0018): por qual conta o Solaf entra, a digital deste aparelho e o
+// Configurações › Segurança (ADR 0018): por qual conta o Psixia entra, a digital deste aparelho e o
 // bloqueio automático. Sem senha nem kit de recuperação desde 28/10.
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -32,9 +32,9 @@ export function TelaSeguranca() {
         ) : modo?.modo === 'conta' ? (
           <>
             <p className="m-0 text-sm">
-              O Solaf entra pela sua conta <strong>{NOME_CONTA[modo.provedor]}</strong>. Os dados
-              ficam cifrados numa pasta só do Solaf no {PASTA_DA_CONTA[modo.provedor]}, e a chave
-              deles fica nessa mesma pasta: nem o Google, nem a Microsoft, nem o Solaf leem os
+              O Psixia entra pela sua conta <strong>{NOME_CONTA[modo.provedor]}</strong>. Os dados
+              ficam cifrados numa pasta só do Psixia no {PASTA_DA_CONTA[modo.provedor]}, e a chave
+              deles fica nessa mesma pasta: nem o Google, nem a Microsoft, nem o Psixia leem os
               prontuários pela internet.
             </p>
             <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
@@ -51,7 +51,7 @@ export function TelaSeguranca() {
       <section className="flex flex-col gap-2 px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Bloqueio automático</h2>
         <p className="m-0 text-sm text-texto-suave">
-          Depois de {BLOQUEIO_MINUTOS} minutos sem uso, o Solaf se fecha. Para abrir de novo, use a
+          Depois de {BLOQUEIO_MINUTOS} minutos sem uso, o Psixia se fecha. Para abrir de novo, use a
           digital (ou o rosto) ou entre na conta.
         </p>
       </section>

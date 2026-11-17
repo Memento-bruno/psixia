@@ -1,6 +1,6 @@
 // IA do registro da sessão, sempre no próprio aparelho: grátis e o texto clínico nunca sai dele.
 // Só a IA embutida do navegador (Prompt API, `LanguageModel`): Gemini Nano no Chrome do computador
-// (ADR 0017) e Phi no Edge. Nada a baixar além do que o navegador já traz. O modelo que o Solaf
+// (ADR 0017) e Phi no Edge. Nada a baixar além do que o navegador já traz. O modelo que o Psixia
 // baixava para os outros navegadores (ADR 0021) saiu em 01/11 a pedido do Bruno: era um programa de
 // terceiros, baixado do GitHub sem versão fixa, rodando junto do texto clínico.
 // A IA só sugere: o texto dela aparece ao lado e só entra no registro se a psicóloga aceitar.

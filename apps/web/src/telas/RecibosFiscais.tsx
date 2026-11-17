@@ -1,10 +1,10 @@
 // Recibos e notas do mês (grupo fiscal, 06/11), aberto pelo Financeiro:
 // - Receita Saúde (quem atende como pessoa física): o arquivo de importação em lote do Carnê-Leão
 //   Web, um recibo por pagamento, com a conferência do que falta corrigir antes e a marca de
-//   "lançado" em cada pagamento. O formato do arquivo está em @solaf/core › receitaSaude.
+//   "lançado" em cada pagamento. O formato do arquivo está em @psixia/core › receitaSaude.
 // - NFS-e (quem atende como PJ): os dados de cada pagamento prontos para copiar no Emissor Nacional
 //   gratuito, o passo a passo da primeira vez e a marca "NFS-e emitida" com o número. Nada é
-//   enviado pelo Solaf: ela confere e emite no site do governo.
+//   enviado pelo Psixia: ela confere e emite no site do governo.
 import {
   arquivosReceitaSaude,
   dataBr,
@@ -12,8 +12,8 @@ import {
   hojeLocal,
   prazoCancelamento,
   prazoRetroativo,
-} from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao, Info, Segmentado } from '@solaf/ui';
+} from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   AlertTriangle,
@@ -223,11 +223,11 @@ function ReceitaSaude({
             Quem atende como pessoa física emite o recibo de cada pagamento no Receita Saúde. Em vez
             de digitar um por um, baixe o arquivo e importe no Carnê-Leão Web (importação de recibos
             em lote do Receita Saúde): cada linha vira um recibo. Cabem até 1.000 por arquivo; acima
-            disso o Solaf separa em vários. Os recibos de {nome.split(' de ')[1]} podem ser emitidos
-            até {dataBr(prazo)} (último dia de fevereiro do ano seguinte). Um recibo emitido por
-            engano pode ser cancelado em até 10 dias. Depois de importar, marque os pagamentos como
-            lançados para não mandar de novo. Layout conforme o manual do Receita Saúde v2.1
-            (perguntas 24 e 25); confira com seu contador.
+            disso o Psixia separa em vários. Os recibos de {nome.split(' de ')[1]} podem ser
+            emitidos até {dataBr(prazo)} (último dia de fevereiro do ano seguinte). Um recibo
+            emitido por engano pode ser cancelado em até 10 dias. Depois de importar, marque os
+            pagamentos como lançados para não mandar de novo. Layout conforme o manual do Receita
+            Saúde v2.1 (perguntas 24 e 25); confira com seu contador.
           </Info>
         </div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -429,7 +429,7 @@ function LinhaPagamento({
 // ─── NFS-e ────────────────────────────────────────────────────────────────────────────────────
 // Grupo meet-nfse (06/11): o passo a passo da primeira vez (serviço favorito e tomadores), o filtro
 // do que falta emitir no mês e a marca "NFS-e emitida" com o número, guardada no banco e
-// sincronizada. A nota é emitida no Emissor Nacional: o Solaf não emite (precisaria do
+// sincronizada. A nota é emitida no Emissor Nacional: o Psixia não emite (precisaria do
 // certificado digital num servidor).
 
 const CHAVE_PRIMEIRA_VEZ = 'psixia.nfse.primeiraVezFeita';
@@ -492,7 +492,7 @@ function Nfse({
             Para quem atende como PJ. O Emissor Nacional da NFS-e é gratuito e é do governo: entre
             com a conta gov.br ou o certificado do CNPJ. Para cada pagamento, copie aqui o tomador,
             o CPF, o valor e a descrição. O código do serviço sugerido ({CODIGO_SERVICO_SUGERIDO})
-            precisa ser confirmado com seu contador e a prefeitura. O Solaf não envia nada: você
+            precisa ser confirmado com seu contador e a prefeitura. O Psixia não envia nada: você
             confere e emite no site. Depois, marque a nota como emitida com o número dela: a marca
             vale nos seus outros aparelhos.
           </Info>

@@ -1,6 +1,6 @@
 // Entrar pela conta Google ou Microsoft (ADR 0018, escolha do Bruno em 28/10): os botões, o login
 // "nesta janela" quando o navegador bloqueia a janela, e a oferta da digital depois de entrar.
-import { Botao } from '@solaf/ui';
+import { Botao } from '@psixia/ui';
 import { Fingerprint } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { aparelhoTemBiometria, cancelou, criarPasskey } from '../app/passkey';
@@ -149,7 +149,7 @@ export function BotoesConta({
         <div className="flex flex-col gap-2 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
           <p className="m-0">
             O navegador não deixou abrir a janela de login. Dá para entrar nesta mesma janela: o
-            Solaf continua sozinho quando o login terminar.
+            Psixia continua sozinho quando o login terminar.
           </p>
           <Botao
             className="w-fit"
@@ -207,7 +207,7 @@ export function OferecerDigital({ aoTerminar }: { aoTerminar: () => void }) {
   return (
     <div className="flex flex-col gap-4">
       <p className="m-0 text-center text-sm text-texto-suave">
-        Para o dia a dia, o Solaf pode abrir com a digital, o rosto ou o Windows Hello deste
+        Para o dia a dia, o Psixia pode abrir com a digital, o rosto ou o Windows Hello deste
         aparelho, sem entrar na conta toda vez. Assim ele abre também sem internet.
       </p>
       <Botao variante="primaria" onClick={() => void ligar()} disabled={ligando}>

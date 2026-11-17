@@ -1,4 +1,4 @@
-// Importação do banco antigo para o Solaf (plano §9.2). Tudo numa transação só: qualquer erro
+// Importação do banco antigo para o Psixia (plano §9.2). Tudo numa transação só: qualquer erro
 // desfaz a importação inteira. Cada linha antiga é guardada como estava em `legado_linhas`.
 import {
   type Banco,
@@ -9,7 +9,7 @@ import {
   uuidv7,
   type ValorSql,
   valor,
-} from '@solaf/db';
+} from '@psixia/db';
 import { generateNKeysBetween } from 'fractional-indexing';
 import { type Conferencia, conferir } from './conferir';
 import * as cv from './converter';

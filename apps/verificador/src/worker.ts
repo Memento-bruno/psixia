@@ -1,8 +1,8 @@
 // Roda a verificação fora da tela (Web Worker), com o mesmo SQLite do app no celular.
 // O arquivo é lido em memória; nada é gravado no aparelho e nada sai do navegador.
-import { abrirBancoMemoria, abrirCopiaSomenteLeitura } from '@solaf/db/wasm';
-import { ErroImportacao, type Relatorio, verificarBytes } from '@solaf/legacy-import';
-import { iniciarSqlite3mc, VERSAO_SQLITE3MC } from '@solaf/sqlite3mc';
+import { abrirBancoMemoria, abrirCopiaSomenteLeitura } from '@psixia/db/wasm';
+import { ErroImportacao, type Relatorio, verificarBytes } from '@psixia/legacy-import';
+import { iniciarSqlite3mc, VERSAO_SQLITE3MC } from '@psixia/sqlite3mc';
 
 export type Resposta =
   | { ok: true; relatorio: Relatorio; sqlite: string }

@@ -1,7 +1,7 @@
 // O que a tela de recibos e notas (Receita Saúde e NFS-e) grava: a data de cada pagamento e a
 // marca de "lançado no Receita Saúde". Um pagamento é uma ou mais sessões pagas no mesmo dia, ou
 // uma parcela de pacote (app/fiscal.ts).
-import { type Banco, emTransacao } from '@solaf/db';
+import { type Banco, emTransacao } from '@psixia/db';
 
 export type IdsPagamento = { sessoes: readonly string[]; parcelas: readonly string[] };
 

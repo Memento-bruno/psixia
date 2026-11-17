@@ -3,15 +3,15 @@
 // livres e sugerir a lista de espera) e a chave Pix das respostas rápidas do WhatsApp Business.
 // Fica em `configuracoes`, então sincroniza com os outros aparelhos.
 // Desde 15/11 (agenda pública, ADR 0028), o horário tem vários períodos por dia, pausas, exceções e
-// as regras da reserva (`HorarioAtendimento` de @solaf/core). O expediente antigo (`expediente`:
+// as regras da reserva (`HorarioAtendimento` de @psixia/core). O expediente antigo (`expediente`:
 // dias, das, até) é lido e vira o novo sozinho, sem perder nada.
 import {
   conferirHorario,
   deExpedienteAntigo,
   type HorarioAtendimento,
   lerHorario,
-} from '@solaf/core';
-import { type Banco, uuidv7, valor } from '@solaf/db';
+} from '@psixia/core';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export const CHAVE_PREFERENCIAS = 'agenda.preferencias';

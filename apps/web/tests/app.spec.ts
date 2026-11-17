@@ -33,7 +33,7 @@ test('bloquear e abrir pela conta; os dados continuam lá depois de recarregar',
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   // Sem senha nem palavras: só a conta (e a digital, quando ligada).
   await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Microsoft/ })).toHaveCount(0);
@@ -125,7 +125,7 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
   // Cada caixa baixa a sua planilha.
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Exportar: Quem está devendo/ }).click();
-  expect((await download).suggestedFilename()).toBe('solaf-quem-deve.csv');
+  expect((await download).suggestedFilename()).toBe('psixia-quem-deve.csv');
   // Mês a mês do ano: 12 meses e o total.
   const tabela = page.getByRole('region', { name: /Mês a mês/ });
   // No computador é tabela (cabeçalho + 12 meses + total); no celular, lista (12 meses + total).
@@ -139,7 +139,7 @@ test('financeiro usa a mesma conta da lista', async ({ page }) => {
     .getByRole('button', { name: /^Baixar para a contabilidade:/, disabled: false })
     .last()
     .click();
-  expect((await planilha).suggestedFilename()).toMatch(/^Solaf contabilidade \d{4}-\d{2}\.csv$/);
+  expect((await planilha).suggestedFilename()).toMatch(/^Psixia contabilidade \d{4}-\d{2}\.csv$/);
   // Os gráficos novos.
   for (const nome of ['Acumulado no ano', /Faltas em/, 'Por dia da semana'])
     await expect(page.getByRole('region', { name: nome })).toBeVisible();
@@ -401,7 +401,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Fazer backup agora' }).click();
   const arquivo = await download;
-  expect(arquivo.suggestedFilename()).toMatch(/^Solaf backup .+\.solaf$/);
+  expect(arquivo.suggestedFilename()).toMatch(/^Psixia backup .+\.psixia$/);
   const caminho = info.outputPath('backup.psixia');
   await arquivo.saveAs(caminho);
   await expect(page.getByText(/Último backup: /)).toBeVisible();
@@ -446,7 +446,7 @@ test('backup cifrado: faz, restaura por cima e restaura num aparelho novo', asyn
   const novo = await outro.newPage();
   await novo.goto('/');
   await aceitarTermos(novo);
-  await novo.getByText('Já tenho uma cópia de segurança do Solaf').click();
+  await novo.getByText('Já tenho uma cópia de segurança do Psixia').click();
   await novo.getByLabel('Escolher o arquivo do backup').setInputFiles(caminho);
   await novo.getByText(/Entendi: os dados de todos/).click();
   await novo.getByRole('button', { name: 'Restaurar este backup' }).click();
@@ -506,7 +506,7 @@ test('rascunho da evolução volta depois de recarregar e some ao salvar', async
   // F5 não pede a conta de novo: a aba continua aberta.
   await page.reload();
   await expect(page.getByLabel('Evolução')).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toHaveCount(0);
   await nav(page).getByRole('link', { name: 'Pacientes' }).click({ timeout: 20_000 });
   await page.getByRole('link', { name: /Juliana Castro/ }).click({ timeout: 20_000 });
   await expect(page.getByText(/Rascunho recuperado/)).toBeVisible();
@@ -664,7 +664,7 @@ test('planilhas: exporta sessões e cadastra pacientes de uma planilha', async (
   const baixando = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar com o texto clínico' }).click();
   const arquivo = await baixando;
-  expect(arquivo.suggestedFilename()).toBe('Solaf sessoes.csv');
+  expect(arquivo.suggestedFilename()).toBe('Psixia sessoes.csv');
   await expect(page.getByText(/Sessões: \d+ linhas\./)).toBeVisible();
 
   await page.getByLabel('Escolher a planilha de pacientes').setInputFiles({
@@ -767,7 +767,7 @@ test('banco de dados: carrega o banco de exemplo e apaga o banco atual (aqui e n
   for (const g of grupos) await expect(page.getByRole('region', { name: g })).toBeVisible();
   const conta = page.getByRole('region', { name: 'Cópia de segurança e conta' });
   await expect(
-    conta.getByRole('link', { name: /Sair e apagar o Solaf deste aparelho/ }),
+    conta.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }),
   ).toBeVisible();
   await expect(
     page.getByRole('region', { name: 'Avançado' }).getByRole('link', { name: /Lixeira/ }),

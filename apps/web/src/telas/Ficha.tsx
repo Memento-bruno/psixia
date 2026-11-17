@@ -14,8 +14,8 @@ import {
   mensagemCobranca,
   type Presenca,
   resumoFinanceiro,
-} from '@solaf/core';
-import { Etiqueta, estiloBotao, Info } from '@solaf/ui';
+} from '@psixia/core';
+import { Etiqueta, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,

@@ -1,7 +1,7 @@
 // Público montado pela psicóloga (pedido do Bruno, 30/10): filtros que se somam e a escolha de
 // pacientes um a um, com a contagem e a lista de quem entra mudando enquanto ela mexe.
-import { hojeLocal } from '@solaf/core';
-import { Botao, CampoEscolha, CampoTexto, estiloBotao } from '@solaf/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoEscolha, CampoTexto, estiloBotao } from '@psixia/ui';
 import { Plus, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { type Filtro, filtrarPublico, nomeDoMes } from '../app/campanhas';

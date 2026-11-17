@@ -1,7 +1,7 @@
-// Agenda do Solaf copiada para o Google Agenda (redesign, 2026-10-23), contra uma imitação em
-// memória da API do Google Calendar: cria a agenda "Solaf", um evento por sessão com horário,
+// Agenda do Psixia copiada para o Google Agenda (redesign, 2026-10-23), contra uma imitação em
+// memória da API do Google Calendar: cria a agenda "Psixia", um evento por sessão com horário,
 // sem o nome do paciente, e acompanha as mudanças. E o caminho contrário: os compromissos das
-// outras agendas da conta aparecem na Agenda do Solaf.
+// outras agendas da conta aparecem na Agenda do Psixia.
 import { expect, type Page, test } from '@playwright/test';
 import { nav, pularDigital, simularGoogle, tocarEntrarComGoogle, usarExemplo } from './apoio';
 
@@ -67,7 +67,7 @@ class GoogleAgendaFalsa {
         json: {
           items: [...this.agendas.keys()].map((id) => ({
             id,
-            summary: id === 'pessoal@gmail.com' ? 'Pessoal' : 'Solaf',
+            summary: id === 'pessoal@gmail.com' ? 'Pessoal' : 'Psixia',
             accessRole: 'owner',
           })),
         },
@@ -145,7 +145,7 @@ async function simular(page: Page, falsa: GoogleAgendaFalsa, token = 'token-agen
   });
 }
 
-test('agenda no Google: cria a agenda Solaf, copia as sessões sem o nome e acompanha mudanças', async ({
+test('agenda no Google: cria a agenda Psixia, copia as sessões sem o nome e acompanha mudanças', async ({
   page,
 }) => {
   const falsa = new GoogleAgendaFalsa();
@@ -170,7 +170,7 @@ test('agenda no Google: cria a agenda Solaf, copia as sessões sem o nome e acom
   // Começa só com "Sessão" (06/11): nada do paciente vai para a agenda de fora sem ela escolher.
   for (const e of antes) expect(e.summary).toBe('Sessão');
 
-  // Os compromissos da agenda pessoal aparecem na Agenda do Solaf; o marcado como livre também,
+  // Os compromissos da agenda pessoal aparecem na Agenda do Psixia; o marcado como livre também,
   // sem as listras de ocupado.
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByLabel(/ocupado: Dentista \(Google · Pessoal\)/)).toBeVisible();
@@ -188,7 +188,7 @@ test('agenda no Google: cria a agenda Solaf, copia as sessões sem o nome e acom
       timeout: 20_000,
     })
     .toBe(1);
-  // A cópia da sessão não volta como compromisso de fora (a agenda Solaf fica de fora).
+  // A cópia da sessão não volta como compromisso de fora (a agenda Psixia fica de fora).
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
   await expect(page.getByLabel(/ocupado: Sessão/)).toHaveCount(0);
 
@@ -327,7 +327,7 @@ test('sessão online: o Google cria o Meet, o convite só sai marcado e o WhatsA
   ).toHaveAttribute('href', meet);
 });
 
-// Cancelar (pedido do Bruno, 31/10): a sessão agendada sai do Solaf e do Google; o compromisso de
+// Cancelar (pedido do Bruno, 31/10): a sessão agendada sai do Psixia e do Google; o compromisso de
 // outra agenda é cancelado no Google. Sempre pergunta antes.
 test('cancelar: a sessão agendada some do Google e o compromisso de fora é cancelado lá', async ({
   page,

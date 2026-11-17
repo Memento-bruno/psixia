@@ -6,8 +6,8 @@
 // tipo de paciente), "Quem está devendo" numa caixa menor e a planilha da contabilidade em cada
 // linha da tabela mês a mês.
 // 02/11 (pedido do Bruno): tocar num mês da tabela abre o detalhe dele (telas/FinanceiroMes.tsx).
-import { formatarReais, hojeLocal, situacaoFinanceira } from '@solaf/core';
-import { Cabecalho, estiloBotao } from '@solaf/ui';
+import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
+import { Cabecalho, estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet, Receipt, ReceiptText } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';

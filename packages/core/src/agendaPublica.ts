@@ -31,7 +31,6 @@ export const APELIDOS_RESERVADOS = new Set([
   'psicologo',
   'psicologia',
   'psixia',
-  'solaf',
   'psieasy',
   'robots',
   'sair',

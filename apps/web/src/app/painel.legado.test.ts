@@ -3,11 +3,11 @@
 // dashboard antigo (dashboard_principal.py), rodada no banco antigo. Onde o app antigo errava
 // (Ganhos totais somava sessão não paga; Valor médio dividia pelas não pagas), o teste confere a
 // conta certa e deixa escrita a diferença.
-import { lerReais } from '@solaf/core';
-import { aplicarMigracoes, type Banco } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@solaf/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@solaf/legacy-import';
+import { lerReais } from '@psixia/core';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { listarPacientes } from '../banco/consultas';
 import { numerosPainel } from './painel';

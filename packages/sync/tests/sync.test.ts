@@ -1,6 +1,6 @@
-import { SenhaErrada } from '@solaf/crypto';
-import { prontoCaixa } from '@solaf/crypto/caixa';
-import type { Banco, Linha, ValorSql } from '@solaf/db';
+import { SenhaErrada } from '@psixia/crypto';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import type { Banco, Linha, ValorSql } from '@psixia/db';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   carimbar,

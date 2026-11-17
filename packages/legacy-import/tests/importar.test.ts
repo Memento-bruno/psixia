@@ -1,11 +1,11 @@
-import { valor } from '@solaf/db';
-import { abrirBancoNode, abrirCopiaNode } from '@solaf/db/node';
+import { valor } from '@psixia/db';
+import { abrirBancoNode, abrirCopiaNode } from '@psixia/db/node';
 import {
   type BancoLegado,
   bancoLegadoPadrao,
   escreverBancoLegado,
   VARIANTES,
-} from '@solaf/legacy-fixtures';
+} from '@psixia/legacy-fixtures';
 import { describe, expect, it } from 'vitest';
 import {
   conferirCabecalho,

@@ -71,7 +71,7 @@ describe('textos da conformidade', () => {
     expect(com).toContain('Pedidos de horário (agenda pública)');
     expect(com).toContain('6 meses');
     expect(com).toContain('Google Drive');
-    expect(com).toContain('agenda "Solaf" da conta Google');
+    expect(com).toContain('agenda "Psixia" da conta Google');
     expect(com).toContain('API oficial da Meta');
   });
 

@@ -11,7 +11,7 @@ test('app aberto em outra aba: avisa e abre depois que a outra fecha', async ({ 
 
   const segunda = await context.newPage();
   await segunda.goto('/');
-  await expect(segunda.getByRole('heading', { name: 'O Solaf não abriu' })).toBeVisible({
+  await expect(segunda.getByRole('heading', { name: 'O Psixia não abriu' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(segunda.getByRole('alert')).toContainText('aberto em outra aba');
@@ -43,7 +43,7 @@ test('a aba aberta depois de fechar a outra pede a conta; o F5 da mesma aba, nã
   });
   await primeira.close();
   await segunda.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(segunda.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible({
+  await expect(segunda.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible({
     timeout: 20_000,
   });
   await expect(nav(segunda)).toHaveCount(0);

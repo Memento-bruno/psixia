@@ -196,7 +196,7 @@ describe('sessão online', () => {
 
 describe('religar a agenda depois de desligar (Bruno, 30/10)', () => {
   afterEach(() => vi.unstubAllGlobals());
-  /** Uma conta que já tem a agenda "Solaf"; registra o que o app pediu. */
+  /** Uma conta que já tem a agenda "Psixia"; registra o que o app pediu. */
   function conta(lista: unknown) {
     const pedidos: string[] = [];
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
@@ -206,19 +206,19 @@ describe('religar a agenda depois de desligar (Bruno, 30/10)', () => {
     return pedidos;
   }
 
-  it('Outlook: reaproveita a "Solaf" que ficou na conta, sem criar outra', async () => {
+  it('Outlook: reaproveita a "Psixia" que ficou na conta, sem criar outra', async () => {
     const pedidos = conta({
       value: [
         { id: 'trabalho', name: 'Trabalho' },
-        { id: 'px', name: 'Solaf' },
+        { id: 'px', name: 'Psixia' },
       ],
     });
     expect(await calendario('microsoft', 't').garantir(null)).toBe('px');
     expect(pedidos.some((p) => p.startsWith('POST'))).toBe(false);
   });
 
-  it('Google: também reaproveita, em vez de ficar com duas "Solaf"', async () => {
-    const pedidos = conta({ items: [{ id: 'px@group', summary: 'Solaf' }] });
+  it('Google: também reaproveita, em vez de ficar com duas "Psixia"', async () => {
+    const pedidos = conta({ items: [{ id: 'px@group', summary: 'Psixia' }] });
     expect(await calendario('google', 't').garantir(null)).toBe('px@group');
     expect(pedidos.some((p) => p.startsWith('POST'))).toBe(false);
   });

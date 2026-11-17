@@ -1,10 +1,10 @@
 // Grupo F (06/11): lista de espera, autorizações dos convênios, preferências do atendimento e a
 // sessão confirmada, no banco e no outro aparelho. Só dados INVENTADOS.
 
-import { REGRAS_RESERVA_PADRAO } from '@solaf/core';
-import { prontoCaixa } from '@solaf/crypto/caixa';
-import { aplicarMigracoes, type Banco, valor } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { REGRAS_RESERVA_PADRAO } from '@psixia/core';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   aparelhoVazio,

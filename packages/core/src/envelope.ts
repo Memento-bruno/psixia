@@ -1,5 +1,5 @@
 // Envelope cifrado (ADR 0026): o que vai no link do pedido e o que volta na resposta do paciente.
-// A cifra fica em `@solaf/crypto/envelope`; aqui só o formato, a conferência e as contas, que valem
+// A cifra fica em `@psixia/crypto/envelope`; aqui só o formato, a conferência e as contas, que valem
 // igual na página do paciente e no app.
 //
 // Regra de ouro: o app nunca confia no que vem do paciente. A resposta é conferida contra o pedido
@@ -7,7 +7,7 @@
 // texto comprido é cortado, número fora da faixa vira vazio.
 
 /** Extensão do arquivo de resposta que a página do paciente baixa. */
-export const EXTENSAO_RESPOSTA = '.solaf-resposta';
+export const EXTENSAO_RESPOSTA = '.psixia-resposta';
 
 export type TipoPedido = 'cadastro' | 'questionario' | 'termo' | 'tarefa' | 'diario';
 
@@ -526,7 +526,7 @@ export function resumoDiario(dias: readonly DiaDiario[]): {
   };
 }
 
-// ─── Tarefas entre sessões: a biblioteca inicial (textos próprios do Solaf) ──────────────────
+// ─── Tarefas entre sessões: a biblioteca inicial (textos próprios do Psixia) ──────────────────
 
 export type ModeloTarefa = {
   id: string;
@@ -536,7 +536,7 @@ export type ModeloTarefa = {
 };
 
 /**
- * Pontos de partida que a psicóloga edita à vontade. Textos escritos para o Solaf, sem copiar
+ * Pontos de partida que a psicóloga edita à vontade. Textos escritos para o Psixia, sem copiar
  * material de livro ou de instrumento.
  */
 export const TAREFAS_PADRAO: readonly ModeloTarefa[] = [

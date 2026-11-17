@@ -26,7 +26,7 @@ export type PaletaClinica = {
   ajustada: boolean;
 };
 
-/** A cor de sempre do Solaf (estilo Clínico). Sem cor da clínica, nada muda. */
+/** A cor de sempre do Psixia (estilo Clínico). Sem cor da clínica, nada muda. */
 export const COR_PADRAO = '#2549b8';
 
 /** Fundos em que a cor primária aparece como texto (tokens.css). */

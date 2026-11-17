@@ -1,8 +1,8 @@
 // Peças do painel e do financeiro (redesign, 2026-10-23): os números do alto, as caixas dos
 // gráficos e a exportação de cada um em planilha.
 
-import { formatarReais } from '@solaf/core';
-import { estiloBotao, Info } from '@solaf/ui';
+import { formatarReais } from '@psixia/core';
+import { estiloBotao, Info } from '@psixia/ui';
 import { Download } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { montarCsv } from '../banco/exportar';
@@ -33,7 +33,7 @@ export const celulaTaxa = (v: number | null | undefined) =>
 /** Baixa (computador) ou compartilha (celular) a tabela do que um gráfico mostra. */
 export function baixarTabela(nome: string, cabecalho: string[], linhas: unknown[][]) {
   void entregar(
-    new File([montarCsv(cabecalho, linhas)], `solaf-${nome}.csv`, { type: 'text/csv' }),
+    new File([montarCsv(cabecalho, linhas)], `psixia-${nome}.csv`, { type: 'text/csv' }),
   );
 }
 

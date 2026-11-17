@@ -4,8 +4,8 @@
 // do aparelho pode rascunhar cada seção a partir da ficha e das evoluções, mas o texto só entra se
 // ela aceitar. Antes de gerar, as checagens (documentos/cfp.ts) apontam o que falta ou o que a
 // Resolução não permite. O PDF sai com "página X de Y" e espaço de rubrica, e fica no registro.
-import { hojeLocal, idade } from '@solaf/core';
-import { Botao, CampoEscolha, CampoTexto, Info } from '@solaf/ui';
+import { hojeLocal, idade } from '@psixia/core';
+import { Botao, CampoEscolha, CampoTexto, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Check,
@@ -290,7 +290,7 @@ function Assistente({ ficha, especie }: { ficha: FichaPaciente; especie: Especie
             <ListChecks size={18} aria-hidden className="text-primaria" />
             Conferência
             <Info rotulo="Sobre a conferência">
-              O Solaf confere os campos obrigatórios e algumas regras da Resolução CFP 06/2019. Não
+              O Psixia confere os campos obrigatórios e algumas regras da Resolução CFP 06/2019. Não
               substitui a sua revisão: a responsabilidade técnica pelo documento é sua.
             </Info>
           </h2>

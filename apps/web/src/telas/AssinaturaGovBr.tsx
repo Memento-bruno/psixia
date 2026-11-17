@@ -1,8 +1,8 @@
-// Assinatura gov.br assistida (06/11/2026): o Solaf baixa o PDF do documento e abre o assinador
+// Assinatura gov.br assistida (06/11/2026): o Psixia baixa o PDF do documento e abre o assinador
 // do gov.br em outra aba; a psicóloga assina lá e traz o PDF assinado de volta (arrastando ou
 // escolhendo o arquivo). O aparelho confere que o PDF tem assinatura e não mudou depois, guarda o
 // PDF no lugar do documento e mostra o selo "Assinado no gov.br por… em…". Nada vai para servidor.
-import { Botao, estiloBotao, Info } from '@solaf/ui';
+import { Botao, estiloBotao, Info } from '@psixia/ui';
 import { Download, ExternalLink, FileSignature, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { type DragEvent, useState } from 'react';
 import { textoDoSelo } from '../app/assinaturaPdf';
@@ -18,14 +18,14 @@ export function abrirAssinador(): void {
   window.open(ASSINADOR, '_blank', 'noopener,noreferrer');
 }
 
-/** O que vale a assinatura do gov.br e o que o Solaf confere. */
+/** O que vale a assinatura do gov.br e o que o Psixia confere. */
 export function InfoAssinatura() {
   return (
     <Info rotulo="Sobre a assinatura do gov.br">
       A assinatura do gov.br é gratuita e vale como assinatura eletrônica avançada (Lei
       14.063/2020), com validade jurídica. O CFP aceita documentos psicológicos digitais assinados
-      assim. Use a conta gov.br nível prata ou ouro. O Solaf confere, no próprio aparelho, que o PDF
-      tem assinatura e não foi mudado depois de assinado; ele não consulta a internet. Para uma
+      assim. Use a conta gov.br nível prata ou ouro. O Psixia confere, no próprio aparelho, que o
+      PDF tem assinatura e não foi mudado depois de assinado; ele não consulta a internet. Para uma
       conferência oficial, use o validar.iti.gov.br.
     </Info>
   );

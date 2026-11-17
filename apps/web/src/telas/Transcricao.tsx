@@ -1,8 +1,8 @@
 // Transcrição da sessão no registro (pedido do Bruno, 02/11). Fica no cartão do registro e na
-// janelinha destacada da chamada. Antes de começar, o Solaf pede à psicóloga que avise o paciente
+// janelinha destacada da chamada. Antes de começar, o Psixia pede à psicóloga que avise o paciente
 // (o paciente não recebe nada do app). O áudio não é gravado: só o texto, que entra no registro da
 // sessão e pode ir para a evolução. Como funciona e de quem é a voz: app/transcricao.ts.
-import { Botao, Info, Segmentado } from '@solaf/ui';
+import { Botao, Info, Segmentado } from '@psixia/ui';
 import { Mic, MicOff, Pause } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -58,7 +58,7 @@ export function useTranscricao({
   aoMudar: (t: string) => void;
 }) {
   const [situacao, setSituacao] = useState<SituacaoTranscricao>();
-  // O motor: o Whisper no aparelho (computador com placa de vídeo; ouve o som que o Solaf captura,
+  // O motor: o Whisper no aparelho (computador com placa de vídeo; ouve o som que o Psixia captura,
   // inclusive o da chamada) ou o reconhecimento do navegador (só o microfone, 02/11).
   const [motor, setMotor] = useState<{ tipo: 'whisper'; f16: boolean } | { tipo: 'navegador' }>();
   const [vozes, setVozes] = useState<VozesTranscricao>('ambas');
@@ -330,12 +330,12 @@ function PedidoDeAviso({ t, compacto }: { t: Transcricao; compacto?: boolean }) 
       <p className="m-0 font-semibold">Antes de começar, avise o paciente que vai transcrever.</p>
       {!compacto && (
         <p className="m-0 leading-relaxed">
-          Por exemplo: “{FRASE_AVISO}” O Solaf não manda nada para o paciente: o aviso é seu.
+          Por exemplo: “{FRASE_AVISO}” O Psixia não manda nada para o paciente: o aviso é seu.
         </p>
       )}
       {t.motor?.tipo === 'whisper' && t.situacao === 'baixar' && (
         <p className="m-0 leading-relaxed">
-          Na primeira vez, o Solaf baixa o Whisper (uns {TAMANHO_MB} MB) e guarda neste aparelho.
+          Na primeira vez, o Psixia baixa o Whisper (uns {TAMANHO_MB} MB) e guarda neste aparelho.
           Depois funciona sem internet.
         </p>
       )}
@@ -420,9 +420,9 @@ function SemTranscricao() {
     <details className="text-xs text-texto-fraco">
       <summary className="cursor-pointer">Transcrição: não disponível neste navegador</summary>
       <p className="m-0 mt-1 leading-relaxed">
-        O Solaf transcreve no próprio aparelho: o áudio nunca vai para a internet. No computador com
-        placa de vídeo usa o Whisper (Chrome ou Edge atualizados); sem ela, o reconhecimento de voz
-        do navegador, que hoje só o Chrome tem. Neste navegador nenhum dos dois está disponível.
+        O Psixia transcreve no próprio aparelho: o áudio nunca vai para a internet. No computador
+        com placa de vídeo usa o Whisper (Chrome ou Edge atualizados); sem ela, o reconhecimento de
+        voz do navegador, que hoje só o Chrome tem. Neste navegador nenhum dos dois está disponível.
       </p>
     </details>
   );
@@ -579,14 +579,14 @@ export function TelaTranscricao() {
           <ul className="m-0 flex flex-col gap-2 pl-5 text-sm leading-relaxed text-texto-suave">
             <li>
               <strong className="text-texto">Paciente e psicóloga:</strong> o microfone ouve a sala.
-              Na sessão online, no computador, o Solaf ouve também o som da chamada, para a voz do
+              Na sessão online, no computador, o Psixia ouve também o som da chamada, para a voz do
               paciente entrar mesmo com fone.
             </li>
             <li>
               <strong className="text-texto">Só o paciente:</strong> funciona na sessão online, no
-              computador: o Solaf ouve só o som da chamada (a tela inteira, com “Compartilhar com
+              computador: o Psixia ouve só o som da chamada (a tela inteira, com “Compartilhar com
               áudio do sistema” ligado), onde a sua voz não passa. Na sessão presencial, e no
-              celular, o microfone ouve todo mundo: a sua voz também aparece e o Solaf avisa antes
+              celular, o microfone ouve todo mundo: a sua voz também aparece e o Psixia avisa antes
               de começar.
             </li>
           </ul>
@@ -610,7 +610,7 @@ export function TelaTranscricao() {
         <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
           <h2 className="m-0 text-base font-bold">Avisar o paciente</h2>
           <p className="m-0 text-texto-suave">
-            O Solaf não manda aviso ao paciente. Antes da primeira transcrição de cada sessão, ele
+            O Psixia não manda aviso ao paciente. Antes da primeira transcrição de cada sessão, ele
             pede que você avise, com uma frase como:
           </p>
           <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-primaria">“{FRASE_AVISO}”</p>
@@ -619,12 +619,12 @@ export function TelaTranscricao() {
           <h2 className="m-0 text-base font-bold text-texto">Privacidade e onde funciona</h2>
           <p className="m-0">
             No computador, a transcrição usa o Whisper, um modelo aberto que roda na placa de vídeo
-            do próprio aparelho. Na primeira vez o Solaf baixa o modelo (uns 320 MB) e guarda;
+            do próprio aparelho. Na primeira vez o Psixia baixa o modelo (uns 320 MB) e guarda;
             depois funciona sem internet. O áudio não é gravado e não vai para a internet; só o
             texto entra na evolução, cifrado como o resto.
           </p>
           <p className="m-0">
-            Sem placa de vídeo (no celular, por exemplo), o Solaf usa o reconhecimento de voz do
+            Sem placa de vídeo (no celular, por exemplo), o Psixia usa o reconhecimento de voz do
             Chrome no modo só no aparelho, que ouve apenas o microfone. Se nem isso existir, o botão
             não aparece (nunca usa reconhecimento pela internet).
           </p>

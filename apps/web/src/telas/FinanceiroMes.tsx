@@ -8,8 +8,8 @@ import {
   resumoFinanceiro,
   type SituacaoFinanceira,
   situacaoFinanceira,
-} from '@solaf/core';
-import { Botao, estiloBotao, Info, Segmentado } from '@solaf/ui';
+} from '@psixia/core';
+import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   Check,

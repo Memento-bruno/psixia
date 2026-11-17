@@ -1,7 +1,7 @@
-import { aplicarMigracoes, type Banco } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@solaf/legacy-fixtures';
-import { hashArquivo, importarLegado } from '@solaf/legacy-import';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
+import { hashArquivo, importarLegado } from '@psixia/legacy-import';
 import { describe, expect, it } from 'vitest';
 import { listarPacientes } from './consultas';
 import {
@@ -148,8 +148,8 @@ describe('editor dos formulários', () => {
       'Segunda parte',
     ]);
     expect(listarModelos(b).map((x) => x.nome)).toEqual([
-      'Anamnese (padrão Solaf)',
-      'Histórico médico e psicológico (padrão Solaf)',
+      'Anamnese (padrão Psixia)',
+      'Histórico médico e psicológico (padrão Psixia)',
       'Triagem inventada',
     ]);
   });

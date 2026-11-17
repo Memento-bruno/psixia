@@ -1,6 +1,6 @@
 // Copia as migrações SQL geradas pelo drizzle-kit (drizzle/) para src/migracoes.gerado.ts, para que o
 // mesmo código aplique as migrações no navegador, no Windows e nos testes, sem ler arquivos do disco.
-// Uso: pnpm --filter @solaf/db db:gerar
+// Uso: pnpm --filter @psixia/db db:gerar
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const diario = JSON.parse(readFileSync('drizzle/meta/_journal.json', 'utf8'));

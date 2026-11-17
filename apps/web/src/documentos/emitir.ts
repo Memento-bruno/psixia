@@ -1,5 +1,5 @@
 // Do clique ao arquivo: monta o texto, gera o PDF, registra o documento emitido e baixa.
-import { codigoPix, hojeLocal, paletaClinica, type RecebedorPix, recebedorPix } from '@solaf/core';
+import { codigoPix, hojeLocal, paletaClinica, type RecebedorPix, recebedorPix } from '@psixia/core';
 import { carregarModulo } from '../app/carregarModulo';
 import { valoresDeSessao, valoresDoConsultorio, valoresDoPaciente } from '../app/variaveisSessao';
 import { pedir } from '../banco/cliente';
@@ -90,7 +90,7 @@ export async function emitirDocumento(
     cpf: ficha.cpf,
     variaveisSessao: await valoresFicha(ficha, hoje, pix.recebedor),
   };
-  // O texto da psicóloga, se ela personalizou; senão, o padrão do Solaf.
+  // O texto da psicóloga, se ela personalizou; senão, o padrão do Psixia.
   const modelo = await pedir('modeloDocumentoAtivo', { tipo });
   const texto = modelo ? { titulo: modelo.titulo, texto: modelo.texto } : undefined;
   const dados = {
@@ -220,7 +220,7 @@ const pacienteCampos = async (ficha: FichaPaciente) => ({
 });
 
 /**
- * Um modelo pronto do Solaf (contrato, termos, encaminhamento) para o paciente, em PDF: o texto da
+ * Um modelo pronto do Psixia (contrato, termos, encaminhamento) para o paciente, em PDF: o texto da
  * psicóloga, se ela personalizou; senão, o padrão. `extras`: responsável, destino, motivo…
  */
 export async function emitirPronto(

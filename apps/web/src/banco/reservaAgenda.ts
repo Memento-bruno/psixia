@@ -6,9 +6,9 @@
 // - a reserva que chega vira sessão com id fixo (dois aparelhos não duplicam). Se o horário já
 //   tinha sessão, entra como conflito para ela resolver; o cancelamento do paciente manda a sessão
 //   para a lixeira (só se ainda não aconteceu nada nela).
-import { CODIGO_CONTA, type PacoteReserva, paraHora } from '@solaf/core';
-import { abrirSelado, deBase64, prontoCaixa } from '@solaf/crypto/caixa';
-import { type Banco, emTransacao, inserir, schema, valor } from '@solaf/db';
+import { CODIGO_CONTA, type PacoteReserva, paraHora } from '@psixia/core';
+import { abrirSelado, deBase64, prontoCaixa } from '@psixia/crypto/caixa';
+import { type Banco, emTransacao, inserir, schema, valor } from '@psixia/db';
 import { chavesDaCaixa } from './agendaPublica';
 import { gravarEnderecoDaArea } from './areaPaciente';
 import { arquivarSessoes, criarSessao } from './sessoes';

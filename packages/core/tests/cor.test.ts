@@ -17,7 +17,7 @@ describe('contraste (WCAG)', () => {
 });
 
 describe('paletaClinica', () => {
-  it('mantém a cor de sempre do Solaf no tema claro', () => {
+  it('mantém a cor de sempre do Psixia no tema claro', () => {
     const p = paletaClinica(COR_PADRAO);
     expect(p?.claro.primaria).toBe(COR_PADRAO);
     expect(p?.ajustada).toBe(false);

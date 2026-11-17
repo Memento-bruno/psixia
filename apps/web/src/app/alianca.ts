@@ -1,4 +1,4 @@
-// Medida curta de aliança terapêutica no fim da sessão: instrumento PRÓPRIO do Solaf (06/11),
+// Medida curta de aliança terapêutica no fim da sessão: instrumento PRÓPRIO do Psixia (06/11),
 // escrito para o app, sem copiar escalas que têm dono (ORS, SRS, WAI). Quatro perguntas de 0 a 10
 // sobre como a pessoa saiu da sessão. Não é teste psicológico nem tem norma: serve para a
 // psicóloga acompanhar a parceria ao longo do tempo e conversar sobre ela.
@@ -40,7 +40,7 @@ export const ITENS_ALIANCA: readonly ItemAlianca[] = [
   },
 ];
 
-export const NOME_INSTRUMENTO = 'Parceria na sessão (Solaf)';
+export const NOME_INSTRUMENTO = 'Parceria na sessão (Psixia)';
 
 /** Média com uma casa decimal. */
 export function mediaAlianca(respostas: readonly number[]): number {

@@ -1,10 +1,10 @@
 // Envelope cifrado no banco (ADR 0026): pedido, resposta do "paciente" (simulada com o mesmo código
 // da página), uso único, validade, adulteração, e onde cada resposta entra. Dados INVENTADOS.
-import { type DadosResposta, lerPedidoLink, type PedidoLink } from '@solaf/core';
-import { prontoCaixa } from '@solaf/crypto/caixa';
-import { lerFragmento, selarResposta } from '@solaf/crypto/envelope';
-import { aplicarMigracoes, type Banco, valor } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { type DadosResposta, lerPedidoLink, type PedidoLink } from '@psixia/core';
+import { prontoCaixa } from '@psixia/crypto/caixa';
+import { lerFragmento, selarResposta } from '@psixia/crypto/envelope';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   apagarPedido,
@@ -214,7 +214,7 @@ describe('envelope cifrado no banco', () => {
     });
     const termo = { dados, modelo: { id: modeloId, versao: 1 } };
     const pedido = await criarPedido(b, { pacienteId: p, tipo: 'termo', termo }, AGORA);
-    const { sha256Hex, textoAssinado } = await import('@solaf/core');
+    const { sha256Hex, textoAssinado } = await import('@psixia/core');
     const hash = await sha256Hex(textoAssinado(dados.titulo, dados.texto));
     const assinatura = {
       tipo: 'termo' as const,
@@ -306,7 +306,7 @@ describe('envelope cifrado no banco', () => {
     });
   });
 
-  it('biblioteca de tarefas: começa com as do Solaf e guarda as editadas', () => {
+  it('biblioteca de tarefas: começa com as do Psixia e guarda as editadas', () => {
     const b = novo();
     const padrao = tarefasDaBiblioteca(b);
     expect(padrao.map((t) => t.id)).toEqual([

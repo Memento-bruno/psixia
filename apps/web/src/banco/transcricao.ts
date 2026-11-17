@@ -1,6 +1,6 @@
-// Configurações › Transcrição da sessão (pedido do Bruno, 02/11): de quem é a voz que o Solaf
+// Configurações › Transcrição da sessão (pedido do Bruno, 02/11): de quem é a voz que o Psixia
 // transcreve. Vale para todos os aparelhos da psicóloga (sincroniza como as outras configurações).
-import { type Banco, uuidv7, valor } from '@solaf/db';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 
 /** `ambas`: a psicóloga e o paciente. `paciente`: só o paciente (o melhor possível; ver a tela). */
 export type VozesTranscricao = 'ambas' | 'paciente';

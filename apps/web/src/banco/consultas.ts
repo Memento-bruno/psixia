@@ -1,7 +1,7 @@
 // Consultas do app ao banco local. Recebem o `Banco` (contrato mínimo de packages/db), então rodam
 // iguais no Web Worker do navegador e nos testes em Node.
-import { hojeLocal, type Presenca } from '@solaf/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@solaf/db';
+import { hojeLocal, type Presenca } from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
 import { type ParcelaResumo, todasAsParcelas } from './pacotes';
 
 export type StatusPaciente = 'ativo' | 'inativo' | 'alta';

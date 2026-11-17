@@ -1,6 +1,6 @@
 // Pacotes e mensalidades do paciente (grupo fiscal, 06/11): criar, encerrar, apagar, as parcelas
 // (cada uma um pagamento) e qual sessão consome qual pacote. A regra de quem consome o quê está em
-// @solaf/core › pacotes (vincularSessoes); aqui ela é aplicada e gravada só onde mudou.
+// @psixia/core › pacotes (vincularSessoes); aqui ela é aplicada e gravada só onde mudou.
 import {
   dividirParcelas,
   fimDoMes,
@@ -11,8 +11,8 @@ import {
   somarMesesData,
   type TipoPacote,
   vincularSessoes,
-} from '@solaf/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@solaf/db';
+} from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7 } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export type Parcela = {

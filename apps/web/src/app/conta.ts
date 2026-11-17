@@ -1,4 +1,4 @@
-// O acesso à conta Google ou Microsoft por onde o Solaf entra (ADR 0018). O acesso dura 1 hora e
+// O acesso à conta Google ou Microsoft por onde o Psixia entra (ADR 0018). O acesso dura 1 hora e
 // fica só na memória da aba (some no F5 e no bloqueio); a renovação fica só no banco cifrado, para o
 // app (aberto pela digital, ou depois do F5) sincronizar sem pedir o login de novo.
 import { useEffect, useState } from 'react';
