@@ -3,6 +3,11 @@
 // endereço antigo. NOVO fica null até a virada; aí vira 'https://psixia.com.br'.
 (() => {
   const NOVO = null;
-  if (NOVO && location.hostname.endsWith('.workers.dev'))
+  // www.psixia.com.br serve o mesmo site: manda para o endereço sem www (um endereço só).
+  if (location.hostname.startsWith('www.'))
+    location.replace(
+      `https://${location.hostname.slice(4)}${location.pathname}${location.search}${location.hash}`,
+    );
+  else if (NOVO && location.hostname.endsWith('.workers.dev'))
     location.replace(NOVO + location.pathname + location.search + location.hash);
 })();

@@ -10,7 +10,8 @@
     "https://*.sharepoint.com",
     "https://*.microsoftpersonalcontent.com",
     "https://*.livefilestore.com",
-    "https://psixia-agenda.brunofelixf.workers.dev"
+    "https://psixia-agenda.brunofelixf.workers.dev",
+    "https://agenda.psixia.com.br"
   ],
   "transcricao": ["https://huggingface.co", "https://*.huggingface.co", "https://*.hf.co"]
 }
