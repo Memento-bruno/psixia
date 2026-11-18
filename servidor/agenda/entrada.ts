@@ -13,13 +13,14 @@ import loginFalhou from './publico/_/login-falhou.html';
 import pacienteCss from './publico/_/paciente.css';
 import pacienteJs from './publico/_/paciente.js';
 import privacidade from './publico/_/privacidade.html';
+import interWoff2 from './publico/_/inter.woff2';
 import robots from './publico/robots.txt';
 import worker, { type EnvAgenda } from './worker';
 
 const CSP_TEXTO =
   "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-type Arquivo = { corpo: string; tipo: string; extra?: Record<string, string> };
+type Arquivo = { corpo: string | ArrayBuffer; tipo: string; extra?: Record<string, string> };
 const html = (corpo: string): Arquivo => ({
   corpo,
   tipo: 'text/html; charset=utf-8',
@@ -39,6 +40,7 @@ const ARQUIVOS: Record<string, Arquivo> = {
   '/_/paciente.css': { corpo: pacienteCss, tipo: 'text/css; charset=utf-8' },
   '/_/privacidade.html': html(privacidade),
   '/_/login-falhou.html': html(loginFalhou),
+  '/_/inter.woff2': { corpo: interWoff2, tipo: 'font/woff2' },
   '/robots.txt': { corpo: robots, tipo: 'text/plain; charset=utf-8' },
 };
 

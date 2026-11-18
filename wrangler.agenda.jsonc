@@ -17,7 +17,9 @@
       "type": "Text",
       "globs": ["**/publico/**/*.css", "**/publico/**/*.js", "**/publico/**/*.html", "**/*.txt"],
       "fallthrough": false
-    }
+    },
+    // A fonte Inter do visual Clínico (binário).
+    { "type": "Data", "globs": ["**/*.woff2"], "fallthrough": false }
   ],
   // Logs só do que o Worker escreve (falhas sem dados); nunca corpo de pedido nem ficha.
   "observability": { "enabled": true },

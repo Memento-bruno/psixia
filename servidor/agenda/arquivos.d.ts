@@ -23,3 +23,7 @@ declare module '*/publico/_/paciente.js' {
   const texto: string;
   export default texto;
 }
+declare module '*.woff2' {
+  const dados: ArrayBuffer;
+  export default dados;
+}
