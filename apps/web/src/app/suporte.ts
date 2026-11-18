@@ -3,7 +3,7 @@
 // clínico, nome do aparelho ou e-mail: o suporte não precisa de dado de paciente para ajudar.
 
 /** Para onde vão os pedidos de ajuda. Muda num lugar só quando houver o domínio definitivo. */
-export const EMAIL_SUPORTE = 'psieasy@outlook.com';
+export const EMAIL_SUPORTE = 'psixia.app@gmail.com';
 
 export type InfoSuporte = {
   versao: string;

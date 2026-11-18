@@ -18,5 +18,5 @@ test('ajuda: dúvidas comuns e informações para o suporte sem dado de paciente
   const texto = (await info.textContent()) ?? '';
   for (const p of PACIENTES_EXEMPLO) expect(texto).not.toContain(p.nome);
   const email = page.getByRole('link', { name: 'Escrever e-mail' });
-  await expect(email).toHaveAttribute('href', /^mailto:psieasy@outlook\.com\?subject=/);
+  await expect(email).toHaveAttribute('href', /^mailto:psixia.app@gmail\.com\?subject=/);
 });
