@@ -175,19 +175,34 @@ export function paginaDaAgenda(
   const grade = semanas
     .map((s, i) => {
       const nome = nomeDaSemana(s.segunda);
-      const dias = s.dias
-        .map((d) => {
-          const dia = diaDaSemana(d.data);
-          const itens = d.h
-            .map(([min, e]) =>
-              e === 'L'
-                ? `<li><button type="button" class="h livre" data-data="${d.data}" data-min="${min}" aria-label="${DIAS_LONGOS[dia]}, ${ddmm(d.data)}, às ${hora(min)}, livre">${hora(min)}</button></li>`
-                : `<li><span class="h indisp" aria-label="${hora(min)}, indisponível">${hora(min)}</span></li>`,
-            )
-            .join('');
-          return `<div class="dia" role="group" aria-label="${DIAS_LONGOS[dia]}, ${ddmm(d.data)}"><h4>${DIAS_CURTOS[dia]} <span>${ddmm(d.data)}</span></h4><ul>${itens}</ul></div>`;
-        })
-        .join('');
+      // As horas da semana (uma linha por hora com horário em algum dia): rótulos à esquerda.
+      const horasDaSemana = [
+        ...new Set(s.dias.flatMap((d) => d.h.map(([min]) => Math.floor(min / 60)))),
+      ].sort((a, b) => a - b);
+      const rotulos = `<ul class="horas" aria-hidden="true">${horasDaSemana
+        .map((h) => `<li class="hr hr-${h}">${String(h).padStart(2, '0')}:00</li>`)
+        .join('')}</ul>`;
+      const dias =
+        rotulos +
+        s.dias
+          .map((d) => {
+            const dia = diaDaSemana(d.data);
+            const livres = d.h.filter(([, e]) => e === 'L').length;
+            const porHora = new Map<number, string[]>();
+            for (const [min, e] of d.h) {
+              const h = Math.floor(min / 60);
+              const item =
+                e === 'L'
+                  ? `<button type="button" class="h livre" data-data="${d.data}" data-min="${min}" aria-label="${DIAS_LONGOS[dia]}, ${ddmm(d.data)}, às ${hora(min)}, livre">${hora(min)}</button>`
+                  : `<span class="h indisp" aria-label="${hora(min)}, indisponível">${hora(min)}</span>`;
+              porHora.set(h, [...(porHora.get(h) ?? []), item]);
+            }
+            const itens = [...porHora.entries()]
+              .map(([h, xs]) => `<li class="hr hr-${h}">${xs.join('')}</li>`)
+              .join('');
+            return `<div class="dia" data-data="${d.data}" role="group" aria-label="${DIAS_LONGOS[dia]}, ${ddmm(d.data)}"><h4><span class="sem">${DIAS_CURTOS[dia]}</span> <span class="data">${ddmm(d.data)}</span><span class="num" aria-hidden="true">${Number(d.data.slice(8, 10))}</span><span class="qtd">${livres ? `${livres} ${livres === 1 ? 'livre' : 'livres'}` : 'sem horário'}</span></h4><ul>${itens}</ul></div>`;
+          })
+          .join('');
       return `<section class="semana" data-semana="${i}" aria-label="Semana de ${nome}"><h3>${nome}</h3><div class="dias">${dias}</div></section>`;
     })
     .join('');
