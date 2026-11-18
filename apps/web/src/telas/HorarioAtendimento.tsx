@@ -337,7 +337,7 @@ function Hora({
       aria-label={rotulo}
       value={valor}
       onChange={(e) => aoMudar(e.target.value)}
-      className="h-9 w-[7.6rem] rounded-lg border border-borda bg-superficie px-2 text-sm text-texto focus-visible:outline-2 focus-visible:outline-primaria"
+      className="h-9 w-[7rem] rounded-lg border border-borda bg-superficie px-1.5 sm:w-[7.6rem] sm:px-2 text-sm text-texto focus-visible:outline-2 focus-visible:outline-primaria"
     />
   );
 }
@@ -359,7 +359,7 @@ function ListaPeriodos({
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: os períodos não têm id; a ordem é a chave.
           <div key={i} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1">
               <Hora
                 rotulo={`Começo do ${n}`}
                 valor={p.de}
