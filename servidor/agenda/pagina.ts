@@ -210,7 +210,7 @@ export function paginaDaAgenda(
     .join('');
   const corpo = `<div class="pagina">
 <header class="topo">
-<div class="avatar" aria-hidden="true">${escapar(iniciais(p.nome))}</div>
+<div class="avatar" aria-hidden="true">${p.foto ? `<img src="${escapar(p.foto)}" alt="" width="56" height="56">` : escapar(iniciais(p.nome))}</div>
 <div><h1>${escapar(p.nome)}</h1><p class="sub">${escapar(p.titulo)} · CRP ${escapar(p.crp)}</p></div>
 </header>
 ${p.apresentacao ? `<p class="apresentacao">${escapar(p.apresentacao)}</p>` : ''}

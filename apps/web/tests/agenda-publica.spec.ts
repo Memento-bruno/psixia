@@ -27,6 +27,7 @@ function textos(x: unknown, saida: string[] = []): string[] {
 const PERMITIDOS = new Set([
   // chaves
   'perfil',
+  'foto',
   'nome',
   'titulo',
   'crp',
@@ -79,6 +80,18 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await srv.ligar();
   await usarExemplo(page);
   await dadosProfissionais(page);
+  // A foto dela (já reduzida pelo app) vai à página em miniatura; a original não sai do aparelho.
+  await page.getByRole('link', { name: /Dados profissionais/ }).click();
+  await page.getByLabel('Escolher foto').setInputFiles({
+    name: 'eu.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  });
+  await expect(page.getByRole('img', { name: 'Foto' })).toBeVisible();
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
 
   // Sem horário de atendimento, não dá para criar.
@@ -126,6 +139,7 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
     crp: '06/123456',
     apresentacao: null,
     cor: null,
+    foto: expect.stringMatching(/^data:image\/jpeg;base64,/),
   });
   expect(ver.whatsapp).toBeUndefined();
   expect(ver.modelo).toBeUndefined();
@@ -177,6 +191,7 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
         t.startsWith('Olá, sou {nome}') ||
         t.startsWith('Olá! Sou {nome}') ||
         /^#[0-9a-fA-F]{6}$/.test(t) || // cor do consultório
+        /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(t) || // miniatura da foto
         /^[A-Za-z0-9+/_-]{40,}={0,2}$/.test(t); // chaves públicas
       expect(ok, `texto inesperado indo para o servidor: ${t}`).toBe(true);
     }
@@ -221,6 +236,7 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await v.goto(`${AGENDA}/joana-inventada`);
   await expect(v).toHaveTitle('Joana Inventada Araújo · Psicóloga · CRP 06/123456');
   await expect(v.getByRole('heading', { level: 1 })).toHaveText('Joana Inventada Araújo');
+  await expect(v.locator('.avatar img')).toHaveAttribute('src', /^data:image\/jpeg;base64,/);
   await expect(v.locator('#fuso')).toContainText(/Horários de Brasília \(agora são \d\d:\d\d lá/);
   const navegar = v.getByRole('navigation', { name: 'Semanas' });
   if (await navegar.isVisible()) {

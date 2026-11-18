@@ -26,6 +26,30 @@ export { AGENDA_URL };
 export const enderecoDaAgenda = (apelido: string, linkId = 'principal') =>
   linkId === 'principal' ? `${AGENDA_URL}/${apelido}` : `${AGENDA_URL}/${apelido}/${linkId}`;
 
+/**
+ * A foto dela em miniatura (160 px, recorte quadrado, JPEG ~8 KB) para a página pública. A original
+ * nunca sai do aparelho; sem foto ou sem suporte do navegador, a página mostra as iniciais.
+ */
+export async function miniaturaDaFoto(
+  img: { mime: string; bytes: Uint8Array } | undefined,
+): Promise<string | undefined> {
+  if (!img) return undefined;
+  try {
+    const bmp = await createImageBitmap(new Blob([img.bytes as BlobPart], { type: img.mime }));
+    const lado = Math.min(bmp.width, bmp.height);
+    const c = document.createElement('canvas');
+    c.width = c.height = 160;
+    const ctx = c.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.drawImage(bmp, (bmp.width - lado) / 2, (bmp.height - lado) / 2, lado, lado, 0, 0, 160, 160);
+    bmp.close();
+    const url = c.toDataURL('image/jpeg', 0.8);
+    return url.startsWith('data:image/jpeg;base64,') && url.length <= 60_000 ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Publicar automaticamente no máximo a cada hora (ADR 0028: conta do plano gratuito). */
 export const INTERVALO_PUBLICAR_MS = 60 * 60_000;
 
@@ -297,10 +321,12 @@ export function publicarAgenda(
     const prefs = await lerPreferencias();
     if (!prefs.horario)
       return { tipo: 'erro', mensagem: 'Cadastre o horário de atendimento primeiro.' };
-    const [prof, identidade] = await Promise.all([
+    const [prof, identidade, imagens] = await Promise.all([
       pedir('obterProfissional', {}),
       pedir('obterIdentidade', {}),
+      pedir('obterImagens', {}),
     ]);
+    const foto = await miniaturaDaFoto(imagens.foto);
     if (!prof?.nome?.trim() || !prof.crp?.trim())
       return {
         tipo: 'erro',
@@ -313,7 +339,7 @@ export function publicarAgenda(
     const externos = await compromissosEntre(hoje, ate);
     const pub = montarPublicacao({
       config,
-      perfil: { nome: prof.nome.trim(), crp: prof.crp.trim(), cor: identidade.cor ?? null },
+      perfil: { nome: prof.nome.trim(), crp: prof.crp.trim(), cor: identidade.cor ?? null, foto },
       horario: prefs.horario,
       ocupados: ocupadosDe(pacientes, externos, hoje, ate),
     });

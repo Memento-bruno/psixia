@@ -684,56 +684,58 @@ function microsoft(token: string): Calendario {
       for (const a of agendas) {
         porAgenda.push(
           await (async () => {
-          const r: CompromissoExterno[] = [];
-          const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(a.id)}/calendarView`);
-          u.searchParams.set('startDateTime', deLocal(de).toISOString());
-          u.searchParams.set('endDateTime', deLocal(ate).toISOString());
-          u.searchParams.set('$top', '500');
-          u.searchParams.set(
-            '$select',
-            'id,subject,start,end,isAllDay,showAs,isCancelled,attendees',
-          );
-          let proxima: string | undefined = u.toString();
-          while (proxima) {
-            const resp = await chamar(token, proxima);
-            if (!resp.ok) break;
-            const j = (await resp.json()) as {
-              value?: {
-                id: string;
-                subject?: string;
-                isAllDay?: boolean;
-                isCancelled?: boolean;
-                showAs?: string;
-                start?: { dateTime?: string };
-                end?: { dateTime?: string };
-                attendees?: { emailAddress?: { address?: string; name?: string } }[];
-              }[];
-              '@odata.nextLink'?: string;
-            };
-            for (const it of j.value ?? []) {
-              if (it.isCancelled || !it.start?.dateTime || !it.end?.dateTime) continue;
-              // O dia inteiro vem como meia-noite a meia-noite: vale a data, sem fuso.
-              const diaInteiro = !!it.isAllDay;
-              r.push({
-                id: `${a.id}/${it.id}`,
-                titulo: it.subject || 'Ocupado',
-                inicio: diaInteiro
-                  ? `${it.start.dateTime.slice(0, 10)}T00:00`
-                  : deUtc(it.start.dateTime),
-                fim: diaInteiro ? `${it.end.dateTime.slice(0, 10)}T00:00` : deUtc(it.end.dateTime),
-                diaInteiro,
-                conta: 'Outlook',
-                agenda: a.name ?? 'Outlook',
-                livre: it.showAs === 'free',
-                agendaId: a.id,
-                eventoId: it.id,
-                podeCancelar: a.canEdit !== false,
-                convidados: convidadosDe(it.attendees),
-              });
+            const r: CompromissoExterno[] = [];
+            const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(a.id)}/calendarView`);
+            u.searchParams.set('startDateTime', deLocal(de).toISOString());
+            u.searchParams.set('endDateTime', deLocal(ate).toISOString());
+            u.searchParams.set('$top', '500');
+            u.searchParams.set(
+              '$select',
+              'id,subject,start,end,isAllDay,showAs,isCancelled,attendees',
+            );
+            let proxima: string | undefined = u.toString();
+            while (proxima) {
+              const resp = await chamar(token, proxima);
+              if (!resp.ok) break;
+              const j = (await resp.json()) as {
+                value?: {
+                  id: string;
+                  subject?: string;
+                  isAllDay?: boolean;
+                  isCancelled?: boolean;
+                  showAs?: string;
+                  start?: { dateTime?: string };
+                  end?: { dateTime?: string };
+                  attendees?: { emailAddress?: { address?: string; name?: string } }[];
+                }[];
+                '@odata.nextLink'?: string;
+              };
+              for (const it of j.value ?? []) {
+                if (it.isCancelled || !it.start?.dateTime || !it.end?.dateTime) continue;
+                // O dia inteiro vem como meia-noite a meia-noite: vale a data, sem fuso.
+                const diaInteiro = !!it.isAllDay;
+                r.push({
+                  id: `${a.id}/${it.id}`,
+                  titulo: it.subject || 'Ocupado',
+                  inicio: diaInteiro
+                    ? `${it.start.dateTime.slice(0, 10)}T00:00`
+                    : deUtc(it.start.dateTime),
+                  fim: diaInteiro
+                    ? `${it.end.dateTime.slice(0, 10)}T00:00`
+                    : deUtc(it.end.dateTime),
+                  diaInteiro,
+                  conta: 'Outlook',
+                  agenda: a.name ?? 'Outlook',
+                  livre: it.showAs === 'free',
+                  agendaId: a.id,
+                  eventoId: it.id,
+                  podeCancelar: a.canEdit !== false,
+                  convidados: convidadosDe(it.attendees),
+                });
+              }
+              proxima = j['@odata.nextLink'];
             }
-            proxima = j['@odata.nextLink'];
-          }
-          return r;
+            return r;
           })(),
         );
       }
