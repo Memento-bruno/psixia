@@ -999,47 +999,6 @@ function paraConferir(banco: Banco, r: Relatorio): string[] {
   ];
 }
 
-/**
- * Demonstração: quem está em atendimento já tem as próximas semanas marcadas (mesmo dia da semana,
- * hora e valor da última sessão), para a agenda, a previsão e o "a marcar" aparecerem cheios.
- */
-function marcarSessoesFuturas(b: Banco, hoje: string): void {
-  const dia = 86_400_000;
-  const base = Date.parse(`${hoje}T00:00:00Z`);
-  const ativos = b.all<{
-    paciente_id: string;
-    data: string;
-    hora_inicio: string | null;
-    duracao_min: number | null;
-    valor_centavos: number | null;
-  }>(
-    `SELECT s.paciente_id, s.data, s.hora_inicio, s.duracao_min, s.valor_centavos
-       FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id
-      WHERE s.excluido_em IS NULL AND p.status = 'ativo'
-        AND s.data = (SELECT max(data) FROM sessoes WHERE paciente_id = s.paciente_id AND excluido_em IS NULL)
-        AND s.data >= ?`,
-    [new Date(base - 21 * dia).toISOString().slice(0, 10)],
-  );
-  for (const a of ativos) {
-    const semana = new Date(Date.parse(`${a.data}T00:00:00Z`)).getUTCDay();
-    for (let k = 0; k < 28; k++) {
-      const d = new Date(base + (k + 1) * dia);
-      if (d.getUTCDay() !== semana) continue;
-      criarSessao(b, a.paciente_id, {
-        data: d.toISOString().slice(0, 10),
-        hora_inicio: a.hora_inicio,
-        duracao_min: a.duracao_min ?? 50,
-        presenca: null,
-        paga: null,
-        valor_centavos: a.valor_centavos,
-        objetivo: null,
-        evolucao: null,
-        observacoes: null,
-      });
-    }
-  }
-}
-
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
@@ -1415,7 +1374,7 @@ const tratadores: {
     try {
       escreverBancoLegado(
         adaptarBancoWasm(exemplo),
-        bancoDeExemplo({ hoje, pacientes, demonstracao: true }),
+        bancoDeExemplo({ hoje, pacientes }),
         'v1.0.6.0',
       );
       dados = sqlite3.capi.sqlite3_js_db_export(exemplo);
@@ -1423,22 +1382,6 @@ const tratadores: {
       exemplo.close();
     }
     importarBytes(dados, `demonstracao-${hoje}.db`);
-    marcarSessoesFuturas(banco, hoje);
-    // Sem isto, recibos, declarações e mensagens sairiam sem nome (e com aviso de dados faltando).
-    salvarProfissional(banco, {
-      nome: 'Dra. Helena Duarte (demonstração)',
-      crp: '06/000000',
-      cpf: null,
-      telefone: '(00) 90000-0000',
-      email: 'demonstracao@example.com',
-      cidade: 'São Paulo',
-      uf: 'SP',
-      cnpj: null,
-      nascimento: null,
-      logradouro: null,
-      numero: null,
-      cep: null,
-    });
     return situacao();
   },
   contarDados: async () => contarDadosDePacientes(aberto()),
