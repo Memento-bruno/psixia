@@ -17,7 +17,7 @@ export const ADMIN_HTML = `<!doctype html>
 </head>
 <body>
 <main>
-  <h1>Administração do Psixia</h1>
+  <div class="marca"><img src="/logo.svg" alt="" width="40" height="40"><h1>Administração do Psixia</h1></div>
 
   <section id="entrar" hidden>
     <form id="form-entrar" autocomplete="on">
@@ -86,19 +86,32 @@ export const ADMIN_HTML = `<!doctype html>
 </html>`;
 
 export const ADMIN_CSS = `
-:root { color-scheme: light dark; --fundo:#f6f7f9; --cartao:#fff; --texto:#1b1f24; --suave:#5d6670; --borda:#dde1e6; --cor:#2f6f6a; --perigo:#b42318; }
-@media (prefers-color-scheme: dark) { :root { --fundo:#14171a; --cartao:#1d2125; --texto:#e8eaed; --suave:#9aa3ad; --borda:#30363d; --cor:#5fb3ab; --perigo:#f97066; } }
+/* Mesmo estilo "Clínico" do app e do site (packages/ui/src/tokens.css): fundo cinza-claro, cartões
+   brancos, Inter, azul Psixia. Claro e escuro seguem o aparelho, ou a escolha feita no app
+   (admin.js lê psixia.tema e põe data-tema). A Inter vem do próprio site (/fonte/). */
+@font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap; font-weight: 100 900; src: url("/fonte/inter-latin-wght-normal.woff2") format("woff2-variations"); }
+:root { color-scheme: light; --fundo:#f3f5f9; --superficie:#e9edf4; --cartao:#ffffff; --borda:#e5e7eb; --texto:#111827; --suave:#4b5563; --cor:#2549b8; --cor-forte:#1a3587; --sobre-cor:#ffffff; --perigo:#b42318; --perigo-fundo:#fde8e6; --aviso:#7a4b00; --aviso-fundo:#fdf0d5; --sombra:0 1px 2px rgb(0 0 0 / .08); }
+@media (prefers-color-scheme: dark) { :root:not([data-tema="claro"]) { color-scheme: dark; --fundo:#0f1115; --superficie:#1a1d24; --cartao:#15181e; --borda:#262a33; --texto:#e7e9ee; --suave:#9aa1ad; --cor:#8eaaff; --cor-forte:#b5c7ff; --sobre-cor:#0b1530; --perigo:#ff8a7a; --perigo-fundo:#44201c; --aviso:#f5cf7a; --aviso-fundo:#3a2e12; --sombra:none; } }
+:root[data-tema="escuro"] { color-scheme: dark; --fundo:#0f1115; --superficie:#1a1d24; --cartao:#15181e; --borda:#262a33; --texto:#e7e9ee; --suave:#9aa1ad; --cor:#8eaaff; --cor-forte:#b5c7ff; --sobre-cor:#0b1530; --perigo:#ff8a7a; --perigo-fundo:#44201c; --aviso:#f5cf7a; --aviso-fundo:#3a2e12; --sombra:none; }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
-h1 { font-size: 22px; margin: 0 0 16px; }
-h2 { font-size: 17px; margin: 28px 0 8px; }
-section { background: var(--cartao); border:1px solid var(--borda); border-radius: 14px; padding: 18px; }
+.marca { display:flex; align-items:center; gap:12px; margin: 0 0 20px; }
+.marca img { width: 40px; height: 40px; border-radius: 50%; display:block; }
+h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
+h2 { font-size: 17px; font-weight: 650; margin: 28px 0 8px; }
+section { background: var(--cartao); border:1px solid var(--borda); border-radius: 14px; padding: 18px; box-shadow: var(--sombra); }
 label { display:flex; flex-direction:column; gap:4px; margin: 0 0 12px; font-weight: 600; font-size: 14px; }
-input { font: inherit; padding: 9px 11px; border:1px solid var(--borda); border-radius: 9px; background: var(--fundo); color: var(--texto); min-width: 0; }
-button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 9px; border: 0; background: var(--cor); color: #fff; cursor: pointer; }
-button.secundario { background: transparent; color: var(--texto); border:1px solid var(--borda); }
-button.perigo { background: transparent; color: var(--perigo); border:1px solid var(--borda); padding: 5px 10px; font-size: 13px; }
+input { font: inherit; height: 40px; padding: 0 12px; border:1px solid var(--borda); border-radius: 8px; background: var(--superficie); color: var(--texto); min-width: 0; }
+input[type="checkbox"] { height: auto; accent-color: var(--cor); }
+input:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--cor); outline-offset: 2px; }
+button { font: inherit; font-weight: 600; height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid transparent; background: var(--cor); color: var(--sobre-cor); cursor: pointer; }
+button:hover { background: var(--cor-forte); }
+button.secundario { background: var(--cartao); color: var(--texto); border-color: var(--borda); }
+button.secundario:hover { background: var(--superficie); }
+button.perigo { background: transparent; color: var(--perigo); border-color: var(--borda); height: 32px; padding: 0 10px; font-size: 13px; }
+button.perigo:hover { background: var(--perigo-fundo); }
 .linha { display:flex; gap:12px; align-items:flex-end; flex-wrap: wrap; }
 .linha label { flex: 1 1 180px; }
 .caixa { flex-direction: row !important; align-items:center; font-weight: 500; }
@@ -107,26 +120,27 @@ button.perigo { background: transparent; color: var(--perigo); border:1px solid 
 .qr { width: 220px; max-width: 100%; background:#fff; padding: 8px; border-radius: 8px; }
 .qr svg { display:block; width:100%; height:auto; }
 code, pre { font-family: ui-monospace, monospace; }
-pre { background: var(--fundo); padding: 12px; border-radius: 9px; font-size: 16px; }
+pre { background: var(--superficie); padding: 12px; border-radius: 8px; font-size: 16px; overflow-x: auto; }
 .topo { display:flex; justify-content: space-between; align-items: center; }
 .cartoes { display:grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-.cartao { border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
-.cartao b { display:block; font-size: 22px; }
+.cartao { background: var(--superficie); border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
+.cartao b { display:block; font-size: 22px; font-weight: 650; }
 .cartao span { color: var(--suave); font-size: 13px; }
 .tabela { overflow-x: auto; }
 table { width:100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align:left; padding: 8px 6px; border-bottom: 1px solid var(--borda); white-space: nowrap; }
 th { color: var(--suave); font-weight: 600; }
 .aviso { border:1px solid var(--borda); border-left-width: 4px; border-radius: 10px; padding: 10px 12px; margin: 8px 0 12px; }
-.aviso.atencao { border-left-color: #b7791f; }
-.aviso.perigo { border-left-color: var(--perigo); }
-.medidores { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
-.medidor { border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
+.aviso p { margin: 0; }
+.aviso.atencao { border-left-color: var(--aviso); background: var(--aviso-fundo); }
+.aviso.perigo { border-left-color: var(--perigo); background: var(--perigo-fundo); }
+.medidores { display:grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.medidor { background: var(--superficie); border:1px solid var(--borda); border-radius: 12px; padding: 12px; }
 .medidor h3 { font-size: 14px; margin: 0 0 2px; }
 .medidor .valor { font-size: 20px; font-weight: 700; }
 .medidor .valor small { font-size: 13px; font-weight: 500; color: var(--suave); }
 .medidor progress { width:100%; height: 10px; margin: 6px 0; accent-color: var(--cor); }
-.medidor.atencao progress { accent-color: #b7791f; }
+.medidor.atencao progress { accent-color: var(--aviso); }
 .medidor.perigo progress { accent-color: var(--perigo); }
 .medidor .dias { display:flex; align-items:flex-end; gap:2px; height: 28px; margin-top: 6px; }
 .medidor .dias i { flex:1; background: var(--cor); opacity:.55; min-height:1px; border-radius: 2px 2px 0 0; }
@@ -137,6 +151,8 @@ th { color: var(--suave); font-weight: 600; }
 export const ADMIN_JS = `
 (() => {
   const $ = (id) => document.getElementById(id);
+  // Mesma escolha de tema do app (claro/escuro), guardada neste mesmo site; sem escolha, segue o aparelho.
+  try { const t = localStorage.getItem('psixia.tema'); if (t === 'claro' || t === 'escuro') document.documentElement.setAttribute('data-tema', t); } catch (e) { /* segue o aparelho */ }
   const mostrar = (id) => { for (const s of ['entrar', 'reserva', 'painel']) $(s).hidden = s !== id; };
   const data = (ms) => ms ? new Date(ms).toLocaleDateString('pt-BR') : '';
   const dinheiro = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
