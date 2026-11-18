@@ -242,7 +242,16 @@ export class ErroAgenda extends Error {
   }
 }
 
-async function chamar(token: string, url: string, init: RequestInit = {}): Promise<Response> {
+const espera = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+/** Tentativas extras quando o Google/Outlook pede para esperar (429 ou 503, ex.: MailboxConcurrency). */
+const TENTATIVAS_EXTRAS = 3;
+
+async function chamar(
+  token: string,
+  url: string,
+  init: RequestInit = {},
+  tentativa = 0,
+): Promise<Response> {
   const r = await contarBusca()(url, {
     // As respostas trazem iniciais de pacientes, convidados e links do Meet: nada disso pode ficar
     // no cache do navegador, que vai para o disco e o "Sair e limpar" não alcança.
@@ -254,6 +263,12 @@ async function chamar(token: string, url: string, init: RequestInit = {}): Promi
       ...init.headers,
     },
   });
+  if ((r.status === 429 || r.status === 503) && tentativa < TENTATIVAS_EXTRAS) {
+    const pedido = Number(r.headers.get('Retry-After'));
+    const ms = Number.isFinite(pedido) && pedido > 0 ? pedido * 1000 : 1000 * 2 ** tentativa;
+    await espera(Math.min(ms, 10_000));
+    return chamar(token, url, init, tentativa + 1);
+  }
   if (!r.ok && r.status !== 404 && r.status !== 410) {
     let detalhe = '';
     try {
@@ -664,8 +679,11 @@ function microsoft(token: string): Calendario {
         await chamar(token, `${GRAPH}/me/calendars?$select=id,name,canEdit&$top=100`)
       ).json()) as { value?: { id: string; name?: string; canEdit?: boolean }[] };
       const agendas = (lista.value ?? []).filter((a) => a.id !== psixiaId);
-      const porAgenda = await Promise.all(
-        agendas.map(async (a) => {
+      // Uma agenda por vez: o Outlook recusa muitas leituras juntas (MailboxConcurrency, limite 4).
+      const porAgenda: CompromissoExterno[][] = [];
+      for (const a of agendas) {
+        porAgenda.push(
+          await (async () => {
           const r: CompromissoExterno[] = [];
           const u = new URL(`${GRAPH}/me/calendars/${encodeURIComponent(a.id)}/calendarView`);
           u.searchParams.set('startDateTime', deLocal(de).toISOString());
@@ -716,8 +734,9 @@ function microsoft(token: string): Calendario {
             proxima = j['@odata.nextLink'];
           }
           return r;
-        }),
-      );
+          })(),
+        );
+      }
       return { agendas: agendas.map((a) => NOME_DA_AGENDA(a)), itens: porAgenda.flat() };
     },
     async cancelarCompromisso(_agendaId, eventoId) {

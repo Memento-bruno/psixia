@@ -223,3 +223,48 @@ describe('religar a agenda depois de desligar (Bruno, 30/10)', () => {
     expect(pedidos.some((p) => p.startsWith('POST'))).toBe(false);
   });
 });
+
+describe('Outlook pedindo para esperar (MailboxConcurrency)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('repete a leitura das agendas e não lê várias ao mesmo tempo', async () => {
+    vi.useFakeTimers();
+    let simultaneas = 0;
+    let maxima = 0;
+    let falhou = false;
+    const resposta = (corpo: unknown, status = 200, cab: Record<string, string> = {}) =>
+      new Response(JSON.stringify(corpo), { status, headers: cab });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/calendarView')) {
+        simultaneas++;
+        maxima = Math.max(maxima, simultaneas);
+        await Promise.resolve();
+        simultaneas--;
+        if (!falhou) {
+          falhou = true;
+          return resposta({ error: { message: 'MailboxConcurrency' } }, 429, {
+            'Retry-After': '1',
+          });
+        }
+        return resposta({ value: [] });
+      }
+      return resposta({
+        value: [
+          { id: 'a', name: 'A' },
+          { id: 'b', name: 'B' },
+          { id: 'c', name: 'C' },
+        ],
+      });
+    });
+    const p = calendario('microsoft', 't').compromissos(
+      '2026-11-01T00:00',
+      '2026-12-01T00:00',
+      null,
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    const r = await p;
+    vi.useRealTimers();
+    expect(r.agendas).toHaveLength(3);
+    expect(maxima).toBe(1);
+  });
+});
