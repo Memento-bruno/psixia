@@ -8,6 +8,7 @@ import type { PacienteLista } from '../banco/consultas';
 import { type Atendimento, TIPOS_PADRAO } from '../banco/convenios';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
 import { apagarAcessosAntigos, esquecerAcessos } from '../nuvem/conta';
+import { emDemonstracao } from './demonstracao';
 import { esquecerFiscal } from './fiscalDoAno';
 
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
@@ -195,7 +196,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   // Bloqueio por inatividade: qualquer toque, tecla ou rolagem reinicia a contagem.
   useEffect(() => {
-    if (situacao !== 'aberto') return;
+    // A demonstração (só em memória) não guarda chave nem se bloqueia sozinha.
+    if (situacao !== 'aberto' || emDemonstracao()) return;
     void guardarChaveNaAba().catch(() => {});
     let timer = 0;
     let ultimoToque = Date.now();
