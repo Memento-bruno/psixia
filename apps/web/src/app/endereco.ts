@@ -11,12 +11,13 @@
 export const DOMINIO: string | null = 'psixia.com.br';
 
 /**
- * O login com Google e Microsoft já funciona no domínio (o Bruno cadastrou os endereços de volta)?
+ * O login com Google e Microsoft já funciona no domínio (o Bruno cadastrou os endereços de volta;
+ * conferido em 18/11 09h45 UTC: o Google aceita psixia.com.br/app/entrar/)?
  * Só então o app no endereço antigo manda as pessoas para o novo. Conferir com
  * https://accounts.google.com/o/oauth2/v2/auth?client_id=…&redirect_uri=https://psixia.com.br/app/entrar/
  * (não pode dar redirect_uri_mismatch).
  */
-export const LOGIN_NO_DOMINIO = false;
+export const LOGIN_NO_DOMINIO = true;
 
 /** O endereço antigo do app e da agenda, no workers.dev do Cloudflare. */
 const AGENDA_ANTIGA = 'https://psixia-agenda.brunofelixf.workers.dev';
