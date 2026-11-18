@@ -22,7 +22,13 @@ import type { AgendaExterna, TituloEvento } from '../banco/agendaExterna';
 import { pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
 import { NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
-import { entrarNaNuvem, entrarNestaJanela, esquecerAcesso } from '../nuvem/conta';
+import {
+  AVISO_GOOGLE_NAO_VERIFICADO,
+  entrarNaNuvem,
+  entrarNestaJanela,
+  esquecerAcesso,
+  GOOGLE_VERIFICADO,
+} from '../nuvem/conta';
 import { PreferenciasAgenda } from './AgendamentoPaciente';
 import { CabecalhoInterno } from './comum';
 
@@ -119,6 +125,11 @@ export function TelaAgendaExterna() {
                   <CalendarDays size={16} aria-hidden />
                   {abrindo === p ? 'Esperando o login…' : `Ligar ${NOME_AGENDA_EXTERNA[p]}`}
                 </Botao>
+                {p === 'google' && !GOOGLE_VERIFICADO && (
+                  <p className="m-0 basis-full text-xs text-texto-suave">
+                    {AVISO_GOOGLE_NAO_VERIFICADO}
+                  </p>
+                )}
               </section>
             );
           })}

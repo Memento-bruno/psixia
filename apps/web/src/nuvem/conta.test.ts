@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  escoposDoLogin,
+  GOOGLE_VERIFICADO,
   mostrarListaDeContas,
   navegadorDoIphone,
   provaDoCodigo,
@@ -27,6 +29,22 @@ describe('mostrarListaDeContas', () => {
   it('o Google reabrindo o app entra direto', () => {
     expect(mostrarListaDeContas('google', 'conta', true)).toBe(false);
     expect(mostrarListaDeContas('google', 'nuvem', true)).toBe(false);
+  });
+});
+
+describe('permissões do login (publicação, 18/11)', () => {
+  const SENSIVEIS = /calendar\.readonly|calendar\.events|gmail/;
+  it('sem a verificação do Google, entrar pela conta Google pede só a pasta do app', () => {
+    expect(GOOGLE_VERIFICADO).toBe(false);
+    expect(escoposDoLogin('conta', 'google')).toBe('https://www.googleapis.com/auth/drive.appdata');
+    expect(escoposDoLogin('nuvem', 'google')).not.toMatch(SENSIVEIS);
+  });
+  it('a agenda e o e-mail continuam pedindo as permissões deles, à parte', () => {
+    expect(escoposDoLogin('agenda', 'google')).toContain('calendar.readonly');
+    expect(escoposDoLogin('email', 'google')).toContain('gmail.send');
+  });
+  it('a Microsoft continua ligando a agenda junto com a conta', () => {
+    expect(escoposDoLogin('conta', 'microsoft')).toContain('Calendars.ReadWrite');
   });
 });
 

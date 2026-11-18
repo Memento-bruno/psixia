@@ -14,7 +14,7 @@ test('ajuda: dúvidas comuns e informações para o suporte sem dado de paciente
   await expect(page.getByText('minhaclinica.db')).toBeVisible();
   const info = page.getByLabel('Informações para o suporte');
   await expect(info).toContainText(`Pacientes: ${PACIENTES_EXEMPLO.length}`);
-  await expect(info).toContainText('Versão: 2.0.0-beta+');
+  await expect(info).toContainText('Versão: 2.0.0+');
   const texto = (await info.textContent()) ?? '';
   for (const p of PACIENTES_EXEMPLO) expect(texto).not.toContain(p.nome);
   const email = page.getByRole('link', { name: 'Escrever e-mail' });

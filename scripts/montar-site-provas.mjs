@@ -96,6 +96,10 @@ const trocar = (caminho, politica) => `${caminho}
   ! Content-Security-Policy
   Content-Security-Policy: ${politica}
 `;
+// Publicação (18/11): a página inicial, o manifesto e /sobre/ (privacidade e termos) aparecem nas
+// buscas; o resto (app, login, provas) continua com "noindex". O Google pede a página inicial e a
+// política de privacidade públicas para o login sair do modo de teste.
+const liberarBusca = ['/', '/index.html', '/manifesto', '/manifesto.html', '/sobre/*'];
 writeFileSync(
   'site/_headers',
   `/*
@@ -106,6 +110,7 @@ writeFileSync(
   X-Robots-Tag: noindex
   Content-Security-Policy: ${csp('')}
 
+${liberarBusca.map((c) => `${c}\n  ! X-Robots-Tag\n`).join('\n')}
 ${trocar('/prova-2/*', csp('', ' https:'))}
 ${trocar('/prova-3/*', csp(" 'unsafe-eval'"))}
 ${trocar('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}
