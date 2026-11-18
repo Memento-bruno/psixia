@@ -15,12 +15,13 @@ import { pedir } from '../banco/cliente';
 import type { PacienteLista } from '../banco/consultas';
 import type { ReservaDoServidor } from '../banco/reservaAgenda';
 import { compromissosEntre } from './agendaExterna';
+import { AGENDA_URL } from './endereco';
 import { lerPreferencias } from './preferencias';
 import { montarPublicacao, ocupadosDe } from './publicacaoAgenda';
 import { useSessao } from './sessao';
 
-/** O Worker da agenda pública (outra origem; ADR 0028, item 1). Quando houver domínio, muda aqui. */
-export const AGENDA_URL = 'https://psixia-agenda.brunofelixf.workers.dev';
+// O Worker da agenda pública (outra origem; ADR 0028, item 1): o endereço vem de endereco.ts.
+export { AGENDA_URL };
 
 export const enderecoDaAgenda = (apelido: string, linkId = 'principal') =>
   linkId === 'principal' ? `${AGENDA_URL}/${apelido}` : `${AGENDA_URL}/${apelido}/${linkId}`;

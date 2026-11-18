@@ -4,6 +4,8 @@
 // deixa passar. Custo: cada CSS/JS acorda o Worker (2 pedidos por visita, a ficha só ao tocar num
 // horário), longe do limite gratuito (100 mil por dia); o navegador guarda por 5 minutos. Os testes
 // usam `worker.ts` direto e leem `publico/` do disco.
+
+import { paraOEnderecoNovo } from '../mudanca';
 import agendaCss from './publico/_/agenda.css';
 import agendaJs from './publico/_/agenda.js';
 import fichaJs from './publico/_/ficha.js';
@@ -43,7 +45,15 @@ const ARQUIVOS: Record<string, Arquivo> = {
 export { AgendaDO } from './worker';
 
 export default {
-  async fetch(req: Request, env: EnvAgenda): Promise<Response> {
+  async fetch(req: Request, env: EnvAgenda & { ENDERECO_NOVO?: string }): Promise<Response> {
+    // Depois da virada para o domínio (servidor/mudanca.ts): as páginas das agendas e do paciente
+    // vão para o endereço novo; a API do app e as voltas do login (/_/) continuam aqui.
+    const mudou = paraOEnderecoNovo(
+      req,
+      env.ENDERECO_NOVO,
+      (c) => c.startsWith('/api/') || c.startsWith('/_/'),
+    );
+    if (mudou) return mudou;
     const a = ARQUIVOS[new URL(req.url).pathname];
     if (a && (req.method === 'GET' || req.method === 'HEAD'))
       return new Response(req.method === 'HEAD' ? null : a.corpo, {
