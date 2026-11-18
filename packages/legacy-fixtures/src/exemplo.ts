@@ -19,6 +19,8 @@ export interface OpcoesExemplo {
   hoje: string;
   pacientes?: number;
   semente?: number;
+  /** Consultório "cheio" e com quase 2 anos de história (a demonstração: 20 pacientes que mostram todos os gráficos). */
+  demonstracao?: boolean;
 }
 
 const FEMININOS = [
@@ -566,6 +568,7 @@ export function bancoDeExemplo({
   hoje,
   pacientes: total = 100,
   semente = 31102026,
+  demonstracao = false,
 }: OpcoesExemplo): BancoLegado {
   const { sorte, um, entre } = gerador(semente);
   const pesado = (xs: readonly [string, number][]) => {
@@ -588,6 +591,7 @@ export function bancoDeExemplo({
   // Sessões por paciente, na forma do banco real: muitos vêm poucas vezes, alguns ficam meses.
   const quantasSessoes = () => {
     const r = sorte();
+    if (demonstracao) return r < 0.1 ? entre(2, 6) : r < 0.55 ? entre(25, 60) : entre(60, 110);
     if (r < 0.22) return 0;
     if (r < 0.5) return entre(1, 3);
     if (r < 0.72) return entre(4, 9);
@@ -613,10 +617,10 @@ export function bancoDeExemplo({
     const ritmo = sorte() < 0.7 ? 7 : 14;
     // Cadastro nos últimos 14 meses; quem tem muitas sessões começou mais cedo.
     // Um terço está em terapia agora: as sessões terminam perto de hoje.
-    const emCurso = n > 0 && sorte() < 0.4;
+    const emCurso = n > 0 && sorte() < (demonstracao ? 0.75 : 0.4);
     const diasAtras = emCurso
-      ? Math.min(420, Math.round(n * ritmo * 1.1) + entre(0, 6))
-      : Math.min(420, Math.max(n * ritmo + entre(0, 60), entre(5, 420)));
+      ? Math.min(demonstracao ? 650 : 420, Math.round(n * ritmo * 1.1) + entre(0, 6))
+      : Math.min(demonstracao ? 650 : 420, Math.max(n * ritmo + entre(0, 60), entre(5, 420)));
     let inicioMs = hojeMs - diasAtras * DIA;
     while ([0, 6].includes(new Date(inicioMs).getUTCDay())) inicioMs += DIA;
     const cadastro = diaIso(inicioMs);
@@ -625,6 +629,11 @@ export function bancoDeExemplo({
 
     let d = inicioMs + entre(0, 7) * DIA;
     while ([0, 6].includes(new Date(d).getUTCDay())) d += DIA;
+    // Demonstração: cada paciente tem o seu dia da semana (sem isso, quase todos caem na segunda).
+    if (demonstracao) {
+      const dia = um([1, 2, 3, 4, 5]);
+      while (new Date(d).getUTCDay() !== dia) d += DIA;
+    }
     let ultima: number | null = null;
     const datas: string[] = [];
     for (let k = 0; k < n && d <= hojeMs; k++) {
@@ -688,7 +697,7 @@ export function bancoDeExemplo({
 
     // No banco real, mais da metade de quem faz sessões tem anamnese, e metade destes, histórico.
     const primeira = datas[0];
-    if (primeira && n >= 2 && sorte() < 0.6) {
+    if (primeira && n >= 2 && (demonstracao || sorte() < 0.6)) {
       const t = tema();
       const linha: Linha = { id: uuid(), paciente_id: codigo };
       for (const [campo, { taxa, frases }] of Object.entries(ANAMNESE)) {
@@ -705,7 +714,7 @@ export function bancoDeExemplo({
       linha.data_criacao = br(primeira);
       anamnese.push(linha);
 
-      if (sorte() < 0.5) {
+      if (demonstracao || sorte() < 0.5) {
         const medica = sorte() < 0.6;
         const substancias = sorte() < 0.06;
         const psico = sorte() < 0.2;
