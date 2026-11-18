@@ -17,6 +17,7 @@ const TIPOS: Record<string, string> = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
+  woff2: 'font/woff2',
 };
 
 type Pedido = { metodo: string; caminho: string; corpo: string };

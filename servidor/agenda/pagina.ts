@@ -82,7 +82,7 @@ const iniciais = (nome: string) =>
 
 /** O bloco de estilo de cada página (só a cor dela); vai com o resumo na CSP. */
 export const estiloDaCor = (cor: string | null) =>
-  `:root{--cor:${cor && /^#[0-9a-f]{6}$/.test(cor) ? cor : '#0f766e'}}`;
+  `:root{--cor:${cor && /^#[0-9a-f]{6}$/.test(cor) ? cor : '#2549b8'}}`;
 
 /** Resumo (base64) de um bloco inline, para a CSP aceitar só ele. */
 export async function resumoCsp(texto: string): Promise<string> {
@@ -102,6 +102,7 @@ export const cspDaPagina = (resumoEstilo: string, turnstile = false) =>
     `script-src 'self' 'wasm-unsafe-eval'${turnstile ? ` ${TURNSTILE}` : ''}`,
     `style-src 'self' ${resumoEstilo}`,
     "img-src 'self' data:",
+    "font-src 'self'",
     "connect-src 'self'",
     ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
     "base-uri 'none'",

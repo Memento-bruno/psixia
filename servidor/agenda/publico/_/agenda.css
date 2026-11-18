@@ -1,23 +1,40 @@
-/* Página pública da agenda (ADR 0028). Clara, sem fontes de fora, boa no celular. */
+/* Página pública da agenda (ADR 0028). Mesmo estilo "Clínico" do app (packages/ui/src/tokens.css):
+   fundo cinza-claro, cartões brancos, Inter, azul Psixia; claro e escuro seguem o aparelho.
+   Sem fontes de fora: a Inter vai junto (inter.woff2, mesma origem). */
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("/_/inter.woff2") format("woff2-variations");
+}
 :root {
-  --fundo: #f7f7f5;
+  --fundo: #f3f5f9;
   --cartao: #ffffff;
-  --texto: #1c1f1e;
-  --suave: #5b6260;
-  --borda: #e2e4e1;
-  --indisp: #eceeeb;
-  --indisp-texto: #8a908d;
+  --texto: #111827;
+  --suave: #4b5563;
+  --borda: #e5e7eb;
+  --campo: #e9edf4;
+  --indisp: #e9edf4;
+  --indisp-texto: #6b7280;
+  --primaria: #2549b8;
+  --erro: var(--erro);
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.08);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fundo: #121514;
-    --cartao: #1b1f1e;
-    --texto: #eef1ef;
-    --suave: #a3aaa7;
-    --borda: #2c3230;
-    --indisp: #232827;
-    --indisp-texto: #6f7774;
+    --fundo: #0f1115;
+    --cartao: #15181e;
+    --texto: #e7e9ee;
+    --suave: #9aa1ad;
+    --borda: #262a33;
+    --campo: #1a1d24;
+    --indisp: #1a1d24;
+    --indisp-texto: #8a919c;
+    --primaria: #8eaaff;
+    --erro: #ff8a7a;
+    --sombra: none;
     color-scheme: dark;
   }
 }
@@ -32,7 +49,8 @@ body {
   background: var(--fundo);
   color: var(--texto);
   font:
-    16px / 1.5 system-ui,
+    16px / 1.5 "Inter Variable",
+    system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
@@ -59,10 +77,13 @@ body {
   color: #fff;
   font-weight: 700;
   font-size: 20px;
+  box-shadow: var(--sombra);
 }
 h1 {
   margin: 0;
   font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.25;
 }
 .sub {
@@ -154,7 +175,8 @@ dialog button {
 .dia {
   background: var(--cartao);
   border: 1px solid var(--borda);
-  border-radius: 14px;
+  box-shadow: var(--sombra);
+  border-radius: 16px;
   padding: 10px;
 }
 .dia h4 {
@@ -186,7 +208,7 @@ dialog button {
   min-height: 44px;
   min-width: 72px;
   padding: 0 10px;
-  border-radius: 10px;
+  border-radius: 12px;
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
@@ -200,7 +222,7 @@ dialog button {
 .h.livre:hover,
 .h.livre:focus-visible {
   background: var(--cor);
-  color: #fff;
+  color: var(--sobre-cor, #fff);
   outline: none;
 }
 .h.indisp {
@@ -224,8 +246,9 @@ dialog button {
 }
 dialog {
   border: 1px solid var(--borda);
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 20px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.18);
   background: var(--cartao);
   color: var(--texto);
   max-width: min(440px, calc(100vw - 32px));
@@ -296,7 +319,7 @@ legend {
   padding: 0 12px;
   border-radius: 10px;
   border: 1px solid var(--borda);
-  background: var(--fundo);
+  background: var(--campo);
   color: var(--texto);
   font: inherit;
 }
@@ -305,10 +328,10 @@ legend {
   outline-offset: 1px;
 }
 .campo input[aria-invalid="true"] {
-  border-color: #b42318;
+  border-color: var(--erro);
 }
 .erro {
-  color: #b42318;
+  color: var(--erro);
   font-size: 14px;
 }
 .marcar {
@@ -368,8 +391,8 @@ blockquote {
   margin: 0;
   padding: 10px 12px;
   border-left: 3px solid var(--cor);
-  background: var(--fundo);
-  border-radius: 6px;
+  background: var(--campo);
+  border-radius: 8px;
 }
 dialog {
   max-height: calc(100dvh - 32px);
@@ -439,5 +462,42 @@ footer a {
   margin: 4px 0;
 }
 .conta .erro {
-  color: #b42318;
+  color: var(--erro);
+}
+/* Ajustes finais do estilo Clínico: links na cor primária, aviso de login como cartão. */
+a {
+  color: var(--primaria);
+}
+footer a {
+  color: var(--primaria);
+}
+.conta {
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: var(--sombra);
+}
+.conta .entrar {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--borda);
+  background: var(--cartao);
+  color: var(--texto);
+  text-decoration: none;
+  font-weight: 600;
+  margin: 4px 8px 4px 0;
+}
+.conta .entrar:hover,
+.conta .entrar:focus-visible {
+  border-color: var(--primaria);
+  color: var(--primaria);
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--primaria);
+  outline-offset: 2px;
+}
+.navegar button:hover:not(:disabled),
+dialog button:hover {
+  border-color: var(--primaria);
 }
