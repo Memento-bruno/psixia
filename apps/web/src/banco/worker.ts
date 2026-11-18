@@ -1361,29 +1361,6 @@ const tratadores: {
     }
     return importarBytes(dados, `minhaclinica-exemplo-${hoje}.db`);
   },
-  entrarDemonstracao: async ({ hoje, pacientes }) => {
-    // Só em memória: nada vai para o OPFS, para o cofre, para a conta nem para a nuvem. Ao fechar a
-    // aba (ou bloquear), tudo some. Nunca por cima de um banco real aberto.
-    if (banco)
-      throw new ErroApp('demonstracao', 'Feche o app (Sair) antes de abrir a demonstração.');
-    const db = new sqlite3.oo1.DB(':memory:', 'c');
-    banco = usarConexao(db, aleatorio(32), ':memory:');
-    garantirFormulariosPadrao(banco);
-    const exemplo = new sqlite3.oo1.DB(':memory:', 'c');
-    let dados: Uint8Array;
-    try {
-      escreverBancoLegado(
-        adaptarBancoWasm(exemplo),
-        bancoDeExemplo({ hoje, pacientes }),
-        'v1.0.6.0',
-      );
-      dados = sqlite3.capi.sqlite3_js_db_export(exemplo);
-    } finally {
-      exemplo.close();
-    }
-    importarBytes(dados, `demonstracao-${hoje}.db`);
-    return situacao();
-  },
   contarDados: async () => contarDadosDePacientes(aberto()),
   apagarDados: async ({ provedor, token, nome }) => {
     const b = aberto();
