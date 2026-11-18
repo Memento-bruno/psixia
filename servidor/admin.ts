@@ -96,7 +96,9 @@ export const ADMIN_CSS = `
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin:0; background:var(--fundo); color:var(--texto); font:15px/1.5 "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+main { width: 100%; padding: 24px 16px 64px; }
+@media (min-width: 900px) { main { padding: 28px 40px 64px; } }
+#entrar, #reserva { max-width: 480px; margin-left: auto; margin-right: auto; }
 .marca { display:flex; align-items:center; gap:12px; margin: 0 0 20px; }
 .marca img { width: 40px; height: 40px; border-radius: 50%; display:block; }
 h1 { font-size: 22px; font-weight: 650; letter-spacing: -.01em; margin: 0; }
