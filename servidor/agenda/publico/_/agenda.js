@@ -5,6 +5,11 @@
 (() => {
   const semanas = [...document.querySelectorAll('.semana')];
   const nav = document.getElementById('navegar');
+  // Hoje (em Brasília, como os horários) em destaque na grade, como na Agenda do app.
+  try {
+    const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    document.querySelectorAll(`.dia[data-data="${hoje}"]`).forEach((d) => d.classList.add('hoje'));
+  } catch {}
   if (semanas.length && nav) {
     document.documentElement.classList.add('js');
     const qual = document.getElementById('qual');
