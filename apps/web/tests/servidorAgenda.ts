@@ -9,7 +9,7 @@ import { type Banco, executar, preparar } from '../../../servidor/agenda/agendas
 import { apiPaciente, areaPaciente, login, pagina, rotear } from '../../../servidor/agenda/worker';
 import { nav } from './apoio';
 
-export const AGENDA = 'https://psixia-agenda.brunofelixf.workers.dev';
+export const AGENDA = 'https://agenda.psixia.com.br';
 /** Os arquivos estáticos da página pública (no Cloudflare, servidos sem o Worker). */
 const PUBLICO = fileURLToPath(new URL('../../../servidor/agenda/publico', import.meta.url));
 const TIPOS: Record<string, string> = {

@@ -1,13 +1,22 @@
-// Endereço próprio do Psixia (Bruno, 18/11: psixia.com.br, no registro.br). Enquanto DOMINIO for null, tudo continua
-// no workers.dev e nada aqui muda o app. Na virada (o Bruno comprou e o domínio está ligado aos
-// Workers), basta pôr o domínio aqui e seguir a lista de publicar/dominio.md:
-// - o app no endereço antigo mostra "O Psixia mudou de endereço" e só oferece ir para o novo
-//   depois de tudo estar salvo na nuvem (o banco do navegador é preso ao endereço);
+// Endereço próprio do Psixia (Bruno, 18/11: psixia.com.br, no registro.br). Virada feita em 18/11
+// ("Todas as páginas do aplicativo precisam estar em psixia.com.br"), seguindo publicar/dominio.md:
 // - a agenda pública passa a ser agenda.<domínio>;
-// - os links antigos da agenda e as páginas do site redirecionam (servidor/agenda, apps/site/mudou.js).
+// - os links antigos da agenda e as páginas do site redirecionam (servidor/agenda, apps/site/mudou.js);
+// - o app no endereço antigo mostra "O Psixia mudou de endereço" e só oferece ir para o novo
+//   depois de tudo estar salvo na nuvem (o banco do navegador é preso ao endereço). Esse aviso
+//   espera LOGIN_NO_DOMINIO: sem os endereços novos cadastrados no Google e na Microsoft, o login
+//   no domínio falha (redirect_uri_mismatch) e ninguém deve ser mandado para lá.
 
 /** O domínio do Psixia, sem https:// (ex.: 'psixia.com.br'), ou null antes da virada. */
-export const DOMINIO: string | null = null;
+export const DOMINIO: string | null = 'psixia.com.br';
+
+/**
+ * O login com Google e Microsoft já funciona no domínio (o Bruno cadastrou os endereços de volta)?
+ * Só então o app no endereço antigo manda as pessoas para o novo. Conferir com
+ * https://accounts.google.com/o/oauth2/v2/auth?client_id=…&redirect_uri=https://psixia.com.br/app/entrar/
+ * (não pode dar redirect_uri_mismatch).
+ */
+export const LOGIN_NO_DOMINIO = false;
 
 /** O endereço antigo do app e da agenda, no workers.dev do Cloudflare. */
 const AGENDA_ANTIGA = 'https://psixia-agenda.brunofelixf.workers.dev';
@@ -16,7 +25,7 @@ const AGENDA_ANTIGA = 'https://psixia-agenda.brunofelixf.workers.dev';
 export const AGENDA_URL = DOMINIO ? `https://agenda.${DOMINIO}` : AGENDA_ANTIGA;
 
 /** O app no endereço novo, ou null antes da virada. */
-export const APP_NOVO = DOMINIO ? `https://${DOMINIO}/app/` : null;
+export const APP_NOVO = DOMINIO && LOGIN_NO_DOMINIO ? `https://${DOMINIO}/app/` : null;
 
 /** Este navegador abriu o app no endereço antigo, e o Psixia já mudou? */
 export function noEnderecoAntigo(
