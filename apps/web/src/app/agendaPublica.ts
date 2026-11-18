@@ -130,6 +130,8 @@ function gravarBusca(b: Busca) {
 }
 
 let buscando: Promise<ResultadoBusca | null> | null = null;
+/** A busca forçada que espera a que está em curso (que pode ter lido a fila antes). */
+let depois: Promise<ResultadoBusca | null> | null = null;
 
 /** O corpo assinado tem teto (64 KB no servidor): os envelopes que não cabem ficam para a próxima. */
 const ESPACO_ENVELOPES = 56 * 1024;
@@ -151,7 +153,18 @@ function cabeNoCorpo(fila: readonly EnvelopeParaEnviar[]): EnvelopeParaEnviar[] 
  * entraram, ou null se não era hora (ou não há agenda).
  */
 export function buscarPedidosAgenda(forcar = false): Promise<ResultadoBusca | null> {
-  if (buscando) return buscando;
+  if (buscando) {
+    if (!forcar) return buscando;
+    // Pedida agora (ex.: "Liberar na área do paciente"): a busca em curso pode ter lido a fila de
+    // envelopes antes da mudança, então roda mais uma assim que ela acabar.
+    depois ??= buscando
+      .catch(() => null)
+      .then(() => {
+        depois = null;
+        return buscarPedidosAgenda(true);
+      });
+    return depois;
+  }
   buscando = (async () => {
     const config = await pedir('obterAgendaPublica', {});
     if (!config) return null;

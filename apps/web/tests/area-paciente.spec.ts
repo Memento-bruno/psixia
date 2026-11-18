@@ -391,6 +391,12 @@ test('cartão na ficha: convida, libera o diário, recebe e desliga a área', as
   v.on('console', (m) => {
     if (m.type() === 'error') erros.push(m.text());
   });
+  /** "Atualizar" na página do paciente, esperando acabar (enquanto busca, a lista some). */
+  const atualizarPaciente = async () => {
+    await v.getByRole('button', { name: 'Atualizar' }).click();
+    await expect(v.getByText('Vendo se chegou algo novo…')).toHaveCount(0, { timeout: 20_000 });
+    await expect(v.getByRole('button', { name: 'Atualizar' })).toBeVisible();
+  };
   await v.goto(link as string);
   await v.getByRole('link', { name: 'Entrar com Google' }).click();
   await expect(v.getByText('Pronto! Você entrou na área de Joana Inventada Araújo')).toBeVisible({
@@ -422,7 +428,7 @@ test('cartão na ficha: convida, libera o diário, recebe e desliga a área', as
   await expect
     .poll(
       async () => {
-        await v.getByRole('button', { name: 'Atualizar' }).click();
+        await atualizarPaciente();
         return v.getByRole('button', { name: /Diário de humor/ }).count();
       },
       { timeout: 30_000 },
@@ -451,7 +457,7 @@ test('cartão na ficha: convida, libera o diário, recebe e desliga a área', as
   await expect
     .poll(
       async () => {
-        await v.getByRole('button', { name: 'Atualizar' }).click();
+        await atualizarPaciente();
         return v.getByRole('heading', { name: 'Área fechada' }).count();
       },
       { timeout: 30_000 },
