@@ -25,15 +25,17 @@ test('lista de espera, horário livre e confirmação da sessão', async ({ page
   const { data, dias } = proximaTerca();
   await usarExemplo(page);
 
-  // Configurações › Google Agenda e Outlook: o horário de atendimento e o link de agendamento.
+  // Configurações › Horários de atendimento, e depois Google Agenda e Outlook (link de agendamento).
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  await page.getByRole('link', { name: /Horários de atendimento/ }).click();
   const horario = page.getByRole('form', { name: 'Horário de atendimento' });
   // Formulário novo (15/11): vem com segunda a sexta das 8h às 18h; a terça fica das 8h às 12h.
   await expect(horario.getByLabel('Começo do período 1 de terça')).toHaveValue('08:00');
   await horario.getByLabel('Fim do período 1 de terça').fill('12:00');
   await horario.getByRole('button', { name: 'Salvar horário' }).click();
   await expect(horario.getByRole('status')).toHaveText('Salvo.');
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
   const link = page.getByRole('form', { name: 'Agendamento pelo paciente' });
   await link.getByLabel('Link da sua página de agendamento').fill('calendar.app.google/x');
   await link.getByRole('button', { name: 'Salvar link' }).click();

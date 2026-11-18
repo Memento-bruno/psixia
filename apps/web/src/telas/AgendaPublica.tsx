@@ -2,8 +2,10 @@
 // o link da agenda da psicóloga para a bio do Instagram, com vários links para a mesma agenda
 // (Instagram, cartão, campanha), cada um com nome, para saber de onde veio o contato e desligar um
 // sem derrubar os outros. Quem abre vê só horários livres e blocos "indisponível".
+
 import { GUARDA_PEDIDO_MESES_OPCOES, sugerirApelido, VARIAVEIS_MODELO } from '@psixia/core';
 import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psixia/ui';
+import { Link } from '@tanstack/react-router';
 import { Globe, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import {
@@ -96,8 +98,11 @@ function CriarAgenda({ aoCriar }: { aoCriar: (c: ConfigAgendaPublica) => void })
     <form onSubmit={(ev) => void criar(ev)} noValidate className="flex flex-col gap-3">
       {!prefs.horario && (
         <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-          Cadastre o horário de atendimento acima: a agenda pública só oferece horários dentro dos
-          seus períodos.
+          Cadastre os{' '}
+          <Link to="/configuracoes/horarios" className="font-semibold underline">
+            horários de atendimento
+          </Link>
+          : a agenda pública só oferece horários dentro dos seus períodos.
         </p>
       )}
       {semDados && (

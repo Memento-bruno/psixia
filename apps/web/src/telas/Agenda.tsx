@@ -427,7 +427,7 @@ function HorariosLivres({
     return (
       <p className="m-0 flex flex-wrap items-center gap-1 px-1 text-xs text-texto-suave">
         {naLista} {naLista === 1 ? 'pessoa espera' : 'pessoas esperam'} horário.
-        <Link to="/configuracoes/agenda" className="text-primaria">
+        <Link to="/configuracoes/horarios" className="text-primaria">
           Diga seu horário de atendimento
         </Link>
         para a Agenda mostrar os horários livres.

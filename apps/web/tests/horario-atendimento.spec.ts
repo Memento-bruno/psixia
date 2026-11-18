@@ -7,7 +7,7 @@ import { nav, usarExemplo } from './apoio';
 test('vários períodos, meia-noite, pausa, cópia, férias e prévia', async ({ page }) => {
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
-  await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  await page.getByRole('link', { name: /Horários de atendimento/ }).click();
   const form = page.getByRole('form', { name: 'Horário de atendimento' });
   const segunda = form.getByRole('group', { name: 'segunda' });
 
@@ -53,6 +53,7 @@ test('vários períodos, meia-noite, pausa, cópia, férias e prévia', async ({
   await expect(datas).toContainText(`Férias05/01/${ano} a 16/01/${ano} · Recesso`);
 
   // Prévia: a segunda dos próximos 7 dias mostra a grade das 20h, e a terça pula a pausa.
+  await form.getByText('Prévia dos próximos 7 dias').click();
   const previa = form.getByRole('region', { name: 'Prévia da semana' });
   await expect(previa.getByRole('listitem').filter({ hasText: /^segunda/i })).toContainText(
     '08:00 · 09:00 · 20:00 · 21:00 · 22:00 · 23:00',

@@ -44,6 +44,7 @@ import { TelaMesFinanceiro } from './telas/FinanceiroMes';
 import { TelaEditarPaciente, TelaNovoPaciente } from './telas/FormPaciente';
 import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
+import { TelaHorarios } from './telas/HorarioAtendimento';
 import { TelaIdentidade } from './telas/Identidade';
 import { TelaKitWhatsApp } from './telas/KitWhatsApp';
 import { TelaLgpd } from './telas/Lgpd';
@@ -556,6 +557,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/agenda',
     component: TelaAgendaExterna,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/horarios',
+    component: TelaHorarios,
   }),
   createRoute({
     getParentRoute: () => raiz,

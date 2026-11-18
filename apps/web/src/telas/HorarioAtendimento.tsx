@@ -1,4 +1,5 @@
-// Configurações › Agenda › Horário de atendimento (agenda pública, ADR 0028, pedido do Bruno em
+// Configurações › Horários de atendimento (tela própria desde 18/11, compacta; antes ficava dentro de
+// Google Agenda e Outlook) (agenda pública, ADR 0028, pedido do Bruno em
 // 15/11): vários períodos por dia (inclusive passando da meia-noite), pausas, dias sem atendimento
 // (folga, férias, feriado), dia avulso com horário diferente e as regras dos horários oferecidos.
 // Copia os períodos de um dia para outros e mostra a prévia dos próximos 7 dias. O mesmo horário
@@ -21,11 +22,12 @@ import {
   type TipoExcecao,
 } from '@psixia/core';
 import { Botao, CampoEscolha, CampoTexto, estiloBotao, Info } from '@psixia/ui';
-import { CalendarOff, Clock, Copy, Plus, Trash2 } from 'lucide-react';
+import { CalendarOff, Clock, Coffee, Copy, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import { ehFeriadoNacional } from '../app/listaEspera';
 import { gravarPreferencias, usePreferencias } from '../app/preferencias';
 import { ErroBanco } from '../banco/cliente';
+import { CabecalhoInterno } from './comum';
 
 /** Segunda primeiro, como na Agenda. */
 const DIAS = [
@@ -119,7 +121,7 @@ export function HorarioAtendimentoConfig() {
       onSubmit={(ev) => void salvar(ev)}
       noValidate
       aria-label="Horário de atendimento"
-      className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie-elevada p-4"
     >
       <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
         <Clock size={18} aria-hidden className="text-primaria" />
@@ -133,7 +135,7 @@ export function HorarioAtendimentoConfig() {
         </Info>
       </h2>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col">
         {DIAS.map((d) => (
           <DiaDaSemana
             key={d.valor}
@@ -233,89 +235,110 @@ function DiaDaSemana({
   return (
     <fieldset
       aria-label={nome}
-      className="m-0 flex flex-col gap-2 rounded-xl border border-borda p-3"
+      className="m-0 flex flex-wrap items-start gap-x-3 gap-y-2 border-0 border-t border-borda p-0 py-2.5 first:border-t-0"
     >
       <legend className="sr-only">{nome}</legend>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-20 text-sm font-semibold capitalize">{nome}</span>
-        {!periodos.length && <span className="text-sm text-texto-suave">Não atende</span>}
-        <span className="ml-auto flex flex-wrap gap-1.5">
+      <span className="w-20 shrink-0 pt-1.5 text-sm font-semibold capitalize">{nome}</span>
+      <span className="order-2 ml-auto flex gap-1 sm:order-3 sm:ml-0">
+        <Botao
+          tamanho="pequeno"
+          variante="secundaria"
+          aria-label={`Adicionar período na ${nome}`}
+          onClick={() => {
+            const ultimo = periodos.at(-1);
+            const de = ultimo ? ultimo.ate : '08:00';
+            aoMudar([...periodos, { de, ate: paraHora(Number(de.slice(0, 2)) * 60 + 120) }]);
+          }}
+        >
+          <Plus size={14} aria-hidden /> Período
+        </Botao>
+        {periodos.length > 0 && (
           <Botao
             tamanho="pequeno"
-            variante="secundaria"
-            aria-label={`Adicionar período na ${nome}`}
+            variante="fantasma"
+            aria-label={`Copiar os períodos de ${nome} para outros dias`}
+            aria-expanded={copiando}
             onClick={() => {
-              const ultimo = periodos.at(-1);
-              const de = ultimo ? ultimo.ate : '08:00';
-              aoMudar([...periodos, { de, ate: paraHora(Number(de.slice(0, 2)) * 60 + 120) }]);
+              setCopiando(!copiando);
+              setDestinos([]);
             }}
           >
-            <Plus size={14} aria-hidden /> Período
+            <Copy size={14} aria-hidden /> Copiar
           </Botao>
-          {periodos.length > 0 && (
-            <Botao
-              tamanho="pequeno"
-              variante="fantasma"
-              aria-label={`Copiar os períodos de ${nome} para outros dias`}
-              aria-expanded={copiando}
-              onClick={() => {
-                setCopiando(!copiando);
-                setDestinos([]);
-              }}
-            >
-              <Copy size={14} aria-hidden /> Copiar
-            </Botao>
-          )}
-        </span>
+        )}
+      </span>
+      <div className="order-3 flex basis-full flex-col gap-1.5 sm:order-2 sm:basis-0 sm:flex-1">
+        {!periodos.length && <span className="pt-1.5 text-sm text-texto-suave">Não atende</span>}
+        <ListaPeriodos periodos={periodos} onde={nome} aoMudar={aoMudar} />
+        {copiando && (
+          <div className="flex flex-col gap-2 rounded-lg bg-superficie p-2">
+            <span className="text-xs text-texto-suave">Copiar os períodos de {nome} para:</span>
+            <div className="flex flex-wrap gap-1.5">
+              {DIAS.filter((d) => d.valor !== dia).map((d) => {
+                const ligado = destinos.includes(d.valor);
+                return (
+                  <button
+                    key={d.valor}
+                    type="button"
+                    aria-pressed={ligado}
+                    aria-label={`copiar para ${d.longo}`}
+                    onClick={() =>
+                      setDestinos(
+                        ligado ? destinos.filter((x) => x !== d.valor) : [...destinos, d.valor],
+                      )
+                    }
+                    className={estiloBotao({
+                      variante: ligado ? 'suave' : 'secundaria',
+                      tamanho: 'pequeno',
+                    })}
+                  >
+                    {d.curto}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex gap-2">
+              <Botao
+                tamanho="pequeno"
+                variante="primaria"
+                disabled={!destinos.length}
+                onClick={() => {
+                  aoCopiar(destinos);
+                  setCopiando(false);
+                }}
+              >
+                Copiar para {destinos.length || 'os'} {destinos.length === 1 ? 'dia' : 'dias'}
+              </Botao>
+              <Botao tamanho="pequeno" variante="fantasma" onClick={() => setCopiando(false)}>
+                Cancelar
+              </Botao>
+            </div>
+          </div>
+        )}
+        {erro && <p className="m-0 text-sm text-perigo">{erro}</p>}
       </div>
-      {copiando && (
-        <div className="flex flex-col gap-2 rounded-lg bg-superficie p-2">
-          <span className="text-xs text-texto-suave">Copiar os períodos de {nome} para:</span>
-          <div className="flex flex-wrap gap-1.5">
-            {DIAS.filter((d) => d.valor !== dia).map((d) => {
-              const ligado = destinos.includes(d.valor);
-              return (
-                <button
-                  key={d.valor}
-                  type="button"
-                  aria-pressed={ligado}
-                  aria-label={`copiar para ${d.longo}`}
-                  onClick={() =>
-                    setDestinos(
-                      ligado ? destinos.filter((x) => x !== d.valor) : [...destinos, d.valor],
-                    )
-                  }
-                  className={estiloBotao({
-                    variante: ligado ? 'suave' : 'secundaria',
-                    tamanho: 'pequeno',
-                  })}
-                >
-                  {d.curto}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex gap-2">
-            <Botao
-              tamanho="pequeno"
-              variante="primaria"
-              disabled={!destinos.length}
-              onClick={() => {
-                aoCopiar(destinos);
-                setCopiando(false);
-              }}
-            >
-              Copiar para {destinos.length || 'os'} {destinos.length === 1 ? 'dia' : 'dias'}
-            </Botao>
-            <Botao tamanho="pequeno" variante="fantasma" onClick={() => setCopiando(false)}>
-              Cancelar
-            </Botao>
-          </div>
-        </div>
-      )}
-      <ListaPeriodos periodos={periodos} onde={nome} aoMudar={aoMudar} />
-      {erro && <p className="m-0 text-sm text-perigo">{erro}</p>}
     </fieldset>
+  );
+}
+
+/** Hora compacta (sem rótulo visível: o aria-label diz qual é). */
+function Hora({
+  rotulo,
+  valor,
+  aoMudar,
+}: {
+  rotulo: string;
+  valor: string;
+  aoMudar: (v: string) => void;
+}) {
+  return (
+    <input
+      type="time"
+      aria-label={rotulo}
+      value={valor}
+      onChange={(e) => aoMudar(e.target.value)}
+      className="h-9 w-[7rem] rounded-lg border border-borda bg-superficie px-1.5 sm:w-[7.6rem] sm:px-2 text-sm text-texto focus-visible:outline-2 focus-visible:outline-primaria"
+    />
   );
 }
 
@@ -335,22 +358,34 @@ function ListaPeriodos({
         const n = `período ${i + 1} de ${onde}`;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: os períodos não têm id; a ordem é a chave.
-          <div key={i} className="flex flex-col gap-2 border-t border-borda pt-2 first:border-0">
-            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 sm:max-w-md">
-              <CampoTexto
-                rotulo="Das"
-                type="time"
-                aria-label={`Começo do ${n}`}
-                value={p.de}
-                onChange={(e) => trocar(i, { ...p, de: e.target.value })}
+          <div key={i} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              <Hora
+                rotulo={`Começo do ${n}`}
+                valor={p.de}
+                aoMudar={(v) => trocar(i, { ...p, de: v })}
               />
-              <CampoTexto
-                rotulo="Até"
-                type="time"
-                aria-label={`Fim do ${n}`}
-                value={p.ate}
-                onChange={(e) => trocar(i, { ...p, ate: e.target.value })}
+              <span aria-hidden className="text-texto-suave">
+                –
+              </span>
+              <Hora
+                rotulo={`Fim do ${n}`}
+                valor={p.ate}
+                aoMudar={(v) => trocar(i, { ...p, ate: v })}
               />
+              <Botao
+                tamanho="pequeno"
+                variante="fantasma"
+                aria-label={`Adicionar pausa no ${n}`}
+                onClick={() =>
+                  trocar(i, {
+                    ...p,
+                    pausas: [...(p.pausas ?? []), { de: p.de, ate: p.de }],
+                  })
+                }
+              >
+                <Coffee size={14} aria-hidden /> <span className="hidden sm:inline">Pausa</span>
+              </Botao>
               <Botao
                 tamanho="pequeno"
                 variante="fantasma"
@@ -379,21 +414,6 @@ function ListaPeriodos({
                 }
               />
             ))}
-            <div>
-              <Botao
-                tamanho="pequeno"
-                variante="fantasma"
-                aria-label={`Adicionar pausa no ${n}`}
-                onClick={() =>
-                  trocar(i, {
-                    ...p,
-                    pausas: [...(p.pausas ?? []), { de: p.de, ate: p.de }],
-                  })
-                }
-              >
-                <Plus size={14} aria-hidden /> Pausa
-              </Botao>
-            </div>
           </div>
         );
       })}
@@ -411,20 +431,18 @@ function Pausa({
   aoMudar: (p: Faixa | null) => void;
 }) {
   return (
-    <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 pl-4 sm:max-w-md">
-      <CampoTexto
-        rotulo="Pausa das"
-        type="time"
-        aria-label={`Começo da ${nome}`}
-        value={pausa.de}
-        onChange={(e) => aoMudar({ ...pausa, de: e.target.value })}
+    <div className="flex flex-wrap items-center gap-1.5 pl-3 text-xs text-texto-suave">
+      <span>Pausa</span>
+      <Hora
+        rotulo={`Começo da ${nome}`}
+        valor={pausa.de}
+        aoMudar={(v) => aoMudar({ ...pausa, de: v })}
       />
-      <CampoTexto
-        rotulo="Até"
-        type="time"
-        aria-label={`Fim da ${nome}`}
-        value={pausa.ate}
-        onChange={(e) => aoMudar({ ...pausa, ate: e.target.value })}
+      <span aria-hidden>–</span>
+      <Hora
+        rotulo={`Fim da ${nome}`}
+        valor={pausa.ate}
+        aoMudar={(v) => aoMudar({ ...pausa, ate: v })}
       />
       <Botao
         tamanho="pequeno"
@@ -473,7 +491,10 @@ function Excecoes({
   }
 
   return (
-    <section aria-label="Dias sem atendimento" className="flex flex-col gap-2">
+    <section
+      aria-label="Dias sem atendimento"
+      className="flex flex-col gap-2 border-t border-borda pt-4"
+    >
       <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <CalendarOff size={16} aria-hidden className="text-primaria" />
         Folgas, férias, feriados e dias diferentes
@@ -604,9 +625,12 @@ function Regras({
   aoMudar: (r: RegrasReserva) => void;
 }) {
   return (
-    <section aria-label="Regras dos horários" className="flex flex-col gap-2">
+    <section
+      aria-label="Regras dos horários"
+      className="flex flex-col gap-2 border-t border-borda pt-4"
+    >
       <h3 className="m-0 text-sm font-semibold">Regras dos horários oferecidos</h3>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
         {(Object.keys(LIMITES_REGRAS) as (keyof typeof LIMITES_REGRAS)[]).map((k) => {
           const [min, max] = LIMITES_REGRAS[k];
           return (
@@ -660,24 +684,41 @@ function Previa({ horario }: { horario: HorarioAtendimento }) {
   }, [horario, hoje]);
   const passo = horario.regras.duracaoMin;
   return (
-    <section aria-label="Prévia da semana" className="flex flex-col gap-2">
-      <h3 className="m-0 text-sm font-semibold">Prévia dos próximos 7 dias</h3>
-      <p className="m-0 text-xs text-texto-suave">
-        Os horários de {Number.isFinite(passo) ? passo : '–'} min que caberiam, sem contar as
-        sessões já marcadas.
-      </p>
-      <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
-        {dias.map((d) => (
-          <li key={d.data} className="flex flex-wrap gap-x-2">
-            <span className="min-w-28 font-medium capitalize">
-              {NOME_DIA[new Date(`${d.data}T12:00:00Z`).getUTCDay()]} {dataBr(d.data).slice(0, 5)}
-            </span>
-            <span className="text-texto-suave">
-              {d.horas.length ? d.horas.join(' · ') : 'Não atende'}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <details className="group border-t border-borda pt-3">
+      <summary className="cursor-pointer text-sm font-semibold">Prévia dos próximos 7 dias</summary>
+      <section aria-label="Prévia da semana" className="mt-2 flex flex-col gap-2">
+        <p className="m-0 text-xs text-texto-suave">
+          Os horários de {Number.isFinite(passo) ? passo : '–'} min que caberiam, sem contar as
+          sessões já marcadas.
+        </p>
+        <ul className="m-0 flex list-none flex-col gap-1.5 p-0 text-sm">
+          {dias.map((d) => (
+            <li key={d.data} className="flex flex-wrap gap-x-2">
+              <span className="min-w-28 font-medium capitalize">
+                {NOME_DIA[new Date(`${d.data}T12:00:00Z`).getUTCDay()]} {dataBr(d.data).slice(0, 5)}
+              </span>
+              <span className="text-texto-suave">
+                {d.horas.length ? d.horas.join(' · ') : 'Não atende'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </details>
+  );
+}
+
+/** A tela própria em Configurações › Horários de atendimento. */
+export function TelaHorarios() {
+  return (
+    <>
+      <CabecalhoInterno
+        voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
+        titulo="Horários de atendimento"
+      />
+      <div className="flex max-w-3xl flex-col gap-4 px-4 pb-8 lg:px-6">
+        <HorarioAtendimentoConfig />
+      </div>
+    </>
   );
 }
