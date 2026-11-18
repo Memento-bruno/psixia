@@ -27,7 +27,8 @@ export type Acesso = {
   expiraEm: number;
   /**
    * Renova o acesso sem abrir o login de novo. Microsoft: vale 24 horas. Google (só a Agenda, pela
-   * ponte): vale até a psicóloga tirar a permissão (7 dias enquanto o app estiver "em teste").
+   * ponte): vale até a psicóloga tirar a permissão (eram 7 dias enquanto o projeto do Google estava
+   * "em teste"; publicado, não vence mais).
    */
   renovacao?: string;
   /** As permissões dadas (o Google deixa desmarcar algumas na tela de login). */
@@ -44,6 +45,21 @@ const ID = {
  * Psixia pela conta Google ou Microsoft já liga a agenda, pedido do Bruno em 28/10).
  */
 export type Finalidade = 'nuvem' | 'agenda' | 'conta' | 'email';
+/**
+ * O Google já verificou o app? Sem a verificação, as permissões sensíveis (ler a agenda, editar
+ * eventos, enviar pelo Gmail) mostram a tela "O Google não verificou este app" e valem para no
+ * máximo 100 pessoas. Até lá (publicação de 18/11, sem domínio próprio), entrar pela conta Google
+ * pede só a pasta do app (drive.appdata, não sensível): qualquer pessoa entra sem aviso e sem
+ * teto. A agenda e o e-mail das campanhas continuam, cada um no seu login à parte, com o aviso.
+ * Quando o Google verificar o app, trocar para true: a conta volta a ligar a agenda junto
+ * (pedido do Bruno em 28/10).
+ */
+export const GOOGLE_VERIFICADO = false;
+/** O que dizer antes de um login do Google que ainda mostra a tela de app não verificado. */
+export const AVISO_GOOGLE_NAO_VERIFICADO =
+  'O Google ainda está verificando o Psixia e pode mostrar a tela “O Google não verificou este app”. É esperado: toque em “Avançado” e depois no link “Acessar … (não seguro)”.';
+const AGENDA_GOOGLE =
+  'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
 const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   nuvem: {
     google: 'https://www.googleapis.com/auth/drive.appdata',
@@ -52,8 +68,7 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   agenda: {
     // Criar a agenda "Psixia" e ler as outras, para os compromissos aparecerem na Agenda. E (31/10)
     // editar os eventos, para cancelar um compromisso pelo Psixia: opcional (ver EDITAR_EVENTOS).
-    google:
-      'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
+    google: AGENDA_GOOGLE,
     microsoft: 'https://graph.microsoft.com/Calendars.ReadWrite offline_access',
   },
   // Campanhas (30/10): enviar e-mail pela conta da psicóloga, um por paciente. Só enviar: o app
@@ -63,12 +78,16 @@ const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
     microsoft: 'https://graph.microsoft.com/Mail.Send offline_access',
   },
   conta: {
-    google:
-      'https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events',
+    google: GOOGLE_VERIFICADO
+      ? `https://www.googleapis.com/auth/drive.appdata ${AGENDA_GOOGLE}`
+      : 'https://www.googleapis.com/auth/drive.appdata',
     microsoft:
       'https://graph.microsoft.com/Files.ReadWrite.AppFolder https://graph.microsoft.com/Calendars.ReadWrite offline_access',
   },
 };
+/** As permissões que o login pede (exportado para os testes). */
+export const escoposDoLogin = (finalidade: Finalidade, provedor: Provedor) =>
+  ESCOPOS[finalidade][provedor];
 /**
  * Editar os eventos do Google (cancelar um compromisso pela Agenda, 31/10). Opcional: quem ligou a
  * agenda antes não tem, e quem desmarcar a caixa continua com a agenda funcionando; só o cancelar
@@ -253,7 +272,7 @@ async function montarLogin(
     if (!LOGIN_SEM_PONTE) throw new Error(LOGIN_FORA_DO_AR);
     url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('response_type', 'token');
-    url.searchParams.set('scope', ESCOPOS[finalidade].google);
+    url.searchParams.set('scope', escoposDoLogin(finalidade, 'google'));
   } else {
     pedido.verificador = aleatorio();
     const desafio = base64url(
@@ -263,7 +282,7 @@ async function montarLogin(
     );
     if (comPonte) {
       url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-      url.searchParams.set('scope', ESCOPOS[finalidade].google);
+      url.searchParams.set('scope', escoposDoLogin(finalidade, 'google'));
       url.searchParams.set('access_type', 'offline');
       // Sem "consent", o Google só manda a renovação no primeiro login. Para abrir o app de novo
       // (reconectar), a renovação já está guardada: entra direto.
@@ -271,7 +290,7 @@ async function montarLogin(
     } else {
       url = new URL(`${MS}/authorize`);
       url.searchParams.set('response_mode', 'query');
-      url.searchParams.set('scope', ESCOPOS[finalidade].microsoft);
+      url.searchParams.set('scope', escoposDoLogin(finalidade, 'microsoft'));
     }
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('code_challenge', desafio);

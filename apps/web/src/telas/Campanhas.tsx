@@ -83,7 +83,13 @@ import { useSessao } from '../app/sessao';
 import { EXEMPLO_SESSAO } from '../app/variaveisSessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { Provedor } from '../banco/protocolo';
-import { type Acesso, entrarNaNuvem, provedorLembrado } from '../nuvem/conta';
+import {
+  type Acesso,
+  AVISO_GOOGLE_NAO_VERIFICADO,
+  entrarNaNuvem,
+  GOOGLE_VERIFICADO,
+  provedorLembrado,
+} from '../nuvem/conta';
 import { ENDERECO_INVALIDO, enviarEmail } from '../nuvem/email';
 import { BotaoVariaveis } from './BotaoVariaveis';
 import { BotoesConfirmar } from './Confirmar';
@@ -1302,6 +1308,10 @@ function EnvioEmail({
           nos seus enviados.
           {!acesso &&
             ' Na primeira vez, o Psixia pede permissão para enviar e-mails pela sua conta.'}
+          {!acesso &&
+            provedor === 'google' &&
+            !GOOGLE_VERIFICADO &&
+            ` ${AVISO_GOOGLE_NAO_VERIFICADO}`}
         </Info>
       </p>
       {visual && fixos[0] && (

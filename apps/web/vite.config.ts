@@ -195,7 +195,7 @@ function versaoDoApp(): string {
       commit = 'local';
     }
   }
-  return `2.0.0-beta+${commit.trim().slice(0, 7)} (${new Date().toISOString().slice(0, 10)})`;
+  return `2.0.0+${commit.trim().slice(0, 7)} (${new Date().toISOString().slice(0, 10)})`;
 }
 
 export default defineConfig({

@@ -1,0 +1,14 @@
+# Psixia: a página inicial, o manifesto e a política/termos (/sobre/) podem aparecer nas buscas.
+# O app, as páginas de login e as provas técnicas, não.
+User-agent: *
+Allow: /$
+Allow: /manifesto
+Allow: /sobre/
+Disallow: /app/
+Disallow: /api/
+Disallow: /provas/
+Disallow: /prova-1/
+Disallow: /prova-2/
+Disallow: /prova-3/
+Disallow: /prova-4/
+Disallow: /verificador/
