@@ -6,6 +6,13 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "psieasy-provas",
   "compatibility_date": "2026-10-01",
+  // Domínio próprio (18/11, publicar/dominio.md): psixia.com.br e www no mesmo Worker. O endereço
+  // antigo (workers.dev) continua ligado durante a mudança: muita gente ainda tem dados só nele.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "psixia.com.br", "custom_domain": true },
+    { "pattern": "www.psixia.com.br", "custom_domain": true }
+  ],
   "main": "./servidor/ponte.ts",
   "assets": {
     "directory": "./site",

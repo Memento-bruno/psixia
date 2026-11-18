@@ -6,6 +6,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "psixia-agenda",
   "compatibility_date": "2026-10-01",
+  // Domínio próprio (18/11): agenda.psixia.com.br. O workers.dev continua (links antigos, voltas do
+  // login cadastradas no Google e na Microsoft).
+  "workers_dev": true,
+  "routes": [{ "pattern": "agenda.psixia.com.br", "custom_domain": true }],
   // CSS, JS, o aviso de privacidade e robots.txt vão dentro do Worker, como texto (veja entrada.ts).
   "main": "./servidor/agenda/entrada.ts",
   "rules": [
@@ -23,7 +27,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AgendaDO"] }],
   // O app que pode publicar. Quando houver domínio, entra aqui também.
   "vars": {
-    "APP_ORIGENS": "https://psieasy-provas.brunofelixf.workers.dev,http://localhost:4177,http://localhost:5173",
+    "APP_ORIGENS": "https://psixia.com.br,https://psieasy-provas.brunofelixf.workers.dev,http://localhost:4177,http://localhost:5173",
     // Login do paciente (fase 7): os mesmos apps do Psixia (decisão do Bruno, 15/11). Os IDs são
     // públicos; o botão de cada um só aparece quando o segredo dele (LOGIN_GOOGLE_SEGREDO,
     // LOGIN_MS_SEGREDO) for posto no painel. O Google só depois de o projeto sair do modo de teste.
