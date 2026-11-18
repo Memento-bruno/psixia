@@ -1329,7 +1329,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             aria-label="Ano"
             value={filtro.ano ?? ''}
             onChange={(e) => setFiltro({ ...filtro, ano: e.target.value || null })}
-            className={select}
+            className={`${select} max-w-[40%] sm:max-w-none`}
           >
             <option value="">Todos os anos</option>
             {anos.map((a) => (
@@ -1342,7 +1342,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             aria-label="Mês"
             value={filtro.mes ?? ''}
             onChange={(e) => setFiltro({ ...filtro, mes: e.target.value || null })}
-            className={select}
+            className={`${select} flex-1 sm:flex-none`}
           >
             <option value="">{filtro.ano ? 'O ano todo' : 'Todos os meses'}</option>
             <optgroup label="Meses">
@@ -1360,9 +1360,42 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               ))}
             </optgroup>
           </select>
+          <div className="flex gap-2 sm:order-last sm:ml-auto">
+            <button
+              type="button"
+              aria-label="Adicionar ao painel"
+              title="Adicionar gráfico ou número"
+              aria-expanded={adicionando}
+              onClick={() => setAdicionando(!adicionando)}
+              className={estiloBotao({
+                variante: adicionando ? 'suave' : 'secundaria',
+                icone: true,
+              })}
+            >
+              <Plus size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Arrumar o painel"
+              title={arrumando ? 'Terminar de arrumar' : 'Arrumar o painel'}
+              aria-pressed={arrumando}
+              onClick={() => setArrumando(!arrumando)}
+              className={estiloBotao({
+                variante: arrumando ? 'primaria' : 'secundaria',
+                icone: true,
+              })}
+            >
+              {arrumando ? (
+                <Check size={18} aria-hidden />
+              ) : (
+                <SlidersHorizontal size={18} aria-hidden />
+              )}
+            </button>
+          </div>
           <div
             role="radiogroup"
             aria-label="Comparar"
+            title="Comparar com outro período"
             className="flex max-w-full flex-wrap items-center gap-0.5 rounded-ui bg-superficie p-[3px]"
           >
             <span className="hidden shrink-0 px-2 text-xs text-texto-suave sm:inline">
@@ -1434,38 +1467,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 : ''}
             </Info>
           )}
-          <div className="ml-auto flex gap-2">
-            <button
-              type="button"
-              aria-label="Adicionar ao painel"
-              title="Adicionar gráfico ou número"
-              aria-expanded={adicionando}
-              onClick={() => setAdicionando(!adicionando)}
-              className={estiloBotao({
-                variante: adicionando ? 'suave' : 'secundaria',
-                icone: true,
-              })}
-            >
-              <Plus size={18} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Arrumar o painel"
-              title={arrumando ? 'Terminar de arrumar' : 'Arrumar o painel'}
-              aria-pressed={arrumando}
-              onClick={() => setArrumando(!arrumando)}
-              className={estiloBotao({
-                variante: arrumando ? 'primaria' : 'secundaria',
-                icone: true,
-              })}
-            >
-              {arrumando ? (
-                <Check size={18} aria-hidden />
-              ) : (
-                <SlidersHorizontal size={18} aria-hidden />
-              )}
-            </button>
-          </div>
         </fieldset>
       </Cabecalho>
 

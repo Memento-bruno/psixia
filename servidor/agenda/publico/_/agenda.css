@@ -18,7 +18,9 @@
   --indisp: #e9edf4;
   --indisp-texto: #6b7280;
   --primaria: #2549b8;
-  --erro: var(--erro);
+  --sobre-primaria: #ffffff;
+  --destaque: #e0e9ff;
+  --erro: #b42318;
   --sombra: 0 1px 2px rgb(0 0 0 / 0.08);
   color-scheme: light;
 }
@@ -33,6 +35,8 @@
     --indisp: #1a1d24;
     --indisp-texto: #8a919c;
     --primaria: #8eaaff;
+    --sobre-primaria: #0b1530;
+    --destaque: #1c2a4d;
     --erro: #ff8a7a;
     --sombra: none;
     color-scheme: dark;
@@ -500,4 +504,215 @@ footer a {
 .navegar button:hover:not(:disabled),
 dialog button:hover {
   border-color: var(--primaria);
+}
+
+/* A semana no padrão da Agenda do app (Agenda.tsx, VisaoSemana): um cartão só, horas à esquerda,
+   uma coluna por dia com o dia em círculo e quantos horários livres; hoje em azul. No celular
+   volta a lista de dias, um cartão por dia. */
+.dia h4 .num,
+.horas {
+  display: none;
+}
+.dia h4 .qtd {
+  margin-left: 8px;
+  color: var(--suave);
+  font-weight: 400;
+  font-size: 13px;
+  text-transform: none;
+}
+.dia li.hr {
+  display: contents;
+}
+@media (min-width: 720px) {
+  .dias {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 3.5rem;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: auto repeat(24, auto);
+    gap: 0;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--borda);
+    border-radius: 16px;
+    background: var(--cartao);
+    box-shadow: var(--sombra);
+  }
+  .horas,
+  .dia {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: 1 / span 25;
+  }
+  .horas {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .horas li.hr {
+    display: block;
+    padding: 12px 8px 0 0;
+    border-top: 1px solid var(--borda-suave);
+    text-align: right;
+    color: var(--indisp-texto);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+  .dia {
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--borda-suave);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .dia.hoje {
+    background: color-mix(in srgb, var(--destaque) 35%, transparent);
+  }
+  .dia h4 {
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    margin: 0;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--borda);
+    color: var(--suave);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .dia h4 .data {
+    display: none;
+  }
+  .dia h4 .num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: var(--texto);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  .dia.hoje h4 .num {
+    background: var(--primaria);
+    color: var(--sobre-primaria);
+    box-shadow: var(--sombra);
+  }
+  .dia h4 .qtd {
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 999px;
+    background: var(--campo);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .dia ul {
+    display: contents;
+  }
+  .dia li.hr {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border-top: 1px solid var(--borda-suave);
+  }
+  .horas li.hr,
+  .dia li.hr {
+    min-height: 0;
+  }
+  .h {
+    width: 100%;
+    min-height: 40px;
+    border-radius: 8px;
+  }
+  .h.livre {
+    border: 0;
+    border-left: 3px solid var(--cor);
+    background: var(--destaque);
+    color: var(--texto);
+  }
+  .h.indisp {
+    border: 0;
+    background: repeating-linear-gradient(135deg, transparent 0 5px, var(--borda) 5px 6px);
+    color: var(--indisp-texto);
+  }
+.hr-0 {
+    grid-row: 2;
+  }
+  .hr-1 {
+    grid-row: 3;
+  }
+  .hr-2 {
+    grid-row: 4;
+  }
+  .hr-3 {
+    grid-row: 5;
+  }
+  .hr-4 {
+    grid-row: 6;
+  }
+  .hr-5 {
+    grid-row: 7;
+  }
+  .hr-6 {
+    grid-row: 8;
+  }
+  .hr-7 {
+    grid-row: 9;
+  }
+  .hr-8 {
+    grid-row: 10;
+  }
+  .hr-9 {
+    grid-row: 11;
+  }
+  .hr-10 {
+    grid-row: 12;
+  }
+  .hr-11 {
+    grid-row: 13;
+  }
+  .hr-12 {
+    grid-row: 14;
+  }
+  .hr-13 {
+    grid-row: 15;
+  }
+  .hr-14 {
+    grid-row: 16;
+  }
+  .hr-15 {
+    grid-row: 17;
+  }
+  .hr-16 {
+    grid-row: 18;
+  }
+  .hr-17 {
+    grid-row: 19;
+  }
+  .hr-18 {
+    grid-row: 20;
+  }
+  .hr-19 {
+    grid-row: 21;
+  }
+  .hr-20 {
+    grid-row: 22;
+  }
+  .hr-21 {
+    grid-row: 23;
+  }
+  .hr-22 {
+    grid-row: 24;
+  }
+  .hr-23 {
+    grid-row: 25;
+  }
 }

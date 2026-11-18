@@ -20,7 +20,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   agendaLembrada,
   andar,
@@ -971,8 +971,21 @@ function VisaoSemana({
   const minutoAgora = agora.getHours() * 60 + agora.getMinutes();
   const largo = useTelaMedia();
 
-  // Arrastar para mudar de horário (pedido do Bruno, 02/11).
+  // A grade ocupa a altura que sobra na tela (sem espaço vazio embaixo); nunca menos que HORA_PX por hora.
   const grade = useRef<HTMLDivElement>(null);
+  const [horaPx, setHoraPx] = useState(HORA_PX);
+  useLayoutEffect(() => {
+    const ajustar = () => {
+      const topo = grade.current?.getBoundingClientRect().top ?? 0;
+      const sobra = window.innerHeight - topo - 64; // legenda e respiro
+      setHoraPx(Math.max(HORA_PX, Math.floor(sobra / Math.max(1, ate - de))));
+    };
+    ajustar();
+    window.addEventListener('resize', ajustar);
+    return () => window.removeEventListener('resize', ajustar);
+  }, [ate, de]);
+
+  // Arrastar para mudar de horário (pedido do Bruno, 02/11).
   const { mover, aviso, fecharAviso } = useMover();
   const [paraDia, setParaDia] = useState<{ item: Arrastavel; data: string } | null>(null);
   const alvoNaGrade = (a: Arrasto): { data: string; inicio: number } | null => {
@@ -981,7 +994,7 @@ function VisaoSemana({
       const r = col.getBoundingClientRect();
       if (a.ponto.x < r.left || a.ponto.x >= r.right) continue;
       const { duracao } = ondeEsta(a.item);
-      const bruto = de * 60 + ((a.ponto.y - a.pegouEm - r.top) / HORA_PX) * 60;
+      const bruto = de * 60 + ((a.ponto.y - a.pegouEm - r.top) / horaPx) * 60;
       const teto = Math.min(ate * 60 - 15, 24 * 60 - duracao);
       const inicio = Math.max(de * 60, Math.min(teto, Math.round(bruto / 15) * 15));
       return { data: col.dataset.dia as string, inicio };
@@ -1112,7 +1125,7 @@ function VisaoSemana({
                 <div
                   key={h}
                   className="relative pr-2 text-right text-[11px] text-texto-fraco tabular-nums"
-                  style={{ height: HORA_PX }}
+                  style={{ height: horaPx }}
                 >
                   <span className="relative -top-2">{h > de ? `${doisDigitos(h)}:00` : ''}</span>
                 </div>
@@ -1152,7 +1165,7 @@ function VisaoSemana({
                       onClick={() => aoEscolherHorario(d, `${doisDigitos(h)}:00`)}
                       aria-label={`Marcar sessão em ${dataBr(d)} às ${doisDigitos(h)}:00`}
                       className="group/hora flex w-full items-start justify-end border-t border-borda-suave p-1 text-primaria transition-colors hover:bg-info-fundo/50"
-                      style={{ height: HORA_PX }}
+                      style={{ height: horaPx }}
                     >
                       <Plus
                         size={14}
@@ -1167,8 +1180,8 @@ function VisaoSemana({
                       key={g.c.tipo === 'sessao' ? g.c.c.id : g.c.e.id}
                       className="absolute px-0.5"
                       style={{
-                        top: ((g.inicio - de * 60) / 60) * HORA_PX,
-                        height: Math.max(22, ((g.fim - g.inicio) / 60) * HORA_PX - 2),
+                        top: ((g.inicio - de * 60) / 60) * horaPx,
+                        height: Math.max(22, ((g.fim - g.inicio) / 60) * horaPx - 2),
                         left: `${(g.coluna / g.colunas) * 100}%`,
                         width: `${100 / g.colunas}%`,
                       }}
@@ -1195,8 +1208,8 @@ function VisaoSemana({
                       aria-hidden
                       className="pointer-events-none absolute inset-x-0.5 z-20 flex flex-col overflow-hidden rounded-lg border-2 border-dashed border-primaria bg-info-fundo/90 px-2 py-1 text-[11px] leading-tight text-texto shadow-ui"
                       style={{
-                        top: ((alvo.inicio - de * 60) / 60) * HORA_PX,
-                        height: Math.max(22, (ondeEsta(arrasto.item).duracao / 60) * HORA_PX - 2),
+                        top: ((alvo.inicio - de * 60) / 60) * horaPx,
+                        height: Math.max(22, (ondeEsta(arrasto.item).duracao / 60) * horaPx - 2),
                       }}
                     >
                       <span className="truncate text-xs font-semibold">
@@ -1216,7 +1229,7 @@ function VisaoSemana({
                     <div
                       aria-hidden
                       className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-perigo"
-                      style={{ top: ((minutoAgora - de * 60) / 60) * HORA_PX }}
+                      style={{ top: ((minutoAgora - de * 60) / 60) * horaPx }}
                     >
                       <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-perigo" />
                     </div>
