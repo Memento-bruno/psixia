@@ -19,6 +19,7 @@ import { CalendarDays, House, Megaphone, Settings, UserRound, Users, Wallet } fr
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useAgendaPublicaAutomatica } from './app/agendaPublica';
+import { emDemonstracao, pediuDemonstracao } from './app/demonstracao';
 import { useSessao } from './app/sessao';
 import { pedir } from './banco/cliente';
 import { TelaAgenda } from './telas/Agenda';
@@ -30,7 +31,13 @@ import { TelaCampanhas } from './telas/Campanhas';
 import { TelaConvenios } from './telas/Convenios';
 import { ABAS_DESPESAS, type AbaDespesas, TelaDespesas } from './telas/Despesas';
 import { TelaDocumentoCfp } from './telas/DocumentoCfp';
-import { TelaDesbloquear, TelaEntrar, TelaNaoAbriu, TelaPassarParaConta } from './telas/Entrada';
+import {
+  TelaDemonstracao,
+  TelaDesbloquear,
+  TelaEntrar,
+  TelaNaoAbriu,
+  TelaPassarParaConta,
+} from './telas/Entrada';
 import { TelaFicha } from './telas/Ficha';
 import { TelaFinanceiro } from './telas/Financeiro';
 import { TelaMesFinanceiro } from './telas/FinanceiroMes';
@@ -115,6 +122,7 @@ function Raiz() {
   const { situacao, erroAoAbrir } = useSessao();
   if (erroAoAbrir) return <TelaNaoAbriu mensagem={erroAoAbrir} />;
   if (situacao === 'carregando') return null;
+  if (situacao !== 'aberto' && pediuDemonstracao()) return <TelaDemonstracao />;
   if (situacao === 'novo') return <TelaEntrar />;
   if (situacao === 'bloqueado') return <TelaDesbloquear />;
   return <Aberto />;
@@ -127,6 +135,7 @@ function Aberto() {
   useEffect(() => {
     void pedir('modoDeEntrada', {}).then((m) => setComSenha(m?.modo === 'senha'));
   }, []);
+  if (emDemonstracao()) return <AppAberto />;
   if (comSenha === undefined) return null;
   if (comSenha) {
     // A passagem já sincroniza: o que outros aparelhos fizeram chega nela.
@@ -242,6 +251,14 @@ function AppAberto() {
         ),
       }))}
     >
+      {emDemonstracao() && (
+        <p
+          role="status"
+          className="m-0 mb-3 rounded-ui bg-aviso-fundo p-2 text-center text-xs text-aviso"
+        >
+          Modo demonstração: pacientes inventados, nada é salvo e tudo some ao fechar a aba.
+        </p>
+      )}
       <AvisoLicenca />
       <AvisoMudouDeEndereco />
       {/* Cada tela entra subindo de leve (estilo.css, .anim-tela). */}
@@ -249,7 +266,7 @@ function AppAberto() {
         <Outlet />
       </div>
       <AvisoAgendaLigada />
-      <Tutorial />
+      {!emDemonstracao() && <Tutorial />}
     </Shell>
   );
 }
