@@ -1,6 +1,6 @@
 // Agenda "máscara" (agenda pública, ADR 0028): a grade de horários que sai do aparelho da psicóloga,
 // com dois estados só, livre ou indisponível. Calculada aqui, no aparelho, a partir do horário de
-// atendimento, das sessões do Solaf e dos compromissos das outras agendas. Regras do ADR:
+// atendimento, das sessões do Psixia e dos compromissos das outras agendas. Regras do ADR:
 // - nada de título, nome, paciente, tipo, cor, local, link, id ou origem: a entrada só tem começo e
 //   fim, e a saída só tem data, minuto e estado;
 // - a grade vem dos períodos **normais** da semana (sem pausas e sem exceções), mais os dias com

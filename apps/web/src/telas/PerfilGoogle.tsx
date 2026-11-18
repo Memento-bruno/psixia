@@ -2,8 +2,8 @@
 // Business. Monta o que a psicóloga copia para o Perfil da Empresa no Google (grátis): nome,
 // categoria, descrição revisada pelas regras de publicidade do CFP, serviços, horário, link de
 // agendamento e o checklist de fotos. A IA do aparelho pode sugerir a descrição; ela revisa. Nada é
-// enviado ao Google pelo Solaf.
-import { Botao, CampoArea, CampoTexto, estiloBotao, Info, Segmentado } from '@solaf/ui';
+// enviado ao Google pelo Psixia.
+import { Botao, CampoArea, CampoTexto, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Camera,
@@ -83,7 +83,7 @@ export function TelaPerfilGoogle() {
       <CabecalhoInterno
         voltar={{ rotulo: 'Campanhas', link: { to: '/campanhas' } }}
         titulo="Perfil no Google"
-        info="O Perfil da Empresa no Google é grátis e faz o consultório aparecer na busca e no Google Maps. Aqui o Solaf monta os textos com os seus dados para você copiar e colar lá. O Solaf não envia nada ao Google."
+        info="O Perfil da Empresa no Google é grátis e faz o consultório aparecer na busca e no Google Maps. Aqui o Psixia monta os textos com os seus dados para você copiar e colar lá. O Psixia não envia nada ao Google."
       />
       <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
         {faltando.length > 0 && (
@@ -375,7 +375,7 @@ function Descricao({
   aoGravar: (d: string | null) => void;
 }) {
   const sugerida = descricaoSugerida(dados);
-  // `null`: usa a sugestão do Solaf (que muda junto com os dados acima).
+  // `null`: usa a sugestão do Psixia (que muda junto com os dados acima).
   const [editada, setEditada] = useState<string | null>(salva);
   const texto = editada ?? sugerida;
   const avisos = conferirPublicidade(texto, crp);
@@ -397,7 +397,7 @@ function Descricao({
         <h2 className="m-0 flex min-w-0 flex-1 items-center gap-1.5 text-[15px] font-semibold">
           Descrição
           <Info rotulo="Sobre a descrição">
-            Em Editar perfil › Descrição da empresa (até {LIMITE_DESCRICAO} caracteres). O Solaf
+            Em Editar perfil › Descrição da empresa (até {LIMITE_DESCRICAO} caracteres). O Psixia
             monta o texto com os seus dados e confere as regras de publicidade do psicólogo (Código
             de Ética, art. 20, e Resolução CFP 03/2007): sem promessa de cura ou de resultado, sem
             depoimento, sem preço ou promoção, com nome e CRP. A conferência ajuda, mas quem
@@ -464,7 +464,7 @@ function Descricao({
             }}
           >
             <RotateCcw size={15} aria-hidden />
-            Voltar ao texto do Solaf
+            Voltar ao texto do Psixia
           </Botao>
         )}
       </div>

@@ -1,4 +1,4 @@
-// Os lembretes de impostos e do CRP na agenda "Solaf" do Google ou do Outlook (grupo B,
+// Os lembretes de impostos e do CRP na agenda "Psixia" do Google ou do Outlook (grupo B,
 // 06/11/2026). Vão na mesma rodada que copia as sessões (app/agendaExterna.ts), sem consulta nova:
 // os eventos saem de `eventosDeLembretes` (app/obrigacoes.ts) e o mesmo plano cria, muda e apaga.
 import { pedir } from '../banco/cliente';

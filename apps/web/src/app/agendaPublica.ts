@@ -1,13 +1,13 @@
 // Agenda pública (ADR 0028), lado da tela: fala com o Worker da agenda (outra origem), monta a
 // publicação e decide quando publicar de novo, sem passar do limite gratuito:
-// - a máscara é calculada aqui, no aparelho (`calcularMascara` de @solaf/core), só com começo e fim
+// - a máscara é calculada aqui, no aparelho (`calcularMascara` de @psixia/core), só com começo e fim
 //   do que ocupa: nada de nome, título, tipo, cor, local, link ou id sai daqui;
 // - publica só se a publicação mudou (resumo guardado no aparelho) e no máximo 1 vez por hora por
 //   aparelho (a mudança só aparece na hora cheia de qualquer jeito); "Publicar agora" e mudanças na
 //   configuração publicam na hora;
 // - cada pedido vai assinado pela chave da agenda, que fica no banco cifrado (a tela só recebe a
 //   assinatura pronta).
-import { somarDiasIso } from '@solaf/core';
+import { somarDiasIso } from '@psixia/core';
 import { useEffect, useRef } from 'react';
 import type { ConfigAgendaPublica, PedidoDoServidor } from '../banco/agendaPublica';
 import type { EnvelopeParaEnviar, RespostaDaCaixa } from '../banco/areaPaciente';

@@ -1,8 +1,8 @@
 // WhatsApp automático pela API oficial da Meta (pedido do Bruno, 31/10): opcional e pago à Meta,
 // ao lado da fila grátis. Aqui ficam a conta da Meta, o modelo de cada campanha e o envio com o
 // custo estimado na tela antes de confirmar.
-import { hojeLocal } from '@solaf/core';
-import { Botao, CampoTexto, Etiqueta, Info } from '@solaf/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto, Etiqueta, Info } from '@psixia/ui';
 import { Copy, Send, Zap } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { type Alvo, type Campanha, preencher } from '../app/campanhas';
@@ -65,8 +65,8 @@ export function PainelWhatsAppApi({
       </h2>
       <p className="m-0 text-sm">
         Opcional. As mensagens saem sozinhas, sem você confirmar uma por uma, pela API oficial do
-        WhatsApp. <strong>A Meta cobra por mensagem, no seu cartão</strong>; o Solaf não cobra nada.
-        Quem não ligar continua com a fila grátis.
+        WhatsApp. <strong>A Meta cobra por mensagem, no seu cartão</strong>; o Psixia não cobra
+        nada. Quem não ligar continua com a fila grátis.
       </p>
       <details className="text-sm">
         <summary className="cursor-pointer text-primaria">Como ligar (passo a passo)</summary>

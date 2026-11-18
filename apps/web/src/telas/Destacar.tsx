@@ -3,8 +3,8 @@
 // (Document Picture-in-Picture). Em outro navegador de computador, uma janela pequena que se põe
 // ao lado da chamada. No celular (onde nenhum site fica por cima de outro app), as anotações
 // ocupam a tela inteira, enxutas, para usar em tela dividida com o app da chamada.
-import type { Presenca } from '@solaf/core';
-import { Botao, estiloBotao } from '@solaf/ui';
+import type { Presenca } from '@psixia/core';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { ArrowLeft, PictureInPicture2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -49,7 +49,7 @@ function vestir(janela: Window) {
   }
   for (const a of document.documentElement.attributes)
     doc.documentElement.setAttribute(a.name, a.value);
-  doc.title = 'Solaf: anotações';
+  doc.title = 'Psixia: anotações';
   doc.body.className = 'm-0 bg-superficie-elevada text-texto';
 }
 
@@ -225,7 +225,7 @@ export function AnotacoesDestacadas({
       />
       {tela && (
         <p className="m-0 text-center text-xs text-texto-fraco">
-          No Android, abra o Solaf e a chamada em tela dividida para ver os dois.
+          No Android, abra o Psixia e a chamada em tela dividida para ver os dois.
         </p>
       )}
     </div>

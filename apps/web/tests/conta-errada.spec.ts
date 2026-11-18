@@ -44,7 +44,7 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
 
   // "Sair e limpar" com a conta errada: recusa e não apaga nada.
   await nav(pc.page).getByRole('link', { name: 'Configurações' }).click();
-  await pc.page.getByRole('link', { name: /Sair e apagar o Solaf deste aparelho/ }).click();
+  await pc.page.getByRole('link', { name: /Sair e apagar o Psixia deste aparelho/ }).click();
   await pc.page.getByRole('button', { name: 'Sincronizar, sair e limpar' }).click();
   await expect(pc.page.getByRole('alert')).toContainText('Entre de novo', { timeout: 20_000 });
   await tocarEntrarComGoogle(pc.page, pc.page.getByRole('alert'));
@@ -55,7 +55,7 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
   // Com a conta certa, sincroniza e só então limpa.
   contas.atual = 'conta-a';
   await tocarEntrarComGoogle(pc.page);
-  await expect(pc.page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible({
+  await expect(pc.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
     timeout: 60_000,
   });
 
@@ -71,7 +71,7 @@ test('outra conta no login é recusada: nada vai para ela e Sair e limpar não p
 
   // Na tela de bloqueio, entrar com a outra conta não abre e não deixa o acesso dela na aba.
   await reabrir(cel.page);
-  await expect(cel.page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
+  await expect(cel.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   contas.atual = 'conta-b';
   await tocarEntrarComGoogle(cel.page);
   await expect(cel.page.getByRole('alert')).toContainText('Esta conta não tem os dados', {

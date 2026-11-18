@@ -1,4 +1,4 @@
-import { migrarChavesLocais } from '@solaf/ui';
+import { migrarChavesLocais } from '@psixia/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** Storage na memória, com a mesma interface do navegador. */

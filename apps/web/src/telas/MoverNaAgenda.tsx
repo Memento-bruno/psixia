@@ -3,7 +3,7 @@
 // arrasta. Ao soltar, a sessão muda de dia e hora na hora (com "Desfazer" no aviso); o compromisso
 // do Google ou do Outlook muda lá na conta. Só se arrasta o que ainda vai acontecer: a sessão com a
 // presença a marcar e o compromisso de uma agenda que a psicóloga pode editar.
-import { CampoTexto, estiloBotao } from '@solaf/ui';
+import { CampoTexto, estiloBotao } from '@psixia/ui';
 import { X } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { type Compromisso, DURACAO_PADRAO, minutos, sessoesNoHorario } from '../app/agenda';
@@ -285,7 +285,7 @@ export function useMover() {
                   erro: true,
                   texto:
                     e.message === 'janela_bloqueada'
-                      ? 'O navegador não deixou abrir a janela do Google. Libere as janelas do Solaf e tente de novo.'
+                      ? 'O navegador não deixou abrir a janela do Google. Libere as janelas do Psixia e tente de novo.'
                       : e.message,
                 }),
             );

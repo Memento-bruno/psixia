@@ -1,8 +1,8 @@
 // Lembretes de impostos e do CRP (grupo B, 06/11/2026). No Início, o que vence nos próximos 7 dias
 // (cada um pode ser dispensado neste aparelho); na Agenda, o que cai nos dias à vista. Tudo é
 // calculado aqui, a partir da data e da configuração em Financeiro › Despesas e impostos.
-import { dataBr, hojeLocal } from '@solaf/core';
-import { estiloBotao, Info } from '@solaf/ui';
+import { dataBr, hojeLocal } from '@psixia/core';
+import { estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { BellRing, ChevronRight, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -66,8 +66,8 @@ export function LembretesInicio() {
         <BellRing size={14} aria-hidden />
         Vence nos próximos dias
         <Info rotulo="Sobre os lembretes">
-          Calculados pelo Solaf com a data e a sua configuração em Financeiro › Despesas e impostos.
-          Valores são estimativas: confira com seu contador.
+          Calculados pelo Psixia com a data e a sua configuração em Financeiro › Despesas e
+          impostos. Valores são estimativas: confira com seu contador.
         </Info>
       </h2>
       <ul className="m-0 flex list-none flex-col p-0">

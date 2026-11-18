@@ -2,10 +2,10 @@
 // assinatura confere com a chave pública que vai ao servidor, os links por canal e a publicação
 // montada só com começo e fim do que ocupa. Só dados INVENTADOS.
 
-import { deBase64Url, fraseAssinada, REGRAS_RESERVA_PADRAO } from '@solaf/core';
-import { assinaturaConfere, deBase64, paraBase64, prontoCaixa, selar } from '@solaf/crypto/caixa';
-import { aplicarMigracoes, type Banco, valor } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { deBase64Url, fraseAssinada, REGRAS_RESERVA_PADRAO } from '@psixia/core';
+import { assinaturaConfere, deBase64, paraBase64, prontoCaixa, selar } from '@psixia/crypto/caixa';
+import { aplicarMigracoes, type Banco, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { montarPublicacao, ocupadosDe } from '../app/publicacaoAgenda';
 import type { CompromissoExterno } from '../nuvem/calendario';

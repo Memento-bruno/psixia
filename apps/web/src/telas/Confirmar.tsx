@@ -1,8 +1,8 @@
 // Confirmar a sessão com um toque (Grupo F, pedido do Bruno, 06/11): na Agenda (Dia) e no lembrete
 // da sessão de amanhã (Campanhas). O WhatsApp abre com o pedido de confirmação escrito; quando o
 // paciente responde, ela toca em "Confirmada" e a sessão fica marcada na Agenda.
-import { hojeLocal } from '@solaf/core';
-import { Botao, estiloBotao } from '@solaf/ui';
+import { hojeLocal } from '@psixia/core';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { CheckCheck, MessageCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { somarDias } from '../app/analises';

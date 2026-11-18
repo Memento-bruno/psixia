@@ -2,8 +2,8 @@
 // o link da agenda da psicóloga para a bio do Instagram, com vários links para a mesma agenda
 // (Instagram, cartão, campanha), cada um com nome, para saber de onde veio o contato e desligar um
 // sem derrubar os outros. Quem abre vê só horários livres e blocos "indisponível".
-import { GUARDA_PEDIDO_MESES_OPCOES, sugerirApelido, VARIAVEIS_MODELO } from '@solaf/core';
-import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@solaf/ui';
+import { GUARDA_PEDIDO_MESES_OPCOES, sugerirApelido, VARIAVEIS_MODELO } from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Info, Segmentado } from '@psixia/ui';
 import { Globe, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import {

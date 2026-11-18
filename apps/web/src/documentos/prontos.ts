@@ -1,4 +1,4 @@
-// Modelos prontos do Solaf (grupo C, 06/11/2026): contrato terapêutico, termos de consentimento e
+// Modelos prontos do Psixia (grupo C, 06/11/2026): contrato terapêutico, termos de consentimento e
 // carta de encaminhamento. Funcionam como o recibo e a declaração: sem mexer, sai o texto padrão
 // daqui; se a psicóloga muda e salva, sai o texto dela (Configurações › Modelos de documento).
 // Os textos são um ponto de partida: cada psicóloga confere e ajusta à sua prática.

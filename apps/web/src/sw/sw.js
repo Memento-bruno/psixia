@@ -1,4 +1,4 @@
-// Service worker do Solaf: deixa o app abrir sem internet (Fase 3). Gerado no build por
+// Service worker do Psixia: deixa o app abrir sem internet (Fase 3). Gerado no build por
 // vite.config.ts, que põe no lugar a versão e a lista dos arquivos do build.
 // - Arquivos de assets/ têm o hash no nome: vêm do cache e nunca mudam.
 // - As páginas (index.html, entrar/) vêm da rede quando há internet, para pegar a versão nova,
@@ -112,7 +112,7 @@ const esquecerChave = () => {
 };
 
 self.addEventListener('message', (e) => {
-  // Só as páginas do próprio Solaf (o navegador já não entrega mensagem de outra origem).
+  // Só as páginas do próprio Psixia (o navegador já não entrega mensagem de outra origem).
   if (e.origin !== self.location.origin) return;
   // E só as páginas do app (/app/...): as provas e o site, no mesmo endereço, não falam com a chave.
   const de = e.source && 'url' in e.source ? new URL(e.source.url).pathname : '';

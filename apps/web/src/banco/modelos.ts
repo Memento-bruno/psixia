@@ -5,7 +5,7 @@
 // Versões: a primeira mudança depois de alguém responder congela a estrutura daquela versão numa foto
 // (`versoes_formulario`) e passa o modelo para a versão seguinte. Assim uma resposta antiga sai no
 // relatório exatamente como foi preenchida. Mudanças antes de qualquer resposta não criam versão.
-import { type Banco, emTransacao, uuidv7, valor } from '@solaf/db';
+import { type Banco, emTransacao, uuidv7, valor } from '@psixia/db';
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import {
   type CampoFormulario,

@@ -1,5 +1,5 @@
-import { aplicarMigracoes, type Banco, inserir, schema, uuidv7, valor } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { aplicarMigracoes, type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import {
   apagarDeVez,

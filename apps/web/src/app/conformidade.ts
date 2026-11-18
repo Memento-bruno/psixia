@@ -2,7 +2,7 @@
 // o modelo de aviso de privacidade, o registro das operações de tratamento, a carta para a colega
 // que cuida dos arquivos (Código de Ética, art. 15), a resposta ao pedido de exclusão, o checklist
 // de divulgação e os modelos de bio. São modelos: a psicóloga revisa antes de usar.
-import { dataBr } from '@solaf/core';
+import { dataBr } from '@psixia/core';
 import type { AvisoGuarda, DestinoArquivos } from '../banco/conformidade';
 
 export const LINK_SATEPSI = 'https://satepsi.cfp.org.br/';
@@ -229,7 +229,7 @@ export function registroDeOperacoes(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
   if (uso.agendaGoogle || uso.agendaOutlook) {
     compartilhamentos.push({
       pergunta: 'Agenda',
-      resposta: `As sessões vão para a agenda "Solaf" da conta ${[uso.agendaGoogle && 'Google', uso.agendaOutlook && 'Microsoft'].filter(Boolean).join(' e ')} da psicóloga (data, hora e o título escolhido; sem conteúdo clínico). Convite por e-mail ao paciente só quando ela marca.`,
+      resposta: `As sessões vão para a agenda "Psixia" da conta ${[uso.agendaGoogle && 'Google', uso.agendaOutlook && 'Microsoft'].filter(Boolean).join(' e ')} da psicóloga (data, hora e o título escolhido; sem conteúdo clínico). Convite por e-mail ao paciente só quando ela marca.`,
     });
   }
   if (uso.whatsappApi) {
@@ -291,13 +291,13 @@ export function cartaDestino(p: Psicologa, d: DestinoArquivos, conta: string | n
         {
           pergunta: 'Programa',
           resposta:
-            'Os prontuários estão no Solaf, um programa que guarda tudo cifrado. Não existe servidor do Solaf com cópia, nem chave reserva: ninguém, nem o fornecedor do programa, consegue abrir os dados sem o acesso abaixo.',
+            'Os prontuários estão no Psixia, um programa que guarda tudo cifrado. Não existe servidor do Psixia com cópia, nem chave reserva: ninguém, nem o fornecedor do programa, consegue abrir os dados sem o acesso abaixo.',
         },
         {
           pergunta: 'Acesso',
           resposta: conta
-            ? `Os dados abrem entrando na minha conta ${conta}. Os arquivos de backup (.solaf) também só abrem com essa mesma conta. Sem acesso a ela, os dados não podem ser abertos.`
-            : 'Os dados abrem pela conta Google ou Microsoft que uso no Solaf, e os backups (.solaf) só abrem com essa mesma conta. Sem acesso a ela, os dados não podem ser abertos.',
+            ? `Os dados abrem entrando na minha conta ${conta}. Os arquivos de backup (.psixia) também só abrem com essa mesma conta. Sem acesso a ela, os dados não podem ser abertos.`
+            : 'Os dados abrem pela conta Google ou Microsoft que uso no Psixia, e os backups (.psixia) só abrem com essa mesma conta. Sem acesso a ela, os dados não podem ser abertos.',
         },
         {
           pergunta: 'Como deixar o acesso preparado',

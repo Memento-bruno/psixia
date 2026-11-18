@@ -116,7 +116,7 @@ test('Perfil no Google: textos para copiar, conferência do CFP, IA e checklist 
     'adultos, ansiedade e luto',
   );
   await expect(page.getByRole('region', { name: 'Fotos' })).toContainText('1 de 6');
-  // Voltar ao texto do Solaf.
-  await page.getByRole('button', { name: 'Voltar ao texto do Solaf' }).click();
+  // Voltar ao texto do Psixia.
+  await page.getByRole('button', { name: 'Voltar ao texto do Psixia' }).click();
   await expect(page.getByLabel('Texto da descrição')).toHaveValue(/psicóloga clínica/);
 });

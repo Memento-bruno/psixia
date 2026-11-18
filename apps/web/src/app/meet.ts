@@ -2,7 +2,7 @@
 // "Entrar no Meet" aparece (15 minutos antes até o fim da sessão). Tudo puro: recebe a lista de
 // pacientes que o app já tem e o relógio; a tela recalcula ao abrir, ao voltar para ela e com um
 // timer local até o próximo limiar (sem consultar nada de novo).
-import { hojeLocal, linkHttps } from '@solaf/core';
+import { hojeLocal, linkHttps } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import { DURACAO_PADRAO } from './agenda';
 

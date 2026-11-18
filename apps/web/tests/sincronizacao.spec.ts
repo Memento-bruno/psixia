@@ -195,10 +195,10 @@ test('PC e celular entram pela mesma conta, trocam edições, resolvem um confli
   await pc.page.getByRole('button', { name: 'Desligar Celular Android' }).click();
   await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
   await reabrir(cel.page);
-  await expect(cel.page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
+  await expect(cel.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await tocarEntrarComGoogle(cel.page);
   // Os dados dele se apagam e ele volta à primeira tela.
-  await expect(cel.page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible({
+  await expect(cel.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -214,7 +214,7 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
   // PC "antigo": banco com senha e consultório na nuvem também com senha.
   const pc = await aparelho(browser, nuvem, baseURL, 'Desktop Chrome');
   await pc.page.goto('/');
-  await pc.page.getByRole('heading', { name: 'Entrar no Solaf' }).waitFor();
+  await pc.page.getByRole('heading', { name: 'Entrar no Psixia' }).waitFor();
   await pc.page.evaluate(
     async ([senha, token]) => {
       const w = window as unknown as {
@@ -231,10 +231,10 @@ test('aparelhos de antes de 28/10, com senha: passam para a conta sem perder nad
   const cel = await aparelho(browser, nuvem, baseURL, 'Pixel 7');
   await cel.page.goto('/');
   await tocarEntrarComGoogle(cel.page);
-  await cel.page.getByLabel('Senha antiga do Solaf').fill('senha errada!!');
+  await cel.page.getByLabel('Senha antiga do Psixia').fill('senha errada!!');
   await cel.page.getByRole('button', { name: 'Continuar' }).click();
   await expect(cel.page.getByText(/Senha errada/)).toBeVisible({ timeout: 20_000 });
-  await cel.page.getByLabel('Senha antiga do Solaf').fill(SENHA_ANTIGA);
+  await cel.page.getByLabel('Senha antiga do Psixia').fill(SENHA_ANTIGA);
   await cel.page.getByRole('button', { name: 'Continuar' }).click();
   await pularDigital(cel.page);
   await sincronizarAgora(cel.page);
@@ -335,12 +335,12 @@ test('aparelho desligado que abre pela digital se apaga: ao abrir com internet e
   // 1) O notebook está bloqueado quando o PC o desliga. Aberto pela digital, com internet, ele
   // confere a conta antes de mostrar os dados e se apaga.
   await reabrir(note.page);
-  await expect(note.page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
+  await expect(note.page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await pc.page.getByRole('button', { name: /Desligar Computador/ }).click();
   await pc.page.getByRole('button', { name: /Desligar Computador/ }).click();
   await expect(pc.page.getByText(/Desligado em/)).toBeVisible({ timeout: 30_000 });
   await note.page.getByRole('button', { name: /Entrar com digital/ }).click();
-  await expect(note.page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible({
+  await expect(note.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
     timeout: 30_000,
   });
   expect(note.avisos).toContain(AVISO);
@@ -357,7 +357,7 @@ test('aparelho desligado que abre pela digital se apaga: ao abrir com internet e
   await expect(nav(cel.page)).toBeVisible({ timeout: 20_000 });
   expect(cel.avisos).toEqual([]);
   await cel.contexto.setOffline(false);
-  await expect(cel.page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible({
+  await expect(cel.page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
     timeout: 60_000,
   });
   expect(cel.avisos).toContain(AVISO);

@@ -233,7 +233,7 @@ test('pacote para supervisão: pseudonimiza, revisa lado a lado, cifra e abre co
   const baixou = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Baixar arquivo cifrado' }).click();
   const arquivo = await baixou;
-  expect(arquivo.suggestedFilename()).toMatch(/\.solaf-supervisao$/);
+  expect(arquivo.suggestedFilename()).toMatch(/\.psixia-supervisao$/);
   const caminho = await arquivo.path();
 
   await page.getByRole('radio', { name: 'Abrir pacote' }).click();

@@ -1,7 +1,7 @@
 // Rede de encaminhamento (grupo C, 06/11/2026): os contatos profissionais para onde a psicóloga
 // encaminha (psiquiatra, CAPS, neurologista…). Ficam em `rede_contatos`, que sincroniza, e
 // preenchem a carta de encaminhamento. Não guardam nada de paciente.
-import { type Banco, inserir, schema, uuidv7 } from '@solaf/db';
+import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
 import { CATEGORIAS_REDE, type CategoriaRede } from '../documentos/rede';
 import { ErroValidacao } from './pacientes';
 

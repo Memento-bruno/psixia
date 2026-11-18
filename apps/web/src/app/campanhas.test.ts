@@ -1,5 +1,5 @@
-import { aplicarMigracoes } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { aplicarMigracoes } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import {
   apagarCampanha,

@@ -3,8 +3,8 @@
 // receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
-import { dataBr, hojeLocal, linkHttps, type Presenca } from '@solaf/core';
-import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@solaf/ui';
+import { dataBr, hojeLocal, linkHttps, type Presenca } from '@psixia/core';
+import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   CalendarClock,
@@ -784,7 +784,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
     } catch (x) {
       setErro(
         (x as Error).message === 'janela_bloqueada'
-          ? 'O navegador não deixou abrir a janela do Google. Libere as janelas do Solaf e tente de novo.'
+          ? 'O navegador não deixou abrir a janela do Google. Libere as janelas do Psixia e tente de novo.'
           : (x as Error).message,
       );
     }
@@ -842,7 +842,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
                 <span>Nenhum paciente com este nome ou e-mail.</span>
               )}
               <Info rotulo="Sobre transformar em sessão">
-                Agenda uma sessão no Solaf neste horário e tira o compromisso da Agenda do Solaf,
+                Agenda uma sessão no Psixia neste horário e tira o compromisso da Agenda do Psixia,
                 para não aparecer duas vezes. Na sua agenda do Google ou do Outlook ele continua: se
                 quiser, apague por lá.
               </Info>
@@ -885,7 +885,7 @@ function DetalheCompromisso({ e, aoFechar }: { e: CompromissoExterno; aoFechar: 
           </button>
         ) : (
           <p className="m-0 text-sm text-texto-suave">
-            A agenda “{e.agenda}” é só de leitura: o Solaf não pode cancelar este compromisso.
+            A agenda “{e.agenda}” é só de leitura: o Psixia não pode cancelar este compromisso.
           </p>
         )}
         {erro && (

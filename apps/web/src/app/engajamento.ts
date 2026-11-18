@@ -1,7 +1,7 @@
 // O engajamento de um paciente na ficha (redesign da ficha, 2026-10-24): presença, ritmo, sequência
 // sem faltar, faltas recentes, pagamentos em dia, as últimas sessões e o dia e a hora de costume.
 // Tudo puro, a partir das sessões já carregadas; as regras de presença e dinheiro são as do painel.
-import { type Presenca, situacaoFinanceira } from '@solaf/core';
+import { type Presenca, situacaoFinanceira } from '@psixia/core';
 import type { SessaoResumo } from '../banco/consultas';
 import { ritmoDoPaciente, somarMeses, veio } from './analises';
 

@@ -3,8 +3,8 @@
 // (anamnese e plano), evoluções, questionários, documentos emitidos e encerramento. A pasta
 // restrita (testes psicológicos) só entra se a psicóloga escolher. O PDF é montado na tela, no
 // molde do relatório (documentos/relatorio.typ).
-import { dataBr, formatarCpf } from '@solaf/core';
-import type { Banco } from '@solaf/db';
+import { dataBr, formatarCpf } from '@psixia/core';
+import type { Banco } from '@psixia/db';
 import { guardaDoPaciente, listarAnexos } from './conformidade';
 import { obterPaciente } from './pacientes';
 import { listarDocumentosEmitidos } from './profissional';

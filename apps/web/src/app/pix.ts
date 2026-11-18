@@ -1,6 +1,6 @@
 // O Pix da psicóloga nas telas (grupo fiscal, 06/11): a chave e o recebedor vêm de Configurações ›
 // Dados profissionais; sem eles, os botões de Pix nem aparecem.
-import { type RecebedorPix, recebedorPix } from '@solaf/core';
+import { type RecebedorPix, recebedorPix } from '@psixia/core';
 import { useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
 

@@ -1,7 +1,7 @@
 // Lista de espera (Grupo F, pedido do Bruno, 06/11): quem quer um horário e ainda não tem. Pode ser
 // alguém que ainda não é paciente (só nome e contato) ou um paciente do consultório. Sincroniza como
 // as outras tabelas (uma linha por pessoa), para dois aparelhos poderem anotar sem internet.
-import { type Banco, inserir, schema, uuidv7 } from '@solaf/db';
+import { type Banco, inserir, schema, uuidv7 } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export const PRIORIDADES = ['alta', 'normal', 'baixa'] as const;

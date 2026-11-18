@@ -1,17 +1,17 @@
 // Código do autenticador (opcional, pedido do Bruno em 13/11): uma camada a mais além da conta
 // Google ou Microsoft. Quem liga em Configurações › Segurança passa a digitar o código de 6
 // números do Google Authenticator (conta Google) ou do Microsoft Authenticator (conta Outlook)
-// quando o Solaf for aberto pela conta: aparelho novo, ou depois do bloqueio sem digital. Só no
+// quando o Psixia for aberto pela conta: aparelho novo, ou depois do bloqueio sem digital. Só no
 // primeiro login do dia em cada aparelho (Bruno, 13/11); depois disso, no mesmo dia, não pede mais.
 // A digital, o rosto e o Windows Hello continuam abrindo direto: já são um segundo fator do
 // próprio aparelho.
 //
-// O segredo fica no servidor do Solaf, cifrado, e o servidor é quem confere o código (com 5
+// O segredo fica no servidor do Psixia, cifrado, e o servidor é quem confere o código (com 5
 // tentativas e trava de 15 minutos). Limite honesto: a chave dos dados continua na pasta do app da
-// conta (ADR 0018), então isto barra quem abre o Solaf com a conta da psicóloga (o caso comum: o
+// conta (ADR 0018), então isto barra quem abre o Psixia com a conta da psicóloga (o caso comum: o
 // computador dela, uma sessão do Google esquecida aberta), não um programador que use a conta
-// dela por fora do Solaf.
-import { Botao, CampoTexto } from '@solaf/ui';
+// dela por fora do Psixia.
+import { Botao, CampoTexto } from '@psixia/ui';
 import { KeyRound } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { atualizarLicenca, chamarServidor, lembrarDoisFatores, useLicenca } from '../app/licenca';
@@ -115,7 +115,7 @@ export function PedirCodigo({
     <form className="flex flex-col gap-4" onSubmit={(e) => void conferir(e)}>
       <p className="m-0 text-sm text-texto-suave">
         Abra o <strong>{NOME_AUTENTICADOR[acesso.provedor]}</strong> no celular e digite o código de
-        6 números do Solaf. Perdeu o celular? Use um dos códigos de reserva.
+        6 números do Psixia. Perdeu o celular? Use um dos códigos de reserva.
       </p>
       <CampoTexto
         rotulo="Código do autenticador"
@@ -214,7 +214,7 @@ export function SecaoDoisFatores({ provedor }: { provedor: Provedor }) {
             2. Toque em <strong>+</strong> e em <strong>Ler código QR</strong> (ou "Digitalizar um
             código QR") e aponte para o quadrado abaixo.
             <br />
-            3. Digite o código de 6 números que aparecer para o Solaf.
+            3. Digite o código de 6 números que aparecer para o Psixia.
           </p>
           <img
             src={`data:image/svg+xml;utf8,${encodeURIComponent(svgQr(passo.endereco))}`}
@@ -246,12 +246,12 @@ export function SecaoDoisFatores({ provedor }: { provedor: Provedor }) {
       ) : passo.tipo === 'reserva' ? (
         <div className="flex flex-col gap-3">
           <p className="m-0 rounded-ui bg-sucesso-fundo p-3 text-sm text-sucesso" role="status">
-            Código ligado. A partir de agora, ao abrir o Solaf pela conta, ele pede o código do{' '}
+            Código ligado. A partir de agora, ao abrir o Psixia pela conta, ele pede o código do{' '}
             {app}.
           </p>
           <p className="m-0 text-sm">
             <strong>Guarde estes códigos de reserva</strong> num lugar seguro (o gerenciador de
-            senhas do celular serve). Cada um abre o Solaf uma vez se você perder o celular. Eles
+            senhas do celular serve). Cada um abre o Psixia uma vez se você perder o celular. Eles
             não aparecem de novo.
           </p>
           <pre className="m-0 rounded-ui bg-superficie p-3 font-mono text-sm">
@@ -287,7 +287,7 @@ export function SecaoDoisFatores({ provedor }: { provedor: Provedor }) {
         ) : (
           <>
             <p className="m-0 text-sm">
-              <strong>Ligado.</strong> Ao abrir o Solaf pela conta (aparelho novo, ou sem a
+              <strong>Ligado.</strong> Ao abrir o Psixia pela conta (aparelho novo, ou sem a
               digital), ele pede o código do {app} uma vez por dia em cada aparelho. A digital e o
               rosto abrem direto.
             </p>
@@ -301,7 +301,7 @@ export function SecaoDoisFatores({ provedor }: { provedor: Provedor }) {
           <p className="m-0 text-sm text-texto-suave">
             Opcional. Uma camada a mais: além da conta, o primeiro login do dia pede o código de 6
             números do {app} no seu celular. Se alguém entrar na sua conta, ainda precisa do seu
-            celular para abrir o Solaf. A digital e o rosto continuam abrindo direto.
+            celular para abrir o Psixia. A digital e o rosto continuam abrindo direto.
           </p>
           <div>
             <Botao variante="secundaria" disabled={ocupado} onClick={() => void ligar()}>

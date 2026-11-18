@@ -1,7 +1,7 @@
 // Primeira abertura e abertura do app. Desde 28/10 (ADR 0018), sem senha nem kit: entra-se pela
 // conta Google ou Microsoft, onde ficam os dados cifrados, e no dia a dia pela digital. Aparelhos
 // de antes abrem com a senha uma vez e passam para a conta. Nada do banco aparece antes daqui.
-import { Botao, CampoTexto, Info, SeloSolaf } from '@solaf/ui';
+import { Botao, CampoTexto, Info, SeloPsixia } from '@psixia/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { conferirSeFoiDesligado, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
@@ -23,7 +23,7 @@ import { AvisoNavegadorLimpo } from './SairLimpando';
 
 /**
  * O "usuário" que o gerenciador de senhas do navegador precisa para guardar a senha (o Safari do
- * iPhone não oferece salvar sem ele; Bruno, 28/10). Fica escondido: o Solaf não tem usuário.
+ * iPhone não oferece salvar sem ele; Bruno, 28/10). Fica escondido: o Psixia não tem usuário.
  */
 function UsuarioParaSalvarSenha() {
   return (
@@ -31,7 +31,7 @@ function UsuarioParaSalvarSenha() {
       type="text"
       name="username"
       autoComplete="username"
-      value="Solaf"
+      value="Psixia"
       readOnly
       tabIndex={-1}
       aria-hidden
@@ -44,7 +44,7 @@ function Moldura({ titulo, children }: { titulo: string; children: React.ReactNo
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-4 py-10">
       <div className="flex flex-col items-center gap-3 text-center">
-        <SeloSolaf tamanho={56} />
+        <SeloPsixia tamanho={56} />
         <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
       </div>
       {children}
@@ -165,11 +165,11 @@ function EntrarNoConsultorio({
       >
         <p className="m-0 text-sm text-texto-suave">
           Os dados desta conta são de antes do login pela conta e ainda abrem com a senha antiga do
-          Solaf. Digite-a uma vez: depois disso, nenhum aparelho pede mais senha.
+          Psixia. Digite-a uma vez: depois disso, nenhum aparelho pede mais senha.
         </p>
         <UsuarioParaSalvarSenha />
         <CampoTexto
-          rotulo="Senha antiga do Solaf"
+          rotulo="Senha antiga do Psixia"
           type="password"
           name="password"
           autoComplete="current-password"
@@ -287,7 +287,7 @@ export function TelaEntrar() {
     );
   }
   return (
-    <Moldura titulo="Entrar no Solaf">
+    <Moldura titulo="Entrar no Psixia">
       {acesso ? (
         <EntrarNoConsultorio
           acesso={acesso}
@@ -301,9 +301,9 @@ export function TelaEntrar() {
             Entre com o e-mail que você usa no consultório.
             <Info rotulo="Onde ficam os dados">
               Seus pacientes ficam guardados com segurança numa pasta só sua, dentro da sua conta
-              Google ou Microsoft, que só você e o Solaf abrem. Você não precisa criar senha nova, e
-              o computador e o celular ficam com os mesmos dados. Use o e-mail do profissional dono
-              dos atendimentos, não o de quem ajuda no consultório.
+              Google ou Microsoft, que só você e o Psixia abrem. Você não precisa criar senha nova,
+              e o computador e o celular ficam com os mesmos dados. Use o e-mail do profissional
+              dono dos atendimentos, não o de quem ajuda no consultório.
             </Info>
           </p>
           <AceiteDosTermos aceito={aceito} aoMudar={setAceito} />
@@ -323,7 +323,7 @@ export function TelaEntrar() {
           )}
           <AvisoDuasEtapas />
           <p className="m-0 flex items-center justify-center gap-1.5 text-xs text-texto-suave">
-            Usava o Solaf no computador antigo?
+            Usava o Psixia no computador antigo?
             <Info rotulo="Como trazer a versão antiga">
               Entre e, na tela de Pacientes, escolha <strong>Trazer meus pacientes de lá</strong>. O
               arquivo antigo não é alterado.
@@ -332,7 +332,7 @@ export function TelaEntrar() {
           {aceito && (
             <details className="border-t border-borda pt-4">
               <summary className="cursor-pointer text-center text-sm text-primaria">
-                Já tenho uma cópia de segurança do Solaf
+                Já tenho uma cópia de segurança do Psixia
               </summary>
               <div className="pt-4">
                 <RestaurarBackup substitui={false} aoRestaurar={() => setDigital(true)} />
@@ -412,7 +412,7 @@ function DesbloquearPelaConta({ provedor }: { provedor: Provedor }) {
     );
   }
   return (
-    <Moldura titulo="Solaf bloqueado">
+    <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
       <BotoesConta
         provedores={[provedor]}
@@ -462,10 +462,10 @@ function DesbloquearComSenha({ aoAbrir }: { aoAbrir: () => void }) {
   }
 
   return (
-    <Moldura titulo="Solaf bloqueado">
+    <Moldura titulo="Psixia bloqueado">
       <EntrarComBiometria aoAbrir={definirSituacao} />
       <p className="m-0 text-center text-sm text-texto-suave">
-        O Solaf agora entra pela conta Google ou Microsoft. Digite a senha antiga uma última vez
+        O Psixia agora entra pela conta Google ou Microsoft. Digite a senha antiga uma última vez
         para passar este aparelho para a conta.
       </p>
       <form onSubmit={abrir} className="flex flex-col gap-4">
@@ -557,9 +557,9 @@ export function TelaPassarParaConta({ aoTerminar }: { aoTerminar: () => void }) 
   return (
     <Moldura titulo="Entre pela sua conta">
       <p className="m-0 text-center text-sm text-texto-suave">
-        A partir de agora, o Solaf não usa mais senha nem as 24 palavras. Ele abre pela conta Google
-        ou Microsoft onde os dados ficam guardados, cifrados, e no dia a dia pela digital ou pelo
-        rosto.
+        A partir de agora, o Psixia não usa mais senha nem as 24 palavras. Ele abre pela conta
+        Google ou Microsoft onde os dados ficam guardados, cifrados, e no dia a dia pela digital ou
+        pelo rosto.
         {sincroniza && daSincronizacao
           ? ` Entre com a conta ${NOME_CONTA[daSincronizacao]} da sincronização: os outros aparelhos passam junto.`
           : ''}
@@ -567,7 +567,7 @@ export function TelaPassarParaConta({ aoTerminar }: { aoTerminar: () => void }) 
       {contaComDados && acesso ? (
         <div className="flex flex-col gap-3">
           <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-            Esta conta {NOME_CONTA[acesso.provedor]} já tem dados do Solaf, de outro aparelho. Você
+            Esta conta {NOME_CONTA[acesso.provedor]} já tem dados do Psixia, de outro aparelho. Você
             pode usar os dados da conta aqui (os deste aparelho são trocados por eles) ou escolher
             outra conta.
           </p>
@@ -616,7 +616,7 @@ export function TelaPassarParaConta({ aoTerminar }: { aoTerminar: () => void }) 
 /** O banco não abriu: em geral, o app já está aberto em outra aba. */
 export function TelaNaoAbriu({ mensagem }: { mensagem: string }) {
   return (
-    <Moldura titulo="O Solaf não abriu">
+    <Moldura titulo="O Psixia não abriu">
       <p className="m-0 text-center text-sm" role="alert">
         {mensagem}
       </p>

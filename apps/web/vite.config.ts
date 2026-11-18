@@ -107,7 +107,7 @@ const semWasmOrtSolto: Plugin = {
   },
 };
 
-// Ícones do Solaf para instalar o app (tela inicial do celular, menu do Windows): o manifesto e
+// Ícones do Psixia para instalar o app (tela inicial do celular, menu do Windows): o manifesto e
 // os PNGs entram no build antes do service worker, que os guarda junto para abrir sem internet.
 const ICONES = ['icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'apple-touch-icon.png'];
 const icones: Plugin = {
@@ -116,7 +116,7 @@ const icones: Plugin = {
   transformIndexHtml: {
     order: 'post',
     handler: (html, ctx) =>
-      // A página do paciente (responder/) não é o app: nada de instalar o Solaf da psicóloga.
+      // A página do paciente (responder/) não é o app: nada de instalar o Psixia da psicóloga.
       ctx.path.includes('entrar') || ctx.path.includes('responder')
         ? html
         : html.replace(
@@ -132,8 +132,8 @@ const icones: Plugin = {
         source: readFileSync(new URL(`./src/icones/${nome}`, import.meta.url)),
       });
     const manifesto = {
-      name: 'Solaf',
-      short_name: 'Solaf',
+      name: 'Psixia',
+      short_name: 'Psixia',
       lang: 'pt-BR',
       start_url: './',
       scope: './',
@@ -218,7 +218,7 @@ export default defineConfig({
     icones,
     serviceWorker,
   ],
-  optimizeDeps: { exclude: ['@solaf/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
+  optimizeDeps: { exclude: ['@psixia/sqlite3mc', '@myriaddreamin/typst-ts-web-compiler'] },
   assetsInclude: ['**/*.ttf'],
   worker: {
     format: 'es',

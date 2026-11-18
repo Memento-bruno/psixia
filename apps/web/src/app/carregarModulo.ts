@@ -5,7 +5,7 @@
 // imported module" (02/11). Aqui o erro vira um aviso que diz o que fazer.
 
 export const AVISO_VERSAO_NOVA =
-  'O Solaf foi atualizado enquanto esta tela estava aberta. Recarregue a página (F5) e tente de novo. Nada do que já foi salvo se perde.';
+  'O Psixia foi atualizado enquanto esta tela estava aberta. Recarregue a página (F5) e tente de novo. Nada do que já foi salvo se perde.';
 
 /** Erro do navegador quando o arquivo de uma parte do app não existe mais no servidor. */
 export function ehFalhaAoCarregar(erro: unknown): boolean {

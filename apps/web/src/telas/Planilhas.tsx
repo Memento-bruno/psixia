@@ -1,6 +1,6 @@
 // Configurações > Planilhas: exportar pacientes, sessões, anamnese e histórico para o Excel, e cadastrar
 // vários pacientes de uma vez a partir de uma planilha (Configurações do app antigo, §6.11).
-import { Botao, estiloBotao, Info } from '@solaf/ui';
+import { Botao, estiloBotao, Info } from '@psixia/ui';
 import { Download, Upload } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { MESES } from '../app/painel';
@@ -69,7 +69,7 @@ export function usePlanilha(): {
           {pedido.tipo === 'sessoes'
             ? 'Ela traz o objetivo, a evolução e as observações das sessões.'
             : 'Ela traz as respostas do prontuário.'}{' '}
-          Fora do Solaf o arquivo não vai cifrado: quem abrir o computador ou o celular consegue
+          Fora do Psixia o arquivo não vai cifrado: quem abrir o computador ou o celular consegue
           ler. Guarde em lugar seguro e apague quando não precisar mais.
         </p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">

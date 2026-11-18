@@ -1,6 +1,6 @@
 // Área do paciente (ADR 0029): o documento que o paciente preencheu, em texto pronto para ler.
 //
-// Mesma conta no navegador do paciente (vira o PDF da pasta "Solaf" no Drive dele e a lista
+// Mesma conta no navegador do paciente (vira o PDF da pasta "Psixia" no Drive dele e a lista
 // "Meus documentos") e no app (para mostrar igual). Puro: só junta pergunta e resposta, sem pontos
 // de questionário (os pontos ficam no app da psicóloga, ADR 0026).
 import { dataBr } from './datas';

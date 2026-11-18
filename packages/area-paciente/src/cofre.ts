@@ -10,14 +10,14 @@ import {
   lerCarta,
   type PedidoLink,
   type ValorEnvelope,
-} from '@solaf/core';
+} from '@psixia/core';
 import {
   type ChavesPaciente,
   chavePublicaValida,
   novasChavesPaciente,
-} from '@solaf/crypto/envelope';
+} from '@psixia/crypto/envelope';
 
-/** Nome do arquivo na pasta do app (escondida no Google; "Aplicativos/Solaf" no OneDrive). */
+/** Nome do arquivo na pasta do app (escondida no Google; "Aplicativos/Psixia" no OneDrive). */
 export const ARQUIVO_COFRE = 'psixia-paciente.json';
 /** Teto da lista (proteção contra arquivo estragado; ninguém se trata com 100 psicólogas). */
 export const MAXIMO_PSICOLOGAS = 100;

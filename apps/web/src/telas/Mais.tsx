@@ -1,4 +1,4 @@
-import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } from '@solaf/ui';
+import { aplicarTema, Botao, Cabecalho, Info, lerTema, Segmentado, type Tema } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   BadgeCheck,
@@ -101,7 +101,7 @@ export function TelaMais() {
             icone={ClipboardCheck}
             titulo="Questionários"
           >
-            Escalas e inventários com pontuação: o Solaf soma e mostra o resultado
+            Escalas e inventários com pontuação: o Psixia soma e mostra o resultado
           </ItemConfig>
           <ItemConfig to="/configuracoes/tarefas" icone={BookOpen} titulo="Tarefas para casa">
             Os textos das tarefas que o paciente responde entre as sessões
@@ -127,7 +127,7 @@ export function TelaMais() {
             </ItemConfig>
           )}
           <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-            Conta por onde o Solaf entra, a digital e o código do autenticador. O app se bloqueia
+            Conta por onde o Psixia entra, a digital e o código do autenticador. O app se bloqueia
             sozinho depois de {BLOQUEIO_MINUTOS} minutos sem uso.
           </ItemConfig>
           <ItemConfig to="/configuracoes/lgpd" icone={Scale} titulo="Prontuário e LGPD">
@@ -136,7 +136,7 @@ export function TelaMais() {
           <ItemConfig
             to="/configuracoes/sair"
             icone={MonitorX}
-            titulo="Sair e apagar o Solaf deste aparelho"
+            titulo="Sair e apagar o Psixia deste aparelho"
           >
             Só em computador emprestado. Seus pacientes continuam guardados na sua conta.
           </ItemConfig>

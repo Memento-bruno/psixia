@@ -1,7 +1,7 @@
 // Autorizações do convênio (Grupo F, pedido do Bruno, 06/11): para cada paciente de convênio, a
 // guia (número e senha), quantas sessões foram autorizadas e até quando valem. O quanto já foi
 // usado é contado das sessões (app/autorizacoes.ts), nunca digitado: assim não desencontra.
-import { type Banco, inserir, schema, uuidv7, valor } from '@solaf/db';
+import { type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export type DadosAutorizacao = {

@@ -1,8 +1,8 @@
 // Ficha › Cadastro: a conta Google ou Microsoft com que o paciente entrou na agenda pública (ADR
 // 0028, fase 7). Só aparece se ele entrou alguma vez. Liberada depois do 1º atendimento com
 // presença, ou antes com "Liberar agora"; "Revogar" tira a reserva automática (alta também tira).
-import { dataBr } from '@solaf/core';
-import { Botao } from '@solaf/ui';
+import { dataBr } from '@psixia/core';
+import { Botao } from '@psixia/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
 import type { ContaAgenda, SituacaoConta } from '../banco/reservaAgenda';

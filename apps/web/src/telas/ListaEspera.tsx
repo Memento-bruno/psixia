@@ -2,8 +2,8 @@
 // horário e ainda não tem, com o contato, os dias e turnos que servem, a prioridade e a data de
 // entrada. Quando um horário fica livre, a Agenda abre o "Horário livre" daqui: quem combina, com o
 // aviso pronto pelo WhatsApp ou pelo e-mail (um toque por pessoa, como a fila das campanhas).
-import { dataBr, hojeLocal } from '@solaf/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@solaf/ui';
+import { dataBr, hojeLocal } from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   CalendarClock,

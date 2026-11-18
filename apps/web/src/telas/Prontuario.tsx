@@ -2,8 +2,8 @@
 // (cada tipo de campo com o seu jeito de responder), com rascunho guardado enquanto se digita,
 // seções que abrem e fecham, campos sensíveis escondidos até um toque e as respostas de campos
 // arquivados mantidas à parte.
-import { dataBr } from '@solaf/core';
-import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@solaf/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, CampoArea, CampoTexto, Etiqueta, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Eye, FileDown, FileText, PenLine, Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';

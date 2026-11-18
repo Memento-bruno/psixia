@@ -17,7 +17,7 @@
   "previews": {},
   // Logs do Worker (plano gratuito): só a ponte do Google escreve neles, e nunca os tokens.
   "observability": { "enabled": true },
-  // Recado do login para o Solaf instalado no iPhone (servidor/ponte.ts). Durable Object com
+  // Recado do login para o Psixia instalado no iPhone (servidor/ponte.ts). Durable Object com
   // SQLite, que o plano gratuito permite.
   // Licenças (13/11, servidor/rotasLicenca.ts): um Durable Object só, com SQLite, guarda e-mail,
   // datas da licença, compras do Mercado Pago e os segredos (cifrados) dos autenticadores.

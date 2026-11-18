@@ -1,6 +1,6 @@
 // "Verificar" = importar para um banco novo só em memória e devolver o relatório de conferência.
 // Nada é gravado: nem no arquivo antigo, nem no aparelho. Serve para o banco real do Bruno.
-import { aplicarMigracoes, type Banco } from '@solaf/db';
+import { aplicarMigracoes, type Banco } from '@psixia/db';
 import { type ExtrasLegado, hashArquivo, importarLegado, type Relatorio } from './importar';
 import { conferirCabecalho } from './ler';
 

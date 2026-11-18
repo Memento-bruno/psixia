@@ -85,7 +85,7 @@ test('Carnê-Leão, obrigações, sala, simulador, formação e pacote do contad
     'DARF 0190 estimado',
   );
   await expect(page.getByRole('button', { name: /Sobre: Carnê-Leão de/ })).toBeAttached();
-  await expect(page.getByText(/Estimativa feita pelo Solaf/).first()).toBeAttached();
+  await expect(page.getByText(/Estimativa feita pelo Psixia/).first()).toBeAttached();
   await semRolarDeLado(page);
 
   // Obrigações: CRP em 5 parcelas.
@@ -147,7 +147,7 @@ test('Carnê-Leão, obrigações, sala, simulador, formação e pacote do contad
   if (!test.info().project.name.includes('celular')) {
     const baixa = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Baixar o pacote' }).click();
-    expect((await baixa).suggestedFilename()).toMatch(/^Solaf contador \d{4}\.zip$/);
+    expect((await baixa).suggestedFilename()).toMatch(/^Psixia contador \d{4}\.zip$/);
     await expect(page.getByRole('status')).toContainText('Pronto');
   }
   await semRolarDeLado(page);

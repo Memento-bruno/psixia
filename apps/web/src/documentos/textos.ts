@@ -13,7 +13,7 @@ import {
   pontosDaResposta,
   type RespostasQuestionario,
   reaisPorExtenso,
-} from '@solaf/core';
+} from '@psixia/core';
 import { VARIAVEIS_SESSAO, valoresDeSessao } from '../app/variaveisSessao';
 import { type Assinante, extrasDo, LINHA_EM_BRANCO, type TipoPronto } from './prontos';
 
@@ -51,7 +51,7 @@ export type TipoDocumento = 'recibo' | 'declaracao';
 export type DadosDocumento = {
   /**
    * `documento` = um modelo novo, feito pela psicóloga (atestado, encaminhamento…); os prontos do
-   * Solaf (contrato, consentimentos, encaminhamento) saem com o tipo deles.
+   * Psixia (contrato, consentimentos, encaminhamento) saem com o tipo deles.
    */
   tipo: TipoDocumento | TipoPronto | 'documento';
   titulo: string;
@@ -66,7 +66,7 @@ export type DadosDocumento = {
   };
   /** "São Paulo, 21 de outubro de 2026". */
   localData: string;
-  /** Cor da clínica no papel (borda e título). Sem ela (documentos antigos), a do Solaf. */
+  /** Cor da clínica no papel (borda e título). Sem ela (documentos antigos), a do Psixia. */
   cor?: string;
   /** Quem assina além da psicóloga (contrato, termos), com o nome embaixo da linha. */
   assinantes?: { papel: string; nome: string }[];
@@ -167,7 +167,7 @@ export const CAMPOS: readonly { campo: string; rotulo: string; sessao?: true }[]
   ...VARIAVEIS_SESSAO.map((v) => ({ campo: v.chave, rotulo: v.rotulo })),
 ];
 
-/** O texto que o Solaf usa quando a psicóloga não personalizou o modelo. */
+/** O texto que o Psixia usa quando a psicóloga não personalizou o modelo. */
 export const MODELOS_PADRAO: Record<TipoDocumento, { titulo: string; texto: string }> = {
   recibo: {
     titulo: 'Recibo',
@@ -371,7 +371,7 @@ export function relatorio(
     .join(' · ');
   return {
     tipo: 'relatorio',
-    titulo: c.modelo.replace(/\s*\(padrão (?:Solaf|Psixia|PsiEasy)\)$/, ''),
+    titulo: c.modelo.replace(/\s*\(padrão (?:Psixia|Solaf|PsiEasy)\)$/, ''),
     paciente: {
       ...c.paciente,
       nascimento: c.paciente.nascimento ? dataBr(c.paciente.nascimento) : null,

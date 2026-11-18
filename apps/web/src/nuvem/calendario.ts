@@ -1,5 +1,5 @@
-// A Agenda do Solaf copiada para o Google Agenda ou o Outlook (redesign, 2026-10-23). O app cria
-// na conta da psicóloga uma agenda própria, "Solaf", e mantém lá um evento por sessão com
+// A Agenda do Psixia copiada para o Google Agenda ou o Outlook (redesign, 2026-10-23). O app cria
+// na conta da psicóloga uma agenda própria, "Psixia", e mantém lá um evento por sessão com
 // horário: cria, muda e apaga para ficar igual à Agenda. Cada evento leva o id da sessão numa
 // propriedade escondida; a cada rodada o app lista os eventos e compara. Assim dois aparelhos
 // sincronizando ao mesmo tempo não duplicam nada (o que sobrar some na rodada seguinte).
@@ -107,8 +107,8 @@ const convidadosIguais = (d: EventoDesejado, e: EventoExterno) =>
   (d.convidado ? d.convidado.toLowerCase() : '');
 
 /**
- * O que fazer na agenda de fora para ela ficar igual à do Solaf. Eventos sem o id de sessão
- * (criados à mão na agenda "Solaf") ficam como estão.
+ * O que fazer na agenda de fora para ela ficar igual à do Psixia. Eventos sem o id de sessão
+ * (criados à mão na agenda "Psixia") ficam como estão.
  */
 export function planejar(
   desejados: readonly EventoDesejado[],
@@ -228,9 +228,9 @@ export function eventosDesejados(
 
 // ─── Os dois provedores ─────────────────────────────────────────────────────────────────────
 
-const NOME_AGENDA = 'Solaf';
-/** Nomes que a agenda teve antes (o app se chamou Psixia até 17/11/2026): renomeada ao achar. */
-const NOMES_ANTIGOS_AGENDA = ['Psixia'];
+const NOME_AGENDA = 'Psixia';
+/** Nomes que a agenda teve por pouco tempo (o app se chamou Solaf em 17/11/2026): renomeada ao achar. */
+const NOMES_ANTIGOS_AGENDA = ['Solaf'];
 const fuso = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo';
 
 export class ErroAgenda extends Error {
@@ -266,7 +266,7 @@ async function chamar(token: string, url: string, init: RequestInit = {}): Promi
 }
 
 export type Calendario = {
-  /** A agenda "Solaf": a guardada, se ainda existir, ou uma nova. */
+  /** A agenda "Psixia": a guardada, se ainda existir, ou uma nova. */
   garantir(id: string | null): Promise<string>;
   listar(id: string, de: Local, ate: Local): Promise<EventoExterno[]>;
   /** Devolve o link do Meet, quando o Google já criou. */
@@ -278,7 +278,7 @@ export type Calendario = {
     reuniao?: boolean,
   ): Promise<string | null>;
   apagar(id: string, eventoId: string): Promise<void>;
-  /** Os compromissos de todas as outras agendas da conta (menos a "Solaf"), e quais foram lidas. */
+  /** Os compromissos de todas as outras agendas da conta (menos a "Psixia"), e quais foram lidas. */
   compromissos(
     de: Local,
     ate: Local,
@@ -341,7 +341,7 @@ function google(token: string): Calendario {
     r.ok ? (((await r.json()) as EventoGoogle).hangoutLink ?? null) : null;
   return {
     async garantir(id) {
-      // Agenda com o nome antigo (Psixia): passa a se chamar Solaf. Se falhar, segue com o nome velho.
+      // Agenda com o nome de 17/11 (Solaf): volta a se chamar Psixia. Se falhar, segue como está.
       const renomear = async (achada: string) => {
         await chamar(token, `${GOOGLE}/calendars/${encodeURIComponent(achada)}`, {
           method: 'PATCH',
@@ -356,7 +356,7 @@ function google(token: string): Calendario {
           return id;
         }
       }
-      // Religada depois de desligar: reaproveita a "Solaf" (ou a antiga "Psixia") que ficou na
+      // Religada depois de desligar: reaproveita a "Psixia" (ou a "Solaf" de 17/11) que ficou na
       // conta, em vez de outra.
       const lista = (await (
         await chamar(token, `${GOOGLE}/users/me/calendarList?minAccessRole=owner`)
@@ -553,7 +553,7 @@ function google(token: string): Calendario {
 }
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
-/** Propriedade escondida do Outlook com o id da sessão (o GUID é só do Solaf). */
+/** Propriedade escondida do Outlook com o id da sessão (o GUID é só do Psixia). */
 const PROPRIEDADE = 'String {7d0b6f5e-2c1a-4f3b-9e8d-5a6c4b3e2f10} Name psixiaSessao';
 
 function microsoft(token: string): Calendario {
@@ -570,7 +570,7 @@ function microsoft(token: string): Calendario {
   const deUtc = (s: string) => paraLocal(new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : `${s}Z`));
   return {
     async garantir(id) {
-      // Agenda com o nome antigo (Psixia): passa a se chamar Solaf. Se falhar, segue com o nome velho.
+      // Agenda com o nome de 17/11 (Solaf): volta a se chamar Psixia. Se falhar, segue como está.
       const renomear = async (achada: string) => {
         await chamar(token, `${GRAPH}/me/calendars/${encodeURIComponent(achada)}`, {
           method: 'PATCH',
@@ -586,7 +586,7 @@ function microsoft(token: string): Calendario {
         }
       }
       // Religada depois de desligar: o Outlook não aceita outra agenda com o mesmo nome (Bruno,
-      // 30/10), então reaproveita a "Solaf" (ou a antiga "Psixia") que ficou na conta.
+      // 30/10), então reaproveita a "Psixia" (ou a "Solaf" de 17/11) que ficou na conta.
       const lista = (await (
         await chamar(token, `${GRAPH}/me/calendars?$select=id,name&$top=100`)
       ).json()) as { value?: { id: string; name?: string }[] };

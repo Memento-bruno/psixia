@@ -9,9 +9,14 @@ import {
   itemRespondido,
   novoCofre,
   sincronizar,
-} from '@solaf/area-paciente';
-import { type CartaParaPaciente, lerCarta, lerConviteLink, TITULO_MEU_CADASTRO } from '@solaf/core';
-import { prontoCaixa } from '@solaf/crypto/caixa';
+} from '@psixia/area-paciente';
+import {
+  type CartaParaPaciente,
+  lerCarta,
+  lerConviteLink,
+  TITULO_MEU_CADASTRO,
+} from '@psixia/core';
+import { prontoCaixa } from '@psixia/crypto/caixa';
 import {
   abrirParaPaciente,
   LIMITE_ENVELOPE_CAIXA,
@@ -20,9 +25,9 @@ import {
   selarChaveParaAgenda,
   selarParaPaciente,
   selarResposta,
-} from '@solaf/crypto/envelope';
-import { aplicarMigracoes, type Banco as BancoApp } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+} from '@psixia/crypto/envelope';
+import { aplicarMigracoes, type Banco as BancoApp } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   type Banco,
@@ -297,7 +302,7 @@ const caixaDe = async (env: ReturnType<typeof envDe>, cookie: string, agendas: s
 // ─── Os testes ───────────────────────────────────────────────────────────────────────────────
 
 describe('login da área do paciente', () => {
-  it('pede a pasta do Solaf no Drive (não sensível) e devolve o acesso só dentro da página', async () => {
+  it('pede a pasta do Psixia no Drive (não sensível) e devolve o acesso só dentro da página', async () => {
     const ctx = { nonce: '' };
     const pedidos: string[] = [];
     const env = envDe(

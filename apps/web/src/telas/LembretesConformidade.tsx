@@ -1,6 +1,6 @@
 // Lembretes do Início (grupo G, 06/11): pedido de exclusão (LGPD) cujo prazo de guarda já acabou e
 // cadastro e-Psi vencido ou perto de vencer. Sem nada a lembrar, não aparece.
-import { dataBr, hojeLocal } from '@solaf/core';
+import { dataBr, hojeLocal } from '@psixia/core';
 import { Link } from '@tanstack/react-router';
 import { ShieldCheck, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';

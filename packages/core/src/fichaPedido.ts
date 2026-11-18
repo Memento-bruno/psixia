@@ -202,7 +202,7 @@ export function arquivoIcs(
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Solaf//Agenda publica//PT-BR',
+    'PRODID:-//Psixia//Agenda publica//PT-BR',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${id}@agenda.psixia`,

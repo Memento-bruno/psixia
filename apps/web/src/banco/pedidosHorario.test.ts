@@ -1,6 +1,6 @@
 // Pedidos de horário da agenda pública no banco (ADR 0028, fase 6). Só dados INVENTADOS.
-import { aplicarMigracoes, type Banco, inserir, schema } from '@solaf/db';
-import { abrirBancoNode } from '@solaf/db/node';
+import { aplicarMigracoes, type Banco, inserir, schema } from '@psixia/db';
+import { abrirBancoNode } from '@psixia/db/node';
 import { describe, expect, it } from 'vitest';
 import { criarPaciente } from './pacientes';
 import {

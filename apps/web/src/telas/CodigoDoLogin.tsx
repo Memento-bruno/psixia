@@ -1,7 +1,7 @@
 // O login no iPhone que voltou no Safari (ADR 0018, atualização de 06/11): o Safari mostra um
-// código de 6 números, e o Solaf instalado pede esse código antes de continuar. Fica montado no
+// código de 6 números, e o Psixia instalado pede esse código antes de continuar. Fica montado no
 // app inteiro, porque o login pode ter começado em qualquer tela (conta, agenda, campanhas).
-import { Botao, CampoTexto } from '@solaf/ui';
+import { Botao, CampoTexto } from '@psixia/ui';
 import { type FormEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   desistirDoCodigo,

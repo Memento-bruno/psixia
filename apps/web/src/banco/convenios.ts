@@ -5,7 +5,7 @@
 //
 // A lista de tipos é uma configuração (sincroniza como as outras); cada convênio é uma linha da
 // tabela `convenios`, para dois aparelhos poderem cadastrar convênios diferentes sem internet.
-import { type Banco, inserir, schema, uuidv7, valor } from '@solaf/db';
+import { type Banco, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { ErroValidacao } from './pacientes';
 
 export type TipoPaciente = {

@@ -265,5 +265,13 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "-- O app passou a se chamar Solaf (17/11/2026). Os formulários e modelos padrão que se chamavam\n-- \"(padrão Psixia)\" passam a \"(padrão Solaf)\". Só troca o final do nome: um formulário que a\n-- psicóloga renomeou fica como está. A coluna padrao_psieasy continua com o mesmo nome.\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Psixia)')) || '(padrão Solaf)'\nWHERE `nome` GLOB '*(padrão Psixia)';",
       "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Psixia)')) || '(padrão Solaf)'\nWHERE `nome` GLOB '*(padrão Psixia)';"
     ]
+  },
+  {
+    "versao": 23,
+    "nome": "0022_modelos_padrao_psixia_de_volta",
+    "comandos": [
+      "-- O nome voltou a ser Psixia (Bruno, 17/11/2026, depois de um dia como Solaf). Desfaz a migração\n-- anterior: \"(padrão Solaf)\" volta a \"(padrão Psixia)\". As duas ficam na lista para os bancos que\n-- já passaram pela 0021 não ficarem \"mais novos que o app\".\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Solaf)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão Solaf)';",
+      "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Solaf)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão Solaf)';"
+    ]
   }
 ];

@@ -1,5 +1,5 @@
 // Configurações › Tarefas para casa (envelope cifrado, ADR 0026): a pequena biblioteca de tarefas
-// que a psicóloga manda entre as sessões. Começa com quatro textos escritos para o Solaf
+// que a psicóloga manda entre as sessões. Começa com quatro textos escritos para o Psixia
 // (registro de pensamentos, respiração, exposição gradual, registro de atividades); ela muda,
 // apaga e cria as dela. Fica em `configuracoes` e sincroniza.
 import {
@@ -7,8 +7,8 @@ import {
   type ModeloTarefa,
   TAREFAS_PADRAO,
   type TipoCampoEnvelope,
-} from '@solaf/core';
-import { Botao, CampoArea, CampoEscolha, CampoTexto } from '@solaf/ui';
+} from '@psixia/core';
+import { Botao, CampoArea, CampoEscolha, CampoTexto } from '@psixia/ui';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -179,7 +179,7 @@ export function TelaTarefas() {
               setTarefas([...tarefas, ...faltam.map((p) => structuredClone(p))]);
             }}
           >
-            <RotateCcw size={16} aria-hidden /> Trazer de volta as do Solaf
+            <RotateCcw size={16} aria-hidden /> Trazer de volta as do Psixia
           </Botao>
         </div>
       </div>

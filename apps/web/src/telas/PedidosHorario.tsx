@@ -4,8 +4,8 @@
 // agendar no horário pedido; nada vira sessão sozinho. Responder pelo WhatsApp abre a conversa com
 // o texto escrito (ela revisa e decide se manda) e passa o pedido para "Em conversa". Antes de a
 // guarda vencer, a tela avisa quais pedidos vão ter os dados apagados.
-import { dataBr, formatarCpf, hojeLocal, paraHora } from '@solaf/core';
-import { Botao, Info } from '@solaf/ui';
+import { dataBr, formatarCpf, hojeLocal, paraHora } from '@psixia/core';
+import { Botao, Info } from '@psixia/ui';
 import { Archive, CalendarCheck, Inbox, MessageCircle, RefreshCw, UserX } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { buscarPedidosAgenda, enderecoDaAgenda } from '../app/agendaPublica';

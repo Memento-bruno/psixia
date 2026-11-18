@@ -1,7 +1,7 @@
 // As 99 colunas do banco antigo têm destino, e cada destino existe no banco novo
 // (mapa-banco-de-dados.md §11). Se alguém mudar o schema e uma coluna perder o destino, falha aqui.
-import { schema } from '@solaf/db';
-import { COLUNAS_1_0_6_0, nomeColuna } from '@solaf/legacy-fixtures';
+import { schema } from '@psixia/db';
+import { COLUNAS_1_0_6_0, nomeColuna } from '@psixia/legacy-fixtures';
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 import { describe, expect, it } from 'vitest';

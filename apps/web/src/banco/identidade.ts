@@ -1,13 +1,13 @@
 // Identidade da clínica (Fase 5): a cor escolhida pela psicóloga. Fica em `configuracoes`, então
 // sincroniza: escolhida no computador, o celular passa a usar a mesma. O logo continua em
 // `arquivos` (Dados profissionais).
-import { lerHex, paraHex } from '@solaf/core';
-import { type Banco, uuidv7, valor } from '@solaf/db';
+import { lerHex, paraHex } from '@psixia/core';
+import { type Banco, uuidv7, valor } from '@psixia/db';
 
 export const CHAVE_IDENTIDADE = 'identidade';
 
 export type Identidade = {
-  /** `#rrggbb`; `null` = a cor de sempre do Solaf. */
+  /** `#rrggbb`; `null` = a cor de sempre do Psixia. */
   cor: string | null;
 };
 

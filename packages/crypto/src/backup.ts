@@ -1,4 +1,4 @@
-// Arquivo de backup do Solaf (`.solaf`; antes `.psixia` e, antes de 01/11, `.psieasy`). Leva o banco
+// Arquivo de backup do Psixia (`.psixia`; os de antes de 01/11 são `.psieasy`). Leva o banco
 // inteiro cifrado com a chave dos dados (XChaCha20-Poly1305) e o cofre que embrulha essa chave com
 // a senha. Sem a senha, o arquivo é inútil; com ela, o backup abre em qualquer aparelho, mesmo
 // que o app de lá nunca tenha existido.
@@ -88,7 +88,7 @@ export function lerCabecalhoBackup(arquivo: Uint8Array): {
   cifrado: Uint8Array;
 } {
   const magica = [MAGICA, MAGICA_ANTIGA].find((m) => comeca(arquivo, m));
-  if (!magica) throw new BackupInvalido('Este arquivo não é um backup do Solaf.');
+  if (!magica) throw new BackupInvalido('Este arquivo não é um backup do Psixia.');
   const inicio = magica.length + 4;
   const tamanho = new DataView(arquivo.buffer, arquivo.byteOffset).getUint32(magica.length);
   if (inicio + tamanho > arquivo.length) throw new BackupInvalido('O backup está incompleto.');
@@ -100,7 +100,7 @@ export function lerCabecalhoBackup(arquivo: Uint8Array): {
     throw new BackupInvalido('O backup está danificado.');
   }
   if (cabecalho.versao !== 1) {
-    throw new BackupInvalido('Backup de uma versão mais nova do app. Atualize o Solaf.');
+    throw new BackupInvalido('Backup de uma versão mais nova do app. Atualize o Psixia.');
   }
   return { cabecalho, json, cifrado: arquivo.subarray(inicio + tamanho) };
 }

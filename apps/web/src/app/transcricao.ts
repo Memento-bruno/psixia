@@ -1,5 +1,5 @@
 // Transcrição da sessão (pedido do Bruno, 02/11), sempre no próprio aparelho. Com placa de vídeo
-// (WebGPU), o Whisper (transcricao/whisper.ts), que ouve o som que o Solaf captura, inclusive o da
+// (WebGPU), o Whisper (transcricao/whisper.ts), que ouve o som que o Psixia captura, inclusive o da
 // chamada (ADR 0025, revisão das 23h40). Sem placa, o reconhecimento de
 // voz que já vem no navegador, no modo "só no aparelho" (Web Speech API com `processLocally`). Grátis,
 // o áudio nunca sai do aparelho e nada de programa de terceiros baixado (a mesma regra da IA desde
@@ -125,14 +125,14 @@ export function fontesDoSom(vozes: VozesTranscricao, fonte: FonteSom): Fontes {
 /** O que a psicóloga precisa saber sobre de quem é a voz, nesta sessão e neste aparelho. */
 export function avisoDasVozes(vozes: VozesTranscricao, fontes: Fontes, online: boolean): string {
   if (fontes.chamada && !fontes.microfone)
-    return 'Só a voz do paciente: o Solaf vai ouvir só o som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar com áudio do sistema" ligado.';
+    return 'Só a voz do paciente: o Psixia vai ouvir só o som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar com áudio do sistema" ligado.';
   if (fontes.chamada)
     return 'As duas vozes: a sua pelo microfone e a do paciente pelo som da chamada. Na janela do Chrome, compartilhe a tela inteira com "Compartilhar com áudio do sistema" ligado.';
   const fone =
     ' Com fone de ouvido, a voz do paciente não chega ao microfone: no computador, escolha "Chamada no computador".';
   if (vozes === 'paciente')
     return online
-      ? `Pelo microfone o Solaf não consegue ouvir só a chamada: as duas vozes vão aparecer. Apague o que não for do paciente.${fone}`
+      ? `Pelo microfone o Psixia não consegue ouvir só a chamada: as duas vozes vão aparecer. Apague o que não for do paciente.${fone}`
       : 'Na sessão presencial o microfone ouve todo mundo na sala: a sua voz também vai aparecer. Apague o que não for do paciente.';
   return `As duas vozes, pelo microfone deste aparelho.${online ? fone : ''}`;
 }
@@ -271,13 +271,13 @@ export function mensagemDoErro(erro: string): string | null {
       return null;
     case 'not-allowed':
     case 'service-not-allowed':
-      return 'O navegador não deixou usar o microfone. Permita o microfone para o Solaf e tente de novo.';
+      return 'O navegador não deixou usar o microfone. Permita o microfone para o Psixia e tente de novo.';
     case 'audio-capture':
       return 'Não deu para ouvir o som. Confira o microfone (ou o compartilhamento da chamada).';
     case 'language-not-supported':
       return 'Este navegador ainda não tem o português instalado para transcrever no aparelho.';
     case 'network':
-      return 'O navegador tentou usar a internet para transcrever e o Solaf não deixa. Transcrição parada.';
+      return 'O navegador tentou usar a internet para transcrever e o Psixia não deixa. Transcrição parada.';
     default:
       return `A transcrição parou (${erro}).`;
   }

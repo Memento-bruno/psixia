@@ -1,8 +1,8 @@
 // Backup em arquivo: fazer (Configurações) e restaurar (Configurações, ou na primeira abertura de
 // um aparelho novo). O arquivo vai cifrado e, desde 28/10 (ADR 0018), abre entrando na mesma conta
 // Google ou Microsoft; os de antes abrem com a senha de quando foram feitos.
-import { dataBr } from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@solaf/ui';
+import { dataBr } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Download, Upload } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { acessoDaConta, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
@@ -36,7 +36,7 @@ export function FazerBackup() {
     setErro(undefined);
     try {
       const { bytes, criadoEm } = await pedir('exportarBackup', {});
-      const nome = `Solaf backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.solaf`;
+      const nome = `Psixia backup ${quando(criadoEm).replace(/\//g, '-').replace(' às ', ' ').replace(':', 'h')}.psixia`;
       await entregar(new File([bytes], nome, { type: 'application/octet-stream' }));
       setUltimo(criadoEm);
     } catch (e) {
@@ -174,7 +174,7 @@ export function RestaurarBackup({
         <input
           type="file"
           // Aceita também os backups de antes de 01/11 (.psieasy, nome antigo).
-          accept=".solaf,.psixia,.psieasy"
+          accept=".psixia,.solaf,.psieasy"
           className="sr-only"
           aria-label="Escolher o arquivo do backup"
           onChange={(e) => void escolher(e.target.files?.[0])}

@@ -1,6 +1,6 @@
 // Schema do banco da versão antiga (1.x) e a gravação de um banco antigo, sem dependências de teste: serve
 // aos geradores de testes (index.ts) e ao banco de exemplo que o app monta (exemplo.ts).
-import { type Banco, identificador, type ValorSql } from '@solaf/db';
+import { type Banco, identificador, type ValorSql } from '@psixia/db';
 
 export type Linha = Record<string, ValorSql>;
 

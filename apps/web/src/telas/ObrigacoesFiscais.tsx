@@ -1,7 +1,7 @@
 // Financeiro › Despesas e impostos: obrigações (com a anuidade do CRP), sala sublocada, supervisão
 // e formação, e o pacote do contador (grupo B, 06/11/2026).
-import { dataBr, formatarReais, hojeLocal, lerReais } from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@solaf/ui';
+import { dataBr, formatarReais, hojeLocal, lerReais } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   CalendarClock,
@@ -86,7 +86,7 @@ export function AbaObrigacoes({ fiscal }: { fiscal: DadosFiscais }) {
               onChange={(e) => void mudar({ copiarAgenda: e.target.checked })}
               className="size-4 accent-[var(--primaria)]"
             />
-            Copiar para a agenda Solaf do Google ou do Outlook
+            Copiar para a agenda Psixia do Google ou do Outlook
             <Info rotulo="Sobre copiar para a agenda">
               Vai junto com as sessões, para quem ligou a agenda em Configurações › Agenda: um
               lembrete às 9h do dia, só com o título (sem valores). Desmarque e eles saem de lá.
@@ -271,7 +271,7 @@ export function AbaSala({ fiscal }: { fiscal: DadosFiscais }) {
       <Caixa
         icone={DoorOpen}
         titulo="Sala sublocada"
-        info="Paga a sala por hora, por turno ou por mês? O Solaf soma o custo do mês pelas sessões presenciais da Agenda (as online não contam; a falta justificada também não) e propõe lançar no livro-caixa. Por hora, cada sessão conta como hora cheia; por turno, manhã, tarde e noite de cada dia."
+        info="Paga a sala por hora, por turno ou por mês? O Psixia soma o custo do mês pelas sessões presenciais da Agenda (as online não contam; a falta justificada também não) e propõe lançar no livro-caixa. Por hora, cada sessão conta como hora cheia; por turno, manhã, tarde e noite de cada dia."
       >
         <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-3">
           <label className="flex items-center gap-2 text-sm">
@@ -751,7 +751,7 @@ export function AbaContador({ fiscal }: { fiscal: DadosFiscais }) {
     <Caixa
       icone={FolderArchive}
       titulo="Pacote do contador"
-      info="Um arquivo .zip feito aqui no aparelho, sem passar por servidor: a planilha de receitas (sessões pagas e a receber, com o CPF do paciente), a de despesas do livro-caixa, a prévia do Carnê-Leão, a de formação e as fotos e PDFs dos comprovantes. Não leva nada clínico. Fora do Solaf o arquivo não vai cifrado: mande só para o seu contador."
+      info="Um arquivo .zip feito aqui no aparelho, sem passar por servidor: a planilha de receitas (sessões pagas e a receber, com o CPF do paciente), a de despesas do livro-caixa, a prévia do Carnê-Leão, a de formação e as fotos e PDFs dos comprovantes. Não leva nada clínico. Fora do Psixia o arquivo não vai cifrado: mande só para o seu contador."
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">

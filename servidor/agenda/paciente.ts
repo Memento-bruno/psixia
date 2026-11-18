@@ -1,7 +1,7 @@
 // Área do paciente (ADR 0029), lado do servidor da agenda.
 //
 // - Login próprio, separado do login da agenda (/_/entrar continua só identidade): /_/paciente/entrar
-//   e /_/paciente/volta pedem também a pasta do Solaf no Drive/OneDrive do PRÓPRIO paciente
+//   e /_/paciente/volta pedem também a pasta do Psixia no Drive/OneDrive do PRÓPRIO paciente
 //   (Google `drive.file` + `drive.appdata`, não sensíveis; Microsoft `Files.ReadWrite.AppFolder`).
 //   O Worker troca o código, confere o id_token e devolve o acesso do Drive ao navegador dentro da
 //   própria página (nunca no endereço, nunca guardado aqui). Os documentos ficam no Drive dele.
@@ -24,7 +24,7 @@ import {
   SESSAO_MS,
 } from './login';
 
-/** Escopos da área do paciente: identidade + só a pasta do Solaf no Drive/OneDrive dele. */
+/** Escopos da área do paciente: identidade + só a pasta do Psixia no Drive/OneDrive dele. */
 export const ESCOPOS_PACIENTE: Record<Provedor, string> = {
   google:
     'openid email profile https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.appdata',
@@ -104,7 +104,7 @@ export type VoltaPaciente = {
   sub: string;
   nome: string;
   email: string;
-  /** Acesso à pasta do Solaf no Drive/OneDrive dele: só vai para a página, nunca é guardado. */
+  /** Acesso à pasta do Psixia no Drive/OneDrive dele: só vai para a página, nunca é guardado. */
   acesso: string;
   /** Segundos até o acesso vencer. */
   expiraEm: number;
@@ -259,7 +259,7 @@ export function paginaPaciente(d: DadosPaginaPaciente): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${escapar('Área do paciente · Solaf')}</title>
+<title>${escapar('Área do paciente · Psixia')}</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/_/paciente.css">
 </head>

@@ -1,4 +1,4 @@
-// Passos comuns dos testes de tela. Desde 28/10 o Solaf entra pela conta Google ou Microsoft: o
+// Passos comuns dos testes de tela. Desde 28/10 o Psixia entra pela conta Google ou Microsoft: o
 // login do Google e a API do Drive são simulados (a nuvem falsa da prova 2), o resto é o app de
 // verdade.
 import { type BrowserContext, expect, type Locator, type Page } from '@playwright/test';
@@ -58,7 +58,7 @@ export async function simularGoogle(
   }
   await contexto.route('https://accounts.google.com/**', (route) => {
     const u = new URL(route.request().url());
-    // Só o login de entrar no Solaf (o da agenda sozinha fica com o teste dela).
+    // Só o login de entrar no Psixia (o da agenda sozinha fica com o teste dela).
     if (!u.searchParams.get('scope')?.includes(DRIVE)) return route.fallback();
     const estado = u.searchParams.get('state');
     const volta =
@@ -127,7 +127,7 @@ export async function pularDigital(page: Page, titulo?: string) {
 export async function entrarNoApp(page: Page, nuvem?: NuvemFalsa): Promise<NuvemFalsa> {
   const n = await simularGoogle(page.context(), nuvem);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Entrar no Solaf' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible();
   await tocarEntrarComGoogle(page);
   await pularDigital(page, 'Pacientes');
   return n;
@@ -144,7 +144,7 @@ export const nav = (page: Page) =>
 
 /** Abre o app bloqueado entrando pela conta e espera a tela `titulo` (a mesma de antes). */
 export async function desbloquear(page: Page, titulo = 'Pacientes') {
-  await expect(page.getByRole('heading', { name: 'Solaf bloqueado' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Psixia bloqueado' })).toBeVisible();
   await tocarEntrarComGoogle(page);
   await expect(page.getByRole('heading', { name: titulo, level: 1 })).toBeVisible({
     timeout: 20_000,

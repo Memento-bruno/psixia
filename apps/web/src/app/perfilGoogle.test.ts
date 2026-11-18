@@ -1,6 +1,6 @@
 // Perfil no Google (briefing 2, 06/11): os textos montados e a conferência das regras de
 // publicidade. Só dados INVENTADOS.
-import { deExpedienteAntigo } from '@solaf/core';
+import { deExpedienteAntigo } from '@psixia/core';
 import { describe, expect, it } from 'vitest';
 import type { DadosProfissional } from '../banco/profissional';
 import {

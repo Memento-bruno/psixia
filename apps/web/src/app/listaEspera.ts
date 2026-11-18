@@ -3,7 +3,7 @@
 // da lista combina com ele e deixa avisar pelo WhatsApp ou pelo e-mail, com o texto pronto. Nada sai
 // sozinho: a psicóloga revisa e decide. Tudo puro (sem banco, sem tela) para testar.
 
-import { type HorarioAtendimento, horariosOferecidos, paraHora } from '@solaf/core';
+import { type HorarioAtendimento, horariosOferecidos, paraHora } from '@psixia/core';
 import type { PacienteLista } from '../banco/consultas';
 import type { Espera, Prioridade, Turno } from '../banco/listaEspera';
 import type { CompromissoExterno } from '../nuvem/calendario';

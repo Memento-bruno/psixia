@@ -1,7 +1,7 @@
 // Gera os bancos INVENTADOS usados no teste da página (pasta bancos-teste/, fora do git).
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { abrirBancoNode } from '@solaf/db/node';
-import { bancoLegadoPadrao, escreverBancoLegado } from '@solaf/legacy-fixtures';
+import { abrirBancoNode } from '@psixia/db/node';
+import { bancoLegadoPadrao, escreverBancoLegado } from '@psixia/legacy-fixtures';
 
 const pasta = 'bancos-teste';
 mkdirSync(pasta, { recursive: true });

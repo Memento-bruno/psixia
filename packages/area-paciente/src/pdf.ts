@@ -4,7 +4,7 @@
 // do paciente. Aqui só texto, com as fontes que todo leitor de PDF já tem (Helvetica e
 // Helvetica-Bold, codificação WinAnsi, que cobre o português). Quebra de linha pela largura real
 // das letras. Sem imagem, sem script, sem link: o arquivo só mostra texto.
-import { type DocumentoPreenchido, dataHoraBr } from '@solaf/core';
+import { type DocumentoPreenchido, dataHoraBr } from '@psixia/core';
 
 /** A4 em pontos. */
 const LARGURA = 595;
@@ -179,7 +179,7 @@ export function pdfDoDocumento(doc: DocumentoPreenchido): Uint8Array {
   objetos[4] =
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
   paginas.forEach((p, i) => {
-    const rodape = `Solaf · página ${i + 1} de ${paginas.length}`;
+    const rodape = `Psixia · página ${i + 1} de ${paginas.length}`;
     const corpo = [
       ...p.linhas.map(
         (l) =>

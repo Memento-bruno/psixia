@@ -1,5 +1,5 @@
 {
-  "name": "@solaf/sqlite3mc",
+  "name": "@psixia/sqlite3mc",
   "version": "0.0.0",
   "private": true,
   "description": "SQLite3 Multiple Ciphers em WebAssembly, copiado do zip oficial com SHA-256 fixado (ADR 0002)",

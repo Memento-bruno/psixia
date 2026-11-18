@@ -1,8 +1,8 @@
 // Sessão online (pedido do Bruno, 2026-10-29): a psicóloga marca a sessão como online, o Google
 // Agenda cria o link do Meet e, só se ela marcar, manda o convite por e-mail ao paciente. O WhatsApp
 // nunca sai sozinho: o botão abre o WhatsApp dela com a mensagem escrita e ela decide se envia.
-import { linkHttps } from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@solaf/ui';
+import { linkHttps } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { Copy, Mail, MessageCircle, Video } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -67,8 +67,8 @@ export function CamposOnline({
           <LembreteOnline ficha={ficha} sessaoId={sessao?.id} />
           {google === false && (
             <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-xs text-primaria">
-              Para o Solaf criar o link do Google Meet e mandar o convite, ligue o Google Agenda com
-              "Copiar as sessões" em{' '}
+              Para o Psixia criar o link do Google Meet e mandar o convite, ligue o Google Agenda
+              com "Copiar as sessões" em{' '}
               <Link to="/configuracoes/agenda" className="font-semibold text-primaria">
                 Configurações › Agenda
               </Link>

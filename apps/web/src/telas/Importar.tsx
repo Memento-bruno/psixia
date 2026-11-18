@@ -1,7 +1,7 @@
 // Trazer os dados para o app: da versão antiga (minhaclinica.db) ou pacientes de exemplo.
 // O arquivo antigo é lido no próprio aparelho e não é alterado.
-import type { Previa } from '@solaf/legacy-import';
-import { Botao, estiloBotao } from '@solaf/ui';
+import type { Previa } from '@psixia/legacy-import';
+import { Botao, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { FileSpreadsheet, FileUp, Sparkles, UserPlus } from 'lucide-react';
 import { type ChangeEvent, useId, useState } from 'react';
@@ -67,7 +67,7 @@ export function PrimeirosPassos() {
       </div>
       <details className="border-t border-borda pt-3 sm:max-w-md">
         <summary className="cursor-pointer text-sm text-primaria">
-          Usava o Solaf no computador antigo? Trazer meus pacientes de lá
+          Usava o Psixia no computador antigo? Trazer meus pacientes de lá
         </summary>
         <ImportarDados mostrarExemplo={false} className="pt-3" />
       </details>

@@ -1,8 +1,8 @@
 // Botões de copiar (grupo fiscal, 06/11): o Pix copia e cola da cobrança e os campos da NFS-e.
 // Depois de copiar, o botão diz "Copiado" por um instante; se o navegador recusar, mostra o texto
 // para copiar à mão.
-import type { RecebedorPix } from '@solaf/core';
-import { Botao, type TamanhoBotao, type VarianteBotao } from '@solaf/ui';
+import type { RecebedorPix } from '@psixia/core';
+import { Botao, type TamanhoBotao, type VarianteBotao } from '@psixia/ui';
 import { Check, Copy, QrCode } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pixDaCobranca } from '../app/fiscal';

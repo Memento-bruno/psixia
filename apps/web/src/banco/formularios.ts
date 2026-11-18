@@ -1,9 +1,9 @@
 // Anamnese, histórico médico/psicológico e os formulários que a psicóloga criar: a estrutura vem do
 // banco (modelos, seções e campos são linhas, plano §6.1) e cada resposta é uma linha por campo. Cada
 // paciente tem uma resposta por formulário; salvar de novo atualiza a mesma.
-import { dataBr, hojeLocal } from '@solaf/core';
-import { type Banco, emTransacao, type schema, uuidv7, valor } from '@solaf/db';
-import { ANAMNESE_PADRAO, garantirModelo, HISTORICO_PADRAO } from '@solaf/legacy-import';
+import { dataBr, hojeLocal } from '@psixia/core';
+import { type Banco, emTransacao, type schema, uuidv7, valor } from '@psixia/db';
+import { ANAMNESE_PADRAO, garantirModelo, HISTORICO_PADRAO } from '@psixia/legacy-import';
 
 export type TipoFormulario = 'anamnese' | 'historico';
 /** Qual formulário: os dois padrão pelo tipo, ou qualquer modelo pelo `id`. */

@@ -1,14 +1,13 @@
-# Solaf
+# Psixia
 
 Software para psicólogos organizarem pacientes, sessões, prontuário, financeiro e documentos.
 Criado por Bruno Felix Fonseca. Esta é a reconstrução do zero da versão antiga do app (1.0.6.0 na
-Microsoft Store), com o nome novo Solaf (o nome antigo é marca registrada de outro programa; veja o
-[ADR 0013](docs/adr/0013-nome-psixia.md), o [ADR 0023](docs/adr/0023-sem-o-nome-antigo.md) e o
-[ADR 0030](docs/adr/0030-nome-solaf.md)).
+Microsoft Store), com o nome novo Psixia (o nome antigo é marca registrada de outro programa; veja o
+[ADR 0013](docs/adr/0013-nome-psixia.md) e o [ADR 0023](docs/adr/0023-sem-o-nome-antigo.md)).
 
 **Como funciona:** os dados moram no aparelho do psicólogo (computador e celular), cifrados, e
 passam de um aparelho para o outro pela nuvem do próprio psicólogo (Google Drive ou OneDrive), sempre
-cifrados. Não existe servidor do Solaf com dados de pacientes. Veja o
+cifrados. Não existe servidor do Psixia com dados de pacientes. Veja o
 [ADR 0001](docs/adr/0001-dados-no-aparelho-e-nuvem-do-psicologo.md).
 
 ## Situação

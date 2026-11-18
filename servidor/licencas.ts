@@ -1,4 +1,4 @@
-// Licenças do Solaf (proposta A do checklist de lançamento, aprovada pelo Bruno em 13/11).
+// Licenças do Psixia (proposta A do checklist de lançamento, aprovada pelo Bruno em 13/11).
 //
 // - Teste grátis para todo mundo, contado do primeiro login (60 dias; o Bruno muda na página de
 //   administração e vale para todos, inclusive quem já está no teste).
@@ -96,7 +96,7 @@ export function preparar(b: Banco): void {
     passo INTEGER NOT NULL DEFAULT 0
   )`);
   b.exec('INSERT OR IGNORE INTO admin (id) VALUES (1)');
-  // Um registro por pessoa por dia em que abriu o Solaf (só e-mail e dia, nada do que ela faz):
+  // Um registro por pessoa por dia em que abriu o Psixia (só e-mail e dia, nada do que ela faz):
   // mostra na administração desde quando usa e com que frequência (pedido do Bruno, 15/11).
   b.exec(`CREATE TABLE IF NOT EXISTS acessos (
     email TEXT NOT NULL,

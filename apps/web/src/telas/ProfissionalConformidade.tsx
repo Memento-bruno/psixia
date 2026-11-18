@@ -1,8 +1,8 @@
 // Dados profissionais › Atendimento online (cadastro e-Psi, Res. CFP 11/2018) e Divulgação ética
 // (Código de Ética, art. 20): checklist e modelos de bio para o Instagram e o Perfil de Empresa no
 // Google (grupo G, 06/11).
-import { dataBr, hojeLocal } from '@solaf/core';
-import { Botao, CampoTexto, Etiqueta, Info } from '@solaf/ui';
+import { dataBr, hojeLocal } from '@psixia/core';
+import { Botao, CampoTexto, Etiqueta, Info } from '@psixia/ui';
 import { Check, CircleHelp, Copy, Megaphone, Video, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AVISO_ONLINE, biosModelo, checklistDivulgacao, situacaoEpsi } from '../app/conformidade';

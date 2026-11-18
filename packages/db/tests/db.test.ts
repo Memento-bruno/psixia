@@ -65,7 +65,7 @@ describe('migrações', () => {
     expect(valor(banco, 'SELECT count(*) FROM schema_migrations')).toBe(VERSAO_ATUAL);
   });
 
-  it('formulários "(padrão PsiEasy)" passam a "(padrão Solaf)"; os renomeados ficam como estão', () => {
+  it('formulários "(padrão PsiEasy)" passam a "(padrão Psixia)"; os renomeados ficam como estão', () => {
     const banco = abrirBancoNode();
     for (const m of MIGRACOES.slice(0, 7)) for (const c of m.comandos) banco.exec(c);
     banco.exec('PRAGMA user_version = 7');
@@ -86,8 +86,8 @@ describe('migrações', () => {
         .all<{ nome: string }>('SELECT nome FROM modelos_formulario ORDER BY rowid')
         .map((l) => l.nome),
     ).toEqual([
-      'Anamnese (padrão Solaf)',
-      'Histórico médico e psicológico (padrão Solaf)',
+      'Anamnese (padrão Psixia)',
+      'Histórico médico e psicológico (padrão Psixia)',
       'Minha anamnese (padrão PsiEasy) revisada',
     ]);
   });

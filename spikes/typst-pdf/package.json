@@ -1,5 +1,5 @@
 {
-  "name": "@solaf/spike-typst-pdf",
+  "name": "@psixia/spike-typst-pdf",
   "version": "0.0.0",
   "private": true,
   "description": "Prova 3: recibo e declara\u00e7\u00e3o em PDF gerados com Typst dentro do navegador, sem internet",

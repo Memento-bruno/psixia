@@ -1,7 +1,7 @@
 // Dados do profissional (vão no recibo e na declaração), logo e assinatura, e o registro de cada
 // documento emitido, com a "foto" do texto para reimprimir igual.
-import { cpfValido, digitos, normalizarChavePix } from '@solaf/core';
-import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@solaf/db';
+import { cpfValido, digitos, normalizarChavePix } from '@psixia/core';
+import { type Banco, emTransacao, inserir, schema, uuidv7, valor } from '@psixia/db';
 import { conferirPdfAssinado } from '../app/assinaturaPdf';
 import { type DadosCfp, ESPECIES, ehEspecieCfp } from '../documentos/cfp';
 import { ehPronto, MODELOS_PRONTOS } from '../documentos/prontos';

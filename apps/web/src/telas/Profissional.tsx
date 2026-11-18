@@ -1,7 +1,7 @@
 // Dados que saem no recibo e na declaração: nome, CRP, CPF, cidade, logo e assinatura. E a foto
 // do profissional, que aparece no círculo do alto.
-import { codigoPix, formatarCpf, mascararCpf, recebedorPix } from '@solaf/core';
-import { Botao, CampoTexto, estiloBotao, Info } from '@solaf/ui';
+import { codigoPix, formatarCpf, mascararCpf, recebedorPix } from '@psixia/core';
+import { Botao, CampoTexto, estiloBotao, Info } from '@psixia/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { ImagePlus, QrCode, Trash2 } from 'lucide-react';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -221,8 +221,8 @@ function SecaoPix() {
         <Info rotulo="Sobre o Pix">
           Com a chave Pix, as cobranças ganham o botão "Copiar Pix" (o copia e cola já com o valor
           em aberto), as mensagens podem usar a variável {'{pix}'} e o recibo pode levar o QR Code.
-          O código é montado aqui no aparelho, no padrão do Banco Central; o Solaf não vê nem recebe
-          pagamentos. Confira o nome de quem recebe ao pagar o primeiro teste.
+          O código é montado aqui no aparelho, no padrão do Banco Central; o Psixia não vê nem
+          recebe pagamentos. Confira o nome de quem recebe ao pagar o primeiro teste.
         </Info>
       </div>
       <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4">
@@ -420,7 +420,7 @@ export function EscolherImagem({
         {tipo === 'foto' && (
           <Info rotulo="Sobre a foto">
             Aparece no círculo do canto de cima, no lugar das suas iniciais. Não sai nos documentos.
-            Pode ser qualquer foto: o Solaf corta no centro e diminui sozinho.
+            Pode ser qualquer foto: o Psixia corta no centro e diminui sozinho.
           </Info>
         )}
       </span>
