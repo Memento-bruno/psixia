@@ -19,6 +19,7 @@ import {
   PASTA_DA_CONTA,
 } from './Conta';
 import { PedirCodigo, precisaDoCodigo } from './DoisFatores';
+import { AvisoMudouNaEntrada } from './MudouDeEndereco';
 import { AvisoNavegadorLimpo } from './SairLimpando';
 
 /**
@@ -47,6 +48,7 @@ function Moldura({ titulo, children }: { titulo: string; children: React.ReactNo
         <SeloPsixia tamanho={56} />
         <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
       </div>
+      <AvisoMudouNaEntrada />
       {children}
     </main>
   );

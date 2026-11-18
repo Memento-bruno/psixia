@@ -45,6 +45,7 @@ import { TelaListaEspera } from './telas/ListaEspera';
 import { TelaLixeira } from './telas/Lixeira';
 import { TelaMais } from './telas/Mais';
 import { TelaEditarModeloDocumento, TelaModelosDocumento } from './telas/ModelosDocumento';
+import { AvisoMudouDeEndereco } from './telas/MudouDeEndereco';
 import { TelaNovaSessao } from './telas/NovaSessao';
 import { ListaPacientes, TelaPacientes } from './telas/Pacientes';
 import { Painel } from './telas/Painel';
@@ -242,6 +243,7 @@ function AppAberto() {
       }))}
     >
       <AvisoLicenca />
+      <AvisoMudouDeEndereco />
       {/* Cada tela entra subindo de leve (estilo.css, .anim-tela). */}
       <div key={caminho} className="anim-tela">
         <Outlet />
