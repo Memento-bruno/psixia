@@ -64,7 +64,12 @@ export type PerfilPublico = {
   apresentacao: string | null;
   /** Cor da clínica (ADR 0014), `#rrggbb`. */
   cor: string | null;
+  /** Miniatura da foto dela (JPEG pequeno em `data:`), só se ela tem foto cadastrada. */
+  foto?: string;
 };
+
+/** A miniatura: só JPEG/WebP/PNG em base64, até ~60 mil caracteres (o app manda ~10 mil). */
+const FOTO_OK = /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/]+={0,2}$/;
 
 export type ModoMascara = 'livres_e_bloqueios' | 'so_livres';
 
@@ -231,6 +236,11 @@ export function lerPublicacao(x: unknown): Publicacao {
       crp,
       apresentacao: texto(perfil.apresentacao, 400),
       cor,
+      ...(typeof perfil.foto === 'string' &&
+      perfil.foto.length <= 60_000 &&
+      FOTO_OK.test(perfil.foto)
+        ? { foto: perfil.foto }
+        : {}),
     },
     modo: p.modo,
     regras: {

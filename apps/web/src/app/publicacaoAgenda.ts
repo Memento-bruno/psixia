@@ -46,7 +46,13 @@ export function ocupadosDe(
   return r;
 }
 
-export type PerfilParaPublicar = { nome: string; crp: string; cor: string | null };
+export type PerfilParaPublicar = {
+  nome: string;
+  crp: string;
+  cor: string | null;
+  /** Miniatura da foto (`data:image/jpeg`), se ela cadastrou uma. */
+  foto?: string | undefined;
+};
 
 /** A publicação inteira, como vai ao servidor (e nada mais). */
 export function montarPublicacao(a: {
@@ -72,6 +78,7 @@ export function montarPublicacao(a: {
       crp: a.perfil.crp,
       apresentacao: a.config.apresentacao,
       cor: a.perfil.cor,
+      ...(a.perfil.foto ? { foto: a.perfil.foto } : {}),
     },
     modo: a.config.modo,
     regras: {
