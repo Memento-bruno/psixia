@@ -32,7 +32,7 @@ const PROVAS = [
   {
     pasta: 'sobre',
     origem: 'apps/sobre',
-    titulo: 'Site do Psixia, política de privacidade e termos de uso (rascunho, Fase 6)',
+    titulo: 'Site do Psixia, política de privacidade e termos de uso (Fase 6)',
   },
   {
     pasta: 'app',
