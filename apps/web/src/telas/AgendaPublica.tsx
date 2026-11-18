@@ -1,6 +1,6 @@
 // Configurações › Google Agenda e Outlook › Agenda pública (ADR 0028, pedido do Bruno em 15/11):
-// o link da agenda da psicóloga para a bio do Instagram, com vários links para a mesma agenda
-// (Instagram, cartão, campanha), cada um com nome, para saber de onde veio o contato e desligar um
+// o link da agenda da psicóloga (bio de rede social, site, cartão, WhatsApp), com vários links
+// para a mesma agenda (Instagram, site, cartão, campanha) e o código para incorporar no site dela, cada um com nome, para saber de onde veio o contato e desligar um
 // sem derrubar os outros. Quem abre vê só horários livres e blocos "indisponível".
 
 import { GUARDA_PEDIDO_MESES_OPCOES, sugerirApelido, VARIAVEIS_MODELO } from '@psixia/core';
@@ -9,6 +9,7 @@ import { Link } from '@tanstack/react-router';
 import { Globe, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import {
+  AGENDA_URL,
   apagarAgendaNoServidor,
   apelidoLivre,
   criarAgendaNoServidor,
@@ -39,13 +40,13 @@ export function AgendaPublicaConfig() {
     >
       <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
         <Globe size={18} aria-hidden className="text-primaria" />
-        Agenda pública (link para o Instagram)
+        Agenda pública
         <Info rotulo="Sobre a agenda pública">
-          Um link da sua agenda para pôr na bio do Instagram ou mandar a quem pede horário. Quem
-          abre vê só os horários livres e blocos "indisponível", nunca o que ocupa a sua agenda:
-          sessão, compromisso pessoal, pausa e folga ficam iguais. A grade é calculada neste
-          aparelho e só ela vai para o servidor. As mudanças aparecem na página na hora cheia
-          seguinte.
+          Um link da sua agenda para pôr na bio de uma rede social, no cartão ou mandar a quem pede
+          horário, e um código para incorporar a agenda no seu site. Quem abre vê só os horários
+          livres e blocos "indisponível", nunca o que ocupa a sua agenda: sessão, compromisso
+          pessoal, pausa e folga ficam iguais. A grade é calculada neste aparelho e só ela vai para
+          o servidor. As mudanças aparecem na página na hora cheia seguinte.
         </Info>
       </h2>
       {config === undefined ? null : config ? (
@@ -244,6 +245,7 @@ function AgendaCriada({
           />
         ))}
       </ul>
+      <Incorporar apelido={config.apelido} links={config.links} />
       <form
         onSubmit={(ev) => void novoLink(ev)}
         noValidate
@@ -251,7 +253,7 @@ function AgendaCriada({
       >
         <CampoTexto
           rotulo="Novo link para a mesma agenda"
-          ajuda="Um nome só para você saber de onde veio o contato (ex.: Instagram, Cartão)."
+          ajuda="Um nome só para você saber de onde veio o contato (ex.: Instagram, Site, Cartão)."
           value={nomeLink}
           maxLength={40}
           onChange={(e) => setNomeLink(e.target.value)}
@@ -294,6 +296,77 @@ function AgendaCriada({
         Apagar agenda pública
       </Botao>
     </div>
+  );
+}
+
+/** O código para pôr a agenda dentro do site da psicóloga: iframe simples ou com ajuste de altura. */
+export const codigoIframe = (endereco: string) =>
+  `<iframe src="${endereco}" title="Agenda de horários" style="width:100%;height:760px;border:0" loading="lazy"></iframe>`;
+export const codigoScript = (caminho: string) =>
+  `<div data-psixia-agenda="${caminho}"></div>\n<script async src="${AGENDA_URL}/_/embutir.js"></script>`;
+
+function Incorporar({ apelido, links }: { apelido: string; links: LinkAgenda[] }) {
+  const ativos = links.filter((l) => l.ativo);
+  const [id, setId] = useState('principal');
+  const escolhido = ativos.find((l) => l.id === id) ?? ativos[0];
+  if (!escolhido) return null;
+  const endereco = enderecoDaAgenda(apelido, escolhido.id);
+  const caminho = endereco.slice(AGENDA_URL.length + 1);
+  const blocos = [
+    {
+      titulo: 'Código com ajuste automático de altura (recomendado)',
+      codigo: codigoScript(caminho),
+      rotulo: 'código de incorporação com ajuste de altura',
+    },
+    {
+      titulo: 'Só o quadro (iframe), para editores que não aceitam script',
+      codigo: codigoIframe(endereco),
+      rotulo: 'código de incorporação em iframe',
+    },
+  ];
+  return (
+    <section
+      aria-label="Incorporar no seu site"
+      className="flex flex-col gap-2 rounded-xl border border-borda p-3"
+    >
+      <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
+        Incorporar no seu site
+        <Info rotulo="Sobre incorporar no site">
+          Cole o código na página do seu site (WordPress, Wix, Squarespace, Google Sites, HTML). A
+          agenda aparece ali dentro, igual à página do link. O botão de entrar com Google ou
+          Microsoft e o WhatsApp abrem numa aba nova, porque esses serviços não abrem dentro de
+          outro site. Se o seu site tiver restrição de conteúdo externo, libere{' '}
+          {AGENDA_URL.replace('https://', '')}.
+        </Info>
+      </h3>
+      {ativos.length > 1 && (
+        <label className="flex flex-col gap-1 text-sm">
+          Qual link incorporar
+          <select
+            className="min-h-11 rounded-ui border border-borda bg-superficie px-2"
+            value={escolhido.id}
+            onChange={(e) => setId(e.target.value)}
+          >
+            {ativos.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {blocos.map((b) => (
+        <div key={b.rotulo} className="flex flex-col gap-1.5">
+          <span className="text-sm text-texto-suave">{b.titulo}</span>
+          <pre className="m-0 overflow-x-auto whitespace-pre-wrap break-all rounded-ui bg-superficie p-2 text-xs">
+            {b.codigo}
+          </pre>
+          <div>
+            <BotaoCopiar texto={b.codigo} rotulo={b.rotulo} />
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 

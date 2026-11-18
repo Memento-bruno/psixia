@@ -8,12 +8,13 @@
 import { paraOEnderecoNovo } from '../mudanca';
 import agendaCss from './publico/_/agenda.css';
 import agendaJs from './publico/_/agenda.js';
+import embutirJs from './publico/_/embutir.js';
 import fichaJs from './publico/_/ficha.js';
+import interWoff2 from './publico/_/inter.woff2';
 import loginFalhou from './publico/_/login-falhou.html';
 import pacienteCss from './publico/_/paciente.css';
 import pacienteJs from './publico/_/paciente.js';
 import privacidade from './publico/_/privacidade.html';
-import interWoff2 from './publico/_/inter.woff2';
 import robots from './publico/robots.txt';
 import worker, { type EnvAgenda } from './worker';
 
@@ -34,6 +35,12 @@ const html = (corpo: string): Arquivo => ({
 const ARQUIVOS: Record<string, Arquivo> = {
   '/_/agenda.css': { corpo: agendaCss, tipo: 'text/css; charset=utf-8' },
   '/_/agenda.js': { corpo: agendaJs, tipo: 'text/javascript; charset=utf-8' },
+  // Para o site da psicóloga carregar de outra origem.
+  '/_/embutir.js': {
+    corpo: embutirJs,
+    tipo: 'text/javascript; charset=utf-8',
+    extra: { 'Cross-Origin-Resource-Policy': 'cross-origin' },
+  },
   '/_/ficha.js': { corpo: fichaJs, tipo: 'text/javascript; charset=utf-8' },
   // Área do paciente (ADR 0029).
   '/_/paciente.js': { corpo: pacienteJs, tipo: 'text/javascript; charset=utf-8' },

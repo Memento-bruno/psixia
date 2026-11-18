@@ -3,6 +3,33 @@
 // Não fala com ninguém além deste site. Só guarda algo se a pessoa entrar com a conta (fase 7): o
 // nome e o e-mail dela ficam nesta aba (sessionStorage), para preencher a ficha, e somem ao fechar.
 (() => {
+  // Incorporada no site da psicóloga (iframe): o Google, a Microsoft e o WhatsApp não abrem dentro
+  // de iframe, então esses links vão para uma aba nova; e a página avisa o site da altura dela,
+  // para o script de incorporação (/_/embutir.js) ajustar o quadro sem barra de rolagem.
+  if (window.self !== window.top) {
+    document.documentElement.classList.add('embutida');
+    document
+      .querySelectorAll(
+        'a.entrar, a[href^="/paciente"], a[href^="/_/privacidade"], a[href^="https://wa.me"]',
+      )
+      .forEach((a) => {
+        a.target = '_blank';
+        a.rel = 'noopener';
+      });
+    const pagina = document.querySelector('.pagina');
+    let ultima = 0;
+    const avisar = () => {
+      const h = Math.ceil((pagina || document.body).getBoundingClientRect().height);
+      if (h === ultima) return;
+      ultima = h;
+      try {
+        window.parent.postMessage({ psixia: 'altura', altura: h }, '*');
+      } catch {}
+    };
+    avisar();
+    if ('ResizeObserver' in window) new ResizeObserver(avisar).observe(pagina || document.body);
+    window.addEventListener('load', avisar);
+  }
   const semanas = [...document.querySelectorAll('.semana')];
   const nav = document.getElementById('navegar');
   // Hoje (em Brasília, como os horários) em destaque na grade, como na Agenda do app.

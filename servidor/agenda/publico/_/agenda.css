@@ -643,7 +643,7 @@ dialog button:hover {
     background: repeating-linear-gradient(135deg, transparent 0 5px, var(--borda) 5px 6px);
     color: var(--indisp-texto);
   }
-.hr-0 {
+  .hr-0 {
     grid-row: 2;
   }
   .hr-1 {
@@ -715,4 +715,12 @@ dialog button:hover {
   .hr-23 {
     grid-row: 25;
   }
+}
+
+/* Incorporada no site da psicóloga (iframe): sem a faixa de fundo nem a folga de página inteira. */
+.embutida body {
+  background: transparent;
+}
+.embutida .pagina {
+  padding: 8px 4px 16px;
 }

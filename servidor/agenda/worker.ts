@@ -591,7 +591,7 @@ function html(corpo: string, status: number, csp: string): Response {
       'Content-Security-Policy': csp,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'X-Frame-Options': 'DENY',
+      // Sem X-Frame-Options: quem libera a incorporação é o `frame-ancestors` da CSP.
       'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
     },
   });
