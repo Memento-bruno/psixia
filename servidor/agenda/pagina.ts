@@ -107,7 +107,9 @@ export const cspDaPagina = (resumoEstilo: string, turnstile = false) =>
     ...(turnstile ? [`frame-src ${TURNSTILE}`] : []),
     "base-uri 'none'",
     "form-action 'none'",
-    "frame-ancestors 'none'",
+    // A agenda pode ser incorporada (iframe) no site da psicóloga: só esta página. Privacidade,
+    // login e área do paciente seguem com 'none'. A página não tem ação que dependa de cookie.
+    'frame-ancestors *',
   ].join('; ');
 
 function casca(a: {

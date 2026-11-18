@@ -15,6 +15,10 @@ declare module '*/publico/_/agenda.js' {
   const texto: string;
   export default texto;
 }
+declare module '*/publico/_/embutir.js' {
+  const texto: string;
+  export default texto;
+}
 declare module '*/publico/_/ficha.js' {
   const texto: string;
   export default texto;

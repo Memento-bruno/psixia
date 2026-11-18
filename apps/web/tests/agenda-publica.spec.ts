@@ -112,6 +112,12 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   );
   await expect.poll(() => srv.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
 
+  // O código para incorporar no site: com ajuste de altura (script) e só o quadro (iframe).
+  const incorporar = secao.getByRole('region', { name: 'Incorporar no seu site' });
+  await expect(incorporar).toContainText('data-psixia-agenda="joana-inventada"');
+  await expect(incorporar).toContainText(`${AGENDA}/_/embutir.js`);
+  await expect(incorporar).toContainText(`<iframe src="${AGENDA}/joana-inventada"`);
+
   // A página pública (o que o visitante recebe) mostra a grade e nunca o WhatsApp nem o modelo.
   const ver = await rotearVer(srv, 'joana-inventada');
   expect(ver.perfil).toEqual({
@@ -302,6 +308,28 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await v.goto(`${AGENDA}/joana-inventada/${idInsta}`);
   await expect(v.getByRole('heading', { name: 'Agenda fechada' })).toBeVisible();
   expect(fora).toEqual([]);
+
+  // Incorporada no site da psicóloga: o script cria o quadro, a página aceita ser emoldurada e
+  // avisa a altura; o aviso de privacidade e a área do paciente continuam recusando moldura.
+  await visitante.route('https://site-da-psicologa.example/', (r) =>
+    r.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><title>Site</title><div data-psixia-agenda="joana-inventada"></div><script src="${AGENDA}/_/embutir.js"></script>`,
+    }),
+  );
+  const site = await visitante.newPage();
+  const resposta = site.waitForResponse(`${AGENDA}/joana-inventada`);
+  await site.goto('https://site-da-psicologa.example/');
+  const quadro = site.frameLocator('iframe[title="Agenda de horários"]');
+  await expect(quadro.getByRole('heading', { level: 1 })).toHaveText('Joana Inventada Araújo');
+  await expect(quadro.locator('html')).toHaveClass(/embutida/);
+  await expect
+    .poll(async () => site.locator('iframe').evaluate((q) => (q as HTMLIFrameElement).style.height))
+    .toMatch(/^\d+px$/);
+  const doQuadro = await resposta;
+  expect(doQuadro.headers()['content-security-policy']).toContain('frame-ancestors *');
+  expect(doQuadro.headers()['x-frame-options']).toBeUndefined();
+  await site.close();
   await visitante.close();
 
   // A psicóloga: Agenda › Pedidos de horário › Buscar agora. O pedido do menor chega aberto só aqui

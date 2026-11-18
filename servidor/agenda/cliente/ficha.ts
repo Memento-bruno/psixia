@@ -381,6 +381,8 @@ function concluir(
     href: link,
     class: 'primario',
     rel: 'noopener',
+    // O WhatsApp não abre dentro de iframe: na página incorporada vai para uma aba nova.
+    ...(window.self !== window.top ? { target: '_blank' } : {}),
     texto: 'Abrir o WhatsApp',
   });
   dialogo.append(
@@ -394,7 +396,7 @@ function concluir(
   abrir.focus();
   // Leva direto ao WhatsApp (o botão fica, se o aparelho não abrir sozinho).
   setTimeout(() => {
-    if (dialogo.open) window.location.href = link;
+    if (dialogo.open && window.self === window.top) window.location.href = link;
   }, 1500);
 }
 
