@@ -1,16 +1,10 @@
 // Primeira abertura e abertura do app. Desde 28/10 (ADR 0018), sem senha nem kit: entra-se pela
 // conta Google ou Microsoft, onde ficam os dados cifrados, e no dia a dia pela digital. Aparelhos
 // de antes abrem com a senha uma vez e passam para a conta. Nada do banco aparece antes daqui.
-import { hojeLocal } from '@psixia/core';
 import { Botao, CampoTexto, Info, SeloPsixia } from '@psixia/ui';
 import { ShieldCheck } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { conferirSeFoiDesligado, contaRecusada, depoisDeEntrar, recusarAcesso } from '../app/conta';
-import {
-  desligarDemonstracao,
-  ligarDemonstracao,
-  PACIENTES_DEMONSTRACAO,
-} from '../app/demonstracao';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModoDeEntrada, Provedor } from '../banco/protocolo';
@@ -630,44 +624,6 @@ export function TelaNaoAbriu({ mensagem }: { mensagem: string }) {
       </p>
       <Botao variante="primaria" onClick={() => window.location.reload()}>
         Tentar de novo
-      </Botao>
-    </Moldura>
-  );
-}
-
-/** Endereço escondido da demonstração: um botão que abre 20 pacientes inventados, sem conta. */
-export function TelaDemonstracao() {
-  const { definirSituacao } = useSessao();
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState<string>();
-  async function entrar() {
-    setOcupado(true);
-    setErro(undefined);
-    try {
-      ligarDemonstracao();
-      definirSituacao(
-        await pedir('entrarDemonstracao', { hoje: hojeLocal(), pacientes: PACIENTES_DEMONSTRACAO }),
-      );
-    } catch (e) {
-      desligarDemonstracao();
-      setErro((e as Error).message);
-      setOcupado(false);
-    }
-  }
-  return (
-    <Moldura titulo="Demonstração do Psixia">
-      <p className="m-0 text-sm text-texto-suave">
-        Conheça o app com um consultório inventado de {PACIENTES_DEMONSTRACAO} pacientes. Nenhum
-        dado é de pessoa real, nada é salvo no seu navegador nem em conta nenhuma, e tudo some ao
-        fechar esta aba. Não precisa entrar com Google nem Outlook.
-      </p>
-      {erro && (
-        <p role="alert" className="m-0 text-sm text-perigo">
-          {erro}
-        </p>
-      )}
-      <Botao variante="primaria" disabled={ocupado} onClick={() => void entrar()}>
-        {ocupado ? 'Preparando a demonstração…' : 'Entrar na demonstração'}
       </Botao>
     </Moldura>
   );
