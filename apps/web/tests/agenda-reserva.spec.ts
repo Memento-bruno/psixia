@@ -81,10 +81,17 @@ test('paciente entra com o Google, é liberado e reserva e cancela sozinho', asy
   await usarExemplo(page);
   await dadosProfissionais(page);
   await page.getByRole('link', { name: /Google Agenda e Outlook/ }).click();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/horarios';
+  });
   await page
     .getByRole('form', { name: 'Horário de atendimento' })
     .getByRole('button', { name: 'Salvar horário' })
     .click();
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/agenda';
+  });
   const secao = page.getByRole('region', { name: 'Agenda pública' });
   await secao.getByLabel('Endereço da sua agenda').fill('joana-inventada');
   await secao.getByRole('button', { name: 'Criar meu link' }).click();

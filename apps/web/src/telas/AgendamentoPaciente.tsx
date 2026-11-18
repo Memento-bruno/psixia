@@ -1,6 +1,5 @@
 // Configurações › Google Agenda e Outlook, parte de baixo (Grupo F, pedido do Bruno, 06/11):
-// - o horário de atendimento (desde 15/11 em HorarioAtendimento.tsx: vários períodos, pausas e
-//   folgas), para a Agenda achar os horários livres e sugerir a lista de espera;
+// - (o horário de atendimento saiu daqui em 18/11: tem tela própria, HorarioAtendimento.tsx);
 // - o link da página de agendamento da própria psicóloga (Google Agenda ou Calendly), que vira a
 //   variável {link_agendamento} das mensagens. Os horários que os pacientes reservam por lá já
 //   aparecem na Agenda pela leitura das outras agendas; num deles, "Transformar em sessão".
@@ -10,13 +9,11 @@ import { type FormEvent, useState } from 'react';
 import { gravarPreferencias, usePreferencias } from '../app/preferencias';
 import { ErroBanco } from '../banco/cliente';
 import { AgendaPublicaConfig } from './AgendaPublica';
-import { HorarioAtendimentoConfig } from './HorarioAtendimento';
 import { BotaoCopiar } from './KitWhatsApp';
 
 export function PreferenciasAgenda() {
   return (
     <>
-      <HorarioAtendimentoConfig />
       <AgendaPublicaConfig />
       <LinkAgendamento />
     </>

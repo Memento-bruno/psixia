@@ -29,6 +29,7 @@ const ROTAS = [
   '/configuracoes/transcricao',
   '/configuracoes/palavras',
   '/configuracoes/agenda',
+  '/configuracoes/horarios',
   '/configuracoes/sincronizacao',
   '/configuracoes/conflitos',
 ];

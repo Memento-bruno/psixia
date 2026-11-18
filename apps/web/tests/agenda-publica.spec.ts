@@ -83,13 +83,19 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
 
   // Sem horário de atendimento, não dá para criar.
   const secao = page.getByRole('region', { name: 'Agenda pública' });
-  await expect(secao.getByText(/Cadastre o horário de atendimento acima/)).toBeVisible();
+  await expect(secao.getByText(/Cadastre os horários de atendimento/)).toBeVisible();
   await expect(secao.getByRole('button', { name: 'Criar meu link' })).toBeDisabled();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/horarios';
+  });
   await page
     .getByRole('form', { name: 'Horário de atendimento' })
     .getByRole('button', { name: 'Salvar horário' })
     .click();
   await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/agenda';
+  });
 
   // O apelido sugerido vem do nome; um reservado é recusado pelo servidor.
   const endereco = secao.getByLabel('Endereço da sua agenda');

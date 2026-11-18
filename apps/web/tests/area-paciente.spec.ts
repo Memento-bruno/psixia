@@ -348,10 +348,17 @@ test('cartão na ficha: convida, libera o diário, recebe e desliga a área', as
   let cartao = await abrirFicha();
   await expect(cartao.getByRole('link', { name: 'Criar a agenda online' })).toBeVisible();
   await cartao.getByRole('link', { name: 'Criar a agenda online' }).click();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/horarios';
+  });
   await page
     .getByRole('form', { name: 'Horário de atendimento' })
     .getByRole('button', { name: 'Salvar horário' })
     .click();
+  await expect(page.getByRole('status').filter({ hasText: 'Salvo.' })).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = '#/configuracoes/agenda';
+  });
   const secao = page.getByRole('region', { name: 'Agenda pública' });
   await secao.getByLabel('Endereço da sua agenda').fill('joana-inventada');
   await secao.getByRole('button', { name: 'Criar meu link' }).click();

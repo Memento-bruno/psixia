@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  Clock,
   Database,
   FileText,
   KeyRound,
@@ -82,9 +83,12 @@ export function TelaMais() {
               icone={CalendarSync}
               titulo="Google Agenda e Outlook"
             >
-              As sessões na agenda do celular, horário de atendimento e link para agendar
+              As sessões na agenda do celular e o link para agendar
             </ItemConfig>
           )}
+          <ItemConfig to="/configuracoes/horarios" icone={Clock} titulo="Horários de atendimento">
+            Dias e horas em que você atende, pausas, folgas e férias
+          </ItemConfig>
           <ItemConfig
             to="/configuracoes/convenios"
             icone={Building2}

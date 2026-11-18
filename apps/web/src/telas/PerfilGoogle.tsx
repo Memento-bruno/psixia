@@ -241,8 +241,8 @@ export function TelaPerfilGoogle() {
             ) : (
               <p className="m-0 text-sm text-texto-suave">
                 Cadastre o horário em{' '}
-                <Link to="/configuracoes/agenda" className="text-primaria underline">
-                  Google Agenda e Outlook
+                <Link to="/configuracoes/horarios" className="text-primaria underline">
+                  Horários de atendimento
                 </Link>{' '}
                 para ele aparecer aqui.
               </p>
