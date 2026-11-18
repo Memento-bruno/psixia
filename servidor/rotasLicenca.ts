@@ -493,9 +493,9 @@ const CABECALHOS_ADMIN = {
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 
-/** O endereço secreto: só letras, números, - e _, com 20 ou mais caracteres. */
+/** O endereço secreto: só letras, números, - e _, com 8 ou mais (senha + código protegem a página; o endereço só a esconde). */
 export function caminhoAdminValido(c: string | undefined): c is string {
-  return typeof c === 'string' && /^[A-Za-z0-9_-]{20,}$/.test(c);
+  return typeof c === 'string' && /^[A-Za-z0-9_-]{8,}$/.test(c);
 }
 
 function lerCookie(req: Request, nome: string): string | null {
