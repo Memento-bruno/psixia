@@ -69,7 +69,7 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
       <section className="flex flex-col gap-2 px-4 py-4">
         <h2 className="m-0 text-sm font-semibold">Aplicativo em testes</h2>
         <p className="m-0 text-sm text-texto-suave">
-          O Psixia está em fase de testes. Por enquanto, não há nada a pagar.
+          Estamos aprimorando o Psixia junto com quem atende. Aproveite todos os recursos.
         </p>
       </section>
     );
