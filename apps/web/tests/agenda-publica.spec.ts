@@ -351,6 +351,13 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   // A psicóloga: Agenda › Pedidos de horário › Buscar agora. O pedido do menor chega aberto só aqui
   // (o servidor guardava selado), e "Cadastrar e agendar" cadastra o menor e agenda no horário pedido.
   await nav(page).getByRole('link', { name: 'Agenda' }).click();
+  // A configuração da agenda pública também fica na Agenda.
+  await page.getByRole('button', { name: 'Agenda pública' }).click();
+  const configNaAgenda = page.getByRole('dialog', { name: 'Configurar a agenda pública' });
+  await expect(
+    configNaAgenda.getByRole('region', { name: 'Incorporar no seu site' }),
+  ).toBeVisible();
+  await configNaAgenda.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('link', { name: /Pedidos de horário/ }).click();
   await page.getByRole('button', { name: 'Buscar agora' }).click();
   // A busca automática do app pode ter chegado antes; o que importa é o cartão aparecer.
