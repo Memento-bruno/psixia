@@ -257,7 +257,7 @@ function TituloSecao({ icone, children }: { icone: LucideIcon; children: ReactNo
 /** A linha do card Licença: teste até tal dia, paga até tal dia, vencida. */
 function TextoLicenca() {
   const { licenca } = useLicenca();
-  if (!licenca) return <>Teste grátis, planos de 1, 2 e 3 anos e pagamento</>;
+  if (!licenca) return <>Aplicativo em testes</>;
   if (licencaVencida(Date.now(), licenca)) return <>Vencida: renove para criar registros novos</>;
   if (licenca.ate >= SEM_PRAZO) return <>{NOME_TIPO[licenca.tipo]}, sem prazo</>;
   return (
