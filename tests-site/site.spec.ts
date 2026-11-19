@@ -16,7 +16,7 @@ test('a página inicial abre com as telas, as funções ao rolar e os botões de
   page.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
   page.on('pageerror', (e) => erros.push(e.message));
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('testes');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('só seus');
   await expect(page.getByRole('link', { name: 'Entrar com Google' }).first()).toHaveAttribute(
     'href',
     './app/?conta=google',
