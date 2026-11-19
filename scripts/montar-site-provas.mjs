@@ -99,7 +99,7 @@ const trocar = (caminho, politica) => `${caminho}
 // Publicação (18/11): a página inicial, o manifesto e /sobre/ (privacidade e termos) aparecem nas
 // buscas; o resto (app, login, provas) continua com "noindex". O Google pede a página inicial e a
 // política de privacidade públicas para o login sair do modo de teste.
-const liberarBusca = ['/', '/index.html', '/manifesto', '/manifesto.html', '/sobre/*'];
+const liberarBusca = ['/', '/index.html', '/manifesto', '/manifesto.html', '/suporte', '/suporte.html', '/sobre/*'];
 writeFileSync(
   'site/_headers',
   `/*

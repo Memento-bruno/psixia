@@ -3,6 +3,11 @@
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  LIMITE_POR_ENDERECO,
+  listarFeedbacks,
+  prepararFeedbacks,
+} from '../../../../servidor/feedbacks';
+import {
   aplicarPagamento,
   assinarLicenca,
   type Banco,
@@ -358,5 +363,82 @@ describe('rotas no Worker', () => {
     expect(
       (await ponte.fetch(new Request(`${SITE}/api/admin/${ENV.ADMIN_CAMINHO}/`), semSenha)).status,
     ).toBe(404);
+  });
+});
+
+describe('Feedbacks da página de suporte', () => {
+  const pedido = (extra: Record<string, unknown> = {}) => ({
+    tipo: 'bug',
+    mensagem: 'A agenda não abre quando toco no dia 12.',
+    contato: '',
+    aberta: 9000,
+    ...extra,
+  });
+  const env = { SERVIDOR_SEGREDO: 'segredo-de-teste' };
+
+  it('guarda o relato e lista na administração', async () => {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    await executar(b, env, 'feedback-enviar', { ip: '1.1.1.1', pedido: pedido() }, T0);
+    const l = (await executar(b, env, 'admin-feedbacks', {})) as ReturnType<typeof listarFeedbacks>;
+    expect(l.naoLidos).toBe(1);
+    expect(l.itens[0]).toMatchObject({ tipo: 'bug', origem: 'site', lido: false });
+    await executar(b, env, 'admin-feedback-lido', { id: l.itens[0]?.id });
+    expect(listarFeedbacks(b).naoLidos).toBe(0);
+    await executar(b, env, 'admin-feedback-apagar', { id: l.itens[0]?.id });
+    expect(listarFeedbacks(b).itens).toHaveLength(0);
+  });
+
+  it('descarta robô (campo-isca preenchido ou rápido demais) sem avisar', async () => {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    await executar(
+      b,
+      env,
+      'feedback-enviar',
+      { ip: 'a', pedido: pedido({ site: 'http://spam' }) },
+      T0,
+    );
+    await executar(b, env, 'feedback-enviar', { ip: 'a', pedido: pedido({ aberta: 500 }) }, T0);
+    expect(listarFeedbacks(b).itens).toHaveLength(0);
+  });
+
+  it('recusa mensagem curta e e-mail torto', async () => {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    await expect(
+      executar(b, env, 'feedback-enviar', { ip: 'a', pedido: pedido({ mensagem: 'oi' }) }, T0),
+    ).rejects.toThrow();
+    await expect(
+      executar(
+        b,
+        env,
+        'feedback-enviar',
+        { ip: 'a', pedido: pedido({ contato: 'sem-arroba' }) },
+        T0,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('limita por endereço (5 por dia) e por dia no total', async () => {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    for (let i = 0; i < LIMITE_POR_ENDERECO; i++)
+      await executar(b, env, 'feedback-enviar', { ip: 'x', pedido: pedido() }, T0 + i);
+    await expect(
+      executar(b, env, 'feedback-enviar', { ip: 'x', pedido: pedido() }, T0 + 10),
+    ).rejects.toMatchObject({ status: 429 });
+    // outro endereço passa; no dia seguinte o mesmo endereço volta a passar
+    await executar(b, env, 'feedback-enviar', { ip: 'y', pedido: pedido() }, T0 + 10);
+    await executar(b, env, 'feedback-enviar', { ip: 'x', pedido: pedido() }, T0 + DIA + 1000);
+    expect(listarFeedbacks(b).itens).toHaveLength(LIMITE_POR_ENDERECO + 2);
+  });
+
+  it('não guarda o IP, só um resumo', async () => {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    await executar(b, env, 'feedback-enviar', { ip: '203.0.113.9', pedido: pedido() }, T0);
+    const linha = b.exec('SELECT * FROM feedbacks')[0];
+    expect(JSON.stringify(linha)).not.toContain('203.0.113.9');
   });
 });

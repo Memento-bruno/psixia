@@ -12,6 +12,13 @@
 import { svgQr } from '../apps/web/src/app/qr';
 import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS } from './admin';
 import {
+  apagarFeedback,
+  listarFeedbacks,
+  marcarFeedback,
+  prepararFeedbacks,
+  registrarFeedback,
+} from './feedbacks';
+import {
   aplicarPagamento,
   assinarLicenca,
   type Banco,
@@ -58,6 +65,8 @@ export type EnvLicenca = SegredosLicenca &
     /** "1": manda para a página de pagamento de teste do Mercado Pago (sandbox). */
     MP_TESTE?: string;
     ADMIN_CAMINHO?: string;
+    /** Limite de envios por minuto da página de suporte (wrangler.jsonc). */
+    LIMITE_SUPORTE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   };
 
 export const respostaJson = (corpo: unknown, status = 200, extra: HeadersInit = {}) =>
@@ -85,6 +94,7 @@ export class Licencas {
   async fetch(req: Request): Promise<Response> {
     if (!this.pronto) {
       preparar(this.banco);
+      prepararFeedbacks(this.banco);
       this.pronto = true;
     }
     const { acao, ...d } = (await req.json()) as { acao: string } & Record<string, unknown>;
@@ -154,6 +164,16 @@ export async function executar(
       return { gravadas: somarUso(b, d.remessa, agora) };
     case 'admin-uso':
       return montarPainel(b, env, agora);
+    case 'feedback-enviar':
+      return registrarFeedback(b, segredo, s(d.ip), d.pedido as Record<string, unknown>, agora);
+    case 'admin-feedbacks':
+      return listarFeedbacks(b);
+    case 'admin-feedback-lido':
+      marcarFeedback(b, Number(d.id), d.lido !== false);
+      return { ok: true };
+    case 'admin-feedback-apagar':
+      apagarFeedback(b, Number(d.id));
+      return { ok: true };
     case 'admin-dias':
       definirDiasTeste(b, Number(d.dias), agora);
       return { ok: true };
@@ -337,6 +357,25 @@ async function registrarUso(req: Request, env: EnvLicenca): Promise<Response> {
   }
   const r = await chamarDO(env, 'uso-somar', { remessa: corpo.remessa });
   return respostaJson({ ok: true, gravadas: r.gravadas });
+}
+
+/**
+ * Relato da página de suporte (/suporte) ou do app. Aberto a qualquer pessoa, por isso: só a
+ * própria página manda (origem), corpo pequeno, limite por minuto no Worker (LIMITE_SUPORTE) e
+ * os limites do dia e o campo-isca em servidor/feedbacks.ts.
+ */
+async function enviarFeedback(req: Request, env: EnvLicenca): Promise<Response> {
+  if (Number(req.headers.get('Content-Length') ?? 0) > 8000)
+    return respostaJson({ erro: 'grande', mensagem: 'Texto grande demais.' }, 413);
+  let corpo: Record<string, unknown> = {};
+  try {
+    corpo = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return respostaJson({ erro: 'corpo' }, 400);
+  }
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip';
+  const r = await chamarDO(env, 'feedback-enviar', { ip, pedido: corpo });
+  return respostaJson({ ok: r.ok === true });
 }
 
 async function comprar(req: Request, env: EnvLicenca, url: URL): Promise<Response> {
@@ -572,6 +611,9 @@ export async function admin(req: Request, env: EnvLicenca, url: URL): Promise<Re
     const acoes: Record<string, string> = {
       '/dados': 'admin-dados',
       '/uso': 'admin-uso',
+      '/feedbacks': 'admin-feedbacks',
+      '/feedback-lido': 'admin-feedback-lido',
+      '/feedback-apagar': 'admin-feedback-apagar',
       '/dias': 'admin-dias',
       '/cortesia': 'admin-cortesia',
       '/desligar2fa': 'admin-desligar2fa',
@@ -603,6 +645,22 @@ export async function rotasLicenca(
       '/api/licenca': () => licenca(req, env),
       '/api/licenca/comprar': () => comprar(req, env, url),
       '/api/uso': () => registrarUso(req, env),
+      '/api/suporte': async () => {
+        // Limite por minuto por endereço (grátis); fora do ar, os limites do DO seguram.
+        try {
+          if (env.LIMITE_SUPORTE) {
+            const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip';
+            if (!(await env.LIMITE_SUPORTE.limit({ key: `suporte:${ip}` })).success)
+              return respostaJson(
+                { erro: 'limite', mensagem: 'Muitos envios seguidos. Espere um minuto.' },
+                429,
+              );
+          }
+        } catch {
+          // segue
+        }
+        return enviarFeedback(req, env);
+      },
       '/api/2fa/iniciar': () => doisFatores(req, env, 'iniciar'),
       '/api/2fa/confirmar': () => doisFatores(req, env, 'confirmar'),
       '/api/2fa/conferir': () => doisFatores(req, env, 'conferir'),

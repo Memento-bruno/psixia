@@ -46,6 +46,10 @@ export const ADMIN_HTML = `<!doctype html>
     <div class="topo"><p class="suave" id="atualizado"></p><button id="sair" class="secundario">Sair</button></div>
     <div class="cartoes" id="cartoes"></div>
 
+    <h2>Feedbacks <span id="fb-contagem" class="suave"></span></h2>
+    <p class="suave">Relatos de bug, sugestões e dúvidas mandados pela página /suporte e pelo app. Os não lidos ficam no topo.</p>
+    <div id="feedbacks" class="feedbacks"></div>
+
     <h2>Uso e limites</h2>
     <p class="suave">Quanto do plano grátis já foi usado. Amarelo a partir de 70%, vermelho a partir de 90%.</p>
     <div id="uso-aviso" class="aviso" role="status" hidden></div>
@@ -148,6 +152,15 @@ th { color: var(--suave); font-weight: 600; }
 .medidor .dias i { flex:1; background: var(--cor); opacity:.55; min-height:1px; border-radius: 2px 2px 0 0; }
 .medidor details summary { cursor:pointer; color: var(--suave); font-size: 13px; }
 .registro { padding-left: 18px; color: var(--suave); font-size: 13px; }
+.feedbacks { display:flex; flex-direction:column; gap:10px; }
+.feedback { border:1px solid var(--borda); border-radius: 10px; padding: 12px 14px; background: var(--cartao); }
+.feedback.novo { border-left: 4px solid var(--cor); }
+.feedback .cab { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13px; color: var(--suave); margin-bottom: 6px; }
+.feedback .tipo { font-weight:600; padding:2px 8px; border-radius:999px; background: var(--superficie); color: var(--texto); }
+.feedback .tipo.bug { background: var(--perigo-fundo); color: var(--perigo); }
+.feedback p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback .acoes { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+.feedback .acoes button { height:32px; padding:0 10px; font-size:13px; }
 `;
 
 export const ADMIN_JS = `
@@ -231,6 +244,42 @@ export const ADMIN_JS = `
     return rotulo + ' · ' + u.dias30 + ' de 30 dias';
   }
 
+  const TIPOS_FB = { bug: 'Bug', sugestao: 'Sugestão', duvida: 'Dúvida', outro: 'Outro' };
+  async function carregarFeedbacks() {
+    let f;
+    try { f = await api('feedbacks'); } catch (e) { $('feedbacks').textContent = 'Não consegui carregar: ' + e.message; return; }
+    $('fb-contagem').textContent = f.naoLidos ? '(' + f.naoLidos + ' não lido' + (f.naoLidos > 1 ? 's' : '') + ')' : '(nada novo)';
+    if (!f.itens.length) { const p = document.createElement('p'); p.className = 'suave'; p.textContent = 'Ainda nenhum relato.'; $('feedbacks').replaceChildren(p); return; }
+    $('feedbacks').replaceChildren(...f.itens.map((x) => {
+      const c = document.createElement('div');
+      c.className = 'feedback' + (x.lido ? '' : ' novo');
+      const cab = document.createElement('div');
+      cab.className = 'cab';
+      const tipo = document.createElement('span');
+      tipo.className = 'tipo ' + x.tipo;
+      tipo.textContent = TIPOS_FB[x.tipo] || x.tipo;
+      const quando = document.createElement('span');
+      quando.textContent = new Date(x.criado).toLocaleString('pt-BR') + (x.origem === 'app' ? ' · pelo app' : '') + (x.versao ? ' · versão ' + x.versao : '');
+      cab.append(tipo, quando);
+      const msg = document.createElement('p');
+      msg.textContent = x.mensagem;
+      const acoes = document.createElement('div');
+      acoes.className = 'acoes';
+      if (x.contato) { const a = document.createElement('a'); a.href = 'mailto:' + x.contato; a.textContent = 'Responder: ' + x.contato; a.rel = 'noreferrer'; acoes.append(a); }
+      const lido = document.createElement('button');
+      lido.className = 'secundario';
+      lido.textContent = x.lido ? 'Marcar como não lido' : 'Marcar como lido';
+      lido.onclick = async () => { await api('feedback-lido', { id: x.id, lido: !x.lido }); carregarFeedbacks(); };
+      const apagar = document.createElement('button');
+      apagar.className = 'perigo';
+      apagar.textContent = 'Apagar';
+      apagar.onclick = async () => { if (confirm('Apagar este relato?')) { await api('feedback-apagar', { id: x.id }); carregarFeedbacks(); } };
+      acoes.append(lido, apagar);
+      c.append(cab, msg, acoes);
+      return c;
+    }));
+  }
+
   function celula(texto) { const td = document.createElement('td'); td.textContent = texto; return td; }
 
   async function carregar(busca) {
@@ -255,6 +304,7 @@ export const ADMIN_JS = `
       return tr;
     }));
     $('vendas').replaceChildren(...d.compras.map((c) => { const tr = document.createElement('tr'); tr.append(celula(data(c.criada)), celula(c.email), celula(c.anos + (c.anos > 1 ? ' anos' : ' ano')), celula(dinheiro(c.valor)), celula(SITUACOES[c.situacao] || c.situacao), celula(c.pagamento || '')); return tr; }));
+    carregarFeedbacks();
     api('uso').then(desenharUso).catch((e) => { $('uso').textContent = 'Não consegui carregar o uso: ' + e.message; });
     $('registro').replaceChildren(...r.registro.map((x) => { const li = document.createElement('li'); li.textContent = new Date(x.quando).toLocaleString('pt-BR') + ': ' + x.oQue; return li; }));
   }
