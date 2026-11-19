@@ -65,7 +65,7 @@ test('o manifesto abre pela página inicial, sem erro e sem rolar para o lado no
   await page.locator('a.convite-manifesto').click();
   await expect(page).toHaveURL(/manifesto\.html$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Cuidar de quem cuida');
-  await expect(page.getByText('Aplicativo em testes').first()).toBeVisible();
+  await expect(page.getByText('Feito ouvindo quem atende').first()).toBeVisible();
   await expect(
     page.getByRole('heading', { level: 2 }).filter({ hasText: 'gratuito para todos' }),
   ).toBeVisible();
