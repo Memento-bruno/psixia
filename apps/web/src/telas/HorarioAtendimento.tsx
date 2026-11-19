@@ -121,9 +121,9 @@ export function HorarioAtendimentoConfig() {
       onSubmit={(ev) => void salvar(ev)}
       noValidate
       aria-label="Horário de atendimento"
-      className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie-elevada p-4 lg:border-0 lg:bg-transparent lg:p-0"
     >
-      <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+      <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold lg:mt-1">
         <Clock size={18} aria-hidden className="text-primaria" />
         Horário de atendimento
         <Info rotulo="Sobre o horário de atendimento">
@@ -135,49 +135,53 @@ export function HorarioAtendimentoConfig() {
         </Info>
       </h2>
 
-      <div className="flex flex-col">
-        {DIAS.map((d) => (
-          <DiaDaSemana
-            key={d.valor}
-            dia={d.valor}
-            periodos={h.semana[d.valor] ?? []}
-            erro={erros[`horario.semana.${d.valor}`]}
-            aoMudar={(ps) =>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+        <div className="flex flex-col lg:rounded-2xl lg:border lg:border-borda lg:bg-superficie-elevada lg:px-4 lg:py-2">
+          {DIAS.map((d) => (
+            <DiaDaSemana
+              key={d.valor}
+              dia={d.valor}
+              periodos={h.semana[d.valor] ?? []}
+              erro={erros[`horario.semana.${d.valor}`]}
+              aoMudar={(ps) =>
+                mudar((x) => {
+                  x.semana[d.valor] = ps;
+                })
+              }
+              aoCopiar={(destinos) =>
+                mudar((x) => {
+                  for (const t of destinos)
+                    x.semana[t] = JSON.parse(JSON.stringify(x.semana[d.valor] ?? []));
+                })
+              }
+            />
+          ))}
+        </div>
+
+        <div className="flex flex-col gap-5">
+          <Excecoes
+            excecoes={h.excecoes}
+            erro={erros['horario.excecoes']}
+            aoMudar={(es) =>
               mudar((x) => {
-                x.semana[d.valor] = ps;
-              })
-            }
-            aoCopiar={(destinos) =>
-              mudar((x) => {
-                for (const t of destinos)
-                  x.semana[t] = JSON.parse(JSON.stringify(x.semana[d.valor] ?? []));
+                x.excecoes = es;
               })
             }
           />
-        ))}
+
+          <Regras
+            regras={h.regras}
+            erros={erros}
+            aoMudar={(r) =>
+              mudar((x) => {
+                x.regras = r;
+              })
+            }
+          />
+
+          <Previa horario={h} />
+        </div>
       </div>
-
-      <Excecoes
-        excecoes={h.excecoes}
-        erro={erros['horario.excecoes']}
-        aoMudar={(es) =>
-          mudar((x) => {
-            x.excecoes = es;
-          })
-        }
-      />
-
-      <Regras
-        regras={h.regras}
-        erros={erros}
-        aoMudar={(r) =>
-          mudar((x) => {
-            x.regras = r;
-          })
-        }
-      />
-
-      <Previa horario={h} />
 
       {listaErros.length > 0 && (
         <div role="alert" className="flex flex-col gap-1 text-sm text-perigo">
@@ -493,7 +497,7 @@ function Excecoes({
   return (
     <section
       aria-label="Dias sem atendimento"
-      className="flex flex-col gap-2 border-t border-borda pt-4"
+      className="flex flex-col gap-2 border-t border-borda pt-4 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4"
     >
       <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <CalendarOff size={16} aria-hidden className="text-primaria" />
@@ -627,10 +631,10 @@ function Regras({
   return (
     <section
       aria-label="Regras dos horários"
-      className="flex flex-col gap-2 border-t border-borda pt-4"
+      className="flex flex-col gap-2 border-t border-borda pt-4 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4"
     >
       <h3 className="m-0 text-sm font-semibold">Regras dos horários oferecidos</h3>
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2">
         {(Object.keys(LIMITES_REGRAS) as (keyof typeof LIMITES_REGRAS)[]).map((k) => {
           const [min, max] = LIMITES_REGRAS[k];
           return (
@@ -684,7 +688,7 @@ function Previa({ horario }: { horario: HorarioAtendimento }) {
   }, [horario, hoje]);
   const passo = horario.regras.duracaoMin;
   return (
-    <details className="group border-t border-borda pt-3">
+    <details className="group border-t border-borda pt-3 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4">
       <summary className="cursor-pointer text-sm font-semibold">Prévia dos próximos 7 dias</summary>
       <section aria-label="Prévia da semana" className="mt-2 flex flex-col gap-2">
         <p className="m-0 text-xs text-texto-suave">
@@ -716,7 +720,7 @@ export function TelaHorarios() {
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Horários de atendimento"
       />
-      <div className="flex max-w-3xl flex-col gap-4 px-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
         <HorarioAtendimentoConfig />
       </div>
     </>
