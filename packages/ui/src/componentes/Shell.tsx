@@ -30,6 +30,7 @@ export function Shell({
   gaveta,
   atalhos,
   perfil,
+  rodape,
   children,
 }: {
   itens: readonly ItemNavegacao[];
@@ -43,6 +44,8 @@ export function Shell({
   atalhos?: ReactNode;
   /** Na ponta direita do alto: o círculo com as iniciais de quem usa (leva aos dados dela). */
   perfil?: ReactNode;
+  /** Linha discreta no fim de todas as telas (links de suporte). */
+  rodape?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -145,6 +148,11 @@ export function Shell({
         {/* Embaixo, no celular, sobra o espaço da barra fixa para nada ficar escondido atrás dela. */}
         <main className="min-w-0 flex-1 pb-[calc(var(--barra-baixo)+24px)] md:pb-0">
           {children}
+          {rodape && (
+            <footer className="px-4 py-6 text-center text-xs text-texto-suave lg:px-6">
+              {rodape}
+            </footer>
+          )}
         </main>
       </div>
       <BarraDeBaixo itens={itens} />
@@ -189,7 +197,7 @@ function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
               />
             )}
             <span className="relative flex items-center gap-1.5">
-              <it.icone size={16} aria-hidden className="hidden xl:block" />
+              <it.icone size={16} aria-hidden className="hidden 2xl:block" />
               <RotuloFixo rotulo={it.rotulo} />
             </span>
           </>,
@@ -229,7 +237,7 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
             </span>
             <RotuloFixo rotulo={it.rotulo} />
           </>,
-          `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight tracking-tight whitespace-nowrap no-underline max-[400px]:text-[10px] ${
+          `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight tracking-tight whitespace-nowrap no-underline max-[430px]:text-[10px] ${
             it.ativo ? 'font-semibold text-primaria' : 'font-medium text-texto-suave'
           }`,
         ),

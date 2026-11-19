@@ -1,7 +1,7 @@
 // Cada tela tem seu endereço (rota). No app antigo, telas abertas podiam continuar valendo para o
 // paciente anterior (mapa do legado §14); aqui a tela sempre sabe de quem é pelo endereço.
 // Endereços com # (hash): funcionam offline e em qualquer subpasta, sem configurar o servidor.
-import { Shell } from '@psixia/ui';
+import { type ItemNavegacao, Shell } from '@psixia/ui';
 import {
   createHashHistory,
   createRootRoute,
@@ -15,7 +15,16 @@ import {
   useRouterState,
   useSearch,
 } from '@tanstack/react-router';
-import { CalendarDays, House, Megaphone, Settings, UserRound, Users, Wallet } from 'lucide-react';
+import {
+  CalendarDays,
+  House,
+  LifeBuoy,
+  Megaphone,
+  Settings,
+  UserRound,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAgendaExternaAutomatica } from './app/agendaExterna';
 import { useAgendaPublicaAutomatica } from './app/agendaPublica';
@@ -76,6 +85,8 @@ const NAVEGACAO = [
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
+/** Página pública de suporte e feedback (abre noutra aba, para o app continuar como está). */
+const LINK_SUPORTE = `/suporte?o=app&v=${encodeURIComponent(__VERSAO_APP__)}`;
 const CHAVE_GAVETA = 'psixia.gaveta';
 
 /** A gaveta de pacientes: aberta ou fechada, lembrada neste aparelho; Ctrl+K abre e vai à busca. */
@@ -227,21 +238,40 @@ function AppAberto() {
       gaveta={{ ...gaveta, conteudo: <ListaPacientes lateral /> }}
       atalhos={<Atalhos />}
       perfil={<Perfil caminho={caminho} />}
-      itens={itens.map((n) => ({
-        rotulo: n.rotulo,
-        icone: n.icone,
-        ativo: caminho.startsWith(n.para),
-        link: (conteudo, classe) => (
-          <Link
-            key={n.para}
-            to={n.para}
-            className={classe}
-            aria-current={caminho.startsWith(n.para) ? 'page' : undefined}
-          >
-            {conteudo}
-          </Link>
+      itens={[
+        ...itens.map(
+          (n): ItemNavegacao => ({
+            rotulo: n.rotulo,
+            icone: n.icone,
+            ativo: caminho.startsWith(n.para),
+            link: (conteudo, classe) => (
+              <Link
+                key={n.para}
+                to={n.para}
+                className={classe}
+                aria-current={caminho.startsWith(n.para) ? 'page' : undefined}
+              >
+                {conteudo}
+              </Link>
+            ),
+          }),
         ),
-      }))}
+        {
+          rotulo: 'Suporte',
+          icone: LifeBuoy,
+          ativo: false,
+          link: (conteudo, classe) => (
+            <a key="suporte" href={LINK_SUPORTE} target="_blank" rel="noopener" className={classe}>
+              {conteudo}
+            </a>
+          ),
+        },
+      ]}
+      rodape={
+        <a href={LINK_SUPORTE} target="_blank" rel="noopener" className="underline">
+          Suporte e feedback
+        </a>
+      }
     >
       <AvisoLicenca />
       <AvisoMudouDeEndereco />
