@@ -3,6 +3,7 @@
 User-agent: *
 Allow: /$
 Allow: /manifesto
+Allow: /suporte
 Allow: /sobre/
 Disallow: /app/
 Disallow: /api/

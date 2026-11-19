@@ -2,7 +2,7 @@
 // esquecida, aparelho perdido, instalar) e um jeito de pedir ajuda sem mandar dado de paciente.
 import { Botao, estiloBotao } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
-import { Copy, Mail } from 'lucide-react';
+import { Copy, ExternalLink, Mail } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useSessao } from '../app/sessao';
 import { useSincronia } from '../app/sincronia';
@@ -201,9 +201,11 @@ export function TelaAjuda() {
       <section className="flex flex-col gap-3 px-4 py-5">
         <h2 className="m-0 text-sm font-semibold">Falar com o suporte</h2>
         <p className="m-0 text-sm text-texto-suave">
-          Escreva para <strong>{EMAIL_SUPORTE}</strong> contando o que aconteceu. As informações
-          abaixo ajudam a achar o problema e não têm nenhum dado de paciente. Nunca mande nome, CPF
-          ou texto de prontuário por e-mail.
+          Para relatar um problema, mandar uma sugestão ou tirar uma dúvida, use a página de suporte
+          (abre no site, sem enviar nenhum dado seu) ou escreva para{' '}
+          <strong>{EMAIL_SUPORTE}</strong> contando o que aconteceu. As informações abaixo ajudam a
+          achar o problema e não têm nenhum dado de paciente. Nunca mande nome, CPF ou texto de
+          prontuário por e-mail.
         </p>
         <section aria-label="Informações para o suporte">
           <pre className="m-0 overflow-x-auto rounded-ui bg-superficie p-3 text-xs whitespace-pre-wrap">
@@ -215,6 +217,15 @@ export function TelaAjuda() {
             <Copy size={16} aria-hidden />
             {copiado ? 'Copiado' : 'Copiar informações'}
           </Botao>
+          <a
+            href={`/suporte?o=app&v=${encodeURIComponent(__VERSAO_APP__)}`}
+            target="_blank"
+            rel="noopener"
+            className={estiloBotao()}
+          >
+            <ExternalLink size={16} aria-hidden />
+            Enviar relato ou sugestão
+          </a>
           <a href={texto ? linkEmailSuporte(texto) : undefined} className={estiloBotao()}>
             <Mail size={16} aria-hidden />
             Escrever e-mail

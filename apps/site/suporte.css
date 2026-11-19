@@ -1,0 +1,100 @@
+/* Formulário de suporte, sobre o visual de /sobre/estilo.css. */
+.suporte {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 24px;
+}
+.suporte fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.suporte legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.suporte label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.suporte .opcao {
+  display: block;
+  font-weight: 400;
+  padding: 4px 0;
+}
+.suporte textarea,
+.suporte input[type="email"],
+.suporte input[type="text"] {
+  font: inherit;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto);
+}
+.suporte textarea {
+  resize: vertical;
+  min-height: 9rem;
+}
+.suporte textarea:focus-visible,
+.suporte input:focus-visible,
+.suporte button:focus-visible {
+  outline: 2px solid var(--primaria);
+  outline-offset: 2px;
+}
+.suporte .contador {
+  margin: 0 0 14px;
+  font-size: 0.8rem;
+  color: var(--texto-fraco);
+  text-align: right;
+}
+.suporte button {
+  font: inherit;
+  font-weight: 500;
+  align-self: flex-start;
+  margin-top: 12px;
+  padding: 12px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primaria);
+  color: #fff;
+  cursor: pointer;
+}
+@media (prefers-color-scheme: dark) {
+  .suporte button {
+    color: #0b1530;
+  }
+}
+.suporte button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.suporte .isca {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+#status {
+  margin: 8px 0 0;
+  min-height: 1.5em;
+}
+#status.ok {
+  color: #15803d;
+  font-weight: 600;
+}
+#status.erro {
+  color: #b42318;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  #status.ok {
+    color: #6fd39a;
+  }
+  #status.erro {
+    color: #ff8a7a;
+  }
+}
