@@ -968,3 +968,17 @@ dialog button:hover {
     margin: 0;
   }
 }
+
+/* PC: o rodapé em colunas que ocupam a largura toda (2 em telas médias, 4 nas largas). */
+@media (min-width: 900px) {
+  footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 32px;
+  }
+}
+@media (min-width: 1400px) {
+  footer {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
