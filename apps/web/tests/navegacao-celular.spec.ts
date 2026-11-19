@@ -3,13 +3,26 @@
 import { expect, test } from '@playwright/test';
 import { nav, usarExemplo } from './apoio';
 
-const SECOES = ['Início', 'Agenda', 'Pacientes', 'Campanhas', 'Financeiro', 'Configurações'];
+const SECOES = [
+  'Início',
+  'Agenda',
+  'Pacientes',
+  'Campanhas',
+  'Financeiro',
+  'Configurações',
+  'Suporte',
+];
 
 test('todas as seções do menu abrem pela barra, no computador e no celular', async ({ page }) => {
   await usarExemplo(page);
   const menu = nav(page);
   await expect(menu.getByRole('link')).toHaveCount(SECOES.length);
-  for (const secao of SECOES) {
+  // Suporte não é uma seção do app: abre a página pública de suporte noutra aba.
+  const suporte = menu.getByRole('link', { name: 'Suporte', exact: true });
+  await expect(suporte).toBeVisible();
+  await expect(suporte).toHaveAttribute('href', /^\/suporte\?o=app&v=/);
+  await expect(suporte).toHaveAttribute('target', '_blank');
+  for (const secao of SECOES.filter((x) => x !== 'Suporte')) {
     const item = menu.getByRole('link', { name: secao, exact: true });
     await expect(item).toBeVisible();
     await item.click();
