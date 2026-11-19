@@ -731,3 +731,110 @@ dialog button:hover {
 .embutida .pagina {
   padding: 8px 4px 16px;
 }
+
+/* PC: a semana inteira cabe numa tela de 1920x1080 sem rolar. Cabeçalho, login, título, legenda e
+   navegação ficam em duas faixas finas, a página usa mais largura e as linhas de hora são baixas. */
+/* Cabeçalho e login: um embaixo do outro no celular, lado a lado no PC largo. */
+.cabeca {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (min-width: 720px) {
+  .h {
+    min-height: 30px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  .dia li.hr {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .horas li.hr {
+    padding-top: 8px;
+  }
+  .dia h4 {
+    padding: 6px 4px;
+    gap: 0;
+  }
+  .dia h4 .num {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+}
+@media (min-width: 900px) {
+  .pagina {
+    max-width: 1500px;
+    padding: 12px 24px 24px;
+  }
+  .cabeca {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+  h1 {
+    font-size: 19px;
+  }
+  .sub {
+    margin: 0;
+  }
+  .apresentacao {
+    margin: 8px 0 0;
+  }
+  main {
+    margin-top: 8px;
+  }
+  .conta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 12px;
+  }
+  .conta .entrar {
+    min-height: 32px;
+    margin: 0 6px 0 0;
+  }
+  .conta .sobre-login {
+    margin: 0;
+  }
+  .barra {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .barra h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+  .barra .fuso,
+  .barra .legenda {
+    margin: 0;
+    font-size: 13px;
+  }
+  .barra .navegar {
+    margin: 0 0 0 auto;
+    gap: 12px;
+  }
+  .navegar button {
+    min-height: 32px;
+    padding: 0 12px;
+  }
+  .semana {
+    margin-top: 8px;
+  }
+  footer {
+    margin-top: 16px;
+  }
+}

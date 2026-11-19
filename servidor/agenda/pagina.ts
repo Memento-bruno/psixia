@@ -209,13 +209,16 @@ export function paginaDaAgenda(
     })
     .join('');
   const corpo = `<div class="pagina">
+<div class="cabeca">
 <header class="topo">
 <div class="avatar" aria-hidden="true">${p.foto ? `<img src="${escapar(p.foto)}" alt="" width="56" height="56">` : escapar(iniciais(p.nome))}</div>
 <div><h1>${escapar(p.nome)}</h1><p class="sub">${escapar(p.titulo)} · CRP ${escapar(p.crp)}</p></div>
 </header>
+${entrar}
+</div>
 ${p.apresentacao ? `<p class="apresentacao">${escapar(p.apresentacao)}</p>` : ''}
 <main>
-${entrar}
+<div class="barra">
 <h2>Horários</h2>
 <p class="fuso" id="fuso">Horários de Brasília.</p>
 ${
@@ -228,6 +231,7 @@ ${
 <span id="qual" aria-live="polite"></span>
 <button type="button" id="proxima">Próxima ›</button>
 </nav>
+</div>
 ${livres ? grade : '<p class="vazio">Nenhum horário livre nos próximos dias. Volte mais tarde: a agenda é atualizada de hora em hora.</p>'}
 </main>
 <dialog id="pedido" aria-labelledby="pedido-titulo">
