@@ -123,7 +123,7 @@ export function HorarioAtendimentoConfig() {
       aria-label="Horário de atendimento"
       className="flex flex-col gap-5 rounded-2xl border border-borda bg-superficie-elevada p-4 lg:border-0 lg:bg-transparent lg:p-0"
     >
-      <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold lg:mt-1">
+      <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold lg:mt-2">
         <Clock size={18} aria-hidden className="text-primaria" />
         Horário de atendimento
         <Info rotulo="Sobre o horário de atendimento">
@@ -135,7 +135,7 @@ export function HorarioAtendimentoConfig() {
         </Info>
       </h2>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className="flex flex-col lg:rounded-2xl lg:border lg:border-borda lg:bg-superficie-elevada lg:px-4 lg:py-2">
           {DIAS.map((d) => (
             <DiaDaSemana
@@ -159,16 +159,6 @@ export function HorarioAtendimentoConfig() {
         </div>
 
         <div className="flex flex-col gap-5">
-          <Excecoes
-            excecoes={h.excecoes}
-            erro={erros['horario.excecoes']}
-            aoMudar={(es) =>
-              mudar((x) => {
-                x.excecoes = es;
-              })
-            }
-          />
-
           <Regras
             regras={h.regras}
             erros={erros}
@@ -182,6 +172,16 @@ export function HorarioAtendimentoConfig() {
           <Previa horario={h} />
         </div>
       </div>
+
+      <Excecoes
+        excecoes={h.excecoes}
+        erro={erros['horario.excecoes']}
+        aoMudar={(es) =>
+          mudar((x) => {
+            x.excecoes = es;
+          })
+        }
+      />
 
       {listaErros.length > 0 && (
         <div role="alert" className="flex flex-col gap-1 text-sm text-perigo">
@@ -239,10 +239,10 @@ function DiaDaSemana({
   return (
     <fieldset
       aria-label={nome}
-      className="m-0 flex flex-wrap items-start gap-x-3 gap-y-2 border-0 border-t border-borda p-0 py-2.5 first:border-t-0"
+      className="m-0 flex flex-wrap items-start gap-x-3 gap-y-2 border-0 border-t border-borda p-0 py-2.5 first:border-t-0 lg:flex-1 lg:items-center"
     >
       <legend className="sr-only">{nome}</legend>
-      <span className="w-20 shrink-0 pt-1.5 text-sm font-semibold capitalize">{nome}</span>
+      <span className="w-20 shrink-0 text-sm font-semibold capitalize">{nome}</span>
       <span className="order-2 ml-auto flex gap-1 sm:order-3 sm:ml-0">
         <Botao
           tamanho="pequeno"
@@ -272,7 +272,7 @@ function DiaDaSemana({
         )}
       </span>
       <div className="order-3 flex basis-full flex-col gap-1.5 sm:order-2 sm:basis-0 sm:flex-1">
-        {!periodos.length && <span className="pt-1.5 text-sm text-texto-suave">Não atende</span>}
+        {!periodos.length && <span className="text-sm text-texto-suave">Não atende</span>}
         <ListaPeriodos periodos={periodos} onde={nome} aoMudar={aoMudar} />
         {copiando && (
           <div className="flex flex-col gap-2 rounded-lg bg-superficie p-2">
@@ -628,36 +628,48 @@ function Regras({
   erros: Record<string, string>;
   aoMudar: (r: RegrasReserva) => void;
 }) {
+  const campo = (k: keyof typeof LIMITES_REGRAS) => {
+    const [min, max] = LIMITES_REGRAS[k];
+    const id = `regra-${k}`;
+    return (
+      <div key={k} className="flex flex-col gap-0.5">
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <span className="flex items-center gap-1">
+            <label htmlFor={id}>{ROTULO_REGRA[k].rotulo}</label>
+            <Info rotulo="Explicação do campo">{ROTULO_REGRA[k].ajuda}</Info>
+          </span>
+          <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            value={Number.isFinite(regras[k]) ? String(regras[k]) : ''}
+            onChange={(e) =>
+              aoMudar({
+                ...regras,
+                [k]: e.target.value === '' ? Number.NaN : Number(e.target.value),
+              })
+            }
+            className="h-9 w-20 rounded-lg border border-borda bg-superficie px-2 text-right text-sm text-texto focus-visible:outline-2 focus-visible:outline-primaria"
+          />
+        </div>
+        {erros[`horario.regras.${k}`] && (
+          <p className="m-0 text-xs text-perigo">{erros[`horario.regras.${k}`]}</p>
+        )}
+      </div>
+    );
+  };
   return (
     <section
       aria-label="Regras dos horários"
-      className="flex flex-col gap-2 border-t border-borda pt-4 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4"
+      className="flex flex-col gap-2.5 border-t border-borda pt-4 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4"
     >
       <h3 className="m-0 text-sm font-semibold">Regras dos horários oferecidos</h3>
-      <div className="grid grid-cols-2 gap-2">
-        {(Object.keys(LIMITES_REGRAS) as (keyof typeof LIMITES_REGRAS)[]).map((k) => {
-          const [min, max] = LIMITES_REGRAS[k];
-          return (
-            <CampoTexto
-              key={k}
-              rotulo={ROTULO_REGRA[k].rotulo}
-              ajuda={ROTULO_REGRA[k].ajuda}
-              type="number"
-              inputMode="numeric"
-              min={min}
-              max={max}
-              value={Number.isFinite(regras[k]) ? String(regras[k]) : ''}
-              erro={erros[`horario.regras.${k}`]}
-              onChange={(e) =>
-                aoMudar({
-                  ...regras,
-                  [k]: e.target.value === '' ? Number.NaN : Number(e.target.value),
-                })
-              }
-            />
-          );
-        })}
-      </div>
+      {campo('duracaoMin')}
+      {campo('intervaloMin')}
+      {campo('antecedenciaHoras')}
+      {campo('diasAFrente')}
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -666,11 +678,19 @@ function Regras({
         />
         Não atendo nos feriados nacionais
       </label>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-texto-suave">Mais regras</summary>
+        <div className="mt-2">{campo('pedidosPorSemana')}</div>
+      </details>
     </section>
   );
 }
 
 function Previa({ horario }: { horario: HorarioAtendimento }) {
+  // Aberta nas telas largas, onde há espaço; recolhida no celular.
+  const [aberto, setAberto] = useState(
+    () => typeof matchMedia === 'function' && matchMedia('(min-width: 1024px)').matches,
+  );
   const hoje = hojeLocal();
   const dias = useMemo(() => {
     const r: { data: string; horas: string[] }[] = [];
@@ -688,7 +708,11 @@ function Previa({ horario }: { horario: HorarioAtendimento }) {
   }, [horario, hoje]);
   const passo = horario.regras.duracaoMin;
   return (
-    <details className="group border-t border-borda pt-3 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4">
+    <details
+      open={aberto}
+      onToggle={(e) => setAberto(e.currentTarget.open)}
+      className="group border-t border-borda pt-3 lg:flex-1 lg:rounded-2xl lg:border lg:bg-superficie-elevada lg:p-4"
+    >
       <summary className="cursor-pointer text-sm font-semibold">Prévia dos próximos 7 dias</summary>
       <section aria-label="Prévia da semana" className="mt-2 flex flex-col gap-2">
         <p className="m-0 text-xs text-texto-suave">
