@@ -53,7 +53,9 @@ test('vários períodos, meia-noite, pausa, cópia, férias e prévia', async ({
   await expect(datas).toContainText(`Férias05/01/${ano} a 16/01/${ano} · Recesso`);
 
   // Prévia: a segunda dos próximos 7 dias mostra a grade das 20h, e a terça pula a pausa.
-  await form.getByText('Prévia dos próximos 7 dias').click();
+  const detalhes = form.locator('details').filter({ hasText: 'Prévia dos próximos 7 dias' });
+  if (!(await detalhes.evaluate((d) => (d as HTMLDetailsElement).open)))
+    await form.getByText('Prévia dos próximos 7 dias').click();
   const previa = form.getByRole('region', { name: 'Prévia da semana' });
   await expect(previa.getByRole('listitem').filter({ hasText: /^segunda/i })).toContainText(
     '08:00 · 09:00 · 20:00 · 21:00 · 22:00 · 23:00',
