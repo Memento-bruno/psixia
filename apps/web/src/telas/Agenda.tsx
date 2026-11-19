@@ -13,6 +13,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Globe,
   Inbox,
   NotebookText,
   Plus,
@@ -55,6 +56,7 @@ import { pedir } from '../banco/cliente';
 import { type CompromissoExterno, NOME_AGENDA_EXTERNA } from '../nuvem/calendario';
 import { entrarNaNuvem } from '../nuvem/conta';
 import { Situacao } from './AgendaExterna';
+import { AgendaPublicaConfig } from './AgendaPublica';
 import { AgendarSessao, ListaPacientesAtivos } from './AgendarSessao';
 import { AntesDaSessao } from './AntesDaSessao';
 import { BotoesConfirmar, EtiquetaConfirmada } from './Confirmar';
@@ -164,6 +166,7 @@ export function TelaAgenda() {
         acao={
           <div className="flex justify-end gap-2">
             <LinkPedidos />
+            <BotaoAgendaPublica />
             <Botao onClick={() => setAgendar({ data: dia })} aria-label="Agendar nova sessão">
               <CalendarClock size={16} aria-hidden />
               <span className="sm:hidden">Agendar</span>
@@ -1671,5 +1674,45 @@ function LinkPedidos() {
         </span>
       )}
     </Link>
+  );
+}
+
+/** A configuração da agenda pública (link, incorporar no site, WhatsApp) também aqui, na Agenda. */
+function BotaoAgendaPublica() {
+  const [aberto, setAberto] = useState(false);
+  const dialogo = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (aberto) dialogo.current?.showModal();
+  }, [aberto]);
+  return (
+    <>
+      <Botao onClick={() => setAberto(true)} aria-label="Agenda pública" title="Agenda pública">
+        <Globe size={16} aria-hidden />
+        <span className="max-sm:sr-only">Agenda pública</span>
+      </Botao>
+      {aberto && (
+        <dialog
+          ref={dialogo}
+          onClose={() => setAberto(false)}
+          aria-label="Configurar a agenda pública"
+          className="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-borda bg-superficie-elevada p-0 text-texto shadow-ui backdrop:bg-black/40"
+        >
+          <div className="flex flex-col gap-3 p-4">
+            <div className="flex justify-end">
+              <Botao
+                variante="fantasma"
+                tamanho="pequeno"
+                icone
+                onClick={() => dialogo.current?.close()}
+                aria-label="Fechar"
+              >
+                <X size={16} aria-hidden />
+              </Botao>
+            </div>
+            <AgendaPublicaConfig />
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }
