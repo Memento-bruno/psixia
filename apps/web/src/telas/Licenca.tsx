@@ -46,6 +46,7 @@ function frasePrazo(e: EstadoLicenca, agora = Date.now()): string {
   return `vale até ${dataLonga(l.ate)} (${d === 1 ? 'falta 1 dia' : `faltam ${d} dias`})`;
 }
 
+const EM_TESTES = true;
 const PLANO_NOME = (anos: number) => (anos === 1 ? '1 ano' : `${anos} anos`);
 
 function Planos({ estado }: { estado: EstadoLicenca }) {
@@ -61,6 +62,17 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
       setErro(e instanceof Error ? e.message : String(e));
       setAbrindo(null);
     }
+  }
+  // Aplicativo em testes (19/11, Bruno): nenhum preço aparece. O código dos planos fica para depois.
+  if (EM_TESTES) {
+    return (
+      <section className="flex flex-col gap-2 px-4 py-4">
+        <h2 className="m-0 text-sm font-semibold">Aplicativo em testes</h2>
+        <p className="m-0 text-sm text-texto-suave">
+          O Psixia está em fase de testes. Por enquanto, não há nada a pagar.
+        </p>
+      </section>
+    );
   }
   return (
     <section className="flex flex-col gap-3 px-4 py-4">
