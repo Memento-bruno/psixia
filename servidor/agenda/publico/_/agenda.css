@@ -765,7 +765,7 @@ dialog button:hover {
 }
 @media (min-width: 900px) {
   .pagina {
-    max-width: 1500px;
+    max-width: 1800px;
     padding: 12px 24px 24px;
   }
   .cabeca {
@@ -836,5 +836,135 @@ dialog button:hover {
   }
   footer {
     margin-top: 16px;
+  }
+}
+
+/* Login: a pergunta numa linha e os dois botões lado a lado (no celular não ficam um por linha). */
+.conta #conta-texto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.conta .pergunta {
+  flex: 1 0 100%;
+}
+.conta .botoes {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 8px;
+}
+.conta .botoes .entrar {
+  flex: 1 1 0;
+  justify-content: center;
+  margin: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .conta .pergunta,
+  .conta .botoes {
+    flex: 0 0 auto;
+  }
+}
+
+/* Observação do fuso num ⓘ: aparece ao passar o mouse (PC) ou ao tocar (celular). */
+.dica {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.info {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--borda);
+  background: var(--cartao);
+  color: var(--suave);
+  font:
+    italic 700 13px / 1 Georgia,
+    serif;
+  cursor: pointer;
+}
+.info:hover,
+.info[aria-expanded="true"] {
+  border-color: var(--primaria);
+  color: var(--primaria);
+}
+.dica .fuso {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  background: var(--cartao);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  color: var(--texto);
+  font-size: 13px;
+}
+.dica:hover .fuso,
+.dica:focus-within .fuso,
+.dica.aberta .fuso {
+  display: block;
+}
+
+/* Navegação da semana: cada coisa numa linha só (no celular o texto quebrava no meio). */
+.navegar button,
+.navegar span {
+  white-space: nowrap;
+}
+.navegar span {
+  font-size: 15px;
+}
+@media (max-width: 719px) {
+  .navegar button {
+    padding: 0 10px;
+    font-size: 15px;
+  }
+}
+
+/* "Horários" com o ⓘ na mesma linha; a legenda logo abaixo (também no celular). */
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.barra h2 {
+  margin: 0;
+}
+.barra .legenda {
+  flex: 1 0 100%;
+  margin: 4px 0 0;
+}
+@media (max-width: 719px) {
+  main {
+    margin-top: 16px;
+  }
+}
+@media (min-width: 900px) {
+  .barra .legenda {
+    flex: 0 1 auto;
+    margin: 0;
+  }
+}
+
+/* PC: o rodapé usa a largura toda, avisos lado a lado em vez de uma pilha na metade esquerda. */
+@media (min-width: 900px) {
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 32px;
+  }
+  footer p {
+    margin: 0;
   }
 }

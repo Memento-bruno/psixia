@@ -72,6 +72,23 @@
       fuso.textContent = `Horários de Brasília (agora são ${fmt('America/Sao_Paulo')} lá; aí são ${fmt(daqui)}).`;
   } catch {}
 
+  // O ⓘ do fuso: no celular abre ao tocar e fecha ao tocar fora (no PC também abre ao passar o mouse).
+  const dica = document.querySelector('.dica');
+  const botaoDica = dica ? dica.querySelector('.info') : null;
+  if (dica && botaoDica) {
+    const marcar = (aberta) => {
+      dica.classList.toggle('aberta', aberta);
+      botaoDica.setAttribute('aria-expanded', String(aberta));
+    };
+    botaoDica.addEventListener('click', () => marcar(!dica.classList.contains('aberta')));
+    document.addEventListener('click', (e) => {
+      if (!dica.contains(e.target)) marcar(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') marcar(false);
+    });
+  }
+
   // Pedido: a ficha (com a libsodium, que sela no navegador) só carrega quando a pessoa toca num
   // horário livre.
   const dialogo = document.getElementById('pedido');

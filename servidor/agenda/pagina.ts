@@ -162,14 +162,14 @@ export function paginaDaAgenda(
 ): string {
   const p = v.perfil;
   const entrar = login.length
-    ? `<section class="conta" id="conta" aria-label="Sua conta"><p id="conta-texto">Já é paciente? ${login
+    ? `<section class="conta" id="conta" aria-label="Sua conta"><p id="conta-texto"><span class="pergunta">Já é paciente?</span> <span class="botoes">${login
         .map(
           (q) =>
             `<a class="entrar" href="/_/entrar?agenda=${encodeURIComponent(v.apelido)}&amp;provedor=${q}${linkId && linkId !== 'principal' ? `&amp;link=${encodeURIComponent(linkId)}` : ''}">Entrar com ${q === 'google' ? 'Google' : 'Microsoft'}</a>`,
         )
         .join(
           ' ',
-        )}</p><div id="conta-reservas" hidden></div><p class="sobre-login">O login só confirma quem você é: a página não vê a sua agenda, o seu Drive nem os seus contatos.</p></section>`
+        )}</span></p><div id="conta-reservas" hidden></div><p class="sobre-login">O login só confirma quem você é: a página não vê a sua agenda, o seu Drive nem os seus contatos.</p></section>`
     : '';
   const semanas = semanasDaMascara(v.mascara);
   const livres = v.mascara.dias.reduce((n, d) => n + d.h.filter(([, e]) => e === 'L').length, 0);
@@ -220,7 +220,7 @@ ${p.apresentacao ? `<p class="apresentacao">${escapar(p.apresentacao)}</p>` : ''
 <main>
 <div class="barra">
 <h2>Horários</h2>
-<p class="fuso" id="fuso">Horários de Brasília.</p>
+<span class="dica"><button type="button" class="info" aria-label="Sobre o fuso dos horários" aria-describedby="fuso" aria-expanded="false">i</button><span class="fuso" id="fuso" role="tooltip">Horários de Brasília.</span></span>
 ${
   v.modo === 'livres_e_bloqueios'
     ? '<p class="legenda"><span class="h livre amostra" aria-hidden="true">00:00</span> livre <span class="h indisp amostra" aria-hidden="true">00:00</span> indisponível</p>'
