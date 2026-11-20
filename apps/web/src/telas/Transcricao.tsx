@@ -28,7 +28,7 @@ import {
 } from '../app/transcricao/whisper';
 import { pedir } from '../banco/cliente';
 import type { VozesTranscricao } from '../banco/transcricao';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela } from './comum';
 import { ConfigModeloEvolucao } from './EvolucaoEstruturada';
 
 export const FRASE_AVISO =
@@ -559,8 +559,8 @@ export function TelaTranscricao() {
         titulo="Transcrição e IA"
         info="O botão Transcrever e a Evolução estruturada ficam no registro da sessão."
       />
-      <div className="flex max-w-2xl flex-col gap-4 p-4">
-        <section className="flex flex-col gap-3 rounded-2xl border border-borda/60 bg-superficie-elevada p-4">
+      <CorpoTela colunas>
+        <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
           <h2 className="m-0 text-base font-bold">De quem é a voz transcrita</h2>
           <Segmentado<VozesTranscricao>
             rotulo="Vozes transcritas"
@@ -592,7 +592,7 @@ export function TelaTranscricao() {
           </ul>
         </section>
         <ConfigModeloEvolucao />
-        <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
+        <section className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 text-sm md:p-5 leading-relaxed">
           <h2 className="m-0 text-base font-bold">Passo a passo</h2>
           <h3 className="m-0 text-sm font-semibold">Sessão online, no computador</h3>
           <ol className="m-0 flex flex-col gap-1 pl-5 text-texto-suave">
@@ -607,7 +607,7 @@ export function TelaTranscricao() {
             ))}
           </ol>
         </section>
-        <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed">
+        <section className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 text-sm md:p-5 leading-relaxed">
           <h2 className="m-0 text-base font-bold">Avisar o paciente</h2>
           <p className="m-0 text-texto-suave">
             O Psixia não manda aviso ao paciente. Antes da primeira transcrição de cada sessão, ele
@@ -615,7 +615,7 @@ export function TelaTranscricao() {
           </p>
           <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-primaria">“{FRASE_AVISO}”</p>
         </section>
-        <section className="flex flex-col gap-2 rounded-2xl border border-borda/60 bg-superficie-elevada p-4 text-sm leading-relaxed text-texto-suave">
+        <section className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 text-sm md:p-5 leading-relaxed text-texto-suave">
           <h2 className="m-0 text-base font-bold text-texto">Privacidade e onde funciona</h2>
           <p className="m-0">
             No computador, a transcrição usa o Whisper, um modelo aberto que roda na placa de vídeo
@@ -629,7 +629,7 @@ export function TelaTranscricao() {
             não aparece (nunca usa reconhecimento pela internet).
           </p>
         </section>
-      </div>
+      </CorpoTela>
     </>
   );
 }

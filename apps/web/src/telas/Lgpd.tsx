@@ -101,7 +101,7 @@ export function TelaLgpd() {
       {prof === undefined || !uso ? (
         <Carregando />
       ) : (
-        <div className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 px-4 pt-4 pb-8 lg:px-6 xl:grid-cols-2">
           <Guarda />
           <Destino
             psicologa={psicologa(prof)}

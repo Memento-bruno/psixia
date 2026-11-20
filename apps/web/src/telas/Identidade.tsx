@@ -15,7 +15,7 @@ import { pedir } from '../banco/cliente';
 import type { Imagem } from '../banco/profissional';
 import { corDocumento, entregar } from '../documentos/emitir';
 import { recibo } from '../documentos/textos';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { EscolherImagem } from './Profissional';
 
 const SUGESTOES: { nome: string; cor: string }[] = [
@@ -172,91 +172,97 @@ export function TelaIdentidade() {
         titulo="Identidade da clínica"
         info="Logo e cor saem nos documentos e no app. O recibo de exemplo usa um paciente inventado e não fica registrado. Documentos já emitidos continuam com a cor de quando foram feitos."
       />
-      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <EscolherImagem tipo="logo" rotulo="Logo" aoMudar={setLogo} />
-      </section>
+      <CorpoTela colunas>
+        <section className={SECAO}>
+          <EscolherImagem tipo="logo" rotulo="Logo" aoMudar={setLogo} />
+        </section>
 
-      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <div className="flex items-center gap-1.5">
-          <h2 className="m-0 text-sm font-semibold">Cor da clínica</h2>
-          <Info rotulo="Sobre a cor da clínica">
-            Vale nos botões, nos gráficos e nos documentos, no computador e no celular.
-          </Info>
-        </div>
-        {doLogo && (
-          <Botao className="w-fit" onClick={() => void escolher(doLogo)}>
-            <Pipette size={16} aria-hidden />
-            Usar a cor do logo
-            <span
-              aria-hidden
-              className="size-4 rounded-full border border-borda"
-              style={{ background: doLogo }}
-            />
-          </Botao>
-        )}
-        <div role="radiogroup" aria-label="Cores sugeridas" className="flex flex-wrap gap-2">
-          {SUGESTOES.map((s) => {
-            const marcada = escolhida === s.cor;
-            return (
-              // biome-ignore lint/a11y/useSemanticElements: amostra de cor clicável, com estado marcado
-              <button
-                key={s.cor}
-                type="button"
-                role="radio"
-                aria-checked={marcada}
-                aria-label={s.nome}
-                title={s.nome}
-                onClick={() => void escolher(s.cor)}
-                className="flex size-11 items-center justify-center rounded-full border-2"
-                style={{ background: s.cor, borderColor: marcada ? 'var(--texto)' : 'transparent' }}
-              >
-                {marcada && <Check size={18} color="#ffffff" aria-hidden />}
-              </button>
-            );
-          })}
-        </div>
-        <label className="flex items-center gap-3 text-sm font-medium">
-          Outra cor
-          <input
-            type="color"
-            value={escolhida}
-            onChange={(e) => void escolher(e.target.value)}
-            className="h-10 w-16 cursor-pointer rounded-ui border border-borda bg-superficie"
-          />
-          <span className="font-mono text-xs text-texto-suave">{escolhida}</span>
-        </label>
-        {paleta && (
-          <>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Amostra paleta={paleta} tema="claro" />
-              <Amostra paleta={paleta} tema="escuro" />
-            </div>
-            {paleta.ajustada && (
-              <p className="m-0 text-xs text-texto-suave" role="status">
-                Essa cor é clara demais para ler em cima do branco, então o app usa um tom um pouco
-                mais escuro dela ({paleta.claro.primaria}). No modo escuro usa um tom mais claro.
-              </p>
-            )}
-          </>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Botao onClick={() => void verRecibo()} disabled={gerando}>
-            <FileText size={16} aria-hidden />
-            {gerando ? 'Gerando…' : 'Ver um recibo de exemplo'}
-          </Botao>
-          {cor && (
-            <Botao variante="fantasma" onClick={() => void escolher(null)}>
-              <RotateCcw size={16} aria-hidden />
-              Voltar à cor do Psixia
+        <section className={SECAO}>
+          <div className="flex items-center gap-1.5">
+            <h2 className="m-0 text-sm font-semibold">Cor da clínica</h2>
+            <Info rotulo="Sobre a cor da clínica">
+              Vale nos botões, nos gráficos e nos documentos, no computador e no celular.
+            </Info>
+          </div>
+          {doLogo && (
+            <Botao className="w-fit" onClick={() => void escolher(doLogo)}>
+              <Pipette size={16} aria-hidden />
+              Usar a cor do logo
+              <span
+                aria-hidden
+                className="size-4 rounded-full border border-borda"
+                style={{ background: doLogo }}
+              />
             </Botao>
           )}
-        </div>
-        {aviso && (
-          <p className="m-0 text-sm text-perigo" role="alert">
-            {aviso}
-          </p>
-        )}
-      </section>
+          <div role="radiogroup" aria-label="Cores sugeridas" className="flex flex-wrap gap-2">
+            {SUGESTOES.map((s) => {
+              const marcada = escolhida === s.cor;
+              return (
+                // biome-ignore lint/a11y/useSemanticElements: amostra de cor clicável, com estado marcado
+                <button
+                  key={s.cor}
+                  type="button"
+                  role="radio"
+                  aria-checked={marcada}
+                  aria-label={s.nome}
+                  title={s.nome}
+                  onClick={() => void escolher(s.cor)}
+                  className="flex size-11 items-center justify-center rounded-full border-2"
+                  style={{
+                    background: s.cor,
+                    borderColor: marcada ? 'var(--texto)' : 'transparent',
+                  }}
+                >
+                  {marcada && <Check size={18} color="#ffffff" aria-hidden />}
+                </button>
+              );
+            })}
+          </div>
+          <label className="flex items-center gap-3 text-sm font-medium">
+            Outra cor
+            <input
+              type="color"
+              value={escolhida}
+              onChange={(e) => void escolher(e.target.value)}
+              className="h-10 w-16 cursor-pointer rounded-ui border border-borda bg-superficie"
+            />
+            <span className="font-mono text-xs text-texto-suave">{escolhida}</span>
+          </label>
+          {paleta && (
+            <>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Amostra paleta={paleta} tema="claro" />
+                <Amostra paleta={paleta} tema="escuro" />
+              </div>
+              {paleta.ajustada && (
+                <p className="m-0 text-xs text-texto-suave" role="status">
+                  Essa cor é clara demais para ler em cima do branco, então o app usa um tom um
+                  pouco mais escuro dela ({paleta.claro.primaria}). No modo escuro usa um tom mais
+                  claro.
+                </p>
+              )}
+            </>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Botao onClick={() => void verRecibo()} disabled={gerando}>
+              <FileText size={16} aria-hidden />
+              {gerando ? 'Gerando…' : 'Ver um recibo de exemplo'}
+            </Botao>
+            {cor && (
+              <Botao variante="fantasma" onClick={() => void escolher(null)}>
+                <RotateCcw size={16} aria-hidden />
+                Voltar à cor do Psixia
+              </Botao>
+            )}
+          </div>
+          {aviso && (
+            <p className="m-0 text-sm text-perigo" role="alert">
+              {aviso}
+            </p>
+          )}
+        </section>
+      </CorpoTela>
     </>
   );
 }

@@ -744,7 +744,7 @@ export function TelaHorarios() {
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Horários de atendimento"
       />
-      <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         <HorarioAtendimentoConfig />
       </div>
     </>

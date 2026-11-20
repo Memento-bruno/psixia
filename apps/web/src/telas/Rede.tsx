@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ContatoRede, DadosContatoRede } from '../banco/rede';
 import { CATEGORIAS_REDE, type CategoriaRede } from '../documentos/rede';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, LISTA_CARTAO, SECAO, Vazio } from './comum';
 
 export function TelaRede() {
   const [contatos, setContatos] = useState<ContatoRede[]>();
@@ -35,31 +35,33 @@ export function TelaRede() {
           </Link>
         }
       />
-      {contatos.length === 0 ? (
-        <p className="m-0 px-4 py-8 text-center text-sm text-texto-suave">
-          Nenhum contato ainda. Cadastre os profissionais e serviços para onde você costuma
-          encaminhar.
-        </p>
-      ) : (
-        <ul aria-label="Contatos da rede" className="m-0 list-none p-0">
-          {contatos.map((c) => (
-            <li key={c.id}>
-              <Link to="/configuracoes/rede/$id" params={{ id: c.id }} className={linha}>
-                <span className="flex min-w-0 flex-1 flex-col gap-px">
-                  <span className="text-sm font-semibold">{c.nome}</span>
-                  <span className="truncate text-xs text-texto-suave">
-                    {[CATEGORIAS_REDE[c.categoria], c.servico, c.telefone]
-                      .filter(Boolean)
-                      .join(' · ')}
-                    {c.arquivado ? ' · arquivado' : ''}
+      <CorpoTela>
+        {contatos.length === 0 ? (
+          <Vazio>
+            Nenhum contato ainda. Cadastre os profissionais e serviços para onde você costuma
+            encaminhar.
+          </Vazio>
+        ) : (
+          <ul aria-label="Contatos da rede" className={LISTA_CARTAO}>
+            {contatos.map((c) => (
+              <li key={c.id}>
+                <Link to="/configuracoes/rede/$id" params={{ id: c.id }} className={linha}>
+                  <span className="flex min-w-0 flex-1 flex-col gap-px">
+                    <span className="text-sm font-semibold">{c.nome}</span>
+                    <span className="truncate text-xs text-texto-suave">
+                      {[CATEGORIAS_REDE[c.categoria], c.servico, c.telefone]
+                        .filter(Boolean)
+                        .join(' · ')}
+                      {c.arquivado ? ' · arquivado' : ''}
+                    </span>
                   </span>
-                </span>
-                <ChevronRight size={16} aria-hidden className="shrink-0 text-texto-fraco" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <ChevronRight size={16} aria-hidden className="shrink-0 text-texto-fraco" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CorpoTela>
     </>
   );
 }
@@ -138,59 +140,61 @@ export function TelaEditarContatoRede({ id }: { id: string }) {
         voltar={{ rotulo: 'Rede de encaminhamento', link: { to: '/configuracoes/rede' } }}
         titulo={novo ? 'Novo contato' : (contato?.nome ?? 'Contato')}
       />
-      <div className="flex max-w-2xl flex-col gap-4 px-4 py-4">
-        <CampoTexto
-          rotulo="Nome"
-          placeholder="Ex.: Dra. Ana Exemplo, CAPS II Centro"
-          {...texto('nome')}
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <CampoEscolha
-            rotulo="Categoria"
-            value={d.categoria}
-            onChange={(e) => mudar('categoria')(e.target.value as CategoriaRede)}
-            opcoes={Object.entries(CATEGORIAS_REDE).map(([valor, rotulo]) => ({ valor, rotulo }))}
-            {...(erros.categoria ? { erro: erros.categoria } : {})}
-          />
+      <CorpoTela colunas>
+        <div className={SECAO}>
           <CampoTexto
-            rotulo="Registro profissional"
-            placeholder="Ex.: CRM 000000"
-            {...texto('registro')}
+            rotulo="Nome"
+            placeholder="Ex.: Dra. Ana Exemplo, CAPS II Centro"
+            {...texto('nome')}
           />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CampoEscolha
+              rotulo="Categoria"
+              value={d.categoria}
+              onChange={(e) => mudar('categoria')(e.target.value as CategoriaRede)}
+              opcoes={Object.entries(CATEGORIAS_REDE).map(([valor, rotulo]) => ({ valor, rotulo }))}
+              {...(erros.categoria ? { erro: erros.categoria } : {})}
+            />
+            <CampoTexto
+              rotulo="Registro profissional"
+              placeholder="Ex.: CRM 000000"
+              {...texto('registro')}
+            />
+          </div>
+          <CampoTexto
+            rotulo="Clínica, serviço ou instituição"
+            ajuda="Sai na carta de encaminhamento, junto da especialidade."
+            {...texto('servico')}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CampoTexto rotulo="Telefone" inputMode="tel" {...texto('telefone')} />
+            <CampoTexto rotulo="E-mail" type="email" inputMode="email" {...texto('email')} />
+          </div>
+          <CampoTexto rotulo="Endereço" {...texto('endereco')} />
+          <CampoArea
+            rotulo="Observações"
+            ajuda="Só para você: atende convênio, dias de atendimento, como agendar. Não sai na carta."
+            {...texto('observacoes')}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Botao variante="primaria" onClick={() => void salvar()} disabled={gravando}>
+              Salvar contato
+            </Botao>
+            {contato && (
+              <>
+                <Botao variante="fantasma" onClick={() => void arquivar()}>
+                  <Archive size={16} aria-hidden />
+                  {contato.arquivado ? 'Desarquivar' : 'Arquivar'}
+                </Botao>
+                <Botao variante="apagar" onClick={() => void excluir()}>
+                  <Trash2 size={16} aria-hidden />
+                  Excluir
+                </Botao>
+              </>
+            )}
+          </div>
         </div>
-        <CampoTexto
-          rotulo="Clínica, serviço ou instituição"
-          ajuda="Sai na carta de encaminhamento, junto da especialidade."
-          {...texto('servico')}
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <CampoTexto rotulo="Telefone" inputMode="tel" {...texto('telefone')} />
-          <CampoTexto rotulo="E-mail" type="email" inputMode="email" {...texto('email')} />
-        </div>
-        <CampoTexto rotulo="Endereço" {...texto('endereco')} />
-        <CampoArea
-          rotulo="Observações"
-          ajuda="Só para você: atende convênio, dias de atendimento, como agendar. Não sai na carta."
-          {...texto('observacoes')}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Botao variante="primaria" onClick={() => void salvar()} disabled={gravando}>
-            Salvar contato
-          </Botao>
-          {contato && (
-            <>
-              <Botao variante="fantasma" onClick={() => void arquivar()}>
-                <Archive size={16} aria-hidden />
-                {contato.arquivado ? 'Desarquivar' : 'Arquivar'}
-              </Botao>
-              <Botao variante="apagar" onClick={() => void excluir()}>
-                <Trash2 size={16} aria-hidden />
-                Excluir
-              </Botao>
-            </>
-          )}
-        </div>
-      </div>
+      </CorpoTela>
     </>
   );
 }

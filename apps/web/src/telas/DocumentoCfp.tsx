@@ -44,7 +44,7 @@ import {
 } from '../documentos/cfp';
 import { emitirCfp, entregar, FaltaProfissional } from '../documentos/emitir';
 import { ComoAssinar } from './AssinaturaGovBr';
-import { AvisoRascunho, CabecalhoInterno, Carregando, NaoEncontrado } from './comum';
+import { AvisoRascunho, CabecalhoInterno, Carregando, CorpoTela, NaoEncontrado } from './comum';
 import { SemIA } from './IA';
 
 export function TelaDocumentoCfp({ id, especie }: { id: string; especie: string }) {
@@ -145,7 +145,7 @@ function Assistente({ ficha, especie }: { ficha: FichaPaciente; especie: Especie
           </>
         }
       />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4">
+      <CorpoTela>
         <AvisoRascunho rascunho={rascunho} />
 
         <Cartao titulo={def.numerado ? '1. Identificação' : 'Identificação'}>
@@ -306,7 +306,7 @@ function Assistente({ ficha, especie }: { ficha: FichaPaciente; especie: Especie
           </div>
           <Resultado resultado={resultado} devolutiva={def.devolutiva} />
         </section>
-      </div>
+      </CorpoTela>
     </>
   );
 }

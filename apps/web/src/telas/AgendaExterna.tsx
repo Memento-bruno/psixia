@@ -83,7 +83,7 @@ export function TelaAgendaExterna() {
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Google Agenda e Outlook"
       />
-      <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         <p className="m-0 text-sm text-texto-suave">
           O Psixia cria na sua conta uma agenda chamada <strong>Psixia</strong> e mantém nela as
           sessões com horário, do último mês até seis meses à frente. Assim elas aparecem no

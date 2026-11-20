@@ -40,7 +40,7 @@ export function TelaBancoDeDados() {
         }
         info="O banco de dados guarda os pacientes, as sessões, o prontuário e as configurações. Ele fica cifrado neste aparelho e, com a sincronização, na sua conta Google ou Microsoft."
       />
-      <div className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 px-4 pt-4 lg:px-6 xl:grid-cols-2">
         <Cartao icone={HardDriveDownload} titulo="Backup">
           <FazerBackup />
           <details className="mt-1">
@@ -88,7 +88,7 @@ export function TelaBancoDeDados() {
       </div>
       {/* Separado de tudo, no fim da tela e em vermelho (relatório de usabilidade, item 12): o
           único botão daqui que não tem volta não fica ao lado do backup. */}
-      <section aria-label="Zona de perigo" className="flex flex-col gap-2 px-4 pb-6">
+      <section aria-label="Zona de perigo" className="flex flex-col gap-2 px-4 pt-4 pb-8 lg:px-6">
         <h2 className="m-0 px-1 text-xs font-semibold tracking-wide text-perigo uppercase">
           Zona de perigo
         </h2>

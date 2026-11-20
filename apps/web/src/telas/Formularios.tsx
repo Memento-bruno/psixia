@@ -27,7 +27,7 @@ import { useSessao } from '../app/sessao';
 import { pedir } from '../banco/cliente';
 import type { TipoCampo, ValorCampo } from '../banco/formularios';
 import type { CampoEditor, DadosCampo, ModeloEditor, ResumoModelo } from '../banco/modelos';
-import { CabecalhoInterno, Carregando, IconeAlerta } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, IconeAlerta, LISTA_CARTAO, SECAO } from './comum';
 import { CampoResposta } from './Prontuario';
 
 export const NOME_TIPO: Record<TipoCampo, string> = {
@@ -94,36 +94,38 @@ export function TelaFormularios() {
         titulo="Formulários"
         info="Anamnese, histórico e os formulários que você criar"
       />
-      <ul aria-label="Formulários" className="m-0 list-none p-0">
-        {ativos.map((m) => (
-          <ItemModelo key={m.id} m={m} />
-        ))}
-      </ul>
-      <form onSubmit={(e) => void criar(e)} className="flex items-end gap-2 px-4 pt-4">
-        <CampoTexto
-          rotulo="Novo formulário"
-          value={nome}
-          onChange={(e) => setNome(e.target.value)}
-          placeholder="Ex.: Anamnese infantil, Triagem"
-          erro={erro}
-          className="flex-1"
-        />
-        <Botao type="submit" variante="primaria">
-          <Plus size={16} aria-hidden /> Criar
-        </Botao>
-      </form>
-      {arquivados.length > 0 && (
-        <details className="px-4 pt-6">
-          <summary className="cursor-pointer text-sm text-texto-suave">
-            Arquivados ({arquivados.length})
-          </summary>
-          <ul className="m-0 mt-2 list-none p-0">
-            {arquivados.map((m) => (
-              <ItemModelo key={m.id} m={m} />
-            ))}
-          </ul>
-        </details>
-      )}
+      <CorpoTela>
+        <ul aria-label="Formulários" className={LISTA_CARTAO}>
+          {ativos.map((m) => (
+            <ItemModelo key={m.id} m={m} />
+          ))}
+        </ul>
+        <form onSubmit={(e) => void criar(e)} className={`${SECAO} sm:flex-row sm:items-end`}>
+          <CampoTexto
+            rotulo="Novo formulário"
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            placeholder="Ex.: Anamnese infantil, Triagem"
+            erro={erro}
+            className="flex-1"
+          />
+          <Botao type="submit" variante="primaria">
+            <Plus size={16} aria-hidden /> Criar
+          </Botao>
+        </form>
+        {arquivados.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-sm text-texto-suave">
+              Arquivados ({arquivados.length})
+            </summary>
+            <ul className={`${LISTA_CARTAO} mt-2`}>
+              {arquivados.map((m) => (
+                <ItemModelo key={m.id} m={m} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </CorpoTela>
     </>
   );
 }

@@ -15,7 +15,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { ModoDeEntrada, ProntoParaSair, Provedor } from '../banco/protocolo';
 import { type Acesso, esquecerAcessos, revogarNoGoogle, tokensDoGoogle } from '../nuvem/conta';
 import { BotoesConta, NOME_CONTA, PASTA_DA_CONTA } from './Conta';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, CorpoTela, SECAO } from './comum';
 
 type Motivo =
   | 'sem_nuvem'
@@ -157,96 +157,99 @@ export function TelaSairLimpando() {
         titulo="Sair e apagar o Psixia deste aparelho"
         info="Para quando você usou o Psixia num computador ou celular que não é seu. O banco que fica na sua conta não é apagado."
       />
-      <div className="flex max-w-2xl flex-col gap-4 p-4">
-        <p className="m-0 text-sm">
-          O Psixia sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica}, apaga
-          deste navegador o banco, as chaves, os acessos do Psixia à conta e as preferências.
-          Depois, para usar de novo aqui, é só entrar pela conta: os dados voltam da nuvem.
-        </p>
-        <p className="m-0 text-sm">
-          A sua conta {provedor ? NOME_CONTA[provedor] : 'Google ou Microsoft'} continua aberta
-          neste navegador. No fim, o Psixia mostra como sair dela também.
-        </p>
-        <p className="m-0 rounded-ui bg-superficie p-3 text-sm">
-          <strong>O banco de dados {ondeFica} não é apagado nem trocado.</strong> Os seus outros
-          aparelhos continuam funcionando como antes.
-        </p>
-        {temGoogle && (
-          <label className="flex items-start gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={desconectar}
-              disabled={ocupado}
-              onChange={(e) => setDesconectar(e.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              Desconectar o Psixia da conta Google em todos os aparelhos (os outros vão pedir para
-              entrar de novo)
-            </span>
-          </label>
-        )}
-
-        {estado.tipo === 'aviso' && (
-          <Aviso estado={estado} provedor={provedor} ondeFica={ondeFica}>
-            {(estado.motivo === 'entrar_de_novo' || estado.motivo === 'outra_conta') &&
-              provedor && (
-                <div className="w-fit">
-                  <BotoesConta
-                    provedores={[provedor]}
-                    reconectar
-                    aoAcesso={(a) => void sincronizarESair(a)}
-                  />
-                </div>
-              )}
-          </Aviso>
-        )}
-
-        <div className="flex flex-wrap gap-2">
-          <Botao variante="primaria" disabled={ocupado} onClick={() => void sincronizarESair()}>
-            <LogOut size={16} aria-hidden />
-            {estado.tipo === 'sincronizando'
-              ? 'Sincronizando…'
-              : estado.tipo === 'apagando'
-                ? 'Limpando…'
-                : estado.tipo === 'aviso'
-                  ? 'Tentar sincronizar de novo'
-                  : 'Sincronizar, sair e limpar'}
-          </Botao>
-          <Link
-            to="/configuracoes/banco"
-            className="inline-flex items-center rounded-ui px-3 text-sm text-primaria"
-          >
-            Fazer um backup antes
-          </Link>
-        </div>
-
-        {estado.tipo === 'aviso' && (
-          <div className="flex flex-col gap-3 rounded-ui border border-perigo p-3">
+      <CorpoTela colunas>
+        <div className={SECAO}>
+          <p className="m-0 text-sm">
+            O Psixia sincroniza uma última vez e, se tudo deste aparelho já estiver {ondeFica},
+            apaga deste navegador o banco, as chaves, os acessos do Psixia à conta e as
+            preferências. Depois, para usar de novo aqui, é só entrar pela conta: os dados voltam da
+            nuvem.
+          </p>
+          <p className="m-0 text-sm">
+            A sua conta {provedor ? NOME_CONTA[provedor] : 'Google ou Microsoft'} continua aberta
+            neste navegador. No fim, o Psixia mostra como sair dela também.
+          </p>
+          <p className="m-0 rounded-ui bg-superficie p-3 text-sm">
+            <strong>O banco de dados {ondeFica} não é apagado nem trocado.</strong> Os seus outros
+            aparelhos continuam funcionando como antes.
+          </p>
+          {temGoogle && (
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
-                checked={entendi}
-                onChange={(e) => setEntendi(e.target.checked)}
+                checked={desconectar}
+                disabled={ocupado}
+                onChange={(e) => setDesconectar(e.target.checked)}
                 className="mt-0.5"
               />
               <span>
-                {estado.pronto && !estado.pronto.ligada
-                  ? 'Entendo que os dados deste aparelho não estão na nuvem e se perdem ao limpar este navegador (a não ser que eu tenha um backup).'
-                  : 'Entendo que o que este aparelho ainda não mandou para a nuvem se perde ao limpar este navegador.'}
+                Desconectar o Psixia da conta Google em todos os aparelhos (os outros vão pedir para
+                entrar de novo)
               </span>
             </label>
-            <Botao
-              variante="perigo"
-              className="w-fit"
-              disabled={!entendi || ocupado}
-              onClick={() => void apagar(true)}
-            >
-              Limpar este navegador mesmo assim
+          )}
+
+          {estado.tipo === 'aviso' && (
+            <Aviso estado={estado} provedor={provedor} ondeFica={ondeFica}>
+              {(estado.motivo === 'entrar_de_novo' || estado.motivo === 'outra_conta') &&
+                provedor && (
+                  <div className="w-fit">
+                    <BotoesConta
+                      provedores={[provedor]}
+                      reconectar
+                      aoAcesso={(a) => void sincronizarESair(a)}
+                    />
+                  </div>
+                )}
+            </Aviso>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            <Botao variante="primaria" disabled={ocupado} onClick={() => void sincronizarESair()}>
+              <LogOut size={16} aria-hidden />
+              {estado.tipo === 'sincronizando'
+                ? 'Sincronizando…'
+                : estado.tipo === 'apagando'
+                  ? 'Limpando…'
+                  : estado.tipo === 'aviso'
+                    ? 'Tentar sincronizar de novo'
+                    : 'Sincronizar, sair e limpar'}
             </Botao>
+            <Link
+              to="/configuracoes/banco"
+              className="inline-flex items-center rounded-ui px-3 text-sm text-primaria"
+            >
+              Fazer um backup antes
+            </Link>
           </div>
-        )}
-      </div>
+
+          {estado.tipo === 'aviso' && (
+            <div className="flex flex-col gap-3 rounded-ui border border-perigo p-3">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={entendi}
+                  onChange={(e) => setEntendi(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  {estado.pronto && !estado.pronto.ligada
+                    ? 'Entendo que os dados deste aparelho não estão na nuvem e se perdem ao limpar este navegador (a não ser que eu tenha um backup).'
+                    : 'Entendo que o que este aparelho ainda não mandou para a nuvem se perde ao limpar este navegador.'}
+                </span>
+              </label>
+              <Botao
+                variante="perigo"
+                className="w-fit"
+                disabled={!entendi || ocupado}
+                onClick={() => void apagar(true)}
+              >
+                Limpar este navegador mesmo assim
+              </Botao>
+            </div>
+          )}
+        </div>
+      </CorpoTela>
     </>
   );
 }

@@ -138,7 +138,7 @@ export function TelaSessao({
       />
       {/* Sessão ainda por acontecer: o que relembrar antes de atender (06/11). */}
       {sessao && sessao.presenca === null && (
-        <div className="px-4 pt-4">
+        <div className="px-4 pt-4 lg:px-6">
           <AntesDaSessao pacienteId={ficha.id} ficha={ficha} />
         </div>
       )}
@@ -359,7 +359,11 @@ function FormSessao({
   }
 
   return (
-    <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
+    <form
+      onSubmit={(e) => void salvar(e)}
+      noValidate
+      className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6"
+    >
       <AvisoRascunho rascunho={rascunho} />
       {(!sessao || !destaque) && (
         <div className="flex flex-wrap items-center gap-2 rounded-ui bg-info-fundo px-3 py-2">

@@ -75,7 +75,7 @@ export function CabecalhoInterno({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-3 border-b border-borda px-4 pt-3 pb-3">
+    <header className="flex flex-col gap-3 border-b border-borda px-4 pt-3 pb-3 lg:px-6">
       <Link
         {...voltar.link}
         className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
@@ -95,6 +95,49 @@ export function CabecalhoInterno({
       </div>
       {children}
     </header>
+  );
+}
+
+/**
+ * Padrão de layout de todas as telas (pedido do Bruno, 20/11: "todos os layouts no mesmo padrão,
+ * aproveitando o máximo da tela"). Margem de 16 px no celular e 24 px no computador, alinhada com
+ * o título do cabeçalho; sem largura máxima (a tela inteira é usada); cada assunto num cartão
+ * branco (SECAO). Com `colunas`, os cartões ficam lado a lado a partir de 1280 px.
+ */
+export function CorpoTela({
+  children,
+  colunas = false,
+  className = '',
+}: {
+  children: ReactNode;
+  colunas?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`${
+        colunas ? 'grid grid-cols-1 items-start gap-4 xl:grid-cols-2' : 'flex flex-col gap-4'
+      } px-4 pt-4 pb-8 lg:px-6 ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** O cartão de cada assunto da tela (o mesmo de Banco de dados, Prontuário e LGPD, Ficha). */
+export const SECAO =
+  'flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5';
+
+/** Lista de itens (modelos, formulários, contatos) dentro de um cartão, com divisórias. */
+export const LISTA_CARTAO =
+  'm-0 list-none overflow-hidden rounded-2xl border border-borda bg-superficie-elevada p-0 [&>li:last-child>*]:border-b-0 [&>li:last-child]:border-b-0';
+
+/** Tela ou lista sem nada ainda: o mesmo quadro tracejado em todas. */
+export function Vazio({ children }: { children: ReactNode }) {
+  return (
+    <p className="m-0 rounded-2xl border border-dashed border-borda px-4 py-8 text-center text-sm text-texto-suave">
+      {children}
+    </p>
   );
 }
 

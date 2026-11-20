@@ -585,7 +585,11 @@ function FormPaciente({
   );
 
   return (
-    <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-5 px-4 py-4">
+    <form
+      onSubmit={(e) => void salvar(e)}
+      noValidate
+      className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6"
+    >
       <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
         <legend className="sr-only">Essencial</legend>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

@@ -26,7 +26,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { HoraSupervisao } from '../banco/clinico';
 import type { FichaPaciente } from '../banco/pacientes';
 import { entregar, FaltaProfissional, pdfSupervisao } from '../documentos/emitir';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, CorpoTela } from './comum';
 import { AndamentoLivre, SEM_IA, useIALivre } from './IA';
 
 type Aba = 'pacote' | 'abrir' | 'horas';
@@ -51,11 +51,11 @@ export function TelaSupervisao({ paciente }: { paciente?: string | undefined }) 
           ]}
         />
       </CabecalhoInterno>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-4 py-4 lg:px-6">
+      <CorpoTela>
         {aba === 'pacote' && <MontarPacote inicial={paciente} />}
         {aba === 'abrir' && <AbrirPacote />}
         {aba === 'horas' && <HorasSupervisao />}
-      </div>
+      </CorpoTela>
     </>
   );
 }

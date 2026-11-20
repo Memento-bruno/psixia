@@ -7,6 +7,7 @@ import { conferirSeFoiDesligado } from '../app/conta';
 import { aparelhoTemBiometria, cancelou, criarPasskey, lerSegredo } from '../app/passkey';
 import { pedir } from '../banco/cliente';
 import type { Situacao } from '../banco/protocolo';
+import { SECAO } from './comum';
 import { quando } from './Sincronizacao';
 
 type Ligada = { id: string; sal: string; criadoEm: string };
@@ -97,7 +98,7 @@ export function SecaoBiometria() {
 
   if (tem === undefined || ligada === undefined) return null;
   return (
-    <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
+    <section className={SECAO}>
       <h2 className="m-0 text-sm font-semibold">Digital, rosto ou Windows Hello</h2>
       {ligada ? (
         <>
