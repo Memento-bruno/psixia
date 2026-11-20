@@ -9,7 +9,7 @@ import { pedir } from '../banco/cliente';
 import { type FiltroPlanilha, levaTextoClinico, type TipoPlanilha } from '../banco/exportar';
 import type { ResultadoPlanilha } from '../banco/planilhaPacientes';
 import { entregar } from '../documentos/emitir';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, CorpoTela, SECAO } from './comum';
 
 const PLANILHAS: { tipo: TipoPlanilha; rotulo: string }[] = [
   { tipo: 'pacientes', rotulo: 'Pacientes' },
@@ -152,129 +152,131 @@ export function TelaPlanilhas() {
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Planilhas"
       />
-      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <div className="flex items-center gap-1.5">
-          <h2 className="m-0 text-sm font-semibold">Exportar para o Excel</h2>
-          <Info rotulo="Sobre exportar">
-            Ano e mês valem só para as sessões. A planilha sai com ";" entre as colunas, do jeito
-            que o Excel abre direto. Ela não vai cifrada: guarde com cuidado.
-          </Info>
-        </div>
-        {planilha.aviso}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Paciente
-            <select
-              value={pacienteId}
-              onChange={(e) => setPacienteId(e.target.value)}
-              className={select}
-            >
-              <option value="">Todos os pacientes</option>
-              {ordenados.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nome} ({p.codigo})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Ano das sessões
-            <select value={ano} onChange={(e) => setAno(e.target.value)} className={select}>
-              <option value="">Todos os anos</option>
-              {anos.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
-            Mês das sessões
-            <select value={mes} onChange={(e) => setMes(e.target.value)} className={select}>
-              <option value="">Todos os meses</option>
-              {MESES.map((m, i) => (
-                <option key={m} value={String(i + 1).padStart(2, '0')}>
-                  {m.charAt(0).toUpperCase() + m.slice(1)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {PLANILHAS.map((p) => (
-            <Botao key={p.tipo} onClick={() => exportar(p.tipo, p.rotulo)}>
-              <Download size={16} aria-hidden />
-              {p.rotulo}
-            </Botao>
-          ))}
-        </div>
-        <p className="m-0 text-xs text-texto-suave empty:hidden" role="status">
-          {aviso}
-        </p>
-      </section>
-
-      <section className="flex flex-col gap-3 px-4 py-4">
-        <div className="flex items-center gap-1.5">
-          <h2 className="m-0 text-sm font-semibold">Cadastrar pacientes de uma planilha</h2>
-          <Info rotulo="Colunas da planilha">
-            Colunas: nome (obrigatório), data_nascimento, cpf, email, celular e valor. Paciente com
-            CPF já cadastrado fica de fora. Os outros dados se completam depois, na ficha.
-          </Info>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Botao
-            onClick={() =>
-              void entregar(new File([MODELO], 'Modelo de pacientes.csv', { type: 'text/csv' }))
-            }
-          >
-            <Download size={16} aria-hidden />
-            Baixar o modelo
-          </Botao>
-          <label className={estiloBotao({ variante: 'primaria' })}>
-            <Upload size={16} aria-hidden />
-            {importando ? 'Cadastrando…' : 'Escolher a planilha'}
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              className="sr-only"
-              aria-label="Escolher a planilha de pacientes"
-              onChange={(e) => {
-                void importar(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-        </div>
-        {erro && (
-          <p className="m-0 text-sm text-perigo" role="alert">
-            {erro}
-          </p>
-        )}
-        {resultado && (
-          <div role="status" className="flex flex-col gap-1 text-sm">
-            <p className="m-0 font-semibold text-sucesso">
-              {resultado.importados}{' '}
-              {resultado.importados === 1 ? 'paciente cadastrado' : 'pacientes cadastrados'}.
-            </p>
-            {resultado.recusados.length > 0 && (
-              <>
-                <p className="m-0 text-aviso">
-                  {resultado.recusados.length}{' '}
-                  {resultado.recusados.length === 1 ? 'linha ficou' : 'linhas ficaram'} de fora:
-                </p>
-                <ul className="m-0 pl-5 text-xs">
-                  {resultado.recusados.map((r) => (
-                    <li key={r.linha}>
-                      Linha {r.linha}
-                      {r.nome ? ` (${r.nome})` : ''}: {r.motivo}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+      <CorpoTela colunas>
+        <section className={SECAO}>
+          <div className="flex items-center gap-1.5">
+            <h2 className="m-0 text-sm font-semibold">Exportar para o Excel</h2>
+            <Info rotulo="Sobre exportar">
+              Ano e mês valem só para as sessões. A planilha sai com ";" entre as colunas, do jeito
+              que o Excel abre direto. Ela não vai cifrada: guarde com cuidado.
+            </Info>
           </div>
-        )}
-      </section>
+          {planilha.aviso}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Paciente
+              <select
+                value={pacienteId}
+                onChange={(e) => setPacienteId(e.target.value)}
+                className={select}
+              >
+                <option value="">Todos os pacientes</option>
+                {ordenados.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome} ({p.codigo})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Ano das sessões
+              <select value={ano} onChange={(e) => setAno(e.target.value)} className={select}>
+                <option value="">Todos os anos</option>
+                {anos.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-medium">
+              Mês das sessões
+              <select value={mes} onChange={(e) => setMes(e.target.value)} className={select}>
+                <option value="">Todos os meses</option>
+                {MESES.map((m, i) => (
+                  <option key={m} value={String(i + 1).padStart(2, '0')}>
+                    {m.charAt(0).toUpperCase() + m.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {PLANILHAS.map((p) => (
+              <Botao key={p.tipo} onClick={() => exportar(p.tipo, p.rotulo)}>
+                <Download size={16} aria-hidden />
+                {p.rotulo}
+              </Botao>
+            ))}
+          </div>
+          <p className="m-0 text-xs text-texto-suave empty:hidden" role="status">
+            {aviso}
+          </p>
+        </section>
+
+        <section className={SECAO}>
+          <div className="flex items-center gap-1.5">
+            <h2 className="m-0 text-sm font-semibold">Cadastrar pacientes de uma planilha</h2>
+            <Info rotulo="Colunas da planilha">
+              Colunas: nome (obrigatório), data_nascimento, cpf, email, celular e valor. Paciente
+              com CPF já cadastrado fica de fora. Os outros dados se completam depois, na ficha.
+            </Info>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Botao
+              onClick={() =>
+                void entregar(new File([MODELO], 'Modelo de pacientes.csv', { type: 'text/csv' }))
+              }
+            >
+              <Download size={16} aria-hidden />
+              Baixar o modelo
+            </Botao>
+            <label className={estiloBotao({ variante: 'primaria' })}>
+              <Upload size={16} aria-hidden />
+              {importando ? 'Cadastrando…' : 'Escolher a planilha'}
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="sr-only"
+                aria-label="Escolher a planilha de pacientes"
+                onChange={(e) => {
+                  void importar(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+          {erro && (
+            <p className="m-0 text-sm text-perigo" role="alert">
+              {erro}
+            </p>
+          )}
+          {resultado && (
+            <div role="status" className="flex flex-col gap-1 text-sm">
+              <p className="m-0 font-semibold text-sucesso">
+                {resultado.importados}{' '}
+                {resultado.importados === 1 ? 'paciente cadastrado' : 'pacientes cadastrados'}.
+              </p>
+              {resultado.recusados.length > 0 && (
+                <>
+                  <p className="m-0 text-aviso">
+                    {resultado.recusados.length}{' '}
+                    {resultado.recusados.length === 1 ? 'linha ficou' : 'linhas ficaram'} de fora:
+                  </p>
+                  <ul className="m-0 pl-5 text-xs">
+                    {resultado.recusados.map((r) => (
+                      <li key={r.linha}>
+                        Linha {r.linha}
+                        {r.nome ? ` (${r.nome})` : ''}: {r.motivo}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          )}
+        </section>
+      </CorpoTela>
     </>
   );
 }

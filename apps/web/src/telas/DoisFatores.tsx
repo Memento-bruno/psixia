@@ -18,6 +18,7 @@ import { atualizarLicenca, chamarServidor, lembrarDoisFatores, useLicenca } from
 import { svgQr } from '../app/qr';
 import type { Provedor } from '../banco/protocolo';
 import type { Acesso } from '../nuvem/conta';
+import { SECAO } from './comum';
 
 export const NOME_AUTENTICADOR: Record<Provedor, string> = {
   google: 'Google Authenticator',
@@ -201,7 +202,7 @@ export function SecaoDoisFatores({ provedor }: { provedor: Provedor }) {
   }
 
   return (
-    <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
+    <section className={SECAO}>
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <KeyRound size={16} aria-hidden className="text-primaria" />
         Código do autenticador

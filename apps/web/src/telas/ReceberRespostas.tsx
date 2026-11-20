@@ -11,7 +11,7 @@ import { CircleAlert, CircleCheck, FileUp, Inbox } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ResultadoRecebimento } from '../banco/envelope';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, CorpoTela } from './comum';
 
 const MAX_ARQUIVO = 2 * 1024 * 1024;
 
@@ -105,7 +105,7 @@ export function TelaReceber({ envelope }: { envelope?: string | undefined }) {
         titulo="Receber respostas"
         info="Cole aqui o link ou a mensagem que o paciente mandou pelo WhatsApp ou e-mail, ou abra o arquivo que ele mandou. A resposta chega trancada e só abre neste consultório, com a chave do pedido. Cada resposta entra uma vez só."
       />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+      <CorpoTela colunas>
         <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
           <label htmlFor="resposta-colada" className="text-sm font-medium">
             Link ou mensagem do paciente
@@ -184,7 +184,7 @@ export function TelaReceber({ envelope }: { envelope?: string | undefined }) {
             })}
           </section>
         )}
-      </div>
+      </CorpoTela>
     </>
   );
 }

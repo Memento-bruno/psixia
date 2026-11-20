@@ -190,7 +190,7 @@ export function TelaFicha({
   const hoje = hojeLocal();
   const c = contas(ficha, hoje);
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
+    <div className="flex w-full flex-col gap-4 px-4 pt-3 pb-8 lg:px-6">
       <Link
         to="/pacientes"
         className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"

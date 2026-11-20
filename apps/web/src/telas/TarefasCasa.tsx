@@ -12,7 +12,7 @@ import { Botao, CampoArea, CampoEscolha, CampoTexto } from '@psixia/ui';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { ErroBanco, pedir } from '../banco/cliente';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela } from './comum';
 
 const TIPOS: { valor: TipoCampoEnvelope; rotulo: string }[] = [
   { valor: 'texto_longo', rotulo: 'Texto longo' },
@@ -72,11 +72,11 @@ export function TelaTarefas() {
           </Botao>
         }
       />
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4">
+      <CorpoTela colunas>
         {(aviso || erro) && (
           <p
             role={erro ? 'alert' : 'status'}
-            className={`m-0 text-sm ${erro ? 'text-perigo' : 'text-sucesso'}`}
+            className={`m-0 text-sm xl:col-span-2 ${erro ? 'text-perigo' : 'text-sucesso'}`}
           >
             {erro || aviso}
           </p>
@@ -156,7 +156,7 @@ export function TelaTarefas() {
             </fieldset>
           </section>
         ))}
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row xl:col-span-2">
           <Botao
             onClick={() =>
               setTarefas([
@@ -182,7 +182,7 @@ export function TelaTarefas() {
             <RotateCcw size={16} aria-hidden /> Trazer de volta as do Psixia
           </Botao>
         </div>
-      </div>
+      </CorpoTela>
     </>
   );
 }

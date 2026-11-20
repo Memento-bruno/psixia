@@ -1,0 +1,105 @@
+// Fotos de todas as telas, para comparar o padrão de layout (thread "Padronizar layouts", 20/11).
+// Uso: cd apps/web && SAIDA=/pasta npx playwright test -c playwright.layouts.config.ts
+import { expect, type Page, test } from '@playwright/test';
+import { entrarNoApp } from '../tests/apoio';
+
+const SAIDA = process.env.SAIDA ?? '/tmp/layouts';
+
+async function ir(page: Page, url: string) {
+  await page.evaluate((u) => {
+    location.hash = `#${u}`;
+  }, url);
+  await page.waitForTimeout(1800);
+}
+
+const TELAS: [string, string][] = [
+  ['painel', '/painel'],
+  ['agenda', '/agenda'],
+  ['agenda-pedidos', '/agenda/pedidos'],
+  ['pacientes', '/pacientes'],
+  ['pacientes-novo', '/pacientes/novo'],
+  ['pacientes-espera', '/pacientes/espera'],
+  ['pacientes-supervisao', '/pacientes/supervisao'],
+  ['ficha', '/pacientes/11'],
+  ['ficha-editar', '/pacientes/11/editar'],
+  ['sessao-nova', '/pacientes/11/sessoes/nova'],
+  ['financeiro', '/financeiro'],
+  ['financeiro-despesas', '/financeiro/despesas'],
+  ['financeiro-recibos', '/financeiro/recibos'],
+  ['financeiro-mes', '/financeiro/2026-10'],
+  ['campanhas', '/campanhas'],
+  ['campanhas-whatsapp', '/campanhas/whatsapp-business'],
+  ['campanhas-google', '/campanhas/perfil-google'],
+  ['configuracoes', '/configuracoes'],
+  ['cfg-seguranca', '/configuracoes/seguranca'],
+  ['cfg-licenca', '/configuracoes/licenca'],
+  ['cfg-profissional', '/configuracoes/profissional'],
+  ['cfg-identidade', '/configuracoes/identidade'],
+  ['cfg-documentos', '/configuracoes/documentos'],
+  ['cfg-lgpd', '/configuracoes/lgpd'],
+  ['cfg-rede', '/configuracoes/rede'],
+  ['cfg-lixeira', '/configuracoes/lixeira'],
+  ['cfg-ajuda', '/configuracoes/ajuda'],
+  ['cfg-formularios', '/configuracoes/formularios'],
+  ['cfg-questionarios', '/configuracoes/questionarios'],
+  ['cfg-sair', '/configuracoes/sair'],
+  ['cfg-banco', '/configuracoes/banco'],
+  ['cfg-planilhas', '/configuracoes/planilhas'],
+  ['cfg-convenios', '/configuracoes/convenios'],
+  ['cfg-transcricao', '/configuracoes/transcricao'],
+  ['cfg-palavras', '/configuracoes/palavras'],
+  ['cfg-agenda', '/configuracoes/agenda'],
+  ['cfg-horarios', '/configuracoes/horarios'],
+  ['cfg-sincronizacao', '/configuracoes/sincronizacao'],
+  ['cfg-tarefas', '/configuracoes/tarefas'],
+  ['receber', '/receber'],
+];
+
+test('layouts', async ({ page }, info) => {
+  test.setTimeout(900_000);
+  const qual = info.project.name;
+  await entrarNoApp(page);
+  await ir(page, '/configuracoes/banco');
+  await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
+  await expect(page.getByRole('button', { name: 'Carregar banco de exemplo' })).toBeEnabled({
+    timeout: 180_000,
+  });
+  await page.waitForTimeout(1500);
+  const so = process.env.SO?.split(',');
+  await ir(page, '/pacientes');
+  const href = await page
+    .getByRole('list', { name: 'Lista de pacientes' })
+    .getByRole('link')
+    .nth(2)
+    .getAttribute('href');
+  const id = /pacientes\/([^/?#]+)/.exec(href ?? '')?.[1] ?? '11';
+  for (const [nome, url0] of TELAS) {
+    if (so && !so.includes(nome)) continue;
+    const url = url0.replace('/11', `/${id}`);
+    await ir(page, url);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${SAIDA}/${qual}/${nome}.png`, fullPage: true });
+    // Largura útil: quanto do <main> o conteúdo ocupa.
+    const medida = await page.evaluate(() => {
+      const main = document.querySelector('main');
+      const filhos = main ? [...main.querySelectorAll('h1')] : [];
+      const h1 = filhos[0]?.getBoundingClientRect();
+      const larg = document.documentElement.scrollWidth;
+      return { h1x: h1 ? Math.round(h1.x) : null, larg, vw: innerWidth };
+    });
+    console.log(qual, nome, JSON.stringify(medida));
+  }
+  if (!so || so.includes('sessao')) {
+    await ir(page, `/pacientes/${id}`);
+    const links = await page
+      .locator('a[href*="/sessoes/"]')
+      .evaluateAll((as) =>
+        as.map((a) => a.getAttribute('href') ?? '').filter((h) => !h.endsWith('/nova')),
+      );
+    const sessao = /sessoes\/([^/?#]+)/.exec(links[0] ?? '')?.[1];
+    if (sessao) {
+      await ir(page, `/pacientes/${id}/sessoes/${sessao}`);
+      await page.screenshot({ path: `${SAIDA}/${qual}/sessao.png`, fullPage: true });
+    }
+  }
+});

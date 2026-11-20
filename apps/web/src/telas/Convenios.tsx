@@ -51,7 +51,7 @@ export function TelaConvenios() {
         titulo="Tipos de paciente e convênios"
         info="Por onde cada paciente chega e quanto custa recebê-lo."
       />
-      <div className="flex flex-col gap-4 px-4 py-4">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         <Secao
           icone={Tags}
           titulo="Tipos de paciente"

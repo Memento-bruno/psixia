@@ -12,7 +12,7 @@ import type { ModoDeEntrada } from '../banco/protocolo';
 import type { ConflitoTela } from '../banco/sincronia';
 import { type Acesso, provedorLembrado } from '../nuvem/conta';
 import { BotoesConta, NOME_CONTA, PASTA_DA_CONTA } from './Conta';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, SECAO, Vazio } from './comum';
 
 /** `2026-10-21T17:30:00Z` → `21/10/2026 às 14:30` (no relógio do aparelho). */
 export function quando(iso: string): string {
@@ -160,12 +160,12 @@ export function TelaSincronizacao() {
       {!situacao ? (
         <Carregando />
       ) : !situacao.ligada ? (
-        <p className="m-0 px-4 py-6 text-sm text-texto-suave">
+        <p className="m-0 px-4 py-6 text-sm text-texto-suave lg:px-6">
           A sincronização liga sozinha quando o aparelho entra pela conta Google ou Microsoft.
         </p>
       ) : (
-        <>
-          <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
+        <CorpoTela colunas>
+          <section className={SECAO}>
             <p className="m-0 flex items-center gap-2 text-sm font-semibold">
               {rodada.tipo === 'sem_internet' ? (
                 <CloudOff size={16} aria-hidden />
@@ -226,7 +226,7 @@ export function TelaSincronizacao() {
           {situacao.conflitos > 0 && (
             <Link
               to="/configuracoes/conflitos"
-              className="flex items-center gap-2 border-b border-borda bg-aviso-fundo px-4 py-3 text-sm text-aviso no-underline"
+              className="flex items-center gap-2 rounded-2xl bg-aviso-fundo p-4 text-sm text-aviso no-underline xl:col-span-2"
             >
               <TriangleAlert size={16} aria-hidden />
               {situacao.conflitos === 1
@@ -234,8 +234,8 @@ export function TelaSincronizacao() {
                 : `${situacao.conflitos} textos foram escritos em dois aparelhos ao mesmo tempo. Ver e escolher.`}
             </Link>
           )}
-          <section className="border-b border-borda">
-            <div className="flex items-center gap-1.5 px-4 pt-4 pb-1">
+          <section className={SECAO}>
+            <div className="flex items-center gap-1.5">
               <h2 className="m-0 text-sm font-semibold">Aparelhos do consultório</h2>
               <Info rotulo="Como pôr outro aparelho">
                 Para pôr outro aparelho, abra o Psixia nele e entre com a mesma conta.
@@ -243,7 +243,10 @@ export function TelaSincronizacao() {
             </div>
             <ul className="m-0 list-none p-0">
               {situacao.aparelhos.map((a) => (
-                <li key={a.id} className="flex flex-col border-b border-borda-suave px-4 py-2.5">
+                <li
+                  key={a.id}
+                  className="flex flex-col border-b border-borda-suave py-2.5 last:border-b-0"
+                >
                   <span className="text-[15px] font-semibold">
                     {a.nome}
                     {a.esteAparelho ? ' (este aparelho)' : ''}
@@ -260,7 +263,7 @@ export function TelaSincronizacao() {
               ))}
             </ul>
           </section>
-        </>
+        </CorpoTela>
       )}
     </>
   );
@@ -291,7 +294,7 @@ function CartaoConflito({ c, aoResolver }: { c: ConflitoTela; aoResolver: () => 
   }
 
   return (
-    <li className="flex flex-col gap-3 border-b border-borda px-4 py-4">
+    <li className={SECAO}>
       <div className="flex flex-col gap-0.5">
         {c.pacienteId ? (
           <Link
@@ -354,9 +357,11 @@ export function TelaConflitos() {
       {lista === undefined ? (
         <Carregando />
       ) : lista.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-texto-suave">Nenhum conflito.</p>
+        <CorpoTela>
+          <Vazio>Nenhum conflito.</Vazio>
+        </CorpoTela>
       ) : (
-        <ul className="m-0 list-none border-t border-borda p-0">
+        <ul className="m-0 grid list-none grid-cols-1 items-start gap-4 px-4 pt-4 pb-8 lg:px-6 xl:grid-cols-2">
           {lista.map((c) => (
             <CartaoConflito
               key={`${c.tabela}:${c.registro}:${c.campo}`}

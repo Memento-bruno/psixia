@@ -36,7 +36,7 @@ import { carregarModulo } from '../app/carregarModulo';
 import { pedirIAComInstrucao, situacaoIA } from '../app/ia';
 import { pedir } from '../banco/cliente';
 import type { Questionario, ResumoQuestionario } from '../banco/questionarios';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, LISTA_CARTAO, SECAO } from './comum';
 
 const mensagemDe = (e: unknown) => String((e as Error)?.message ?? e);
 
@@ -91,57 +91,59 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
         titulo="Questionários"
         info="Escalas e inventários com pontuação. Você monta as perguntas, os pontos de cada resposta e as faixas de resultado; na ficha do paciente, em Questionários, o Psixia soma sozinho, mostra a faixa e guarda o histórico com gráfico e PDF."
       />
-      {ativos.length > 0 ? (
-        <ul aria-label="Questionários" className="m-0 list-none p-0">
-          {ativos.map((q) => (
-            <ItemQuestionarioLista key={q.id} q={q} paciente={paciente} />
-          ))}
-        </ul>
-      ) : (
-        <p className="m-0 px-4 pt-4 text-sm text-texto-suave">
-          Nenhum questionário ainda. Comece de um modelo abaixo ou do zero.
-        </p>
-      )}
-      <ImportarPdf paciente={paciente} />
-      <section aria-label="Criar questionário" className="flex flex-col gap-3 px-4 pt-6">
-        <div className="flex items-center gap-1.5">
-          <h2 className="m-0 text-base font-semibold">Novo questionário</h2>
-          <Info rotulo="Sobre os modelos e direitos autorais">{AVISO_DIREITOS}</Info>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <CartaoModelo
-            titulo="Em branco"
-            texto="Do zero: suas perguntas, respostas e faixas."
-            aoEscolher={() => void criar()}
-          />
-          {MODELOS_PRONTOS.map((m) => (
-            <CartaoModelo
-              key={m.origem}
-              titulo={m.nome}
-              texto={m.sobre}
-              etiqueta="Exemplo fictício"
-              aoEscolher={() => void criar(m.origem)}
-            />
-          ))}
-        </div>
-        {erro && (
-          <p role="alert" className="m-0 text-sm text-perigo">
-            {erro}
-          </p>
-        )}
-      </section>
-      {arquivados.length > 0 && (
-        <details className="px-4 pt-6 pb-6">
-          <summary className="cursor-pointer text-sm text-texto-suave">
-            Arquivados ({arquivados.length})
-          </summary>
-          <ul className="m-0 mt-2 list-none p-0">
-            {arquivados.map((q) => (
+      <CorpoTela>
+        {ativos.length > 0 ? (
+          <ul aria-label="Questionários" className={LISTA_CARTAO}>
+            {ativos.map((q) => (
               <ItemQuestionarioLista key={q.id} q={q} paciente={paciente} />
             ))}
           </ul>
-        </details>
-      )}
+        ) : (
+          <p className="m-0 text-sm text-texto-suave">
+            Nenhum questionário ainda. Comece de um modelo abaixo ou do zero.
+          </p>
+        )}
+        <ImportarPdf paciente={paciente} />
+        <section aria-label="Criar questionário" className="flex flex-col gap-3">
+          <div className="flex items-center gap-1.5">
+            <h2 className="m-0 text-base font-semibold">Novo questionário</h2>
+            <Info rotulo="Sobre os modelos e direitos autorais">{AVISO_DIREITOS}</Info>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <CartaoModelo
+              titulo="Em branco"
+              texto="Do zero: suas perguntas, respostas e faixas."
+              aoEscolher={() => void criar()}
+            />
+            {MODELOS_PRONTOS.map((m) => (
+              <CartaoModelo
+                key={m.origem}
+                titulo={m.nome}
+                texto={m.sobre}
+                etiqueta="Exemplo fictício"
+                aoEscolher={() => void criar(m.origem)}
+              />
+            ))}
+          </div>
+          {erro && (
+            <p role="alert" className="m-0 text-sm text-perigo">
+              {erro}
+            </p>
+          )}
+        </section>
+        {arquivados.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-sm text-texto-suave">
+              Arquivados ({arquivados.length})
+            </summary>
+            <ul className={`${LISTA_CARTAO} mt-2`}>
+              {arquivados.map((q) => (
+                <ItemQuestionarioLista key={q.id} q={q} paciente={paciente} />
+              ))}
+            </ul>
+          </details>
+        )}
+      </CorpoTela>
     </>
   );
 }
@@ -336,7 +338,7 @@ export function TelaEditarQuestionario({
         info={AVISO_DIREITOS}
         acao={botaoSalvar}
       />
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 pt-4 pb-10">
+      <div className="flex flex-col gap-6 px-4 pt-4 pb-8 lg:px-6">
         {q.aplicacoes > 0 && (
           <p className="m-0 rounded-ui bg-info-fundo p-3 text-sm text-info">
             Já aplicado. Pode mudar à vontade: as aplicações antigas continuam com as perguntas e os
@@ -857,7 +859,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
 
   const q = lido?.q;
   return (
-    <section aria-label="Importar de um PDF" className="flex flex-col gap-3 px-4 pt-6">
+    <section aria-label="Importar de um PDF" className={SECAO}>
       <div className="flex items-center gap-1.5">
         <h2 className="m-0 text-base font-semibold">Importar de um PDF</h2>
         <Info rotulo="Sobre importar de um PDF">

@@ -11,7 +11,7 @@ import { svgQr } from '../app/qr';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
 import { BotaoCopiar } from './Copiar';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { SecaoDivulgacao, SecaoEpsi } from './ProfissionalConformidade';
 
 type Campos = Record<keyof DadosProfissional, string>;
@@ -76,80 +76,83 @@ export function TelaProfissional() {
         titulo="Dados profissionais"
         info="Saem no recibo e na declaração. Endereço, telefone e e-mail saem numa linha no pé do documento."
       />
-      <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-4 px-4 py-4">
-        <CampoTexto
-          rotulo="Nome como sai nos documentos"
-          value={c.nome}
-          onChange={mudar('nome')}
-          erro={erros.nome}
-        />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <CorpoTela colunas>
+        <form onSubmit={(e) => void salvar(e)} noValidate className={SECAO}>
+          <h2 className="m-0 text-sm font-semibold">Dados para os documentos</h2>
           <CampoTexto
-            rotulo="CRP"
-            value={c.crp}
-            onChange={mudar('crp')}
-            erro={erros.crp}
-            placeholder="06/123456"
+            rotulo="Nome como sai nos documentos"
+            value={c.nome}
+            onChange={mudar('nome')}
+            erro={erros.nome}
           />
-          <CampoTexto
-            rotulo="CPF (opcional)"
-            inputMode="numeric"
-            autoComplete="off"
-            placeholder="000.000.000-00"
-            value={c.cpf}
-            onChange={(e) => mudar('cpf')({ target: { value: mascararCpf(e.target.value) } })}
-            erro={erros.cpf}
-            ajuda="Alguns planos de saúde pedem no recibo."
-          />
-          <CampoTexto
-            rotulo="CNPJ (opcional)"
-            inputMode="numeric"
-            value={c.cnpj}
-            onChange={mudar('cnpj')}
-            erro={erros.cnpj}
-          />
-          <CampoTexto
-            rotulo="Data de nascimento"
-            type="date"
-            value={c.nascimento}
-            onChange={mudar('nascimento')}
-          />
-          <CampoTexto rotulo="Endereço" value={c.logradouro} onChange={mudar('logradouro')} />
-          <CampoTexto rotulo="Número" value={c.numero} onChange={mudar('numero')} />
-          <CampoTexto rotulo="Cidade" value={c.cidade} onChange={mudar('cidade')} />
-          <CampoTexto rotulo="UF" value={c.uf} onChange={mudar('uf')} maxLength={2} />
-          <CampoTexto
-            rotulo="CEP"
-            inputMode="numeric"
-            value={c.cep}
-            onChange={mudar('cep')}
-            erro={erros.cep}
-          />
-          <CampoTexto
-            rotulo="Telefone"
-            type="tel"
-            value={c.telefone}
-            onChange={mudar('telefone')}
-          />
-          <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
-        </div>
-        <Botao type="submit" variante="primaria" disabled={gravando}>
-          Salvar dados
-        </Botao>
-      </form>
-      <SecaoPix />
-      <section className="flex flex-col gap-4 border-t border-borda px-4 py-4">
-        <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
-        {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
-        <div className="flex flex-wrap gap-x-10 gap-y-5">
-          <EscolherImagem tipo="foto" rotulo="Foto" />
-          <EscolherImagem tipo="logo" rotulo="Logo" />
-          <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
-        </div>
-      </section>
-      {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
-      <SecaoEpsi />
-      <SecaoDivulgacao />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <CampoTexto
+              rotulo="CRP"
+              value={c.crp}
+              onChange={mudar('crp')}
+              erro={erros.crp}
+              placeholder="06/123456"
+            />
+            <CampoTexto
+              rotulo="CPF (opcional)"
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="000.000.000-00"
+              value={c.cpf}
+              onChange={(e) => mudar('cpf')({ target: { value: mascararCpf(e.target.value) } })}
+              erro={erros.cpf}
+              ajuda="Alguns planos de saúde pedem no recibo."
+            />
+            <CampoTexto
+              rotulo="CNPJ (opcional)"
+              inputMode="numeric"
+              value={c.cnpj}
+              onChange={mudar('cnpj')}
+              erro={erros.cnpj}
+            />
+            <CampoTexto
+              rotulo="Data de nascimento"
+              type="date"
+              value={c.nascimento}
+              onChange={mudar('nascimento')}
+            />
+            <CampoTexto rotulo="Endereço" value={c.logradouro} onChange={mudar('logradouro')} />
+            <CampoTexto rotulo="Número" value={c.numero} onChange={mudar('numero')} />
+            <CampoTexto rotulo="Cidade" value={c.cidade} onChange={mudar('cidade')} />
+            <CampoTexto rotulo="UF" value={c.uf} onChange={mudar('uf')} maxLength={2} />
+            <CampoTexto
+              rotulo="CEP"
+              inputMode="numeric"
+              value={c.cep}
+              onChange={mudar('cep')}
+              erro={erros.cep}
+            />
+            <CampoTexto
+              rotulo="Telefone"
+              type="tel"
+              value={c.telefone}
+              onChange={mudar('telefone')}
+            />
+            <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
+          </div>
+          <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
+            Salvar dados
+          </Botao>
+        </form>
+        <SecaoPix />
+        <section className={SECAO}>
+          <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
+          {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
+          <div className="flex flex-wrap gap-x-10 gap-y-5">
+            <EscolherImagem tipo="foto" rotulo="Foto" />
+            <EscolherImagem tipo="logo" rotulo="Logo" />
+            <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
+          </div>
+        </section>
+        {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
+        <SecaoEpsi />
+        <SecaoDivulgacao />
+      </CorpoTela>
     </>
   );
 }
@@ -210,10 +213,7 @@ function SecaoPix() {
   }
 
   return (
-    <section
-      aria-labelledby="secao-pix"
-      className="flex flex-col gap-4 border-t border-borda px-4 py-4"
-    >
+    <section aria-labelledby="secao-pix" className={SECAO}>
       <div className="flex items-center gap-1.5">
         <h2 id="secao-pix" className="m-0 text-sm font-semibold">
           Pix

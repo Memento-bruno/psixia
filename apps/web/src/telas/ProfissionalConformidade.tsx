@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { AVISO_ONLINE, biosModelo, checklistDivulgacao, situacaoEpsi } from '../app/conformidade';
 import { pedir } from '../banco/cliente';
 import type { DadosProfissional } from '../banco/profissional';
+import { SECAO } from './comum';
 
 export function SecaoEpsi() {
   const [numero, setNumero] = useState<string>();
@@ -39,10 +40,7 @@ export function SecaoEpsi() {
   }
 
   return (
-    <section
-      aria-label="Atendimento online"
-      className="flex flex-col gap-3 border-t border-borda px-4 py-4"
-    >
+    <section aria-label="Atendimento online" className={SECAO}>
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <Video size={16} aria-hidden className="text-primaria" />
         Atendimento online
@@ -114,10 +112,7 @@ export function SecaoDivulgacao() {
   }
 
   return (
-    <section
-      aria-label="Divulgação ética"
-      className="flex flex-col gap-3 border-t border-borda px-4 py-4"
-    >
+    <section aria-label="Divulgação ética" className={SECAO}>
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
         <Megaphone size={16} aria-hidden className="text-primaria" />
         Divulgação ética

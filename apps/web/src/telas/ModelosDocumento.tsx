@@ -28,7 +28,7 @@ import {
   type TipoModelo,
   valoresCampos,
 } from '../documentos/textos';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, LISTA_CARTAO } from './comum';
 
 const FIXOS = [
   { id: 'recibo', nome: 'Recibo', sobre: 'Sai das sessões pagas' },
@@ -83,34 +83,36 @@ export function TelaModelosDocumento() {
           </Link>
         }
       />
-      <ul aria-label="Modelos de documento" className="m-0 list-none p-0">
-        {FIXOS.map((f) => (
-          <li key={f.id}>
-            <Link to="/configuracoes/documentos/$id" params={{ id: f.id }} className={linha}>
-              <span className="flex flex-1 flex-col gap-px">
-                <span className="text-sm font-semibold">{f.nome}</span>
-                <span className="text-xs text-texto-suave">
-                  {f.sobre} · {ativo(f.id) ? 'texto seu' : 'texto padrão do Psixia'}
+      <CorpoTela>
+        <ul aria-label="Modelos de documento" className={LISTA_CARTAO}>
+          {FIXOS.map((f) => (
+            <li key={f.id}>
+              <Link to="/configuracoes/documentos/$id" params={{ id: f.id }} className={linha}>
+                <span className="flex flex-1 flex-col gap-px">
+                  <span className="text-sm font-semibold">{f.nome}</span>
+                  <span className="text-xs text-texto-suave">
+                    {f.sobre} · {ativo(f.id) ? 'texto seu' : 'texto padrão do Psixia'}
+                  </span>
                 </span>
-              </span>
-              <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-            </Link>
-          </li>
-        ))}
-        {novos.map((m) => (
-          <li key={m.id}>
-            <Link to="/configuracoes/documentos/$id" params={{ id: m.id }} className={linha}>
-              <span className="flex flex-1 flex-col gap-px">
-                <span className="text-sm font-semibold">{m.nome}</span>
-                <span className="text-xs text-texto-suave">
-                  {m.arquivado ? 'Arquivado' : 'Sai da ficha do paciente'} · versão {m.versao}
+                <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+              </Link>
+            </li>
+          ))}
+          {novos.map((m) => (
+            <li key={m.id}>
+              <Link to="/configuracoes/documentos/$id" params={{ id: m.id }} className={linha}>
+                <span className="flex flex-1 flex-col gap-px">
+                  <span className="text-sm font-semibold">{m.nome}</span>
+                  <span className="text-xs text-texto-suave">
+                    {m.arquivado ? 'Arquivado' : 'Sai da ficha do paciente'} · versão {m.versao}
+                  </span>
                 </span>
-              </span>
-              <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+                <ChevronRight size={16} aria-hidden className="text-texto-fraco" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </CorpoTela>
     </>
   );
 }

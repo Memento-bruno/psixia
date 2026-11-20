@@ -22,7 +22,7 @@ import {
   useLicenca,
   voltaDoPagamento,
 } from '../app/licenca';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, CorpoTela, SECAO } from './comum';
 
 /** Liga a licença ao app aberto: confere ao abrir, ao voltar ao app e na volta do pagamento. */
 export function useLicencaNoApp(): void {
@@ -66,7 +66,7 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
   // Aplicativo em testes (19/11, Bruno): nenhum preço aparece. O código dos planos fica para depois.
   if (EM_TESTES) {
     return (
-      <section className="flex flex-col gap-2 px-4 py-4">
+      <section className={SECAO}>
         <h2 className="m-0 text-sm font-semibold">Aplicativo em testes</h2>
         <p className="m-0 text-sm text-texto-suave">
           Estamos aprimorando o Psixia junto com quem atende. Aproveite todos os recursos.
@@ -75,7 +75,7 @@ function Planos({ estado }: { estado: EstadoLicenca }) {
     );
   }
   return (
-    <section className="flex flex-col gap-3 px-4 py-4">
+    <section className={SECAO}>
       <h2 className="m-0 text-sm font-semibold">
         {vencida ? 'Renovar' : estado.licenca?.tipo === 'pago' ? 'Somar mais tempo' : 'Comprar'}
       </h2>
@@ -146,61 +146,63 @@ function TelaLicencaLigada() {
         voltar={{ rotulo: 'Configurações', link: { to: '/configuracoes' } }}
         titulo="Licença"
       />
-      <section className="flex flex-col gap-3 border-b border-borda px-4 py-4">
-        <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
-          <BadgeCheck size={16} aria-hidden className="text-primaria" />
-          Situação
-        </h2>
-        {estado.pagamento === 'aprovado' && !vencida && l?.tipo === 'pago' && (
-          <p className="m-0 rounded-ui bg-sucesso-fundo p-3 text-sm text-sucesso" role="status">
-            Pagamento aprovado. Obrigado! Sua licença já está valendo.
-          </p>
-        )}
-        {estado.pagamento === 'pendente' && (
-          <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso" role="status">
-            O pagamento ainda está em análise. A licença é liberada sozinha assim que o Mercado Pago
-            aprovar.
-          </p>
-        )}
-        {estado.pagamento === 'recusado' && (
-          <p className="m-0 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo" role="status">
-            O pagamento não foi concluído. Nada foi cobrado; tente de novo quando quiser.
-          </p>
-        )}
-        {l ? (
-          <>
-            <p className="m-0 text-sm">
-              <strong>{vencida ? 'Licença vencida' : NOME_TIPO[l.tipo]}</strong>:{' '}
-              {frasePrazo(estado)}.
+      <CorpoTela colunas>
+        <section className={SECAO}>
+          <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
+            <BadgeCheck size={16} aria-hidden className="text-primaria" />
+            Situação
+          </h2>
+          {estado.pagamento === 'aprovado' && !vencida && l?.tipo === 'pago' && (
+            <p className="m-0 rounded-ui bg-sucesso-fundo p-3 text-sm text-sucesso" role="status">
+              Pagamento aprovado. Obrigado! Sua licença já está valendo.
             </p>
-            <p className="m-0 text-sm text-texto-suave">Conta: {l.e}</p>
-            {vencida && (
-              <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
-                Você continua abrindo, imprimindo e exportando tudo o que já tem. Para cadastrar
-                pacientes e sessões novas, escolha um plano abaixo.
+          )}
+          {estado.pagamento === 'pendente' && (
+            <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso" role="status">
+              O pagamento ainda está em análise. A licença é liberada sozinha assim que o Mercado
+              Pago aprovar.
+            </p>
+          )}
+          {estado.pagamento === 'recusado' && (
+            <p className="m-0 rounded-ui bg-perigo-fundo p-3 text-sm text-perigo" role="status">
+              O pagamento não foi concluído. Nada foi cobrado; tente de novo quando quiser.
+            </p>
+          )}
+          {l ? (
+            <>
+              <p className="m-0 text-sm">
+                <strong>{vencida ? 'Licença vencida' : NOME_TIPO[l.tipo]}</strong>:{' '}
+                {frasePrazo(estado)}.
               </p>
-            )}
-            {l.tipo === 'teste' && estado.diasTeste !== null && (
-              <p className="m-0 text-sm text-texto-suave">
-                O teste grátis dura {estado.diasTeste} dias a partir do primeiro acesso, com todos
-                os recursos.
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="m-0 text-sm text-texto-suave">
-            {semResposta
-              ? 'Não deu para conferir a licença agora (sem internet ou servidor fora do ar). O Psixia segue liberado.'
-              : 'Conferindo a licença…'}
-          </p>
-        )}
-        <div>
-          <Botao variante="secundaria" disabled={conferindo} onClick={() => void conferir()}>
-            {conferindo ? 'Conferindo…' : 'Conferir de novo'}
-          </Botao>
-        </div>
-      </section>
-      {l?.tipo !== 'cortesia' || vencida ? <Planos estado={estado} /> : null}
+              <p className="m-0 text-sm text-texto-suave">Conta: {l.e}</p>
+              {vencida && (
+                <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
+                  Você continua abrindo, imprimindo e exportando tudo o que já tem. Para cadastrar
+                  pacientes e sessões novas, escolha um plano abaixo.
+                </p>
+              )}
+              {l.tipo === 'teste' && estado.diasTeste !== null && (
+                <p className="m-0 text-sm text-texto-suave">
+                  O teste grátis dura {estado.diasTeste} dias a partir do primeiro acesso, com todos
+                  os recursos.
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="m-0 text-sm text-texto-suave">
+              {semResposta
+                ? 'Não deu para conferir a licença agora (sem internet ou servidor fora do ar). O Psixia segue liberado.'
+                : 'Conferindo a licença…'}
+            </p>
+          )}
+          <div>
+            <Botao variante="secundaria" disabled={conferindo} onClick={() => void conferir()}>
+              {conferindo ? 'Conferindo…' : 'Conferir de novo'}
+            </Botao>
+          </div>
+        </section>
+        {l?.tipo !== 'cortesia' || vencida ? <Planos estado={estado} /> : null}
+      </CorpoTela>
     </>
   );
 }

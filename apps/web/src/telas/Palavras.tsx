@@ -4,7 +4,7 @@ import { Botao, CampoTexto } from '@psixia/ui';
 import { X } from 'lucide-react';
 import { type FormEvent, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 
 export function TelaPalavras() {
   const [palavras, setPalavras] = useState<string[]>();
@@ -40,54 +40,55 @@ export function TelaPalavras() {
         titulo="Palavras ignoradas"
         info="Não aparecem nas palavras mais frequentes do painel."
       />
-      <form onSubmit={adicionar} className="flex items-end gap-2 px-4 pt-4">
-        <CampoTexto
-          rotulo="Ignorar a palavra"
-          value={nova}
-          onChange={(e) => setNova(e.target.value)}
-          placeholder="Ex.: terapia, semana"
-          className="flex-1"
-        />
-        <Botao type="submit" variante="primaria">
-          Adicionar
-        </Botao>
-      </form>
-      {palavras.length > 12 && (
-        <div className="px-4 pt-3">
-          <CampoTexto
-            rotulo="Procurar na lista"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-          />
-        </div>
-      )}
-      {palavras.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-texto-suave">
-          Nenhuma. Palavras comuns como "que", "para" e "não" já ficam de fora sozinhas.
-        </p>
-      ) : (
-        <ul
-          className="m-0 flex list-none flex-wrap gap-2 px-4 py-4"
-          aria-label="Palavras ignoradas"
-        >
-          {visiveis.map((p) => (
-            <li
-              key={p}
-              className="inline-flex items-center gap-1 rounded-ui bg-superficie py-1 pr-1 pl-2.5 text-sm"
-            >
-              {p}
-              <button
-                type="button"
-                aria-label={`Voltar a contar "${p}"`}
-                onClick={() => void gravar(palavras.filter((x) => x !== p))}
-                className="inline-flex size-6 items-center justify-center rounded text-texto-suave hover:bg-borda"
-              >
-                <X size={14} aria-hidden />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CorpoTela>
+        <section className={SECAO}>
+          <form onSubmit={adicionar} className="flex items-end gap-2">
+            <CampoTexto
+              rotulo="Ignorar a palavra"
+              value={nova}
+              onChange={(e) => setNova(e.target.value)}
+              placeholder="Ex.: terapia, semana"
+              className="flex-1"
+            />
+            <Botao type="submit" variante="primaria">
+              Adicionar
+            </Botao>
+          </form>
+          {palavras.length > 12 && (
+            <div>
+              <CampoTexto
+                rotulo="Procurar na lista"
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+              />
+            </div>
+          )}
+          {palavras.length === 0 ? (
+            <p className="m-0 text-sm text-texto-suave">
+              Nenhuma. Palavras comuns como "que", "para" e "não" já ficam de fora sozinhas.
+            </p>
+          ) : (
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label="Palavras ignoradas">
+              {visiveis.map((p) => (
+                <li
+                  key={p}
+                  className="inline-flex items-center gap-1 rounded-ui bg-superficie py-1 pr-1 pl-2.5 text-sm"
+                >
+                  {p}
+                  <button
+                    type="button"
+                    aria-label={`Voltar a contar "${p}"`}
+                    onClick={() => void gravar(palavras.filter((x) => x !== p))}
+                    className="inline-flex size-6 items-center justify-center rounded text-texto-suave hover:bg-borda"
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </CorpoTela>
     </>
   );
 }
