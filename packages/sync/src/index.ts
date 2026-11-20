@@ -20,6 +20,7 @@ export {
   aplicarRemotas,
   type Conflito,
   carimbar,
+  contarConflitos,
   listarConflitos,
   materializar,
   resolverConflito,

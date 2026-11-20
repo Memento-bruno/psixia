@@ -1157,6 +1157,10 @@ export const alteracoes = sqliteTable(
   (t) => [
     index('alteracoes_registro').on(t.tabela, t.registro_id, t.campo),
     index('alteracoes_pendentes').on(t.dispositivo_id, t.enviada_em),
+    // Só as versões vivas, por campo: a contagem de conflitos (a cada sincronização) lê só os
+    // campos de texto clínico por aqui, sem varrer o registro inteiro (cliente com agenda lenta,
+    // 20/11: com o banco de um consultório de verdade, a varredura travava o app meio segundo).
+    index('alteracoes_vivas').on(t.tabela, t.campo, t.registro_id).where(sql`substituida = 0`),
     checarBooleano('alteracoes', 'substituida', false),
   ],
 );

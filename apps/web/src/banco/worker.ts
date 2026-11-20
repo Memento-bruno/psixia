@@ -1900,21 +1900,21 @@ const tratadores: {
     await conferirConta(pastaDaNuvem(provedor, token), token);
     return true;
   },
-  syncRodar: async ({ provedor, token }) => {
+  syncRodar: async ({ provedor, token, pesado }) => {
     const atual = rodadaEmAndamento;
     if (atual) {
       // Pedido no meio de uma rodada (o "manda ao sair", logo depois de gravar): o que ficou por
       // enviar (gravado depois da fase de envio dela) vai numa rodada logo em seguida.
       const r = await atual;
       if (!banco || prontoParaSair(banco).pendentes === 0) return r;
-      return tratadores.syncRodar({ provedor, token });
+      return tratadores.syncRodar({ provedor, token, pesado });
     }
     rodadaEmAndamento ??= (async (): Promise<Resumo> => {
       const pasta = pastaDaNuvem(provedor, token);
       await conferirConta(pasta, token);
       await religar(pasta, provedor);
       try {
-        const r = await sincronizador(pasta).sincronizar();
+        const r = await sincronizador(pasta).sincronizar({ pesado: pesado ?? true });
         // O pacote que desliga este aparelho pode ter chegado nesta rodada.
         await apagarSeDesligado(pasta, provedor);
         await alinharCofreComConta(provedor);

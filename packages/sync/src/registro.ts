@@ -325,15 +325,30 @@ export type Conflito = {
 };
 
 /** Campos de texto clínico com mais de uma versão viva. */
+/**
+ * Os campos com mais de uma versão viva. Um campo de texto clínico por vez, pelo índice só das
+ * versões vivas (`alteracoes_vivas`): antes, uma consulta só com todos os campos varria o registro
+ * inteiro, e com o banco de um consultório de verdade isso travava o app meio segundo a cada
+ * sincronização (cliente com agenda lenta, 20/11).
+ */
+function camposEmConflito(banco: Banco) {
+  const chave = (g: { tabela: string; registro_id: string; campo: string }) =>
+    `${g.tabela}\u0000${g.registro_id}\u0000${g.campo}`;
+  return CAMPOS_CLINICOS.flatMap((c) =>
+    banco.all<{ tabela: string; registro_id: string; campo: string }>(
+      `SELECT tabela, registro_id, campo FROM alteracoes
+        WHERE tabela = ? AND campo = ? AND substituida = 0
+        GROUP BY registro_id HAVING count(*) > 1`,
+      [c.tabela, c.campo],
+    ),
+  ).sort((a, b) => (chave(a) < chave(b) ? -1 : chave(a) > chave(b) ? 1 : 0));
+}
+
+/** Quantos conflitos há (sem ler as versões). */
+export const contarConflitos = (banco: Banco): number => camposEmConflito(banco).length;
+
 export function listarConflitos(banco: Banco): Conflito[] {
-  const filtro = CAMPOS_CLINICOS.map(() => '(tabela = ? AND campo = ?)').join(' OR ');
-  const params = CAMPOS_CLINICOS.flatMap((c) => [c.tabela, c.campo]);
-  const grupos = banco.all<{ tabela: string; registro_id: string; campo: string }>(
-    `SELECT tabela, registro_id, campo FROM alteracoes
-      WHERE substituida = 0 AND (${filtro})
-      GROUP BY tabela, registro_id, campo HAVING count(*) > 1`,
-    params,
-  );
+  const grupos = camposEmConflito(banco);
   return grupos.map((g) => ({
     tabela: g.tabela,
     registro: g.registro_id,

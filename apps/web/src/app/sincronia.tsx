@@ -24,6 +24,21 @@ import { useSessao } from './sessao';
 export const INTERVALO_MS = 5 * 60_000;
 /** Espera depois de uma gravação: várias seguidas (um texto sendo escrito) vão numa rodada só. */
 export const ESPERA_GRAVACAO_MS = 15_000;
+/**
+ * Sem tocar no app há este tempo, ela está parada: só então a sincronização faz o trabalho que
+ * trava o banco do app por segundos (a cópia inteira do banco e o registro do que veio de uma
+ * importação). Antes, isso podia cair bem na hora de agendar uma sessão, e a sessão demorava a
+ * aparecer na Agenda (cliente com agenda lenta, 20/11).
+ */
+export const PARADO_MS = 60_000;
+
+let ultimoUso = Date.now();
+const usou = () => {
+  ultimoUso = Date.now();
+};
+/** O trabalho pesado pode ir agora? Com o app escondido ou parado, sim. */
+export const podeFazerPesado = (agora = Date.now(), escondido = document.hidden) =>
+  escondido || agora - ultimoUso >= PARADO_MS;
 
 export type EstadoRodada =
   | { tipo: 'parado' }
@@ -56,6 +71,8 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
   const [situacao, setSituacao] = useState<SituacaoSync>();
   const [rodada, setRodada] = useState<EstadoRodada>({ tipo: 'parado' });
   const ligada = useRef(false);
+  /** A última rodada deixou o trabalho pesado para depois: vai quando ela parar de usar o app. */
+  const adiado = useRef(false);
 
   const atualizar = useCallback(async () => {
     const s = await pedir('syncSituacao', {});
@@ -75,8 +92,15 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       return;
     }
     setRodada({ tipo: 'rodando' });
+    // Se a rodada falhar, não tenta de novo a cada meio minuto: fica para a próxima de sempre.
+    adiado.current = false;
     try {
-      const resumo = await pedir('syncRodar', { provedor: acesso.provedor, token: acesso.token });
+      const resumo = await pedir('syncRodar', {
+        provedor: acesso.provedor,
+        token: acesso.token,
+        pesado: podeFazerPesado(),
+      });
+      adiado.current = !!resumo.adiado;
       setRodada({ tipo: 'ok', resumo, em: new Date().toISOString() });
       if (resumo.recebidas > 0 || resumo.trocado) await app.recarregar();
     } catch (e) {
@@ -112,11 +136,15 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       ultima = Date.now();
       void rodar();
     };
-    // Só com o app na tela, e só se nenhuma rodada aconteceu nos últimos 5 minutos.
+    // Só com o app na tela, e só se nenhuma rodada aconteceu nos últimos 5 minutos. O trabalho pesado
+    // que ficou para depois vai assim que ela fica um minuto sem mexer no app.
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible' && Date.now() - ultima >= INTERVALO_MS - 1000)
-        rodarAgora();
-    }, 60_000);
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - ultima >= INTERVALO_MS - 1000) rodarAgora();
+      else if (adiado.current && podeFazerPesado()) rodarAgora();
+    }, 30_000);
+    const usos = ['pointerdown', 'keydown'] as const;
+    for (const e of usos) window.addEventListener(e, usou, { passive: true });
     let espera: number | undefined;
     let primeiraGravacao = 0;
     const enviarEspera = () => {
@@ -148,6 +176,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(espera);
+      for (const e of usos) window.removeEventListener(e, usou);
       pararDeOuvir();
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
       window.removeEventListener('online', aoConectar);

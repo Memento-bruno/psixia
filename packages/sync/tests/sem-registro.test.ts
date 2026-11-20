@@ -96,4 +96,22 @@ describe('dados sem registro (importação, exemplo)', () => {
     await pc.sync.sincronizar();
     expect(registrarOQueFalta(pc.banco, 'pc')).toBe(0);
   });
+
+  it('com o app em uso, o registro da importação fica para a rodada com o app parado', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    await pc.sync.criarConsultorio(CONTA, 'PC');
+    const celular = await entrar('Celular', nuvem, CONTA);
+    const ids = importarEmMassa(pc, 5);
+    pc.banco.run("DELETE FROM sync_local WHERE chave = 'registro.completo'");
+    const emUso = await pc.sync.sincronizar({ pesado: false });
+    expect(emUso).toMatchObject({ adiado: true, enviadas: 0, retratoEnviado: false });
+    await celular.sync.sincronizar();
+    expect(ler(celular, 'pacientes', ids[0] as string)).toBeFalsy();
+    const parado = await pc.sync.sincronizar();
+    expect(parado.adiado).toBeUndefined();
+    expect(parado.enviadas).toBeGreaterThan(0);
+    await sincronizarTodos([pc, celular]);
+    for (const id of ids) expect(ler(celular, 'pacientes', id)).toBeTruthy();
+  });
 });

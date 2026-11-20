@@ -49,7 +49,7 @@ import {
   type Alteracao,
   aplicarRemotas,
   carimbar,
-  listarConflitos,
+  contarConflitos,
   marcarEnviadas,
   marcarPacoteEnviado,
   pendentes,
@@ -219,9 +219,10 @@ export function pedirRetrato(banco: Banco): void {
  * ganha registro, para ir aos outros aparelhos (ver semRegistro.ts).
  */
 function completarRegistro(banco: Banco, aparelho: string): void {
-  if (lerLocal<boolean>(banco, 'registro.completo')) return;
   registrarOQueFalta(banco, aparelho, () => gravarLocal(banco, 'registro.completo', true));
 }
+
+const registroCompleto = (banco: Banco) => !!lerLocal<boolean>(banco, 'registro.completo');
 
 function registrarAparelho(banco: Banco, eu: Identidade, agora: string) {
   banco.run(
@@ -345,6 +346,8 @@ export type Resumo = {
   /** Um aparelho com o relógio muito adiantado (mais de um dia) mandou alterações. */
   relogioAdiantado: boolean;
   retratoEnviado: boolean;
+  /** Trabalho pesado (retrato, registro da importação) ficou para uma rodada com o app parado. */
+  adiado?: boolean;
   /** A senha foi trocada em outro aparelho: este precisa da senha nova. */
   senhaTrocada: boolean;
   /** Um backup foi restaurado em outro aparelho e os dados daqui foram trocados pelos dele. */
@@ -471,28 +474,41 @@ export class Sincronizador {
    * Uma rodada completa. Chamadas ao mesmo tempo esperam a mesma rodada; se no fim dela ficou algo
    * por enviar (gravado depois da fase de envio), quem pediu no meio ganha mais uma rodada.
    */
-  sincronizar(): Promise<Resumo> {
+  /**
+   * `pesado: false` deixa para depois o trabalho que trava o banco do app por segundos (a tela pede
+   * assim enquanto a psicóloga está usando o app; cliente com agenda lenta, 20/11): o retrato (a
+   * cópia do banco inteiro, que só serve a aparelhos que entrarem no consultório depois) e o
+   * registro do que entrou sem registro (a importação do banco antigo, com dezenas de milhares de
+   * campos). O resumo diz se algo ficou para depois (`adiado`).
+   */
+  sincronizar(opcoes: { pesado?: boolean } = {}): Promise<Resumo> {
     const atual = this.emAndamento;
-    if (atual) return atual.then((r) => (this.pendentes() > 0 ? this.sincronizar() : r));
-    this.emAndamento = this.rodada().finally(() => {
+    if (atual) return atual.then((r) => (this.pendentes() > 0 ? this.sincronizar(opcoes) : r));
+    this.emAndamento = this.rodada(opcoes.pesado ?? true).finally(() => {
       this.emAndamento = null;
     });
     return this.emAndamento;
   }
 
-  private async rodada(): Promise<Resumo> {
+  private async rodada(pesado: boolean): Promise<Resumo> {
     await prontoCaixa();
     const eu = this.eu();
     await this.publicarCofre(eu);
     await this.conferirChaveAtual(eu);
-    completarRegistro(this.banco, eu.id);
+    let adiado = false;
+    if (!registroCompleto(this.banco)) {
+      if (pesado) completarRegistro(this.banco, eu.id);
+      else adiado = true;
+    }
     const enviadas = await this.enviar();
     const r = await this.receber();
     let retratoEnviado = false;
     if (lerLocal<boolean>(this.banco, 'retrato_pendente') || (await this.retratoVelho())) {
-      await this.enviarRetrato();
-      this.banco.run("DELETE FROM sync_local WHERE chave = 'retrato_pendente'");
-      retratoEnviado = true;
+      if (pesado) {
+        await this.enviarRetrato();
+        this.banco.run("DELETE FROM sync_local WHERE chave = 'retrato_pendente'");
+        retratoEnviado = true;
+      } else adiado = true;
     }
     gravarLocal(this.banco, 'ultima', new Date(this.agora()).toISOString());
     return {
@@ -500,8 +516,9 @@ export class Sincronizador {
       recebidas: r.recebidas,
       recusados: r.recusados,
       relogioAdiantado: r.adiantamentoMs > 24 * 60 * 60 * 1000,
-      conflitos: listarConflitos(this.banco).length,
+      conflitos: contarConflitos(this.banco),
       retratoEnviado,
+      ...(adiado ? { adiado } : {}),
       senhaTrocada: senhaTrocadaEmOutroAparelho(this.banco),
     };
   }
