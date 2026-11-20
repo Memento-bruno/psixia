@@ -27,7 +27,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { emDemonstracao } from '../app/demonstracao';
 import {
   COBRANCA_LIGADA,
   dataLonga,
@@ -42,8 +41,6 @@ import { useSincronia } from '../app/sincronia';
 export function TelaMais() {
   const { sair } = useSessao();
   const sync = useSincronia();
-  // Demonstração: sem os itens que dependem de conta, nuvem ou apagar dados.
-  const demo = emDemonstracao();
   const [tema, setTema] = useState<Tema>(lerTema);
   const mudarTema = (t: Tema) => {
     aplicarTema(t);
@@ -54,12 +51,10 @@ export function TelaMais() {
       <Cabecalho
         titulo="Configurações"
         acao={
-          demo ? undefined : (
-            <Botao onClick={() => void sair()}>
-              <LogOut size={16} aria-hidden />
-              Sair
-            </Botao>
-          )
+          <Botao onClick={() => void sair()}>
+            <LogOut size={16} aria-hidden />
+            Sair
+          </Botao>
         }
       />
       <div className="flex flex-col gap-6 p-4">
@@ -77,15 +72,13 @@ export function TelaMais() {
           <ItemConfig to="/configuracoes/identidade" icone={Palette} titulo="Identidade da clínica">
             A cor e o logo da clínica no app e nos documentos
           </ItemConfig>
-          {!demo && (
-            <ItemConfig
-              to="/configuracoes/agenda"
-              icone={CalendarSync}
-              titulo="Google Agenda e Outlook"
-            >
-              As sessões na agenda do celular e o link para agendar
-            </ItemConfig>
-          )}
+          <ItemConfig
+            to="/configuracoes/agenda"
+            icone={CalendarSync}
+            titulo="Google Agenda e Outlook"
+          >
+            As sessões na agenda do celular e o link para agendar
+          </ItemConfig>
           <ItemConfig to="/configuracoes/horarios" icone={Clock} titulo="Horários de atendimento">
             Dias e horas em que você atende, pausas, folgas e férias
           </ItemConfig>
@@ -122,43 +115,35 @@ export function TelaMais() {
           </ItemConfig>
         </Grupo>
         <Grupo titulo="Cópia de segurança e conta">
-          {!demo && (
-            <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
-              Backup, importar da versão antiga, planilhas, banco de exemplo e apagar o banco atual
-            </ItemConfig>
-          )}
-          {!demo && (
-            <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
-              {sync.situacao?.ligada
-                ? sync.situacao.conflitos > 0
-                  ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
-                  : 'Ligada: computador e celular com os mesmos dados'
-                : 'Usar os mesmos dados no computador e no celular'}
-            </ItemConfig>
-          )}
+          <ItemConfig to="/configuracoes/banco" icone={Database} titulo="Banco de dados">
+            Backup, importar da versão antiga, planilhas, banco de exemplo e apagar o banco atual
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/sincronizacao" icone={RefreshCw} titulo="Sincronização">
+            {sync.situacao?.ligada
+              ? sync.situacao.conflitos > 0
+                ? `Ligada · ${sync.situacao.conflitos} texto(s) em conflito`
+                : 'Ligada: computador e celular com os mesmos dados'
+              : 'Usar os mesmos dados no computador e no celular'}
+          </ItemConfig>
           {COBRANCA_LIGADA && (
             <ItemConfig to="/configuracoes/licenca" icone={KeyRound} titulo="Licença">
               <TextoLicenca />
             </ItemConfig>
           )}
-          {!demo && (
-            <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
-              Conta por onde o Psixia entra, a digital e o código do autenticador. O app se bloqueia
-              sozinho depois de {BLOQUEIO_MINUTOS} minutos sem uso.
-            </ItemConfig>
-          )}
+          <ItemConfig to="/configuracoes/seguranca" icone={ShieldCheck} titulo="Segurança">
+            Conta por onde o Psixia entra, a digital e o código do autenticador. O app se bloqueia
+            sozinho depois de {BLOQUEIO_MINUTOS} minutos sem uso.
+          </ItemConfig>
           <ItemConfig to="/configuracoes/lgpd" icone={Scale} titulo="Prontuário e LGPD">
             Guarda de 5 anos, aviso de privacidade e destino dos arquivos
           </ItemConfig>
-          {!demo && (
-            <ItemConfig
-              to="/configuracoes/sair"
-              icone={MonitorX}
-              titulo="Sair e apagar o Psixia deste aparelho"
-            >
-              Só em computador emprestado. Seus pacientes continuam guardados na sua conta.
-            </ItemConfig>
-          )}
+          <ItemConfig
+            to="/configuracoes/sair"
+            icone={MonitorX}
+            titulo="Sair e apagar o Psixia deste aparelho"
+          >
+            Só em computador emprestado. Seus pacientes continuam guardados na sua conta.
+          </ItemConfig>
         </Grupo>
         <Grupo titulo="Avançado">
           <CardSecao>
