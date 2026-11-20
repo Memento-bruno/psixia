@@ -147,12 +147,19 @@ export function Shell({
         )}
         {/* Embaixo, no celular, sobra o espaço da barra fixa para nada ficar escondido atrás dela. */}
         <main className="min-w-0 flex-1 pb-[calc(var(--barra-baixo)+24px)] md:pb-0">
-          {children}
-          {rodape && (
-            <footer className="px-4 py-6 text-center text-xs text-texto-suave lg:px-6">
-              {rodape}
-            </footer>
-          )}
+          {/*
+           * Meio-termo pedido pelo Bruno (20/11): nem a coluna estreita de antes, nem de borda a
+           * borda. No computador o conteúdo para em 1480 px e fica no centro (num monitor de
+           * 1920 px sobram uns 6 cm de cada lado); em telas menores, só a margem de 24 px.
+           */}
+          <div className="mx-auto w-full max-w-[1480px]">
+            {children}
+            {rodape && (
+              <footer className="px-4 py-6 text-center text-xs text-texto-suave lg:px-6">
+                {rodape}
+              </footer>
+            )}
+          </div>
         </main>
       </div>
       <BarraDeBaixo itens={itens} />

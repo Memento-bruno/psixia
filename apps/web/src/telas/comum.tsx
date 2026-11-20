@@ -101,7 +101,7 @@ export function CabecalhoInterno({
 /**
  * Padrão de layout de todas as telas (pedido do Bruno, 20/11: "todos os layouts no mesmo padrão,
  * aproveitando o máximo da tela"). Margem de 16 px no celular e 24 px no computador, alinhada com
- * o título do cabeçalho; sem largura máxima (a tela inteira é usada); cada assunto num cartão
+ * o título do cabeçalho; a largura máxima (1480 px, centralizada) fica no Shell; cada assunto num cartão
  * branco (SECAO). Com `colunas`, os cartões ficam lado a lado a partir de 1280 px.
  */
 export function CorpoTela({
