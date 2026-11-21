@@ -216,7 +216,7 @@ export function TelaSincronizacao() {
               <Botao
                 className="w-fit"
                 disabled={rodada.tipo === 'rodando'}
-                onClick={() => void rodar()}
+                onClick={() => void rodar(true)}
               >
                 <RefreshCw size={16} aria-hidden />
                 Sincronizar agora
@@ -257,7 +257,7 @@ export function TelaSincronizacao() {
                       : `Entrou em ${quando(a.pareadoEm)}`}
                   </span>
                   {!a.esteAparelho && !a.desligadoEm && (
-                    <DesligarAparelho aparelho={a} aoDesligar={() => void rodar()} />
+                    <DesligarAparelho aparelho={a} aoDesligar={() => void rodar(true)} />
                   )}
                 </li>
               ))}
@@ -368,7 +368,7 @@ export function TelaConflitos() {
               c={c}
               aoResolver={() => {
                 void carregar();
-                void sync.atualizar().then(sync.rodar);
+                void sync.atualizar().then(() => sync.rodar(true));
               }}
             />
           ))}

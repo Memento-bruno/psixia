@@ -3,6 +3,7 @@
 import { type Banco, valor } from '@psixia/db';
 import {
   type Conflito,
+  contarConflitos,
   identidadeDoAparelho,
   listarConflitos,
   ultimaSincronizacao,
@@ -51,7 +52,7 @@ export function situacaoSync(banco: Banco): SituacaoSync {
           ) ?? 0,
         )
       : 0,
-    conflitos: eu ? listarConflitos(banco).length : 0,
+    conflitos: eu ? contarConflitos(banco) : 0,
     aparelhos,
   };
 }

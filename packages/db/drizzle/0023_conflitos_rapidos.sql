@@ -1,0 +1,1 @@
+CREATE INDEX `alteracoes_vivas` ON `alteracoes` (`tabela`,`campo`,`registro_id`) WHERE substituida = 0;

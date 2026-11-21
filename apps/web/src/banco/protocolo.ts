@@ -462,7 +462,8 @@ export type Pedidos = PedidosConformidade & {
   };
   syncSituacao: { pedido: Record<string, never>; resposta: SituacaoSync };
   syncNuvemTemConsultorio: { pedido: Nuvem; resposta: boolean };
-  syncRodar: { pedido: Nuvem; resposta: Resumo };
+  /** `pesado: false`: o trabalho que trava o banco (retrato, registro da importação) fica para depois. */
+  syncRodar: { pedido: Nuvem & { pesado?: boolean | undefined }; resposta: Resumo };
   /**
    * A conta do acesso é a do consultório deste aparelho? Erro `outra_conta` se não for (antes de
    * guardar a renovação de um login novo).

@@ -168,4 +168,17 @@ describe('consultório pela conta', () => {
     expect(r2.retratoEnviado).toBe(true);
     expect((await pc.sync.sincronizar()).retratoEnviado).toBe(false);
   });
+
+  it('com o app em uso, o retrato fica para depois e vai na rodada com o app parado', async () => {
+    const nuvem = novaNuvem();
+    const pc = aparelhoVazio('PC', nuvem);
+    await pc.sync.criarConsultorio(CONTA, 'PC');
+    await pc.sync.sincronizar();
+    pedirRetrato(pc.banco);
+    const adiada = await pc.sync.sincronizar({ pesado: false });
+    expect(adiada).toMatchObject({ retratoEnviado: false, adiado: true });
+    const depois = await pc.sync.sincronizar();
+    expect(depois.retratoEnviado).toBe(true);
+    expect(depois.adiado).toBeUndefined();
+  });
 });

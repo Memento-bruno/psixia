@@ -273,5 +273,12 @@ export const MIGRACOES: readonly { versao: number; nome: string; comandos: reado
       "-- O nome voltou a ser Psixia (Bruno, 17/11/2026, depois de um dia como Solaf). Desfaz a migração\n-- anterior: \"(padrão Solaf)\" volta a \"(padrão Psixia)\". As duas ficam na lista para os bancos que\n-- já passaram pela 0021 não ficarem \"mais novos que o app\".\nUPDATE `modelos_formulario`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Solaf)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão Solaf)';",
       "UPDATE `modelos_documento`\nSET `nome` = substr(`nome`, 1, length(`nome`) - length('(padrão Solaf)')) || '(padrão Psixia)'\nWHERE `nome` GLOB '*(padrão Solaf)';"
     ]
+  },
+  {
+    "versao": 24,
+    "nome": "0023_conflitos_rapidos",
+    "comandos": [
+      "CREATE INDEX `alteracoes_vivas` ON `alteracoes` (`tabela`,`campo`,`registro_id`) WHERE substituida = 0;"
+    ]
   }
 ];
