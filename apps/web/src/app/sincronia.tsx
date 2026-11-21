@@ -54,7 +54,8 @@ export type EstadoRodada =
 type Sincronia = {
   situacao: SituacaoSync | undefined;
   rodada: EstadoRodada;
-  rodar: () => Promise<void>;
+  /** `pesado`: faz já o trabalho pesado (o botão "Sincronizar agora": ela pediu e espera). */
+  rodar: (pesado?: boolean) => Promise<void>;
   atualizar: () => Promise<void>;
 };
 
@@ -80,48 +81,51 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
     setSituacao(s);
   }, []);
 
-  const rodar = useCallback(async () => {
-    if (!ligada.current) return;
-    if (!navigator.onLine) {
-      setRodada({ tipo: 'sem_internet' });
-      return;
-    }
-    const acesso = await acessoDaConta();
-    if (!acesso) {
-      setRodada({ tipo: 'entrar_de_novo' });
-      return;
-    }
-    setRodada({ tipo: 'rodando' });
-    // Se a rodada falhar, não tenta de novo a cada meio minuto: fica para a próxima de sempre.
-    adiado.current = false;
-    try {
-      const resumo = await pedir('syncRodar', {
-        provedor: acesso.provedor,
-        token: acesso.token,
-        pesado: podeFazerPesado(),
-      });
-      adiado.current = !!resumo.adiado;
-      setRodada({ tipo: 'ok', resumo, em: new Date().toISOString() });
-      if (resumo.recebidas > 0 || resumo.trocado) await app.recarregar();
-    } catch (e) {
-      if (e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso') {
-        esquecerAcesso();
-        setRodada({ tipo: 'entrar_de_novo' });
-      } else if (contaRecusada(e)) {
-        await recusarAcesso(acesso);
-        setRodada({ tipo: 'outra_conta', mensagem: e.message });
-      } else if (
-        e instanceof TypeError ||
-        (e instanceof ErroBanco && e.codigo === 'sem_internet') ||
-        !navigator.onLine
-      ) {
+  const rodar = useCallback(
+    async (pesado?: boolean) => {
+      if (!ligada.current) return;
+      if (!navigator.onLine) {
         setRodada({ tipo: 'sem_internet' });
-      } else {
-        setRodada({ tipo: 'erro', mensagem: (e as Error).message });
+        return;
       }
-    }
-    await atualizar();
-  }, [app.recarregar, atualizar]);
+      const acesso = await acessoDaConta();
+      if (!acesso) {
+        setRodada({ tipo: 'entrar_de_novo' });
+        return;
+      }
+      setRodada({ tipo: 'rodando' });
+      // Se a rodada falhar, não tenta de novo a cada meio minuto: fica para a próxima de sempre.
+      adiado.current = false;
+      try {
+        const resumo = await pedir('syncRodar', {
+          provedor: acesso.provedor,
+          token: acesso.token,
+          pesado: pesado === true || podeFazerPesado(),
+        });
+        adiado.current = !!resumo.adiado;
+        setRodada({ tipo: 'ok', resumo, em: new Date().toISOString() });
+        if (resumo.recebidas > 0 || resumo.trocado) await app.recarregar();
+      } catch (e) {
+        if (e instanceof ErroBanco && e.codigo === 'nuvem_sem_acesso') {
+          esquecerAcesso();
+          setRodada({ tipo: 'entrar_de_novo' });
+        } else if (contaRecusada(e)) {
+          await recusarAcesso(acesso);
+          setRodada({ tipo: 'outra_conta', mensagem: e.message });
+        } else if (
+          e instanceof TypeError ||
+          (e instanceof ErroBanco && e.codigo === 'sem_internet') ||
+          !navigator.onLine
+        ) {
+          setRodada({ tipo: 'sem_internet' });
+        } else {
+          setRodada({ tipo: 'erro', mensagem: (e as Error).message });
+        }
+      }
+      await atualizar();
+    },
+    [app.recarregar, atualizar],
+  );
 
   useEffect(() => {
     if (app.situacao !== 'aberto') {
@@ -130,7 +134,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       setRodada({ tipo: 'parado' });
       return;
     }
-    void atualizar().then(rodar);
+    void atualizar().then(() => rodar());
     let ultima = Date.now();
     const rodarAgora = () => {
       ultima = Date.now();

@@ -465,7 +465,7 @@ export class Sincronizador {
     // Ninguém mais está na nuvem: tudo o que este aparelho já registrou vai dentro do retrato.
     marcarEnviadas(this.banco, eu.id, ultimoCarimbo(this.banco) ?? '', agora);
     await depoisDoCofre?.();
-    // Sem retrato da chave nova na nuvem, a próxima rodada manda de novo (`retratoVelho`).
+    // Sem retrato da chave nova na nuvem, a próxima rodada manda de novo (`precisaDeRetrato`).
     await this.enviarRetrato();
     return idChave;
   }
@@ -503,8 +503,10 @@ export class Sincronizador {
     const enviadas = await this.enviar();
     const r = await this.receber();
     let retratoEnviado = false;
-    if (lerLocal<boolean>(this.banco, 'retrato_pendente') || (await this.retratoVelho())) {
-      if (pesado) {
+    const retrato = await this.precisaDeRetrato();
+    if (retrato) {
+      // Sem nenhum retrato na nuvem, outro aparelho não entra no consultório: vai mesmo em uso.
+      if (pesado || retrato === 'falta') {
         await this.enviarRetrato();
         this.banco.run("DELETE FROM sync_local WHERE chave = 'retrato_pendente'");
         retratoEnviado = true;
@@ -735,14 +737,16 @@ export class Sincronizador {
     return { recebidas: novas, recusados, adiantamentoMs };
   }
 
-  private async retratoVelho(): Promise<boolean> {
+  /** Por que mandar um retrato agora: falta (não há nenhum), pedido, velho; ou não precisa. */
+  private async precisaDeRetrato(): Promise<'falta' | 'pedido' | 'velho' | null> {
     const { atual } = this.chaves();
     const ultimo = (await this.amb.pasta.listar(`${PASTA.retratos}${atual}/`))
       .map((a) => lerCaminhoRetrato(a.caminho))
       .filter((x) => !!x)
       .at(-1);
-    if (!ultimo) return true;
-    return this.agora() - lerCarimbo(ultimo.hlc).ms > IDADE_RETRATO_MS;
+    if (!ultimo) return 'falta';
+    if (lerLocal<boolean>(this.banco, 'retrato_pendente')) return 'pedido';
+    return this.agora() - lerCarimbo(ultimo.hlc).ms > IDADE_RETRATO_MS ? 'velho' : null;
   }
 
   /** Grava na nuvem o banco inteiro (sem o estado deste aparelho), para aparelhos novos. */
