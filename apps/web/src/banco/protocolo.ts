@@ -182,6 +182,8 @@ export type Pedidos = PedidosConformidade & {
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
   carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
+  /** Demonstração (18/11): banco SÓ em memória com pacientes inventados; não toca o disco, a conta nem a nuvem. */
+  entrarDemonstracao: { pedido: { hoje: string; pacientes: number }; resposta: Situacao };
   /** Quantos pacientes e sessões este consultório tem (incluindo a lixeira). */
   contarDados: { pedido: Record<string, never>; resposta: ApagadoDoBanco };
   /**
