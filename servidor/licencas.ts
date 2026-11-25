@@ -19,7 +19,7 @@ import { conferirCodigo, enderecoOtp, iguais, novoSegredo } from './totp';
 
 /** O banco do Durable Object (ctx.storage.sql), do jeito que os testes também conseguem imitar. */
 export type Banco = {
-  exec(sql: string, ...params: (string | number | null)[]): Record<string, unknown>[];
+  exec(sql: string, ...params: (string | number | Uint8Array | null)[]): Record<string, unknown>[];
 };
 
 export type SegredosLicenca = {

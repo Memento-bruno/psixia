@@ -5,6 +5,7 @@
 // Proteção contra spam: campo-isca, tempo mínimo de preenchimento, limite por endereço (guardado
 // só como resumo HMAC, nunca o IP), limite do dia para todos e teto de relatos guardados.
 
+import { limparAnexosSemRelato, listarAnexos, prepararAnexos } from './anexos';
 import { type Banco, ErroLicenca, hmac } from './licencas';
 
 export const TIPOS_FEEDBACK = ['bug', 'sugestao', 'duvida', 'outro'] as const;
@@ -34,6 +35,10 @@ export function prepararFeedbacks(b: Banco): void {
     lido INTEGER NOT NULL DEFAULT 0
   )`);
   b.exec('CREATE INDEX IF NOT EXISTS feedbacks_criado ON feedbacks (criado)');
+  // Chave de uso único para juntar anexos ao relato (25/11); bancos antigos ganham a coluna.
+  if (!b.exec('PRAGMA table_info(feedbacks)').some((c) => c.name === 'chave'))
+    b.exec('ALTER TABLE feedbacks ADD COLUMN chave TEXT');
+  prepararAnexos(b);
 }
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -61,7 +66,7 @@ export async function registrarFeedback(
   ip: string,
   p: PedidoFeedback,
   agora = Date.now(),
-): Promise<{ ok: true }> {
+): Promise<{ ok: true; id?: number; chave?: string }> {
   if (texto(p.site, 100) !== '') return { ok: true };
   const aberta = Number(p.aberta);
   if (!Number.isFinite(aberta) || aberta < TEMPO_MINIMO_MS) return { ok: true };
@@ -100,28 +105,40 @@ export async function registrarFeedback(
       `DELETE FROM feedbacks WHERE id IN (SELECT id FROM feedbacks ORDER BY lido DESC, criado ASC LIMIT ?)`,
       total - TETO_GUARDADOS + 1,
     );
+    limparAnexosSemRelato(b);
   }
 
-  b.exec(
-    'INSERT INTO feedbacks (criado, tipo, mensagem, contato, versao, origem, endereco) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    agora,
-    tipo,
-    mensagem,
-    contato || null,
-    texto(p.versao, MAX_VERSAO) || null,
-    p.origem === 'app' ? 'app' : 'site',
-    endereco,
+  const chave = [...crypto.getRandomValues(new Uint8Array(24))]
+    .map((x) => x.toString(16).padStart(2, '0'))
+    .join('');
+  const id = Number(
+    b.exec(
+      'INSERT INTO feedbacks (criado, tipo, mensagem, contato, versao, origem, endereco, chave) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+      agora,
+      tipo,
+      mensagem,
+      contato || null,
+      texto(p.versao, MAX_VERSAO) || null,
+      p.origem === 'app' ? 'app' : 'site',
+      endereco,
+      chave,
+    )[0]?.id,
   );
-  return { ok: true };
+  return { ok: true, id, chave };
 }
 
 export function listarFeedbacks(b: Banco) {
   const linhas = b.exec(
     'SELECT id, criado, tipo, mensagem, contato, versao, origem, lido FROM feedbacks ORDER BY lido ASC, criado DESC LIMIT 500',
   );
+  const anexos = listarAnexos(
+    b,
+    linhas.map((r) => Number(r.id)),
+  );
   return {
     naoLidos: Number(b.exec('SELECT COUNT(*) AS n FROM feedbacks WHERE lido = 0')[0]?.n),
     itens: linhas.map((r) => ({
+      anexos: anexos.get(Number(r.id)) ?? [],
       id: Number(r.id),
       criado: Number(r.criado),
       tipo: String(r.tipo),
@@ -140,4 +157,5 @@ export function marcarFeedback(b: Banco, id: number, lido: boolean): void {
 
 export function apagarFeedback(b: Banco, id: number): void {
   b.exec('DELETE FROM feedbacks WHERE id = ?', id);
+  limparAnexosSemRelato(b);
 }

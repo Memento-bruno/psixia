@@ -159,6 +159,10 @@ th { color: var(--suave); font-weight: 600; }
 .feedback .tipo { font-weight:600; padding:2px 8px; border-radius:999px; background: var(--superficie); color: var(--texto); }
 .feedback .tipo.bug { background: var(--perigo-fundo); color: var(--perigo); }
 .feedback p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feedback .anexos { display:flex; flex-wrap:wrap; gap:10px; margin: 0 0 8px; }
+.feedback .anexos figure { margin:0; max-width: 260px; }
+.feedback .anexos img, .feedback .anexos video { max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--borda); display:block; }
+.feedback .anexos figcaption { font-size:12px; overflow-wrap:anywhere; }
 .feedback .acoes { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .feedback .acoes button { height:32px; padding:0 10px; font-size:13px; }
 `;
@@ -263,6 +267,22 @@ export const ADMIN_JS = `
       cab.append(tipo, quando);
       const msg = document.createElement('p');
       msg.textContent = x.mensagem;
+      const midia = document.createElement('div');
+      midia.className = 'anexos';
+      for (const a of x.anexos || []) {
+        const url = 'anexo?id=' + a.id;
+        const fig = document.createElement('figure');
+        const el = document.createElement(a.tipo.startsWith('video/') ? 'video' : 'img');
+        el.src = url;
+        if (el.tagName === 'VIDEO') { el.controls = true; el.preload = 'none'; } else { el.loading = 'lazy'; el.alt = a.nome; }
+        const leg = document.createElement('figcaption');
+        const link = document.createElement('a');
+        link.href = url; link.target = '_blank'; link.rel = 'noreferrer';
+        link.textContent = a.nome + ' (' + tamanho(a.tamanho) + ')';
+        leg.append(link);
+        fig.append(el, leg);
+        midia.append(fig);
+      }
       const acoes = document.createElement('div');
       acoes.className = 'acoes';
       if (x.contato) { const a = document.createElement('a'); a.href = 'mailto:' + x.contato; a.textContent = 'Responder: ' + x.contato; a.rel = 'noreferrer'; acoes.append(a); }
@@ -275,7 +295,7 @@ export const ADMIN_JS = `
       apagar.textContent = 'Apagar';
       apagar.onclick = async () => { if (confirm('Apagar este relato?')) { await api('feedback-apagar', { id: x.id }); carregarFeedbacks(); } };
       acoes.append(lido, apagar);
-      c.append(cab, msg, acoes);
+      c.append(cab, msg, midia, acoes);
       return c;
     }));
   }
