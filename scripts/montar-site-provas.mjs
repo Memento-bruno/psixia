@@ -86,8 +86,8 @@ ${itens}
 // só os endereços de apps/web/conexoes.json, a mesma lista da CSP do index.html do app: o navegador
 // aplica as duas juntas, e um endereço que falte numa delas fica bloqueado (foi o que aconteceu com
 // a API da Meta do WhatsApp automático até 01/11).
-const csp = (extra, conexoes = '') =>
-  `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'`;
+const csp = (extra, conexoes = '', frames = '') =>
+  `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'${extra}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'${conexoes}; object-src 'none'; base-uri 'none'${frames ? `; frame-src${frames}` : ''}; frame-ancestors 'none'`;
 // A CSP padrão vale para TODO caminho (/*, 06/11): antes ia só em "/" exato, e /manifesto e
 // qualquer página nova saíam sem CSP e sem frame-ancestors. As pastas que precisam de outra tiram a
 // padrão com "! Content-Security-Policy" (senão o Cloudflare manda as duas, e o navegador aplica
@@ -99,7 +99,15 @@ const trocar = (caminho, politica) => `${caminho}
 // Publicação (18/11): a página inicial, o manifesto e /sobre/ (privacidade e termos) aparecem nas
 // buscas; o resto (app, login, provas) continua com "noindex". O Google pede a página inicial e a
 // política de privacidade públicas para o login sair do modo de teste.
-const liberarBusca = ['/', '/index.html', '/manifesto', '/manifesto.html', '/suporte', '/suporte.html', '/sobre/*'];
+const liberarBusca = [
+  '/',
+  '/index.html',
+  '/manifesto',
+  '/manifesto.html',
+  '/suporte',
+  '/suporte.html',
+  '/sobre/*',
+];
 writeFileSync(
   'site/_headers',
   `/*
@@ -113,7 +121,15 @@ writeFileSync(
 ${liberarBusca.map((c) => `${c}\n  ! X-Robots-Tag\n`).join('\n')}
 ${trocar('/prova-2/*', csp('', ' https:'))}
 ${trocar('/prova-3/*', csp(" 'unsafe-eval'"))}
-${trocar('/app/*', csp('', ` ${conexoes.nuvem.join(' ')}`))}
+${trocar(
+  '/app/*',
+  csp(
+    '',
+    ` ${conexoes.nuvem.join(' ')}`,
+    // A prévia da agenda incorporada é um quadro da própria agenda.
+    ` ${conexoes.nuvem.filter((c) => c.includes('agenda')).join(' ')}`,
+  ),
+)}
 ${trocar(
   '/app/assets/transcricao/*',
   // O worker do Whisper (ADR 0025): só o próprio site (o motor ONNX) e o Hugging Face (os pesos do

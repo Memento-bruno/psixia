@@ -3,6 +3,46 @@
 // Não fala com ninguém além deste site. Só guarda algo se a pessoa entrar com a conta (fase 7): o
 // nome e o e-mail dela ficam nesta aba (sessionStorage), para preencher a ficha, e somem ao fechar.
 (() => {
+  // Personalização pedida na URL (incorporação no site da psicóloga; ver embutir.js). Tudo validado
+  // aqui, nada vai ao servidor: tema, cor, fundo, raio, fonte, densidade e o que mostrar.
+  try {
+    const q = new URLSearchParams(location.search);
+    const raiz = document.documentElement;
+    const hex = (v) => (/^[0-9a-fA-F]{6}$/.test(v || '') ? `#${v.toLowerCase()}` : null);
+    const tema = q.get('tema');
+    if (tema === 'claro' || tema === 'escuro') raiz.classList.add(`t-${tema}`);
+    const cor = hex(q.get('cor'));
+    if (cor) {
+      raiz.style.setProperty('--cor', cor);
+      raiz.style.setProperty('--primaria', cor);
+      raiz.style.setProperty('--destaque', `color-mix(in srgb, ${cor} 16%, transparent)`);
+    }
+    const fundo = q.get('fundo');
+    if (fundo === 'padrao') raiz.classList.add('e-fundo');
+    else if (hex(fundo)) {
+      raiz.style.setProperty('--fundo', hex(fundo));
+      raiz.classList.add('e-fundo');
+    }
+    const raio = Number(q.get('raio'));
+    if (q.get('raio') !== null && Number.isInteger(raio) && raio >= 0 && raio <= 32) {
+      raiz.style.setProperty('--raio', `${raio}px`);
+      raiz.classList.add('e-raio');
+    }
+    const fontes = {
+      sistema: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+      serifa: 'Georgia, "Times New Roman", serif',
+    };
+    if (fontes[q.get('fonte')]) {
+      raiz.style.setProperty('--fonte', fontes[q.get('fonte')]);
+      raiz.classList.add('e-fonte');
+    }
+    const dens = q.get('dens');
+    if (dens === 'compacta' || dens === 'ampla') raiz.classList.add(`e-${dens}`);
+    if (q.get('cab') === '0') raiz.classList.add('e-sem-cab');
+    if (q.get('login') === '0') raiz.classList.add('e-sem-conta');
+    if (q.get('leg') === '0') raiz.classList.add('e-sem-leg');
+    if (q.get('tit') === '0') raiz.classList.add('e-sem-tit');
+  } catch {}
   // Incorporada no site da psicóloga (iframe): o Google, a Microsoft e o WhatsApp não abrem dentro
   // de iframe, então esses links vão para uma aba nova; e a página avisa o site da altura dela,
   // para o script de incorporação (/_/embutir.js) ajustar o quadro sem barra de rolagem.
@@ -35,7 +75,7 @@
   // Hoje (em Brasília, como os horários) em destaque na grade, como na Agenda do app.
   try {
     const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-    document.querySelectorAll(`.dia[data-data="${hoje}"]`).forEach((d) => d.classList.add('hoje'));
+    for (const d of document.querySelectorAll(`.dia[data-data="${hoje}"]`)) d.classList.add('hoje');
   } catch {}
   if (semanas.length && nav) {
     document.documentElement.classList.add('js');

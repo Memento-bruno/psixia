@@ -2,7 +2,11 @@
 //   <div data-psixia-agenda="seu-endereco"></div>
 //   <script async src="https://agenda.psixia.com.br/_/embutir.js"></script>
 // (para um link específico: data-psixia-agenda="seu-endereco/codigo"). Cria o quadro (iframe) da
-// agenda e ajusta a altura dele sozinho. Não lê nada do site e não guarda nada: só recebe da página
+// agenda e ajusta a altura dele sozinho. O visual se personaliza com atributos na mesma div:
+//   data-tema="claro|escuro"  data-cor="2549b8"  data-fundo="transparente|padrao|rrggbb"
+//   data-raio="0..32"  data-fonte="inter|sistema|serifa"  data-dens="compacta|normal|ampla"
+//   data-cab="0"  data-login="0"  data-leg="0"  data-tit="0"   (0 = esconder)
+// Sem atributos, usa o visual padrão do Psixia. Não lê nada do site e não guarda nada: só recebe da página
 // da agenda a altura dela.
 (() => {
   const BASE = 'https://agenda.psixia.com.br';
@@ -13,7 +17,23 @@
       continue;
     lugar.dataset.psixiaPronto = '1';
     const q = document.createElement('iframe');
-    q.src = `${BASE}/${caminho}`;
+    const opcoes = new URLSearchParams();
+    for (const k of [
+      'tema',
+      'cor',
+      'fundo',
+      'raio',
+      'fonte',
+      'dens',
+      'cab',
+      'login',
+      'leg',
+      'tit',
+    ]) {
+      const v = lugar.getAttribute(`data-${k}`);
+      if (v) opcoes.set(k, v);
+    }
+    q.src = `${BASE}/${caminho}${opcoes.size ? `?${opcoes}` : ''}`;
     q.title = 'Agenda de horários';
     q.loading = 'lazy';
     q.referrerPolicy = 'no-referrer';

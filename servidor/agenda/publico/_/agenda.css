@@ -42,6 +42,39 @@
     color-scheme: dark;
   }
 }
+/* Tema escolhido na incorporação (?tema=claro|escuro): vale sobre o do aparelho. */
+:root.t-claro {
+  --fundo: #f3f5f9;
+  --cartao: #ffffff;
+  --texto: #111827;
+  --suave: #4b5563;
+  --borda: #e5e7eb;
+  --campo: #e9edf4;
+  --indisp: #e9edf4;
+  --indisp-texto: #6b7280;
+  --primaria: #2549b8;
+  --sobre-primaria: #ffffff;
+  --destaque: #e0e9ff;
+  --erro: #b42318;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.08);
+  color-scheme: light;
+}
+:root.t-escuro {
+  --fundo: #0f1115;
+  --cartao: #15181e;
+  --texto: #e7e9ee;
+  --suave: #9aa1ad;
+  --borda: #262a33;
+  --campo: #1a1d24;
+  --indisp: #1a1d24;
+  --indisp-texto: #8a919c;
+  --primaria: #8eaaff;
+  --sobre-primaria: #0b1530;
+  --destaque: #1c2a4d;
+  --erro: #ff8a7a;
+  --sombra: none;
+  color-scheme: dark;
+}
 * {
   box-sizing: border-box;
 }
@@ -980,5 +1013,50 @@ dialog button:hover {
 @media (min-width: 1400px) {
   footer {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Personalização da agenda incorporada (parâmetros da URL lidos em agenda.js; ver embutir.js). */
+.e-fundo body {
+  background: var(--fundo);
+}
+.e-fonte body,
+.e-fonte button,
+.e-fonte input {
+  font-family: var(--fonte);
+}
+.e-raio .dias,
+.e-raio .dia,
+.e-raio .conta,
+.e-raio .navegar button {
+  border-radius: var(--raio);
+}
+.e-raio .h,
+.e-raio .conta .entrar,
+.e-raio dialog button,
+.e-raio .primario {
+  border-radius: calc(var(--raio) * 0.6);
+}
+.e-sem-cab .topo,
+.e-sem-cab .apresentacao,
+.e-sem-conta .conta,
+.e-sem-leg .legenda,
+.e-sem-tit .barra h2 {
+  display: none;
+}
+@media (min-width: 720px) {
+  .e-compacta .h {
+    min-height: 24px;
+    font-size: 13px;
+  }
+  .e-compacta .dia li.hr {
+    padding: 1px 4px;
+    gap: 1px;
+  }
+  .e-ampla .h {
+    min-height: 40px;
+  }
+  .e-ampla .dia li.hr {
+    padding: 4px;
   }
 }
