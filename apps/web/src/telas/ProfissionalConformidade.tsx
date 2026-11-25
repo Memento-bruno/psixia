@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { AVISO_ONLINE, biosModelo, checklistDivulgacao, situacaoEpsi } from '../app/conformidade';
 import { pedir } from '../banco/cliente';
 import type { DadosProfissional } from '../banco/profissional';
+import { TRATAMENTO_PADRAO, type Tratamento } from '../banco/tratamento';
 import { SECAO } from './comum';
 
 export function SecaoEpsi() {
@@ -85,10 +86,12 @@ export function SecaoEpsi() {
 
 export function SecaoDivulgacao() {
   const [p, setP] = useState<DadosProfissional | null>();
+  const [trat, setTrat] = useState<Tratamento>(TRATAMENTO_PADRAO);
   const [online, setOnline] = useState(false);
   const [copiado, setCopiado] = useState<string>();
   useEffect(() => {
     void pedir('obterProfissional', {}).then(setP);
+    void pedir('obterTratamento', {}).then(setTrat);
     void pedir('obterConfigConformidade', {}).then((c) => setOnline(!!c.epsi?.numero));
   }, []);
   if (p === undefined) return null;
@@ -97,6 +100,8 @@ export function SecaoDivulgacao() {
     crp: p?.crp ?? '',
     cidade: p?.cidade ?? null,
     uf: p?.uf ?? null,
+    genero: trat.genero,
+    titulo: trat.titulo,
   };
   const itens = checklistDivulgacao(dados);
   const bios = biosModelo(dados, online);

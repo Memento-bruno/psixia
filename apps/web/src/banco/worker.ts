@@ -198,6 +198,7 @@ import {
 } from './sessoes';
 import { conflitosComContexto, situacaoSync } from './sincronia';
 import { salvarVozesTranscricao, vozesTranscricao } from './transcricao';
+import { obterTratamento, salvarTratamento } from './tratamento';
 import {
   ARQUIVO_BANCO_ANTIGO,
   ARQUIVO_BANCO_NOVO,
@@ -1814,6 +1815,11 @@ const tratadores: {
   },
   desligarAgendaExterna: async ({ provedor }) => {
     desligarAgendaExterna(aberto(), provedor);
+    return true;
+  },
+  obterTratamento: async () => obterTratamento(aberto()),
+  salvarTratamento: async (t) => {
+    salvarTratamento(aberto(), t);
     return true;
   },
   obterIdentidade: async () => obterIdentidade(aberto()),

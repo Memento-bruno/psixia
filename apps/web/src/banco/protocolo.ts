@@ -83,6 +83,7 @@ import type { ContaAgenda, ReservaAgenda, ReservaDoServidor } from './reservaAge
 import type { DadosSessao } from './sessoes';
 import type { ConflitoTela, SituacaoSync } from './sincronia';
 import type { VozesTranscricao } from './transcricao';
+import type { Tratamento } from './tratamento';
 
 export type Provedor = 'google' | 'microsoft';
 type Nuvem = { provedor: Provedor; token: string };
@@ -397,6 +398,8 @@ export type Pedidos = PedidosConformidade & {
   };
   salvarModeloDocumento: { pedido: { dados: DadosModeloDocumento; id?: string }; resposta: string };
   arquivarModeloDocumento: { pedido: { id: string; arquivar: boolean }; resposta: true };
+  obterTratamento: { pedido: Record<string, never>; resposta: Tratamento };
+  salvarTratamento: { pedido: Tratamento; resposta: true };
   obterIdentidade: { pedido: Record<string, never>; resposta: Identidade };
   salvarIdentidade: { pedido: Identidade; resposta: true };
   obterAgendasExternas: { pedido: Record<string, never>; resposta: AgendaExterna[] };

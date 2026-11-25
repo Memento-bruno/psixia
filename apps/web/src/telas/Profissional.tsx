@@ -10,6 +10,14 @@ import { EVENTO_PIX } from '../app/pix';
 import { svgQr } from '../app/qr';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { DadosProfissional, Imagem, TipoImagem } from '../banco/profissional';
+import {
+  type Genero,
+  NOME_GENERO,
+  TITULOS,
+  TRATAMENTO_PADRAO,
+  type Tratamento,
+  tituloDe,
+} from '../banco/tratamento';
 import { BotaoCopiar } from './Copiar';
 import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { SecaoDivulgacao, SecaoEpsi } from './ProfissionalConformidade';
@@ -139,6 +147,7 @@ export function TelaProfissional() {
             Salvar dados
           </Botao>
         </form>
+        <SecaoTratamento />
         <SecaoPix />
         <section className={SECAO}>
           <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
@@ -465,5 +474,69 @@ export function EscolherImagem({
       </div>
       {erro && <p className="m-0 text-xs text-perigo">{erro}</p>}
     </div>
+  );
+}
+
+/** Como o profissional quer ser chamado: vale para a bio e para os textos gerados (25/11). */
+function SecaoTratamento() {
+  const [t, setT] = useState<Tratamento>();
+  const [salvo, setSalvo] = useState(false);
+  useEffect(() => {
+    void pedir('obterTratamento', {}).then(setT);
+  }, []);
+  if (!t) return null;
+  const escolher = async (novo: Tratamento) => {
+    setT(novo);
+    setSalvo(false);
+    await pedir('salvarTratamento', novo);
+    setSalvo(true);
+  };
+  const titulos = TITULOS[t.genero];
+  const atual = tituloDe(t);
+  return (
+    <section aria-label="Como ser chamado" className={SECAO}>
+      <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
+        Como ser chamado
+        <Info rotulo="Sobre o tratamento">
+          Usado nos textos que o Psixia monta por você: modelos de bio, aviso de privacidade, carta
+          de destino dos arquivos e resposta a pedidos de exclusão.
+        </Info>
+      </h2>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="flex flex-col gap-1 text-sm">
+          Gênero
+          <select
+            className="rounded-ui border border-borda bg-superficie px-3 py-2"
+            value={t.genero}
+            onChange={(e) => void escolher({ genero: e.target.value as Genero, titulo: null })}
+          >
+            {(Object.keys(NOME_GENERO) as Genero[]).map((g) => (
+              <option key={g} value={g}>
+                {NOME_GENERO[g]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Título
+          <select
+            className="rounded-ui border border-borda bg-superficie px-3 py-2"
+            value={atual}
+            onChange={(e) => void escolher({ ...t, titulo: e.target.value })}
+          >
+            {titulos.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {salvo && (
+        <p role="status" className="m-0 text-sm text-sucesso">
+          Salvo.
+        </p>
+      )}
+    </section>
   );
 }
