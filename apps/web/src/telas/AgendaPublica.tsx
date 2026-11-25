@@ -19,6 +19,13 @@ import {
   publicarAgenda,
   type SituacaoPublicacao,
 } from '../app/agendaPublica';
+import {
+  codigoIframe,
+  codigoScript,
+  EMBED_PADRAO,
+  enderecoDoQuadro,
+  type OpcoesEmbed,
+} from '../app/embutirAgenda';
 import { gravarPreferencias, usePreferencias } from '../app/preferencias';
 import { svgQr } from '../app/qr';
 import { useSessao } from '../app/sessao';
@@ -299,15 +306,38 @@ function AgendaCriada({
   );
 }
 
-/** O código para pôr a agenda dentro do site da psicóloga: iframe simples ou com ajuste de altura. */
-export const codigoIframe = (endereco: string) =>
-  `<iframe src="${endereco}" title="Agenda de horários" style="width:100%;height:760px;border:0" loading="lazy"></iframe>`;
-export const codigoScript = (caminho: string) =>
-  `<div data-psixia-agenda="${caminho}"></div>\n<script async src="${AGENDA_URL}/_/embutir.js"></script>`;
+const CAMPO = 'min-h-11 rounded-ui border border-borda bg-superficie px-2 text-sm';
+
+function Escolha<T extends string>({
+  rotulo,
+  valor,
+  opcoes,
+  aoMudar,
+}: {
+  rotulo: string;
+  valor: T;
+  opcoes: readonly (readonly [T, string])[];
+  aoMudar: (v: T) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-sm">
+      {rotulo}
+      <select className={CAMPO} value={valor} onChange={(e) => aoMudar(e.target.value as T)}>
+        {opcoes.map(([v, nome]) => (
+          <option key={v} value={v}>
+            {nome}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
 
 function Incorporar({ apelido, links }: { apelido: string; links: LinkAgenda[] }) {
   const ativos = links.filter((l) => l.ativo);
   const [id, setId] = useState('principal');
+  const [op, setOp] = useState<OpcoesEmbed>(EMBED_PADRAO);
+  const mudar = (p: Partial<OpcoesEmbed>) => setOp((o) => ({ ...o, ...p }));
   const escolhido = ativos.find((l) => l.id === id) ?? ativos[0];
   if (!escolhido) return null;
   const endereco = enderecoDaAgenda(apelido, escolhido.id);
@@ -315,46 +345,139 @@ function Incorporar({ apelido, links }: { apelido: string; links: LinkAgenda[] }
   const blocos = [
     {
       titulo: 'Código com ajuste automático de altura (recomendado)',
-      codigo: codigoScript(caminho),
+      codigo: codigoScript(caminho, op),
       rotulo: 'código de incorporação com ajuste de altura',
     },
     {
       titulo: 'Só o quadro (iframe), para editores que não aceitam script',
-      codigo: codigoIframe(endereco),
+      codigo: codigoIframe(caminho, op),
       rotulo: 'código de incorporação em iframe',
     },
   ];
+  const marcas = [
+    ['cabecalho', 'Foto e nome'],
+    ['login', 'Entrar (paciente)'],
+    ['legenda', 'Legenda livre/indisponível'],
+    ['titulo', 'Título "Horários"'],
+  ] as const;
   return (
     <section
       aria-label="Incorporar no seu site"
-      className="flex flex-col gap-2 rounded-xl border border-borda p-3"
+      className="flex flex-col gap-3 rounded-xl border border-borda p-3"
     >
       <h3 className="m-0 flex items-center gap-2 text-sm font-semibold">
         Incorporar no seu site
         <Info rotulo="Sobre incorporar no site">
-          Cole o código na página do seu site (WordPress, Wix, Squarespace, Google Sites, HTML). A
-          agenda aparece ali dentro, igual à página do link. O botão de entrar com Google ou
-          Microsoft e o WhatsApp abrem numa aba nova, porque esses serviços não abrem dentro de
-          outro site. Se o seu site tiver restrição de conteúdo externo, libere{' '}
+          Escolha o visual, veja a prévia e copie o código para a página do seu site (WordPress,
+          Wix, Squarespace, Google Sites, HTML). As escolhas vão dentro do próprio código: nada fica
+          guardado em servidor. O botão de entrar com Google ou Microsoft e o WhatsApp abrem numa
+          aba nova, porque esses serviços não abrem dentro de outro site. O aviso de emergência e o
+          de privacidade ficam sempre. Se o seu site tiver restrição de conteúdo externo, libere{' '}
           {AGENDA_URL.replace('https://', '')}.
         </Info>
       </h3>
       {ativos.length > 1 && (
-        <label className="flex flex-col gap-1 text-sm">
-          Qual link incorporar
-          <select
-            className="min-h-11 rounded-ui border border-borda bg-superficie px-2"
-            value={escolhido.id}
-            onChange={(e) => setId(e.target.value)}
-          >
-            {ativos.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.nome}
-              </option>
-            ))}
-          </select>
-        </label>
+        <Escolha
+          rotulo="Qual link incorporar"
+          valor={escolhido.id}
+          opcoes={ativos.map((l) => [l.id, l.nome] as const)}
+          aoMudar={setId}
+        />
       )}
+      <fieldset
+        aria-label="Visual da agenda incorporada"
+        className="m-0 grid grid-cols-2 gap-2 border-0 p-0 sm:grid-cols-3"
+      >
+        <Escolha
+          rotulo="Tema"
+          valor={op.tema}
+          opcoes={[
+            ['auto', 'Igual ao aparelho'],
+            ['claro', 'Claro'],
+            ['escuro', 'Escuro'],
+          ]}
+          aoMudar={(tema) => mudar({ tema })}
+        />
+        <Escolha
+          rotulo="Fundo"
+          valor={op.fundo}
+          opcoes={[
+            ['transparente', 'Transparente (usa o do site)'],
+            ['padrao', 'Cinza do Psixia'],
+          ]}
+          aoMudar={(fundo) => mudar({ fundo })}
+        />
+        <Escolha
+          rotulo="Fonte"
+          valor={op.fonte}
+          opcoes={[
+            ['inter', 'Inter (Psixia)'],
+            ['sistema', 'Do aparelho'],
+            ['serifa', 'Com serifa'],
+          ]}
+          aoMudar={(fonte) => mudar({ fonte })}
+        />
+        <Escolha
+          rotulo="Espaço entre horários"
+          valor={op.dens}
+          opcoes={[
+            ['compacta', 'Compacto'],
+            ['normal', 'Normal'],
+            ['ampla', 'Folgado'],
+          ]}
+          aoMudar={(dens) => mudar({ dens })}
+        />
+        <label className="flex flex-col gap-1 text-sm">
+          Cor principal
+          <span className="flex items-center gap-2">
+            <input
+              type="color"
+              aria-label="Cor principal"
+              className="h-11 w-14 rounded-ui border border-borda bg-superficie p-1"
+              value={/^[0-9a-fA-F]{6}$/.test(op.cor) ? `#${op.cor}` : '#2549b8'}
+              onChange={(e) => mudar({ cor: e.target.value.slice(1) })}
+            />
+            {op.cor && (
+              <Botao tamanho="medio" variante="fantasma" onClick={() => mudar({ cor: '' })}>
+                Usar a do consultório
+              </Botao>
+            )}
+          </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Cantos arredondados ({op.raio} px)
+          <input
+            type="range"
+            min={0}
+            max={32}
+            step={2}
+            value={op.raio}
+            onChange={(e) => mudar({ raio: Number(e.target.value) })}
+            className="min-h-11"
+          />
+        </label>
+        <div className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 sm:col-span-3">
+          {marcas.map(([chave, nome]) => (
+            <label key={chave} className="flex min-h-11 items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={op[chave]}
+                onChange={(e) => mudar({ [chave]: e.target.checked })}
+              />
+              {nome}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="flex flex-col gap-1">
+        <span className="text-sm text-texto-suave">Prévia</span>
+        <iframe
+          title="Prévia da agenda incorporada"
+          src={enderecoDoQuadro(caminho, op)}
+          loading="lazy"
+          className={`h-[34rem] w-full rounded-ui border border-borda ${op.tema === 'escuro' ? 'bg-neutral-900' : 'bg-white'}`}
+        />
+      </div>
       {blocos.map((b) => (
         <div key={b.rotulo} className="flex flex-col gap-1.5">
           <span className="text-sm text-texto-suave">{b.titulo}</span>

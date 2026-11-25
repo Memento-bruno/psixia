@@ -20,6 +20,8 @@ import conexoes from './conexoes.json' with { type: 'json' };
 //   dele (scripts/montar-site-provas.mjs): a página não fala com o Hugging Face.
 // Só no build, porque o servidor de desenvolvimento do Vite precisa de scripts e websocket próprios.
 export const CONEXOES_NUVEM: readonly string[] = conexoes.nuvem;
+// A prévia da agenda incorporada (Configurações › Agenda pública) é um quadro da própria agenda.
+const FRAMES_AGENDA = CONEXOES_NUVEM.filter((c) => c.includes('agenda'));
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'wasm-unsafe-eval'",
@@ -28,6 +30,7 @@ const CSP = [
   "font-src 'self'",
   `connect-src 'self' ${CONEXOES_NUVEM.join(' ')}`,
   "worker-src 'self'",
+  `frame-src ${FRAMES_AGENDA.join(' ')}`,
   "form-action 'none'",
   "base-uri 'none'",
 ].join('; ');

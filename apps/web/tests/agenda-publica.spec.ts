@@ -130,6 +130,16 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await expect(incorporar).toContainText('data-psixia-agenda="joana-inventada"');
   await expect(incorporar).toContainText(`${AGENDA}/_/embutir.js`);
   await expect(incorporar).toContainText(`<iframe src="${AGENDA}/joana-inventada"`);
+  // Personalizar o visual: o código e a prévia acompanham as escolhas.
+  await incorporar.getByLabel('Tema').selectOption('escuro');
+  await incorporar.getByLabel('Fonte').selectOption('serifa');
+  await incorporar.getByRole('checkbox', { name: 'Foto e nome' }).uncheck();
+  await expect(incorporar).toContainText('data-tema="escuro" data-fonte="serifa" data-cab="0"');
+  await expect(incorporar).toContainText('?tema=escuro&fonte=serifa&cab=0"');
+  await expect(incorporar.locator('iframe[title="Prévia da agenda incorporada"]')).toHaveAttribute(
+    'src',
+    `${AGENDA}/joana-inventada?tema=escuro&fonte=serifa&cab=0`,
+  );
 
   // A página pública (o que o visitante recebe) mostra a grade e nunca o WhatsApp nem o modelo.
   const ver = await rotearVer(srv, 'joana-inventada');
@@ -330,15 +340,21 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
   await visitante.route('https://site-da-psicologa.example/', (r) =>
     r.fulfill({
       contentType: 'text/html',
-      body: `<!doctype html><title>Site</title><div data-psixia-agenda="joana-inventada"></div><script src="${AGENDA}/_/embutir.js"></script>`,
+      body: `<!doctype html><title>Site</title><div data-psixia-agenda="joana-inventada" data-tema="escuro" data-cor="aa3377" data-raio="4" data-cab="0" data-fundo="padrao"></div><script src="${AGENDA}/_/embutir.js"></script>`,
     }),
   );
   const site = await visitante.newPage();
-  const resposta = site.waitForResponse(`${AGENDA}/joana-inventada`);
+  const resposta = site.waitForResponse((r) => r.url().startsWith(`${AGENDA}/joana-inventada`));
   await site.goto('https://site-da-psicologa.example/');
   const quadro = site.frameLocator('iframe[title="Agenda de horários"]');
-  await expect(quadro.getByRole('heading', { level: 1 })).toHaveText('Joana Inventada Araújo');
   await expect(quadro.locator('html')).toHaveClass(/embutida/);
+  // O visual pedido no código: tema escuro, cor, cantos, fundo do Psixia e sem foto e nome.
+  await expect(quadro.locator('html')).toHaveClass(/t-escuro/);
+  await expect(quadro.locator('html')).toHaveClass(/e-raio/);
+  await expect(quadro.locator('html')).toHaveClass(/e-fundo/);
+  await expect(quadro.locator('html')).toHaveCSS('--cor', '#aa3377');
+  await expect(quadro.locator('.topo')).toBeHidden();
+  await expect(quadro.locator('.h.livre').first()).toBeVisible();
   await expect
     .poll(async () => site.locator('iframe').evaluate((q) => (q as HTMLIFrameElement).style.height))
     .toMatch(/^\d+px$/);
