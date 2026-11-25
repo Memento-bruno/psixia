@@ -3,8 +3,6 @@ import { aplicarCorClinica, aplicarTema, lerCorClinicaGuardada, lerTema } from '
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { pediuDemonstracao } from './app/demonstracao';
-import { DOMINIO, noEnderecoAntigo } from './app/endereco';
 import { ProvedorSessao } from './app/sessao';
 import { ProvedorSincronia } from './app/sincronia';
 import { pedir } from './banco/cliente';
@@ -13,10 +11,6 @@ import { iniciarUso } from './nuvem/usoApi';
 import { roteador } from './rotas';
 import { PedirCodigoDoLogin } from './telas/CodigoDoLogin';
 import './estilo.css';
-
-// A demonstração não tem conta nem dados no navegador: no endereço antigo, vai direto para o domínio.
-if (DOMINIO && noEnderecoAntigo() && pediuDemonstracao())
-  location.replace(`https://${DOMINIO}${location.pathname}${location.search}`);
 
 aplicarTema(lerTema());
 aplicarCorClinica(lerCorClinicaGuardada());
