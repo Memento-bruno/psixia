@@ -85,6 +85,7 @@ export function TelaProfissional() {
         info="Saem no recibo e na declaração. Endereço, telefone e e-mail saem numa linha no pé do documento."
       />
       <CorpoTela colunas>
+        {/* Duas colunas: o formulário alto à esquerda, os cartões menores empilhados à direita. */}
         <form onSubmit={(e) => void salvar(e)} noValidate className={SECAO}>
           <h2 className="m-0 text-sm font-semibold">Dados para os documentos</h2>
           <CampoTexto
@@ -147,20 +148,22 @@ export function TelaProfissional() {
             Salvar dados
           </Botao>
         </form>
-        <SecaoTratamento />
-        <SecaoPix />
-        <section className={SECAO}>
-          <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
-          {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
-          <div className="flex flex-wrap gap-x-10 gap-y-5">
-            <EscolherImagem tipo="foto" rotulo="Foto" />
-            <EscolherImagem tipo="logo" rotulo="Logo" />
-            <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
-          </div>
-        </section>
-        {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
-        <SecaoEpsi />
-        <SecaoDivulgacao />
+        <div className="flex min-w-0 flex-col gap-4">
+          <SecaoTratamento />
+          <SecaoPix />
+          <section className={SECAO}>
+            <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
+            {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
+            <div className="flex flex-wrap gap-x-10 gap-y-5">
+              <EscolherImagem tipo="foto" rotulo="Foto" />
+              <EscolherImagem tipo="logo" rotulo="Logo" />
+              <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
+            </div>
+          </section>
+          {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
+          <SecaoEpsi />
+          <SecaoDivulgacao />
+        </div>
       </CorpoTela>
     </>
   );
