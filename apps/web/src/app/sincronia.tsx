@@ -18,7 +18,6 @@ import { aoGravar, ErroBanco, pedir } from '../banco/cliente';
 import type { SituacaoSync } from '../banco/sincronia';
 import { acessoGuardado, esquecerAcesso } from '../nuvem/conta';
 import { acessoDaConta, contaRecusada, recusarAcesso } from './conta';
-import { emDemonstracao } from './demonstracao';
 import { useSessao } from './sessao';
 
 /** Com o app na tela, olha a nuvem de tempos em tempos (o que outro aparelho mandou). */
@@ -129,7 +128,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (app.situacao !== 'aberto' || emDemonstracao()) {
+    if (app.situacao !== 'aberto') {
       ligada.current = false;
       setSituacao(undefined);
       setRodada({ tipo: 'parado' });
