@@ -132,6 +132,15 @@ test('configurações: destino dos arquivos, kit LGPD, e-Psi e divulgação éti
     'Sem preço como chamariz',
   );
   await expect(divulgacao).toContainText('CRP 06/123456');
+  await expect(divulgacao).toContainText('Psicóloga · CRP');
+  // Como ser chamado (25/11): a bio passa para o masculino.
+  const tratamento = page.getByRole('region', { name: 'Como ser chamado' });
+  await tratamento.getByLabel('Gênero').selectOption('m');
+  await expect(tratamento.getByRole('status')).toContainText('Salvo');
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Divulgação ética' })).toContainText(
+    'Psicólogo · CRP',
+  );
 
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Prontuário e LGPD/ }).click();
@@ -147,7 +156,7 @@ test('configurações: destino dos arquivos, kit LGPD, e-Psi e divulgação éti
 
   const aviso = page.getByRole('region', { name: 'Aviso de privacidade para pacientes' });
   await aviso.getByText('Ver o texto').click();
-  await expect(aviso).toContainText('Joana Inventada Araújo, psicóloga, CRP 06/123456');
+  await expect(aviso).toContainText('Joana Inventada Araújo, psicólogo, CRP 06/123456');
   await expect(
     page.getByRole('region', { name: 'Registro das operações de tratamento' }),
   ).toContainText('Google Drive');

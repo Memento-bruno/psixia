@@ -101,4 +101,23 @@ describe('textos da conformidade', () => {
     }
     expect(bios[0]?.texto).toContain('Presencial em Campinas/SP e online');
   });
+
+  it('bio e textos respeitam o gênero e o título escolhidos', () => {
+    const fem = biosModelo(ana, false);
+    expect(fem[0]?.texto).toContain('Psicóloga · CRP');
+    const masc = biosModelo({ ...ana, genero: 'm' }, false);
+    expect(masc[0]?.texto).toContain('Psicólogo · CRP');
+    expect(masc[1]?.texto).toContain('psicólogo (CRP');
+    expect(masc.map((b) => b.texto).join()).not.toMatch(/psicóloga/i);
+    const psi = biosModelo({ ...ana, genero: 'n', titulo: 'Psi' }, false);
+    expect(psi[0]?.texto).toContain('Psi · CRP');
+    const aviso = JSON.stringify(avisoDePrivacidade({ ...ana, genero: 'm' }));
+    expect(aviso).not.toMatch(/psicóloga/i);
+    const resposta = respostaAoPedido(
+      'João Silva',
+      { pedidoEm: '2026-11-01', aPartirDe: '2031-11-01' },
+      { ...ana, genero: 'm' },
+    );
+    expect(resposta).toContain('Psicólogo · CRP');
+  });
 });

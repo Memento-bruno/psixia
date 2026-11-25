@@ -4,6 +4,8 @@
 // de divulgação e os modelos de bio. São modelos: a psicóloga revisa antes de usar.
 import { dataBr } from '@psixia/core';
 import type { AvisoGuarda, DestinoArquivos } from '../banco/conformidade';
+import { type Genero, tituloDe } from '../banco/tratamento';
+import { flexionar } from './tratamento';
 
 export const LINK_SATEPSI = 'https://satepsi.cfp.org.br/';
 
@@ -15,7 +17,12 @@ export type Psicologa = {
   telefone?: string | null;
   cidade?: string | null;
   uf?: string | null;
+  /** Como o profissional quer ser chamado (Dados profissionais); sem isto, feminino. */
+  genero?: Genero;
+  titulo?: string | null;
 };
+
+const tituloPsi = (p: Psicologa) => tituloDe({ genero: p.genero ?? 'f', titulo: p.titulo ?? null });
 
 const PRAZO =
   'A Resolução CFP 01/2009 pede que o prontuário fique guardado por no mínimo 5 anos desde o último atendimento.';
@@ -44,14 +51,17 @@ export function respostaAoPedido(
   p: Psicologa,
 ): string {
   const primeiro = paciente.trim().split(/\s+/)[0] ?? paciente;
-  return [
-    `Olá, ${primeiro}. Recebi seu pedido de exclusão dos seus dados, feito em ${dataBr(pedido.pedidoEm)}.`,
-    'Os dados de contato e de cobrança deixam de ser usados para qualquer outra finalidade a partir de agora.',
-    `O prontuário psicológico, porém, precisa ficar guardado por no mínimo 5 anos desde o último atendimento, por obrigação do Conselho Federal de Psicologia (Resolução CFP 01/2009). A Lei Geral de Proteção de Dados permite essa guarda quando ela é exigida por lei (art. 16, I). Ele continua sigiloso e protegido.`,
-    `A partir de ${dataBr(pedido.aPartirDe)}, o prontuário poderá ser apagado de vez, e eu farei isso.`,
-    'Você tem direito a uma cópia do seu prontuário a qualquer momento. É só pedir.',
-    `${p.nome}\nPsicóloga · CRP ${p.crp}`,
-  ].join('\n\n');
+  return flexionar(
+    [
+      `Olá, ${primeiro}. Recebi seu pedido de exclusão dos seus dados, feito em ${dataBr(pedido.pedidoEm)}.`,
+      'Os dados de contato e de cobrança deixam de ser usados para qualquer outra finalidade a partir de agora.',
+      `O prontuário psicológico, porém, precisa ficar guardado por no mínimo 5 anos desde o último atendimento, por obrigação do Conselho Federal de Psicologia (Resolução CFP 01/2009). A Lei Geral de Proteção de Dados permite essa guarda quando ela é exigida por lei (art. 16, I). Ele continua sigiloso e protegido.`,
+      `A partir de ${dataBr(pedido.aPartirDe)}, o prontuário poderá ser apagado de vez, e eu farei isso.`,
+      'Você tem direito a uma cópia do seu prontuário a qualquer momento. É só pedir.',
+      `${p.nome}\n${tituloPsi(p)} · CRP ${p.crp}`,
+    ].join('\n\n'),
+    p.genero,
+  );
 }
 
 // ─── Atendimento online (Res. CFP 11/2018) ───────────────────────────────────────────────────
@@ -90,14 +100,14 @@ const contato = (p: Psicologa) =>
   [p.email, p.telefone].filter((x) => x?.trim()).join(' · ') || '(seu e-mail ou telefone)';
 
 /** Modelo de aviso de privacidade para entregar ao paciente no início do atendimento. */
-export function avisoDePrivacidade(p: Psicologa): SecaoTexto[] {
+function avisoDePrivacidadeBase(p: Psicologa): SecaoTexto[] {
   return [
     {
       titulo: 'Quem cuida dos seus dados',
       itens: [
         {
           pergunta: 'Controladora',
-          resposta: `${p.nome}, psicóloga, CRP ${p.crp}. Contato para assuntos de dados pessoais: ${contato(p)}.`,
+          resposta: `${p.nome}, ${tituloPsi(p).toLowerCase()}, CRP ${p.crp}. Contato para assuntos de dados pessoais: ${contato(p)}.`,
         },
       ],
     },
@@ -177,7 +187,7 @@ export type UsoDoApp = {
 const NOME_NUVEM = { google: 'Google Drive', microsoft: 'Microsoft OneDrive' } as const;
 
 /** Registro simples das operações de tratamento (LGPD, art. 37), gerado pelo que o app faz. */
-export function registroDeOperacoes(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
+function registroDeOperacoesBase(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
   const operacoes: SecaoTexto['itens'] = [
     {
       pergunta: 'Cadastro de pacientes',
@@ -269,7 +279,7 @@ export function registroDeOperacoes(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
  * Carta à colega que cuidará dos arquivos se a psicóloga não puder mais (Código de Ética, art. 15).
  * Diz a verdade sobre o acesso: não há chave reserva; depende da conta e dos backups.
  */
-export function cartaDestino(p: Psicologa, d: DestinoArquivos, conta: string | null): SecaoTexto[] {
+function cartaDestinoBase(p: Psicologa, d: DestinoArquivos, conta: string | null): SecaoTexto[] {
   const contatoColega = [d.telefone, d.email].filter(Boolean).join(' · ');
   return [
     {
@@ -370,9 +380,17 @@ export type Bio = { id: string; titulo: string; texto: string; limite: number };
 
 /** Modelos de bio: Instagram (até 150 caracteres) e Perfil de Empresa no Google (até 750). */
 export function biosModelo(
-  p: { nome: string; crp: string; cidade?: string | null; uf?: string | null },
+  p: {
+    nome: string;
+    crp: string;
+    cidade?: string | null;
+    uf?: string | null;
+    genero?: Genero;
+    titulo?: string | null;
+  },
   online: boolean,
 ): Bio[] {
+  const titulo = tituloPsi(p);
   const nome = p.nome.trim() || 'Seu nome';
   const crp = p.crp.trim() || '00/000000';
   const lugar = [p.cidade, p.uf].filter((x) => x?.trim()).join('/');
@@ -383,7 +401,7 @@ export function biosModelo(
       titulo: 'Instagram',
       limite: 150,
       texto: [
-        `Psicóloga · CRP ${crp}`,
+        `${titulo} · CRP ${crp}`,
         'Psicoterapia para adultos',
         onde || 'Atendimento com hora marcada',
         'Agende pelo link',
@@ -393,7 +411,40 @@ export function biosModelo(
       id: 'google',
       titulo: 'Perfil de Empresa no Google',
       limite: 750,
-      texto: `${nome}, psicóloga (CRP ${crp}). Atendimento psicológico para adultos${onde ? `, ${onde.toLowerCase()}` : ''}, com hora marcada. Sessões com sigilo, conforme o Código de Ética do Psicólogo. Para agendar ou tirar dúvidas, entre em contato pelo telefone ou pelo WhatsApp.`,
+      texto: `${nome}, ${titulo.toLowerCase()} (CRP ${crp}). Atendimento psicológico para adultos${onde ? `, ${onde.toLowerCase()}` : ''}, com hora marcada. Sessões com sigilo, conforme o Código de Ética do Psicólogo. Para agendar ou tirar dúvidas, entre em contato pelo telefone ou pelo WhatsApp.`,
     },
   ];
+}
+
+/** avisoDePrivacidade: com o gênero escolhido em Dados profissionais. */
+export function avisoDePrivacidade(p: Psicologa): SecaoTexto[] {
+  return avisoDePrivacidadeBase(p).map((sec) => ({
+    titulo: flexionar(sec.titulo, p.genero),
+    itens: sec.itens.map((i) => ({
+      pergunta: flexionar(i.pergunta, p.genero),
+      resposta: flexionar(i.resposta, p.genero),
+    })),
+  }));
+}
+
+/** registroDeOperacoes: com o gênero escolhido em Dados profissionais. */
+export function registroDeOperacoes(p: Psicologa, uso: UsoDoApp): SecaoTexto[] {
+  return registroDeOperacoesBase(p, uso).map((sec) => ({
+    titulo: flexionar(sec.titulo, p.genero),
+    itens: sec.itens.map((i) => ({
+      pergunta: flexionar(i.pergunta, p.genero),
+      resposta: flexionar(i.resposta, p.genero),
+    })),
+  }));
+}
+
+/** cartaDestino: com o gênero escolhido em Dados profissionais. */
+export function cartaDestino(p: Psicologa, d: DestinoArquivos, conta: string | null): SecaoTexto[] {
+  return cartaDestinoBase(p, d, conta).map((sec) => ({
+    titulo: flexionar(sec.titulo, p.genero),
+    itens: sec.itens.map((i) => ({
+      pergunta: flexionar(i.pergunta, p.genero),
+      resposta: flexionar(i.resposta, p.genero),
+    })),
+  }));
 }

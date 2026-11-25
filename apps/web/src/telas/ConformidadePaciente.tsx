@@ -17,7 +17,13 @@ import {
   Video,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
-import { AVISO_ONLINE, LINK_SATEPSI, respostaAoPedido, situacaoEpsi } from '../app/conformidade';
+import {
+  AVISO_ONLINE,
+  LINK_SATEPSI,
+  type Psicologa,
+  respostaAoPedido,
+  situacaoEpsi,
+} from '../app/conformidade';
 import { confirmarApagar } from '../app/guarda';
 import { pedir } from '../banco/cliente';
 import type {
@@ -603,10 +609,16 @@ function GuardaEExclusao({
   const [pedidoEm, setPedidoEm] = useState(hojeLocal());
   const [erro, setErro] = useState<string>();
   const [copiado, setCopiado] = useState(false);
-  const [psicologa, setPsicologa] = useState<{ nome: string; crp: string }>();
+  const [psicologa, setPsicologa] = useState<Psicologa>();
   useEffect(() => {
-    void pedir('obterProfissional', {}).then((p) =>
-      setPsicologa({ nome: p?.nome ?? '', crp: p?.crp ?? '' }),
+    void Promise.all([pedir('obterProfissional', {}), pedir('obterTratamento', {})]).then(
+      ([p, t]) =>
+        setPsicologa({
+          nome: p?.nome ?? '',
+          crp: p?.crp ?? '',
+          genero: t.genero,
+          titulo: t.titulo,
+        }),
     );
   }, []);
   if (!c) return null;

@@ -25,6 +25,7 @@ import {
 import { pedir } from '../banco/cliente';
 import type { DestinoArquivos, LembretePedido } from '../banco/conformidade';
 import type { DadosProfissional } from '../banco/profissional';
+import { TRATAMENTO_PADRAO, type Tratamento } from '../banco/tratamento';
 import { documentoSemPaciente } from '../documentos/conformidade';
 import { entregar, FaltaProfissional } from '../documentos/emitir';
 import { NOME_CONTA } from './Conta';
@@ -58,7 +59,9 @@ function Cartao({
   );
 }
 
-const psicologa = (p: DadosProfissional | null): Psicologa => ({
+const psicologa = (p: DadosProfissional | null, t: Tratamento): Psicologa => ({
+  genero: t.genero,
+  titulo: t.titulo,
   nome: p?.nome || 'Seu nome',
   crp: p?.crp || '00/000000',
   email: p?.email ?? null,
@@ -69,10 +72,12 @@ const psicologa = (p: DadosProfissional | null): Psicologa => ({
 
 export function TelaLgpd() {
   const [prof, setProf] = useState<DadosProfissional | null>();
+  const [trat, setTrat] = useState<Tratamento>(TRATAMENTO_PADRAO);
   const [uso, setUso] = useState<UsoDoApp>();
   const [conta, setConta] = useState<string | null>(null);
   useEffect(() => {
     void pedir('obterProfissional', {}).then(setProf);
+    void pedir('obterTratamento', {}).then(setTrat);
     void Promise.all([
       pedir('modoDeEntrada', {}),
       pedir('obterAgendasExternas', {}),
@@ -104,7 +109,7 @@ export function TelaLgpd() {
         <div className="grid grid-cols-1 items-start gap-4 px-4 pt-4 pb-8 lg:px-6 xl:grid-cols-2">
           <Guarda />
           <Destino
-            psicologa={psicologa(prof)}
+            psicologa={psicologa(prof, trat)}
             conta={conta}
             incompleto={!prof?.nome || !prof.crp}
           />
@@ -112,13 +117,13 @@ export function TelaLgpd() {
             icone={FileText}
             titulo="Aviso de privacidade para pacientes"
             sobre="Entregue no início do atendimento (junto do contrato, por exemplo). Diz quem cuida dos dados, para quê, por quanto tempo e quais são os direitos do paciente."
-            secoes={avisoDePrivacidade(psicologa(prof))}
+            secoes={avisoDePrivacidade(psicologa(prof, trat))}
           />
           <ModeloTexto
             icone={FileText}
             titulo="Registro das operações de tratamento"
             sobre="O registro que a LGPD pede (art. 37), montado a partir do que está ligado no seu Psixia: nuvem, agenda e WhatsApp. Guarde com seus documentos e atualize quando ligar ou desligar algo."
-            secoes={registroDeOperacoes(psicologa(prof), uso)}
+            secoes={registroDeOperacoes(psicologa(prof, trat), uso)}
           />
         </div>
       )}
