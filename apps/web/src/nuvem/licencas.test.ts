@@ -2,6 +2,7 @@
 // servidor/rotasLicenca.ts), com o SQLite do Node no lugar do Durable Object.
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { guardarAnexo, lerAnexo, MAX_ANEXOS } from '../../../../servidor/anexos';
 import {
   LIMITE_POR_ENDERECO,
   listarFeedbacks,
@@ -440,5 +441,99 @@ describe('Feedbacks da página de suporte', () => {
     await executar(b, env, 'feedback-enviar', { ip: '203.0.113.9', pedido: pedido() }, T0);
     const linha = b.exec('SELECT * FROM feedbacks')[0];
     expect(JSON.stringify(linha)).not.toContain('203.0.113.9');
+  });
+});
+
+describe('Anexos do suporte (só imagem e vídeo)', () => {
+  const env = { SERVIDOR_SEGREDO: 'segredo-de-teste' };
+  const comCabecalho = (cab: number[], total = 64) => {
+    const b = new Uint8Array(total);
+    b.set(cab);
+    return b;
+  };
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+  const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  const MP4 = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d];
+  const ZIP = [0x50, 0x4b, 0x03, 0x04];
+  async function novoRelato() {
+    const b = novoBanco();
+    prepararFeedbacks(b);
+    const r = (await executar(
+      b,
+      env,
+      'feedback-enviar',
+      {
+        ip: '1.1.1.1',
+        pedido: { tipo: 'bug', mensagem: 'A agenda não abre no dia 12.', aberta: 9000 },
+      },
+      T0,
+    )) as { id: number; chave: string };
+    return { b, ...r };
+  }
+
+  it('aceita imagem e vídeo, lista na administração e devolve os mesmos bytes', async () => {
+    const { b, id, chave } = await novoRelato();
+    const video = comCabecalho(MP4, 2_500_000);
+    video[2_000_000] = 77;
+    const v = guardarAnexo(b, id, chave, 'tela.mp4', 'video/mp4', video, T0 + 1000);
+    guardarAnexo(b, id, chave, 'foto.JPG', 'image/jpeg', comCabecalho(JPEG), T0 + 1000);
+    guardarAnexo(b, id, chave, 'print.png', '', comCabecalho(PNG), T0 + 1000);
+    const l = listarFeedbacks(b);
+    expect(l.itens[0]?.anexos.map((a) => a.tipo)).toEqual(['video/mp4', 'image/jpeg', 'image/png']);
+    expect(lerAnexo(b, v.id, 2_000_000, 2_000_000)[0]).toBe(77);
+    expect(Buffer.from(lerAnexo(b, v.id, 0, video.length - 1)).equals(video)).toBe(true);
+  });
+
+  it('recusa tudo que não é imagem ou vídeo, pela extensão, pelo tipo e pelo conteúdo', async () => {
+    const { b, id, chave } = await novoRelato();
+    const tenta = (nome: string, mime: string, bytes: Uint8Array) => () =>
+      guardarAnexo(b, id, chave, nome, mime, bytes, T0 + 1000);
+    expect(tenta('a.pdf', 'application/pdf', comCabecalho(JPEG))).toThrow(/Só imagens/);
+    expect(tenta('a.svg', 'image/svg+xml', comCabecalho(JPEG))).toThrow(/Só imagens/);
+    expect(tenta('a.exe', 'image/jpeg', comCabecalho(JPEG))).toThrow(/Só imagens/);
+    expect(tenta('semextensao', 'image/jpeg', comCabecalho(JPEG))).toThrow(/Só imagens/);
+    // extensão de imagem com tipo de documento
+    expect(tenta('a.jpg', 'application/pdf', comCabecalho(JPEG))).toThrow(/Só imagens/);
+    // extensão e tipo certos, mas o conteúdo é um zip
+    expect(tenta('a.jpg', 'image/jpeg', comCabecalho(ZIP))).toThrow(/não é uma imagem ou vídeo/);
+    expect(tenta('a.mp4', 'video/mp4', comCabecalho(ZIP))).toThrow(/não é uma imagem ou vídeo/);
+    // extensão de vídeo com conteúdo de imagem
+    expect(tenta('a.mp4', 'video/mp4', comCabecalho(JPEG))).toThrow(/não é uma imagem ou vídeo/);
+    expect(listarFeedbacks(b).itens[0]?.anexos).toHaveLength(0);
+  });
+
+  it('respeita limites, número de anexos, chave e janela de tempo', async () => {
+    const { b, id, chave } = await novoRelato();
+    const img = comCabecalho(JPEG);
+    expect(() => guardarAnexo(b, id, 'errada', 'a.jpg', 'image/jpeg', img, T0 + 1000)).toThrow(
+      /não encontrado/,
+    );
+    expect(() => guardarAnexo(b, id, chave, 'a.jpg', 'image/jpeg', img, T0 + 20 * 60_000)).toThrow(
+      /Passou o tempo/,
+    );
+    expect(() =>
+      guardarAnexo(
+        b,
+        id,
+        chave,
+        'a.jpg',
+        'image/jpeg',
+        comCabecalho(JPEG, 9 * 1024 * 1024),
+        T0 + 1000,
+      ),
+    ).toThrow(/limite/);
+    for (let i = 0; i < MAX_ANEXOS; i++)
+      guardarAnexo(b, id, chave, `a${i}.jpg`, 'image/jpeg', img, T0 + 1000);
+    expect(() => guardarAnexo(b, id, chave, 'b.jpg', 'image/jpeg', img, T0 + 1000)).toThrow(
+      /No máximo/,
+    );
+  });
+
+  it('apagar o relato apaga os anexos', async () => {
+    const { b, id, chave } = await novoRelato();
+    guardarAnexo(b, id, chave, 'a.jpg', 'image/jpeg', comCabecalho(JPEG), T0 + 1000);
+    await executar(b, env, 'admin-feedback-apagar', { id });
+    expect(Number(b.exec('SELECT COUNT(*) AS n FROM anexos')[0]?.n)).toBe(0);
+    expect(Number(b.exec('SELECT COUNT(*) AS n FROM anexo_partes')[0]?.n)).toBe(0);
   });
 });

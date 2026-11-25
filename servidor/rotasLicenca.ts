@@ -11,6 +11,7 @@
 
 import { svgQr } from '../apps/web/src/app/qr';
 import { ADMIN_CSS, ADMIN_HTML, ADMIN_JS } from './admin';
+import { guardarAnexo, infoAnexo, lerAnexo, MAX_VIDEO } from './anexos';
 import {
   apagarFeedback,
   listarFeedbacks,
@@ -88,7 +89,9 @@ export class Licencas {
     estado: EstadoLicencas,
     private readonly env: EnvLicenca,
   ) {
-    this.banco = { exec: (q, ...p) => estado.storage.sql.exec(q, ...p).toArray() };
+    this.banco = {
+      exec: (q, ...p) => estado.storage.sql.exec(q, ...(p as (string | number | null)[])).toArray(),
+    };
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -97,15 +100,51 @@ export class Licencas {
       prepararFeedbacks(this.banco);
       this.pronto = true;
     }
-    const { acao, ...d } = (await req.json()) as { acao: string } & Record<string, unknown>;
+    const rota = new URL(req.url).pathname;
     try {
+      if (rota === '/anexo-enviar') return await this.receberAnexo(req);
+      if (rota === '/anexo-baixar') return this.entregarAnexo(req);
+      const { acao, ...d } = (await req.json()) as { acao: string } & Record<string, unknown>;
       return respostaJson(await executar(this.banco, this.env, acao, d));
     } catch (e) {
       if (e instanceof ErroLicenca)
         return respostaJson({ erro: e.codigo, mensagem: e.message }, e.status);
-      console.log(JSON.stringify({ licencas: acao, falha: String(e) }));
+      console.log(JSON.stringify({ licencas: rota, falha: String(e) }));
       return respostaJson({ erro: 'falha', mensagem: 'Falha no servidor de licenças.' }, 500);
     }
+  }
+
+  /** Anexo de um relato: o corpo é o arquivo; o resto vai na URL. */
+  private async receberAnexo(req: Request): Promise<Response> {
+    const q = new URL(req.url).searchParams;
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    const r = guardarAnexo(
+      this.banco,
+      Number(q.get('relato')),
+      q.get('chave') ?? '',
+      q.get('nome') ?? '',
+      q.get('tipo') ?? '',
+      bytes,
+    );
+    return respostaJson({ ok: true, id: r.id });
+  }
+
+  /** Bytes de um anexo (ou de um trecho, para o vídeo andar), só para a administração. */
+  private entregarAnexo(req: Request): Response {
+    const q = new URL(req.url).searchParams;
+    const id = Number(q.get('id'));
+    const info = infoAnexo(this.banco, id);
+    if (!info) return respostaJson({ erro: 'anexo' }, 404);
+    const de = Math.max(0, Number(q.get('de') ?? 0));
+    const ate = Math.min(info.tamanho - 1, Number(q.get('ate') ?? info.tamanho - 1));
+    if (!(de <= ate)) return respostaJson({ erro: 'faixa' }, 416);
+    return new Response(lerAnexo(this.banco, id, de, ate) as BodyInit, {
+      headers: {
+        'Content-Type': info.mime,
+        'X-Tamanho': String(info.tamanho),
+        'X-Nome': encodeURIComponent(info.nome),
+      },
+    });
   }
 }
 
@@ -375,7 +414,30 @@ async function enviarFeedback(req: Request, env: EnvLicenca): Promise<Response> 
   }
   const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip';
   const r = await chamarDO(env, 'feedback-enviar', { ip, pedido: corpo });
-  return respostaJson({ ok: r.ok === true });
+  return respostaJson({ ok: r.ok === true, id: r.id, chave: r.chave });
+}
+
+/**
+ * Anexo (imagem ou vídeo) de um relato já enviado: corpo = o arquivo. O Worker só barra o
+ * que é grande demais e passa adiante; a conferência de tipo e conteúdo é do Durable Object.
+ */
+async function enviarAnexo(req: Request, env: EnvLicenca, url: URL): Promise<Response> {
+  const tamanho = Number(req.headers.get('Content-Length') ?? 0);
+  if (!tamanho || tamanho > MAX_VIDEO + 1024)
+    return respostaJson({ erro: 'anexo_grande', mensagem: 'Arquivo grande demais.' }, 413);
+  if (!env.LICENCAS) return respostaJson({ erro: 'sem_licencas' }, 503);
+  const nome = url.searchParams.get('nome') ?? '';
+  const tipo = (req.headers.get('Content-Type') ?? '').slice(0, 100);
+  const caixa = env.LICENCAS.get(env.LICENCAS.idFromName('licencas'));
+  const q = new URLSearchParams({
+    relato: url.searchParams.get('relato') ?? '',
+    chave: url.searchParams.get('chave') ?? '',
+    nome,
+    tipo,
+  });
+  return caixa.fetch(
+    new Request(`https://licencas/anexo-enviar?${q}`, { method: 'POST', body: req.body }),
+  );
 }
 
 async function comprar(req: Request, env: EnvLicenca, url: URL): Promise<Response> {
@@ -529,7 +591,7 @@ const CABECALHOS_ADMIN = {
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
   'Content-Security-Policy':
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 };
 
 /** O endereço secreto: só letras, números, - e _, com 8 ou mais (senha + código protegem a página; o endereço só a esconde). */
@@ -559,6 +621,36 @@ export async function admin(req: Request, env: EnvLicenca, url: URL): Promise<Re
     new Response(corpo, {
       headers: { 'Content-Type': tipo, ...CABECALHOS_ADMIN, ...extra },
     });
+  if (req.method === 'GET' && resto === '/anexo') {
+    if (!(await sessaoAdminValida(env, lerCookie(req, 'psixia_adm'))) || !env.LICENCAS)
+      return respostaJson({ erro: 'sessao' }, 401, CABECALHOS_ADMIN);
+    const faixa = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('Range') ?? '');
+    const q = new URLSearchParams({ id: url.searchParams.get('id') ?? '' });
+    const bloco = 4 * 1024 * 1024;
+    if (faixa) {
+      const de = Number(faixa[1] || 0);
+      q.set('de', String(de));
+      q.set('ate', String(faixa[2] ? Number(faixa[2]) : de + bloco - 1));
+    }
+    const r = await env.LICENCAS.get(env.LICENCAS.idFromName('licencas')).fetch(
+      new Request(`https://licencas/anexo-baixar?${q}`),
+    );
+    if (!r.ok) return respostaJson({ erro: 'anexo' }, r.status, CABECALHOS_ADMIN);
+    const total = Number(r.headers.get('X-Tamanho'));
+    const corpo = new Uint8Array(await r.arrayBuffer());
+    const de = faixa ? Number(faixa[1] || 0) : 0;
+    const nome = r.headers.get('X-Nome') ?? '';
+    return new Response(corpo, {
+      status: faixa ? 206 : 200,
+      headers: {
+        ...CABECALHOS_ADMIN,
+        'Content-Type': r.headers.get('Content-Type') ?? 'application/octet-stream',
+        'Accept-Ranges': 'bytes',
+        'Content-Disposition': `inline; filename*=UTF-8''${nome}`,
+        ...(faixa ? { 'Content-Range': `bytes ${de}-${de + corpo.length - 1}/${total}` } : {}),
+      },
+    });
+  }
   if (req.method === 'GET') {
     if (resto === '') return Response.redirect(`${url.origin}${base}/`, 302);
     if (resto === '/') return com(ADMIN_HTML, 'text/html; charset=utf-8');
@@ -660,6 +752,21 @@ export async function rotasLicenca(
           // segue
         }
         return enviarFeedback(req, env);
+      },
+      '/api/suporte/anexo': async () => {
+        try {
+          if (env.LIMITE_SUPORTE) {
+            const ip = req.headers.get('CF-Connecting-IP') ?? 'sem-ip';
+            if (!(await env.LIMITE_SUPORTE.limit({ key: `anexo:${ip}` })).success)
+              return respostaJson(
+                { erro: 'limite', mensagem: 'Muitos envios seguidos. Espere um minuto.' },
+                429,
+              );
+          }
+        } catch {
+          // segue
+        }
+        return enviarAnexo(req, env, url);
       },
       '/api/2fa/iniciar': () => doisFatores(req, env, 'iniciar'),
       '/api/2fa/confirmar': () => doisFatores(req, env, 'confirmar'),
