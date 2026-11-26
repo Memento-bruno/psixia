@@ -86,6 +86,9 @@ test('tarefa: o paciente responde em outra página, volta pelo link e entra uma 
     paciente.page.getByRole('heading', { name: 'Registro de pensamentos' }),
   ).toBeVisible();
   await expect(paciente.page.getByText('Olá, Juliana!')).toBeVisible();
+  // A mensagem e a página do paciente dizem o mesmo último dia (a mensagem dizia um dia a mais).
+  const ate = /O link vale até (\d{2}\/\d{2}\/\d{4})\./.exec(mensagem)?.[1];
+  await expect(paciente.page.getByText(`Vale até ${ate}.`)).toBeVisible();
   await paciente.page
     .getByLabel('O que estava acontecendo?')
     .fill('Fila inventada no mercado, muito cheia');

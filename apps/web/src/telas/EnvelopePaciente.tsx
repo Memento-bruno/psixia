@@ -64,6 +64,12 @@ const SOBRE_TIPO: Record<TipoPedido, string> = {
   diario: 'Humor e sono',
 };
 
+/**
+ * O dia (no relógio do aparelho) de um instante gravado em UTC. O link vale até 23:59 do último dia
+ * aqui, que em UTC já é o dia seguinte: cortar o ISO dizia um dia a mais (teste 10.6, 26/11).
+ */
+const diaLocal = (iso: string) => dataBr(hojeLocal(new Date(iso)));
+
 /** "Ana" e o texto pronto para mandar. */
 export function mensagemDoPedido(p: {
   para: string;
@@ -75,7 +81,7 @@ export function mensagemDoPedido(p: {
   return [
     `Olá${p.para ? `, ${p.para}` : ''}!`,
     `Preparei "${p.titulo}" para você responder quando puder, pelo link abaixo. As respostas saem protegidas do seu celular e só eu consigo abrir.`,
-    `O link vale até ${dataBr(p.expiraEm.slice(0, 10))}.`,
+    `O link vale até ${diaLocal(p.expiraEm)}.`,
     p.link,
     p.de ? `${p.de}` : '',
   ]
@@ -186,7 +192,7 @@ export function mensagemDoConvite(p: { para: string; de: string; expiraEm: strin
   return [
     `Olá${p.para ? `, ${p.para}` : ''}!`,
     'Criei a sua área do paciente no Psixia. Lá você atualiza o seu cadastro e responde o que eu liberar, e uma cópia de tudo fica no seu Google Drive ou OneDrive.',
-    `Entre pelo link abaixo com a sua conta Google ou Microsoft. O convite vale até ${dataBr(p.expiraEm.slice(0, 10))}.`,
+    `Entre pelo link abaixo com a sua conta Google ou Microsoft. O convite vale até ${diaLocal(p.expiraEm)}.`,
     p.link,
     p.de,
   ]
@@ -242,7 +248,7 @@ function CartaoArea({
     }
   }
 
-  const data = (iso: string | null) => (iso ? dataBr(iso.slice(0, 10)) : '');
+  const data = (iso: string | null) => (iso ? diaLocal(iso) : '');
   return (
     <Cartao
       titulo="Área do paciente"
@@ -756,10 +762,10 @@ function ItemPedido({
   const e = ETIQUETA[p.situacao];
   const quando =
     p.situacao === 'aguardando'
-      ? `vale até ${dataBr(p.expiraEm.slice(0, 10))}${p.envios ? ` · ${p.envios} envio(s)` : ''}`
+      ? `vale até ${diaLocal(p.expiraEm)}${p.envios ? ` · ${p.envios} envio(s)` : ''}`
       : p.recebidoEm
-        ? `chegou em ${dataBr(p.recebidoEm.slice(0, 10))}`
-        : `pedido em ${dataBr(p.criadoEm.slice(0, 10))}`;
+        ? `chegou em ${diaLocal(p.recebidoEm)}`
+        : `pedido em ${diaLocal(p.criadoEm)}`;
   const temResposta = p.resposta !== null || p.assinatura !== null;
   return (
     <li className="flex flex-col gap-2 rounded-xl border border-borda p-3">
