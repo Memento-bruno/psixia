@@ -572,7 +572,7 @@ function AtendimentoOnline({
       {conformidade === undefined ? null : online && !editando ? (
         <div className="flex flex-col gap-1 rounded-xl bg-superficie px-3 py-2.5">
           <span className="text-xs text-texto-suave">
-            Registrado em {online.registradoEm ? dataBr(online.registradoEm.slice(0, 10)) : '—'}
+            Registrado em {online.registradoEm ? dataBr(hojeLocal(new Date(online.registradoEm))) : '—'}
             {ehMenor(ficha, hojeLocal()) &&
               (online.responsavel
                 ? ' · responsável consentiu'
