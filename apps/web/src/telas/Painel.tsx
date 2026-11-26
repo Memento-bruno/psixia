@@ -133,7 +133,7 @@ const COLUNAS: Record<Largura, string> = {
  */
 function ListaQueRola({ children }: { children: ReactNode }) {
   return (
-    <div className="relative max-h-64 min-h-0 overflow-y-auto @6xl:in-[.pilha]:max-h-none @6xl:in-[.pilha]:min-h-28 @6xl:in-[.pilha]:flex-1 @6xl:in-[.pilha]:overflow-visible">
+    <div className="relative max-h-64 min-h-0 flex-1 overflow-y-auto @6xl:in-[.pilha]:max-h-none @6xl:in-[.pilha]:min-h-28 @6xl:in-[.pilha]:flex-1 @6xl:in-[.pilha]:overflow-visible">
       <div className="@6xl:in-[.pilha]:absolute @6xl:in-[.pilha]:inset-0 @6xl:in-[.pilha]:overflow-y-auto">
         {children}
       </div>
@@ -912,37 +912,39 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Nenhum paciente ativo com sinal de abandono.
           </p>
         ) : (
-          <ul aria-label="Pacientes em risco" className="m-0 flex list-none flex-col p-0">
-            {riscos
-              .filter((r) => r.nivel !== 'saiu')
-              .slice(0, 6)
-              .map((r) => (
-                <li key={r.id} className="border-b border-borda-suave last:border-0">
-                  <Link
-                    to="/pacientes/$id"
-                    params={{ id: r.id }}
-                    className="flex min-h-12 items-start gap-2 py-2 text-sm text-texto no-underline hover:text-primaria"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">{r.nome}</span>
-                      <span className="flex flex-wrap gap-1 pt-1">
-                        {r.sinais.map((s) => (
-                          <span
-                            key={s}
-                            className="rounded-full bg-superficie px-2 py-0.5 text-xs text-texto-suave"
-                          >
-                            {s}
-                          </span>
-                        ))}
+          <ListaQueRola>
+            <ul aria-label="Pacientes em risco" className="m-0 flex list-none flex-col p-0">
+              {riscos
+                .filter((r) => r.nivel !== 'saiu')
+                .slice(0, 12)
+                .map((r) => (
+                  <li key={r.id} className="border-b border-borda-suave last:border-0">
+                    <Link
+                      to="/pacientes/$id"
+                      params={{ id: r.id }}
+                      className="flex min-h-12 items-start gap-2 py-2 text-sm text-texto no-underline hover:text-primaria"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{r.nome}</span>
+                        <span className="flex flex-wrap gap-1 pt-1">
+                          {r.sinais.map((s) => (
+                            <span
+                              key={s}
+                              className="rounded-full bg-superficie px-2 py-0.5 text-xs text-texto-suave"
+                            >
+                              {s}
+                            </span>
+                          ))}
+                        </span>
                       </span>
-                    </span>
-                    <span className={`shrink-0 text-xs font-semibold ${COR_NIVEL[r.nivel]}`}>
-                      {NOME_NIVEL[r.nivel]}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-          </ul>
+                      <span className={`shrink-0 text-xs font-semibold ${COR_NIVEL[r.nivel]}`}>
+                        {NOME_NIVEL[r.nivel]}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+            </ul>
+          </ListaQueRola>
         )}
         {pararam.length > 0 && (
           <p className="m-0 text-xs text-texto-suave">
@@ -1103,7 +1105,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         >
           <BarrasDeitadas
             rotulo="Maiores pacientes"
-            itens={c.maiores.slice(0, 5).map((m) => ({ nome: m.nome, valor: m.centavos }))}
+            itens={c.maiores.slice(0, 10).map((m) => ({ nome: m.nome, valor: m.centavos }))}
             formatar={reaisCurtos}
           />
         </Cartao>
@@ -1143,7 +1145,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
           <p className="m-0 text-sm text-texto-suave">Ninguém com sessão a receber.</p>
         ) : (
           <ul aria-label="Quem está devendo" className="m-0 flex list-none flex-col p-0">
-            {devedores.slice(0, 6).map((d) => (
+            {devedores.slice(0, 8).map((d) => (
               <li key={d.id} className="border-b border-borda-suave last:border-0">
                 <Link
                   to="/pacientes/$id"
@@ -1160,9 +1162,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 </Link>
               </li>
             ))}
-            {devedores.length > 6 && (
+            {devedores.length > 8 && (
               <li className="pt-1.5 text-xs text-texto-suave">
-                e mais {devedores.length - 6} (lista completa no Financeiro)
+                e mais {devedores.length - 8} (lista completa no Financeiro)
               </li>
             )}
           </ul>

@@ -608,7 +608,11 @@ export function BarrasDeitadas({
   const max = Math.max(1, ...itens.map((i) => i.valor));
   const animar = useAnimarAoVer<HTMLUListElement>();
   return (
-    <ul ref={animar} aria-label={rotulo} className="m-0 flex list-none flex-col gap-2 p-0">
+    <ul
+      ref={animar}
+      aria-label={rotulo}
+      className="m-0 flex flex-1 list-none flex-col justify-between gap-2 p-0"
+    >
       {itens.map((i, n) => (
         <li
           key={i.nome}
