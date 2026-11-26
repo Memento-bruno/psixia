@@ -241,7 +241,14 @@ export default defineConfig({
     rollupOptions: {
       // A página /entrar/ recebe a volta do login do Google e da Microsoft (nuvem/conta.ts).
       // A página /responder/ é a do paciente (envelope cifrado, ADR 0026).
-      input: { app: 'index.html', entrar: 'entrar/index.html', responder: 'responder/index.html' },
+      input: {
+        app: 'index.html',
+        entrar: 'entrar/index.html',
+        // A volta do login da Microsoft pela ponte (26/11): cadastrada no Entra como celular e
+        // computador, para a renovação durar (ver nuvem/conta.ts).
+        entrarMicrosoft: 'entrar/microsoft/index.html',
+        responder: 'responder/index.html',
+      },
     },
   },
   test: { include: ['src/**/*.test.ts'] },

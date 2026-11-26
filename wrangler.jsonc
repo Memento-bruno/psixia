@@ -44,7 +44,16 @@
   // CF_CONTA_ID: id da conta do Cloudflare (não é segredo), usado pelo monitor de uso da administração.
   // O token de leitura das análises é o segredo CF_TOKEN_LEITURA (nunca aqui).
   // ADMIN_CAMINHO (18/11): endereço da administração, fica aqui para não se perder a cada publicação.
-  "vars": { "MP_TESTE": "1", "ADMIN_CAMINHO": "painel_adm", "CF_CONTA_ID": "9bf1dddaf8b66d48b637ad60a13b2e36" },
+  // MICROSOFT_PONTE (26/11, servidor/ponte.ts): "1" liga a ponte da Microsoft, que faz a renovação
+  // do Outlook e do OneDrive durar. Só trocar para "1" depois de cadastrar <app>/entrar/microsoft/
+  // no Entra como "celular e computador" (publicar/microsoft-ponte.md); antes, o login voltaria
+  // para um endereço que a Microsoft recusa.
+  "vars": {
+    "MP_TESTE": "1",
+    "ADMIN_CAMINHO": "painel_adm",
+    "CF_CONTA_ID": "9bf1dddaf8b66d48b637ad60a13b2e36",
+    "MICROSOFT_PONTE": "0"
+  },
   // Limite de pedidos a /api/ por endereço (01/11), grátis no plano gratuito. O workers.dev não tem
   // as regras de limite do painel (elas valem só para domínio próprio); este limite fica no Worker.
   // Uso normal: renovar o acesso do Google 1 vez por hora; o recado, a cada 2 a 5 s durante o login.

@@ -29,6 +29,7 @@ import {
   EDITAR_EVENTOS,
   esquecerAcesso,
   guardarAcesso,
+  marcarRenovacao,
   renovarGoogle,
   renovarMicrosoft,
 } from '../nuvem/conta';
@@ -90,15 +91,24 @@ async function acessoDaAgenda(config: AgendaExterna): Promise<Acesso | null> {
   // Primeiro os que já estão na aba, sem renovar: o da conta por onde o Psixia entra já vale para a
   // agenda (ADR 0018), e assim o app não renova dois acessos da mesma conta a cada hora.
   const naAba = acessoGuardado('agenda', config.provedor);
-  if (naAba) return naAba;
+  if (naAba) {
+    // Logo depois do login da agenda: a renovação vai já para o banco. Antes só ia quando o acesso
+    // da aba vencia (1 hora); com o bloqueio de 10 minutos, ela se perdia com a memória da aba, e
+    // na hora seguinte o app pedia o login de novo (26/11).
+    if (naAba.renovacao && naAba.renovacao !== config.renovacao)
+      await guardarRenovacao(config, naAba.renovacao);
+    return naAba;
+  }
   const contaNaAba = acessoGuardado('nuvem');
   if (contaNaAba?.provedor === config.provedor && deuAgenda(contaNaAba)) return contaNaAba;
   let acesso = await acessoValido('agenda', config.provedor);
+  // Nenhuma renovação da agenda no banco: o próximo login do Google pede uma ("consent").
+  if (!acesso && !config.renovacao) marcarRenovacao(config.provedor, 'agenda', false);
   if (!acesso && config.renovacao) {
     try {
       acesso =
         config.provedor === 'google'
-          ? await renovarGoogle(config.renovacao)
+          ? await renovarGoogle(config.renovacao, 'agenda')
           : await renovarMicrosoft(config.renovacao, 'agenda');
     } catch {
       return null; // Sem internet: tenta na próxima rodada.

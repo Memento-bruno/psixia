@@ -168,7 +168,7 @@ describe('acessos à conta só na memória (06/11)', () => {
     await c.concluirLogin();
     // A página de volta não troca o código: nenhum acesso passa pelo armazenamento da aba.
     expect(buscar).not.toHaveBeenCalled();
-    expect(location.replace).toHaveBeenCalledWith('../#/agenda');
+    expect(location.replace).toHaveBeenCalledWith('https://psixia.test/app/#/agenda');
     expect(tudo(sessao)).not.toContain('SECRET');
     expect(tudo(local)).not.toContain('SECRET');
 
@@ -318,7 +318,7 @@ describe('renovar o acesso sem perder a renovação guardada', () => {
 
   it('Google pela ponte: só "invalid_grant" quer dizer que a renovação não vale mais', async () => {
     vi.stubGlobal('fetch', responder(400, { error: 'invalid_grant' }));
-    await expect(renovarGoogle('r')).resolves.toBeNull();
+    await expect(renovarGoogle('r', 'nuvem')).resolves.toBeNull();
     // A ponte sem o segredo (503), o Google fora do ar ou ocupado: passageiro, lança sem apagar.
     for (const [status, corpo] of [
       [503, { error: 'sem_chave' }],
@@ -329,10 +329,16 @@ describe('renovar o acesso sem perder a renovação guardada', () => {
       [500, {}],
     ] as const) {
       vi.stubGlobal('fetch', responder(status, corpo));
-      await expect(renovarGoogle('r'), `${status} ${JSON.stringify(corpo)}`).rejects.toThrow();
+      await expect(
+        renovarGoogle('r', 'nuvem'),
+        `${status} ${JSON.stringify(corpo)}`,
+      ).rejects.toThrow();
     }
     vi.stubGlobal('fetch', responder(200, { access_token: 'novo', expires_in: 3600 }));
-    await expect(renovarGoogle('r')).resolves.toMatchObject({ token: 'novo', renovacao: 'r' });
+    await expect(renovarGoogle('r', 'nuvem')).resolves.toMatchObject({
+      token: 'novo',
+      renovacao: 'r',
+    });
   });
 
   it('Microsoft: 503 ou 429 é passageiro; a renovação recusada (400) é esquecida', async () => {
@@ -341,6 +347,203 @@ describe('renovar o acesso sem perder a renovação guardada', () => {
     for (const status of [429, 500, 503]) {
       vi.stubGlobal('fetch', responder(status, { error: 'temporarily_unavailable' }));
       await expect(renovarMicrosoft('r', 'conta'), String(status)).rejects.toThrow();
+    }
+  });
+});
+
+describe('renovação que dura: entrar de novo só se a conta recusar (26/11)', () => {
+  let local: Storage;
+  let sessao: Storage;
+  let estados: Record<string, boolean>;
+  let buscar: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    vi.resetModules();
+    local = armazenamento();
+    sessao = armazenamento();
+    vi.stubGlobal('localStorage', local);
+    vi.stubGlobal('sessionStorage', sessao);
+    vi.stubGlobal('location', {
+      origin: 'https://psixia.test',
+      pathname: '/app/',
+      hash: '#/agenda',
+      search: '',
+      replace: vi.fn(),
+      assign: vi.fn(),
+    });
+    estados = { '/api/google/estado': true, '/api/microsoft/estado': true };
+    buscar = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (url in estados) return Response.json({ pronto: estados[url] });
+      return new Response('{}', { status: 404 });
+    });
+    vi.stubGlobal('fetch', buscar);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** O endereço de login que entrarNestaJanela abriu. */
+  async function loginDe(
+    provedor: 'google' | 'microsoft',
+    reconectar: boolean,
+    finalidade: 'conta' | 'agenda' | 'email',
+  ) {
+    const c = await import('./conta');
+    await c.entrarNestaJanela(provedor, reconectar, finalidade);
+    const chamadas = (location.assign as ReturnType<typeof vi.fn>).mock.calls;
+    return new URL(String(chamadas[chamadas.length - 1]?.[0]));
+  }
+
+  it('Google: reconectando sem renovação neste aparelho, pede "consent" (senão vem sem ela)', async () => {
+    for (const f of ['conta', 'agenda', 'email'] as const) {
+      const u = await loginDe('google', true, f);
+      expect(u.searchParams.get('prompt'), f).toContain('consent');
+      expect(u.searchParams.get('access_type')).toBe('offline');
+    }
+  });
+
+  it('Google: com a renovação deste aparelho guardada, reabrir o app entra direto', async () => {
+    const c = await import('./conta');
+    c.guardarAcesso(
+      {
+        provedor: 'google',
+        token: 'A',
+        expiraEm: Date.now() + 3_600_000,
+        renovacao: 'R',
+        escopos: 'https://www.googleapis.com/auth/drive.appdata',
+      },
+      'conta',
+    );
+    // Só uma marca fica no navegador, nunca a renovação.
+    expect(tudo(local)).not.toContain('"R"');
+    expect(c.temRenovacao('google', 'conta')).toBe(true);
+    expect((await loginDe('google', true, 'conta')).searchParams.get('prompt')).toBeNull();
+    // A agenda é outro acesso: sem a renovação dela, pede.
+    expect((await loginDe('google', true, 'agenda')).searchParams.get('prompt')).toContain(
+      'consent',
+    );
+    // O primeiro login sempre pede.
+    expect((await loginDe('google', false, 'conta')).searchParams.get('prompt')).toContain(
+      'consent',
+    );
+  });
+
+  it('Google recusou a renovação: a marca sai e o próximo login pede "consent"', async () => {
+    const c = await import('./conta');
+    c.marcarRenovacao('google', 'nuvem', true);
+    buscar.mockImplementationOnce(async () =>
+      Response.json({ error: 'invalid_grant' }, { status: 400 }),
+    );
+    expect(await c.renovarGoogle('R', 'nuvem')).toBeNull();
+    expect(c.temRenovacao('google', 'conta')).toBe(false);
+    expect((await loginDe('google', true, 'conta')).searchParams.get('prompt')).toContain(
+      'consent',
+    );
+  });
+
+  it('Microsoft com a ponte: volta em entrar/microsoft/ e troca o código pela ponte', async () => {
+    const u = await loginDe('microsoft', true, 'agenda');
+    expect(u.origin + u.pathname).toBe(
+      'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    );
+    expect(u.searchParams.get('redirect_uri')).toBe('https://psixia.test/app/entrar/microsoft/');
+    expect(u.searchParams.get('scope')).toContain('offline_access');
+    const estado = u.searchParams.get('state') ?? '';
+    const pedido = JSON.parse(local.getItem(`psixia.entrar.${estado}`) ?? '{}');
+    expect(pedido).toMatchObject({
+      ponte: true,
+      volta: 'https://psixia.test/app/entrar/microsoft/',
+    });
+
+    // A volta, na página entrar/microsoft/: o app troca o código ao abrir.
+    vi.resetModules();
+    vi.stubGlobal('history', { replaceState: vi.fn() });
+    Object.assign(location, {
+      pathname: '/app/entrar/microsoft/',
+      search: `?code=CODIGO&state=${estado}`,
+    });
+    const c = await import('./conta');
+    await c.concluirLogin();
+    expect(location.replace).toHaveBeenCalledWith('https://psixia.test/app/#/agenda');
+    buscar.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/microsoft/token') {
+        const corpo = JSON.parse(String(init?.body));
+        expect(corpo).toMatchObject({
+          tipo: 'codigo',
+          codigo: 'CODIGO',
+          volta: 'https://psixia.test/app/entrar/microsoft/',
+        });
+        return Response.json({ access_token: 'ACESSO', refresh_token: 'RT1', expires_in: 3600 });
+      }
+      return new Response('{}', { status: 404 });
+    });
+    vi.resetModules();
+    Object.assign(location, { pathname: '/app/', search: '' });
+    const app = await import('./conta');
+    const r = await app.acessoQueVoltou('agenda');
+    // A renovação da ponte fica marcada: só a ponte a renova.
+    expect(r?.acesso?.renovacao).toBe(`${app.PREFIXO_PONTE_MS}RT1`);
+    expect(app.temRenovacao('microsoft', 'agenda')).toBe(true);
+    expect(tudo(local)).not.toContain('RT1');
+  });
+
+  it('Microsoft sem a ponte ligada: continua o login de antes, em entrar/', async () => {
+    estados['/api/microsoft/estado'] = false;
+    const u = await loginDe('microsoft', false, 'conta');
+    expect(u.searchParams.get('redirect_uri')).toBe('https://psixia.test/app/entrar/');
+  });
+
+  it('Microsoft: a renovação da ponte se renova pela ponte, sem a marca, e a nova vem marcada', async () => {
+    const c = await import('./conta');
+    buscar.mockImplementation(async (url: string, init?: RequestInit) => {
+      expect(url).toBe('/api/microsoft/token');
+      const corpo = JSON.parse(String(init?.body));
+      expect(corpo).toEqual({
+        tipo: 'renovar',
+        renovacao: 'RT1',
+        escopo: c.escoposDoLogin('conta', 'microsoft'),
+      });
+      return Response.json({ access_token: 'NOVO', refresh_token: 'RT2', expires_in: 3600 });
+    });
+    const novo = await c.renovarMicrosoft(`${c.PREFIXO_PONTE_MS}RT1`, 'conta');
+    expect(novo).toMatchObject({ token: 'NOVO', renovacao: `${c.PREFIXO_PONTE_MS}RT2` });
+    // Sem renovação nova na resposta, fica a que havia.
+    buscar.mockImplementation(async () =>
+      Response.json({ access_token: 'NOVO2', expires_in: 3600 }),
+    );
+    expect((await c.renovarMicrosoft(`${c.PREFIXO_PONTE_MS}RT2`, 'conta'))?.renovacao).toBe(
+      `${c.PREFIXO_PONTE_MS}RT2`,
+    );
+  });
+
+  it('Microsoft pela ponte: recusa esquece; ponte fora do ar ou sem internet é passageiro', async () => {
+    const c = await import('./conta');
+    c.marcarRenovacao('microsoft', 'agenda', true);
+    for (const [status, corpo] of [
+      [503, { error: 'sem_ponte' }],
+      [502, { error: 'temporarily_unavailable' }],
+      [429, { error: 'muitos_pedidos' }],
+    ] as const) {
+      buscar.mockImplementation(async () => Response.json(corpo, { status }));
+      await expect(c.renovarMicrosoft('ponte:RT', 'agenda'), String(status)).rejects.toThrow();
+    }
+    buscar.mockImplementation(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await expect(c.renovarMicrosoft('ponte:RT', 'agenda')).rejects.toThrow();
+    expect(c.temRenovacao('microsoft', 'agenda')).toBe(true);
+    buscar.mockImplementation(async () =>
+      Response.json({ error: 'invalid_grant', error_codes: [700082] }, { status: 400 }),
+    );
+    expect(await c.renovarMicrosoft('ponte:RT', 'agenda')).toBeNull();
+    expect(c.temRenovacao('microsoft', 'agenda')).toBe(false);
+  });
+
+  it('o endereço de volta é o mesmo de qualquer página do app', async () => {
+    const c = await import('./conta');
+    for (const pathname of ['/app/', '/app/index.html', '/app/entrar/', '/app/entrar/microsoft/']) {
+      Object.assign(location, { pathname });
+      expect(c.enderecoDeVolta(), pathname).toBe('https://psixia.test/app/entrar/');
+      expect(c.enderecoDeVolta('microsoft'), pathname).toBe(
+        'https://psixia.test/app/entrar/microsoft/',
+      );
     }
   });
 });
