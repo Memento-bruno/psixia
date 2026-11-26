@@ -13,6 +13,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Code,
   Globe,
   Inbox,
   NotebookText,
@@ -167,6 +168,7 @@ export function TelaAgenda() {
           <div className="flex justify-end gap-2">
             <LinkPedidos />
             <BotaoAgendaPublica />
+            <BotaoAgendaPublica incorporar />
             <Botao onClick={() => setAgendar({ data: dia })} aria-label="Agendar nova sessão">
               <CalendarClock size={16} aria-hidden />
               <span className="sm:hidden">Agendar</span>
@@ -1678,17 +1680,29 @@ function LinkPedidos() {
 }
 
 /** A configuração da agenda pública (link, incorporar no site, WhatsApp) também aqui, na Agenda. */
-function BotaoAgendaPublica() {
+function BotaoAgendaPublica({ incorporar = false }: { incorporar?: boolean }) {
   const [aberto, setAberto] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (aberto) dialogo.current?.showModal();
-  }, [aberto]);
+    if (!aberto) return;
+    dialogo.current?.showModal();
+    // "Incorporar no site": abre já no código para copiar.
+    if (!incorporar) return;
+    const t = window.setTimeout(
+      () =>
+        dialogo.current
+          ?.querySelector('[aria-label="Incorporar no seu site"]')
+          ?.scrollIntoView({ block: 'start' }),
+      300,
+    );
+    return () => window.clearTimeout(t);
+  }, [aberto, incorporar]);
+  const nome = incorporar ? 'Incorporar no site' : 'Agenda pública';
   return (
     <>
-      <Botao onClick={() => setAberto(true)} aria-label="Agenda pública" title="Agenda pública">
-        <Globe size={16} aria-hidden />
-        <span className="max-sm:sr-only">Agenda pública</span>
+      <Botao onClick={() => setAberto(true)} aria-label={nome} title={nome}>
+        {incorporar ? <Code size={16} aria-hidden /> : <Globe size={16} aria-hidden />}
+        <span className="max-sm:sr-only">{nome}</span>
       </Botao>
       {aberto && (
         <dialog
