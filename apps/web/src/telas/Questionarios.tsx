@@ -31,7 +31,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { carregarModulo } from '../app/carregarModulo';
 import { pedirIAComInstrucao, situacaoIA } from '../app/ia';
 import { pedir } from '../banco/cliente';
@@ -63,7 +63,12 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
     pedir('listarQuestionarios', {}).then(setLista);
   }, []);
 
+  // Toque duplo no modelo criava dois questionários (teste 10.2, 26/11): um de cada vez.
+  const criando = useRef(false);
+
   async function criar(origem?: string) {
+    if (criando.current) return;
+    criando.current = true;
     setErro(undefined);
     try {
       const id = await pedir('criarQuestionario', origem ? { origem } : {});
@@ -74,6 +79,8 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
       });
     } catch (x) {
       setErro(mensagemDe(x));
+    } finally {
+      criando.current = false;
     }
   }
 
@@ -229,6 +236,7 @@ export function TelaEditarQuestionario({
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<{ tom: 'ok' | 'erro'; texto: string }>();
   const navegar = useNavigate();
+  const duplicando = useRef(false);
 
   useEffect(() => {
     pedir('obterQuestionario', { id }).then((r) => {
@@ -284,7 +292,8 @@ export function TelaEditarQuestionario({
   }
 
   async function duplicar() {
-    if (!e) return;
+    if (!e || duplicando.current) return;
+    duplicando.current = true;
     try {
       const novo = await pedir('criarQuestionario', {
         ...(q?.origem ? { origem: q.origem } : {}),
@@ -297,6 +306,8 @@ export function TelaEditarQuestionario({
       });
     } catch (x) {
       setAviso({ tom: 'erro', texto: mensagemDe(x) });
+    } finally {
+      duplicando.current = false;
     }
   }
 
@@ -784,6 +795,8 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
   const [ia, setIa] = useState(false);
   const [erro, setErro] = useState<string>();
   const navegar = useNavigate();
+  // Toque duplo em "Criar e revisar" criava dois questionários (teste 10.2, 26/11).
+  const criando = useRef(false);
 
   useEffect(() => {
     if (lido) situacaoIA().then((s) => setIa(s === 'pronta'));
@@ -840,7 +853,8 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
   }
 
   async function criar() {
-    if (!lido) return;
+    if (!lido || criando.current) return;
+    criando.current = true;
     setErro(undefined);
     try {
       const id = await pedir('criarQuestionario', {
@@ -854,6 +868,8 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       });
     } catch (x) {
       setErro(mensagemDe(x));
+    } finally {
+      criando.current = false;
     }
   }
 
