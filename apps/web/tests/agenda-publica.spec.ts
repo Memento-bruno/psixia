@@ -374,6 +374,13 @@ test('cria o link, publica só a grade e controla links por canal', async ({ pag
     configNaAgenda.getByRole('region', { name: 'Incorporar no seu site' }),
   ).toBeVisible();
   await configNaAgenda.getByRole('button', { name: 'Fechar' }).click();
+  // Atalho direto: "Incorporar no site" na Agenda abre no código, já com o link dela.
+  await page.getByRole('button', { name: 'Incorporar no site' }).click();
+  const direto = page.getByRole('dialog', { name: 'Configurar a agenda pública' });
+  await expect(direto.getByRole('region', { name: 'Incorporar no seu site' })).toContainText(
+    'data-psixia-agenda="joana-inventada"',
+  );
+  await direto.getByRole('button', { name: 'Fechar' }).click();
   await page.getByRole('link', { name: /Pedidos de horário/ }).click();
   await page.getByRole('button', { name: 'Buscar agora' }).click();
   // A busca automática do app pode ter chegado antes; o que importa é o cartão aparecer.
