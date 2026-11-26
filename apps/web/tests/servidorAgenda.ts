@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { type Banco, executar, preparar } from '../../../servidor/agenda/agendas';
 import { apiPaciente, areaPaciente, login, pagina, rotear } from '../../../servidor/agenda/worker';
 import { nav } from './apoio';
@@ -27,7 +27,13 @@ export function servidorDaAgenda(page: Page, extra: Record<string, unknown> = {}
   const bancos = new Map<string, { b: Banco; db: DatabaseSync }>();
   const pedidos: Pedido[] = [];
   const env = {
-    APP_ORIGENS: 'http://localhost:4177,http://localhost:4178,http://localhost:4179',
+    // Mais o endereço deste teste, para rodar numa cópia da configuração em outra porta.
+    APP_ORIGENS: [
+      'http://localhost:4177',
+      'http://localhost:4178',
+      'http://localhost:4179',
+      new URL(test.info().project.use.baseURL ?? 'http://localhost:4177').origin,
+    ].join(','),
     AGENDAS: {
       idFromName: (n: string) => n,
       get: (n: unknown) => ({
