@@ -234,10 +234,32 @@ let bruto: BancoBruto | null = null;
  */
 let chaveAberta: Uint8Array | null = null;
 
+/**
+ * Abre a pasta do banco no OPFS. `preserveOnInitFailure`: sem ele, a biblioteca tenta APAGAR a
+ * pasta inteira quando não consegue abrir (o que só não acontecia porque a outra aba segurava os
+ * arquivos). No F5 com o worker da página anterior ainda ocupado (importando, sincronizando), os
+ * arquivos ficam presos por um instante: tenta de novo por ~2 s antes de dizer "outra aba".
+ */
+async function abrirPool(): Promise<Pool> {
+  for (let tentativa = 0; ; tentativa++) {
+    try {
+      return await sqlite3.installOpfsSAHPoolVfs({
+        name: POOL,
+        initialCapacity: 6,
+        preserveOnInitFailure: true,
+        forceReinitIfPreviouslyFailed: true,
+      } as Parameters<Sqlite3Static['installOpfsSAHPoolVfs']>[0]);
+    } catch (erro) {
+      if ((erro as Error)?.name !== 'NoModificationAllowedError' || tentativa >= 8) throw erro;
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+  }
+}
+
 const pronto = (async () => {
   sqlite3 = await iniciarSqlite3mc();
   try {
-    pool = await sqlite3.installOpfsSAHPoolVfs({ name: POOL, initialCapacity: 6 });
+    pool = await abrirPool();
   } catch (erro) {
     // Os arquivos do banco só abrem numa aba por vez: outra aba (ou janela) já está com eles.
     if ((erro as Error)?.name === 'NoModificationAllowedError') {

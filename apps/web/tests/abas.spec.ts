@@ -1,6 +1,6 @@
 // O banco só abre numa aba por vez: a segunda aba explica o que fazer em vez de ficar em branco.
 import { expect, test } from '@playwright/test';
-import { nav, pularDigital, simularGoogle, tocarEntrarComGoogle } from './apoio';
+import { entrarNoApp, nav, pularDigital, simularGoogle, tocarEntrarComGoogle } from './apoio';
 
 test('app aberto em outra aba: avisa e abre depois que a outra fecha', async ({ context }) => {
   await simularGoogle(context);
@@ -47,4 +47,27 @@ test('a aba aberta depois de fechar a outra pede a conta; o F5 da mesma aba, nã
     timeout: 20_000,
   });
   await expect(nav(segunda)).toHaveCount(0);
+});
+
+test('F5 com o banco ocupado (importando): abre de novo, sem dizer "outra aba"', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await entrarNoApp(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Banco de dados/ }).click();
+  await page
+    .getByRole('region', { name: 'Importar da versão antiga' })
+    .locator('input[type=file]')
+    .setInputFiles('bancos-teste/minhaclinica.db');
+  await page.waitForTimeout(200);
+  await page.reload();
+  // Antes, os arquivos ainda presos pelo worker da página anterior davam "aberto em outra aba".
+  const tela = page.getByRole('heading', { name: 'Banco de dados', level: 1 });
+  const naoAbriu = page.getByRole('heading', { name: 'O Psixia não abriu' });
+  await expect(tela.or(naoAbriu)).toBeVisible({ timeout: 30_000 });
+  await expect(naoAbriu).toHaveCount(0);
+  await expect(page.getByText(/^\d+ pacientes e \d+ sessões neste consultório/)).toBeVisible({
+    timeout: 20_000,
+  });
 });
