@@ -206,7 +206,7 @@ export function TelaPedidosHorario() {
                       {diaPorExtenso(p.data)} às {paraHora(p.minuto)} · {NOME_SITUACAO[p.situacao]}
                       {p.apagaEm && (
                         <span className="block text-xs text-texto-suave">
-                          Dados apagados em {dataBr(p.apagaEm.slice(0, 10))}
+                          Dados apagados em {dataBr(hojeLocal(new Date(p.apagaEm)))}
                         </span>
                       )}
                     </span>
@@ -381,7 +381,7 @@ function CartaoPedido({
               <strong className="text-texto">Em conversa</strong> ·{' '}
             </>
           )}
-          {link} · chegou {dataBr(p.recebidoEm.slice(0, 10))}
+          {link} · chegou {dataBr(hojeLocal(new Date(p.recebidoEm)))}
         </span>
       </div>
       <p className="m-0 text-sm first-letter:uppercase">
