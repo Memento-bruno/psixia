@@ -216,7 +216,7 @@ export function TelaPerfilGoogle() {
                 Horário de atendimento
                 <Info rotulo="Onde colar o horário">
                   Em Editar perfil › Horário, marque os dias e coloque o horário de cada um. Vem do
-                  horário de atendimento de Configurações › Google Agenda e Outlook.
+                  horário de atendimento de Configurações › Horários de atendimento.
                 </Info>
               </h2>
               {prefs.horario && (
