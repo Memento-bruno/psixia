@@ -11,6 +11,7 @@ import {
   deuAgenda,
   esquecerToken,
   guardarAcesso,
+  marcarRenovacao,
   renovarGoogle,
   renovarMicrosoft,
 } from '../nuvem/conta';
@@ -119,12 +120,17 @@ async function buscarAcessoDaConta(): Promise<Acesso | null> {
   const modo = await pedir('modoDeEntrada', {});
   if (modo?.modo !== 'conta') return null;
   const renovacao = await pedir('renovacaoDaConta', {});
-  if (!renovacao) return null;
+  if (!renovacao) {
+    // Nenhuma no banco (outro aparelho viu a conta recusar e apagou): o próximo login do Google
+    // tem de pedir uma nova ("consent"), senão vem sem ela e vence em 1 hora.
+    marcarRenovacao(modo.provedor, 'nuvem', false);
+    return null;
+  }
   let novo: Acesso | null;
   try {
     novo =
       modo.provedor === 'google'
-        ? await renovarGoogle(renovacao)
+        ? await renovarGoogle(renovacao, 'nuvem')
         : await renovarMicrosoft(renovacao, 'conta');
   } catch {
     return null; // Sem internet: tenta de novo depois.
@@ -177,11 +183,12 @@ export async function conferirSeFoiDesligado(espera = ESPERA_DESLIGADO_MS): Prom
 export async function acessoDoEmail(provedor: Provedor): Promise<Acesso | null> {
   let acesso = await acessoValido('email', provedor);
   const guardada = await pedir('renovacaoDoEmail', { provedor });
+  if (!acesso && !guardada) marcarRenovacao(provedor, 'email', false);
   if (!acesso && guardada) {
     try {
       acesso =
         provedor === 'google'
-          ? await renovarGoogle(guardada)
+          ? await renovarGoogle(guardada, 'email')
           : await renovarMicrosoft(guardada, 'email');
     } catch {
       return null; // Sem internet: tenta de novo depois.

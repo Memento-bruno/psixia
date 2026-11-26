@@ -1,6 +1,6 @@
 // O recado do login no Worker (servidor/ponte.ts): só sai com o código que o Safari mostrou.
-import { describe, expect, it } from 'vitest';
-import { provaDoCodigo as provaDoServidor } from '../../../../servidor/ponte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import servidor, { provaDoCodigo as provaDoServidor } from '../../../../servidor/ponte';
 import { PonteFalsa } from '../../tests/ponte-falsa';
 import { provaDoCodigo } from './conta';
 
@@ -149,5 +149,128 @@ describe('recado do login', () => {
     );
     expect(r.status).toBe(403);
     expect(await r.json()).toEqual({ error: 'origem' });
+  });
+});
+
+describe('ponte da Microsoft (26/11)', () => {
+  const ESCOPO = 'https://graph.microsoft.com/Calendars.ReadWrite offline_access';
+  const VOLTA = `${SITE}/app/entrar/microsoft/`;
+  const semNada = { ASSETS: { fetch: async () => new Response('', { status: 404 }) } };
+  const ligada = { ...semNada, MICROSOFT_PONTE: '1' };
+  let microsoft: ReturnType<typeof vi.fn>;
+  let logs: string[];
+  beforeEach(() => {
+    logs = [];
+    vi.spyOn(console, 'log').mockImplementation((m: string) => void logs.push(String(m)));
+    microsoft = vi.fn(async (_url: string, _init?: RequestInit) =>
+      Response.json({
+        access_token: 'ACESSO-SECRETO',
+        refresh_token: 'RENOVACAO-SECRETA',
+        expires_in: 3600,
+        scope: ESCOPO,
+      }),
+    );
+    vi.stubGlobal('fetch', microsoft);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const pedir = (
+    env: Record<string, unknown>,
+    corpo: unknown,
+    cabecalhos: Record<string, string> = { 'Sec-Fetch-Site': 'same-origin' },
+  ) =>
+    servidor.fetch(
+      new Request(`${SITE}/api/microsoft/token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...cabecalhos },
+        body: JSON.stringify(corpo),
+      }),
+      env as never,
+    );
+  const codigo = { tipo: 'codigo', codigo: 'C', verificador: 'V', volta: VOLTA, escopo: ESCOPO };
+
+  it('desligada até o endereço de volta estar cadastrado no Entra', async () => {
+    const estado = (env: Record<string, unknown>) =>
+      servidor
+        .fetch(new Request(`${SITE}/api/microsoft/estado`), env as never)
+        .then((r) => r.json());
+    expect(await estado(semNada)).toEqual({ pronto: false });
+    expect(await estado({ ...semNada, MICROSOFT_PONTE: '0' })).toEqual({ pronto: false });
+    expect(await estado(ligada)).toEqual({ pronto: true });
+    expect((await pedir(semNada, codigo)).status).toBe(503);
+    expect(microsoft).not.toHaveBeenCalled();
+  });
+
+  it('troca o código como cliente público, sem Origin, e nunca escreve tokens no log', async () => {
+    const r = await pedir(ligada, codigo);
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({
+      access_token: 'ACESSO-SECRETO',
+      refresh_token: 'RENOVACAO-SECRETA',
+    });
+    const [url, init] = microsoft.mock.calls[0] ?? [];
+    expect(url).toBe('https://login.microsoftonline.com/common/oauth2/v2.0/token');
+    const form = new URLSearchParams(String(init?.body));
+    expect(Object.fromEntries(form)).toEqual({
+      client_id: '977b9d38-27c7-4a94-95bf-40ed054935f4',
+      scope: ESCOPO,
+      grant_type: 'authorization_code',
+      code: 'C',
+      code_verifier: 'V',
+      redirect_uri: VOLTA,
+    });
+    expect(new Headers(init?.headers).has('Origin')).toBe(false);
+    expect(logs.join('\n')).not.toContain('SECRET');
+    expect(logs.join('\n')).toContain('"renovacao":true');
+  });
+
+  it('renova; com a chave do cadastro "Web", ela vai junto', async () => {
+    await pedir(
+      { ...ligada, MICROSOFT_CLIENT_SECRET: 'CHAVE' },
+      {
+        tipo: 'renovar',
+        renovacao: 'RT',
+        escopo: ESCOPO,
+      },
+    );
+    const form = new URLSearchParams(String(microsoft.mock.calls[0]?.[1]?.body));
+    expect(form.get('grant_type')).toBe('refresh_token');
+    expect(form.get('refresh_token')).toBe('RT');
+    expect(form.get('client_secret')).toBe('CHAVE');
+  });
+
+  it('recusa outro site, outra permissão e outro endereço de volta', async () => {
+    expect((await pedir(ligada, codigo, { Origin: 'https://golpe.example' })).status).toBe(403);
+    for (const escopo of [
+      'https://graph.microsoft.com/Mail.Read offline_access',
+      'https://graph.microsoft.com/Files.ReadWrite.All',
+      '',
+      42,
+    ])
+      expect((await pedir(ligada, { ...codigo, escopo })).status, String(escopo)).toBe(400);
+    for (const volta of ['https://golpe.example/app/entrar/microsoft/', `${SITE}/app/entrar/`])
+      expect((await pedir(ligada, { ...codigo, volta })).status, volta).toBe(400);
+    expect((await pedir(ligada, { tipo: 'renovar', escopo: ESCOPO })).status).toBe(400);
+    expect(microsoft).not.toHaveBeenCalled();
+  });
+
+  it('a Microsoft recusando passa o erro adiante, com o número no log', async () => {
+    microsoft.mockImplementation(async () =>
+      Response.json(
+        {
+          error: 'invalid_grant',
+          error_description: 'AADSTS700082: expired',
+          error_codes: [700082],
+        },
+        { status: 400 },
+      ),
+    );
+    const r = await pedir(ligada, { tipo: 'renovar', renovacao: 'RT', escopo: ESCOPO });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe('invalid_grant');
+    expect(logs.join('\n')).toContain('700082');
   });
 });

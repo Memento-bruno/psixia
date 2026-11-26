@@ -5,6 +5,16 @@
 // (GOOGLE_CLIENT_SECRET, nunca no código) e devolve a resposta do Google. Nenhum dado de paciente
 // passa por aqui, e nada é guardado. Todo o resto continua sendo arquivo estático (site/).
 //
+// Ponte da Microsoft (26/11, Bruno: "esse entre novamente não pode acontecer"): o login da
+// Microsoft feito só pelo navegador (SPA) recebe uma renovação que morre em 24 horas, sem jeito de
+// esticar; o Outlook e o OneDrive pediam o login todo dia. Com a ponte ligada (MICROSOFT_PONTE "1",
+// depois de cadastrar <app>/entrar/microsoft/ no Entra como "celular e computador"), o app manda o
+// código e a renovação para cá, e a troca sai do Worker, sem o cabeçalho Origin do navegador: aí a
+// Microsoft dá a renovação de app comum, de 90 dias que recomeçam a cada uso. Cliente público, sem
+// chave secreta; se um dia o cadastro for "Web" com chave, ela vai no segredo
+// MICROSOFT_CLIENT_SECRET (nunca no código). Como na do Google, nada é guardado aqui e os logs
+// levam só o resultado, nunca os tokens.
+//
 // Recado do login (28/10): no iPhone, o Psixia instalado na tela inicial e o Safari não enxergam o
 // armazenamento um do outro. Quando o login volta no Safari, a página de volta não acha o pedido e
 // deixa aqui o código do login, guardado pelo "state" do pedido (256 bits de acaso), por até 10
@@ -38,6 +48,10 @@ type Limite = { limit(o: { key: string }): Promise<{ success: boolean }> };
 type Env = EnvLicenca & {
   ASSETS: { fetch: (r: Request) => Promise<Response> };
   GOOGLE_CLIENT_SECRET?: string;
+  /** "1": a ponte da Microsoft está ligada (o endereço de volta dela já está cadastrado no Entra). */
+  MICROSOFT_PONTE?: string;
+  /** Só se o cadastro no Entra for "Web" (cliente com chave). Público, não precisa. */
+  MICROSOFT_CLIENT_SECRET?: string;
   RECADOS?: Recados;
   /** Troca e renovação do acesso do Google: poucos por minuto por endereço. */
   LIMITE_TOKEN?: Limite;
@@ -105,6 +119,19 @@ export async function provaDoCodigo(estado: string, codigo: string): Promise<str
 
 // Público (aparece no endereço de login); o mesmo de apps/web/src/nuvem/conta.ts.
 const CLIENTE_GOOGLE = '488077956480-vskubo6djb9gi6ek5lcpsmoht99gv0oc.apps.googleusercontent.com';
+
+// Público também; o mesmo de apps/web/src/nuvem/conta.ts.
+const CLIENTE_MICROSOFT = '977b9d38-27c7-4a94-95bf-40ed054935f4';
+/** As permissões que o Psixia pede à Microsoft (nuvem/conta.ts): a ponte não troca outras. */
+const ESCOPOS_MICROSOFT = new Set([
+  'https://graph.microsoft.com/Files.ReadWrite.AppFolder',
+  'https://graph.microsoft.com/Calendars.ReadWrite',
+  'https://graph.microsoft.com/Mail.Send',
+  'offline_access',
+]);
+const MICROSOFT_TOKEN = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
+export const ponteMicrosoftLigada = (env: { MICROSOFT_PONTE?: string }) =>
+  env.MICROSOFT_PONTE === '1';
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), {
@@ -243,6 +270,84 @@ async function token(req: Request, env: Env, url: URL): Promise<Response> {
   );
 }
 
+function escoposValidos(escopo: unknown): escopo is string {
+  if (typeof escopo !== 'string' || escopo.length > 400) return false;
+  const lista = escopo.split(' ');
+  return lista.length > 0 && lista.every((e) => ESCOPOS_MICROSOFT.has(e));
+}
+
+async function tokenMicrosoft(req: Request, env: Env, url: URL): Promise<Response> {
+  if (!doSite(req, url)) return json({ error: 'origem' }, 403);
+  if (!ponteMicrosoftLigada(env)) return json({ error: 'sem_ponte' }, 503);
+  let p: {
+    tipo?: string;
+    codigo?: string;
+    verificador?: string;
+    volta?: string;
+    renovacao?: string;
+    escopo?: string;
+  };
+  try {
+    p = await req.json();
+  } catch {
+    return json({ error: 'pedido' }, 400);
+  }
+  if (typeof p !== 'object' || p === null || !escoposValidos(p.escopo))
+    return json({ error: 'pedido' }, 400);
+  const form = new URLSearchParams({ client_id: CLIENTE_MICROSOFT, scope: p.escopo });
+  if (env.MICROSOFT_CLIENT_SECRET) form.set('client_secret', env.MICROSOFT_CLIENT_SECRET);
+  if (
+    p.tipo === 'codigo' &&
+    typeof p.codigo === 'string' &&
+    p.codigo &&
+    typeof p.verificador === 'string' &&
+    p.verificador &&
+    typeof p.volta === 'string' &&
+    p.volta.startsWith(`${url.origin}/`) &&
+    p.volta.endsWith('/entrar/microsoft/')
+  ) {
+    form.set('grant_type', 'authorization_code');
+    form.set('code', p.codigo);
+    form.set('code_verifier', p.verificador);
+    form.set('redirect_uri', p.volta);
+  } else if (p.tipo === 'renovar' && typeof p.renovacao === 'string' && p.renovacao) {
+    form.set('grant_type', 'refresh_token');
+    form.set('refresh_token', p.renovacao);
+  } else return json({ error: 'pedido' }, 400);
+  let r: Response;
+  let j: Record<string, unknown>;
+  try {
+    // Sem Origin (pedido do servidor): a Microsoft trata como app comum, renovação de 90 dias.
+    r = await fetch(MICROSOFT_TOKEN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: form,
+    });
+    j = (await r.json()) as Record<string, unknown>;
+  } catch {
+    console.log(JSON.stringify({ ponte: 'microsoft', tipo: p.tipo, status: 'sem_resposta' }));
+    return json({ error: 'temporarily_unavailable' }, 502);
+  }
+  const { access_token, expires_in, refresh_token, scope, error, error_description } = j;
+  const codigos = Array.isArray(j.error_codes) ? j.error_codes : undefined;
+  // Só o resultado (com o número AADSTS do erro), nunca os tokens.
+  console.log(
+    JSON.stringify({
+      ponte: 'microsoft',
+      tipo: p.tipo,
+      status: r.status,
+      error,
+      codigos,
+      renovacao: Boolean(refresh_token),
+      scope,
+    }),
+  );
+  return json(
+    { access_token, expires_in, refresh_token, scope, error, error_description },
+    r.status,
+  );
+}
+
 /**
  * Limite de pedidos por endereço (pedido do Bruno, 01/11: ficar no gratuito e barrar abuso). O app
  * em uso normal fica muito abaixo: o acesso do Google é renovado uma vez por hora, e o recado do
@@ -279,7 +384,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/')) {
-      const token = url.pathname === '/api/google/token';
+      const token = url.pathname === '/api/google/token' || url.pathname === '/api/microsoft/token';
       const ok = await dentroDoLimite(
         token ? env.LIMITE_TOKEN : env.LIMITE_API,
         req,
@@ -290,6 +395,10 @@ export default {
     if (url.pathname === '/api/google/estado')
       return json({ pronto: Boolean(env.GOOGLE_CLIENT_SECRET) });
     if (url.pathname === '/api/google/token' && req.method === 'POST') return token(req, env, url);
+    if (url.pathname === '/api/microsoft/estado')
+      return json({ pronto: ponteMicrosoftLigada(env) });
+    if (url.pathname === '/api/microsoft/token' && req.method === 'POST')
+      return tokenMicrosoft(req, env, url);
     if (url.pathname === '/api/recado' && (req.method === 'GET' || req.method === 'POST'))
       return recado(req, env, url);
     if (url.pathname === '/api/recado/abrir' && req.method === 'POST') return recado(req, env, url);

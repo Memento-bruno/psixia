@@ -15,6 +15,14 @@
 // perfil levava o acesso a tudo. As renovações ficam só no banco cifrado (app/conta.ts).
 // Exceção (26/10): para a Agenda do Google, se a ponte do Cloudflare (servidor/ponte.ts) tiver a
 // chave secreta, o login troca o código por uma renovação, e o acesso se renova sozinho.
+// Renovação que dura (Bruno, 26/11: "esse entre novamente não pode acontecer"): o Google só manda a
+// renovação quando o login pede "consent"; o app pedia só no primeiro login, e todo login seguinte
+// (reabrir, religar a agenda) voltava sem ela e vencia em 1 hora. Agora pede sempre que este
+// aparelho não tem uma renovação que funcione (temRenovacao). E a Microsoft dá ao login feito só
+// pelo navegador (SPA) uma renovação que morre em 24 horas, sem jeito de esticar: com a ponte da
+// Microsoft ligada (servidor/ponte.ts, /api/microsoft/), o login volta em <app>/entrar/microsoft/,
+// cadastrado no Entra como app de celular e computador, e a ponte troca o código e renova. Essa
+// renovação dura 90 dias e recomeça a cada uso: quem usa o app não entra de novo.
 // A Agenda (redesign, 2026-10-23) pede um acesso à parte, só para a agenda "Psixia" que o app cria
 // (Google: calendar.app.created; Microsoft: Calendars.ReadWrite): dá para guardar os dados no
 // Drive e a agenda no Outlook, ou só um dos dois.
@@ -26,9 +34,10 @@ export type Acesso = {
   /** ms desde 1970. */
   expiraEm: number;
   /**
-   * Renova o acesso sem abrir o login de novo. Microsoft: vale 24 horas. Google (só a Agenda, pela
-   * ponte): vale até a psicóloga tirar a permissão (eram 7 dias enquanto o projeto do Google estava
-   * "em teste"; publicado, não vence mais).
+   * Renova o acesso sem abrir o login de novo. Microsoft: pela ponte, 90 dias que recomeçam a cada
+   * uso (começa com PREFIXO_PONTE_MS); só pelo navegador, 24 horas. Google (pela ponte): vale até a
+   * psicóloga tirar a permissão (eram 7 dias enquanto o projeto do Google estava "em teste";
+   * publicado, não vence mais).
    */
   renovacao?: string;
   /** As permissões dadas (o Google deixa desmarcar algumas na tela de login). */
@@ -97,16 +106,45 @@ export const EDITAR_EVENTOS = 'https://www.googleapis.com/auth/calendar.events';
 const OPCIONAIS = ['offline_access', EDITAR_EVENTOS];
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const PONTE = '/api/google';
-let ponte: Promise<boolean> | null = null;
-/** A ponte do Google existe neste site e já tem a chave secreta? */
-export async function pontePronta(): Promise<boolean> {
-  ponte ??= fetch(`${PONTE}/estado`, { cache: 'no-store' })
-    .then(async (r) => r.ok && ((await r.json()) as { pronto?: boolean }).pronto === true)
-    .catch(() => false);
-  const pronta = await ponte;
+const PONTE_MS = '/api/microsoft';
+/**
+ * A renovação da Microsoft que veio pela ponte só se renova pela ponte (a Microsoft recusa a do
+ * navegador e vice-versa). Ela fica guardada com esta marca na frente; a ponte recebe sem a marca.
+ */
+export const PREFIXO_PONTE_MS = 'ponte:';
+const pontes = new Map<string, Promise<boolean>>();
+async function perguntarPonte(caminho: string): Promise<boolean> {
+  let p = pontes.get(caminho);
+  if (!p) {
+    p = fetch(`${caminho}/estado`, { cache: 'no-store' })
+      .then(async (r) => r.ok && ((await r.json()) as { pronto?: boolean }).pronto === true)
+      .catch(() => false);
+    pontes.set(caminho, p);
+  }
+  const pronta = await p;
   // Fora do ar agora (ou sem internet): pergunta de novo no próximo login.
-  if (!pronta) ponte = null;
+  if (!pronta) pontes.delete(caminho);
   return pronta;
+}
+/** A ponte do Google existe neste site e já tem a chave secreta? */
+export const pontePronta = () => perguntarPonte(PONTE);
+/** A ponte da Microsoft está ligada (o endereço de volta dela já está cadastrado no Entra)? */
+export const ponteMicrosoftPronta = () => perguntarPonte(PONTE_MS);
+
+/**
+ * Este aparelho tem uma renovação desta conta que ainda funciona? Só uma marca ("1"), nunca a
+ * renovação em si, que fica só no banco cifrado. Sem a marca, o login do Google pede "consent",
+ * o único jeito de ele mandar uma renovação nova.
+ */
+const chaveRenovacao = (provedor: Provedor, finalidade: Finalidade) =>
+  `psixia.renovacao.${provedor}.${finalidade === 'conta' ? 'nuvem' : finalidade}`;
+export function temRenovacao(provedor: Provedor, finalidade: Finalidade): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  return lerJson<number>(localStorage, chaveRenovacao(provedor, finalidade)) === 1;
+}
+export function marcarRenovacao(provedor: Provedor, finalidade: Finalidade, tem: boolean) {
+  if (typeof localStorage === 'undefined') return;
+  gravar(localStorage, chaveRenovacao(provedor, finalidade), tem ? 1 : null);
 }
 /**
  * Sem a ponte, o Google só entrega o acesso no próprio endereço de volta (#access_token=…), que
@@ -141,10 +179,16 @@ export const NOME_PROVEDOR: Record<Provedor, string> = {
   microsoft: 'OneDrive',
 };
 
-/** O endereço cadastrado no Google Cloud e no Microsoft Entra: <app>/entrar/. */
-export function enderecoDeVolta(): string {
-  const caminho = location.pathname.replace(/entrar\/(index\.html)?$/, '').replace(/[^/]*$/, '');
-  return `${location.origin}${caminho}entrar/`;
+/**
+ * O endereço cadastrado no Google Cloud e no Microsoft Entra: <app>/entrar/. Com a ponte da
+ * Microsoft, <app>/entrar/microsoft/, cadastrado no Entra como "celular e computador" (o
+ * <app>/entrar/ é "aplicativo de página única", cuja renovação morre em 24 horas).
+ */
+export function enderecoDeVolta(sub?: 'microsoft'): string {
+  const caminho = location.pathname
+    .replace(/entrar\/(microsoft\/)?(index\.html)?$/, '')
+    .replace(/[^/]*$/, '');
+  return `${location.origin}${caminho}entrar/${sub ? `${sub}/` : ''}`;
 }
 
 const base64url = (bytes: Uint8Array) =>
@@ -204,7 +248,8 @@ export function apagarAcessosAntigos() {
 /**
  * Sair e limpar: tira do Google a permissão dada ao Psixia (renovação e acesso). Sem esperar mais
  * que uns segundos e sem falhar: a limpeza do navegador nunca para por causa disto. A Microsoft não
- * tem como revogar a partir do navegador (o acesso vence sozinho em 1 hora, a renovação em 24).
+ * tem como revogar a partir do navegador (o acesso vence sozinho em 1 hora; a renovação some com o
+ * banco deste aparelho, e a psicóloga pode tirar a permissão em account.microsoft.com).
  */
 export async function revogarNoGoogle(tokens: readonly string[]): Promise<void> {
   const revogar = async (token: string) => {
@@ -232,6 +277,10 @@ export function esquecerToken(token: string) {
 type Pedido = {
   provedor: Provedor;
   verificador?: string;
+  /** O código vai para a ponte da Microsoft (o login voltou em <app>/entrar/microsoft/). */
+  ponte?: boolean;
+  /** O endereço de volta deste login (a troca do código tem de mandar o mesmo). */
+  volta?: string;
   modo: 'janela' | 'aqui';
   /** Sem ela (pedidos de antes da Agenda), é a nuvem. */
   finalidade?: Finalidade;
@@ -285,12 +334,17 @@ async function montarLogin(
       url.searchParams.set('scope', escoposDoLogin(finalidade, 'google'));
       url.searchParams.set('access_type', 'offline');
       // Sem "consent", o Google só manda a renovação no primeiro login. Para abrir o app de novo
-      // (reconectar), a renovação já está guardada: entra direto.
-      if (!reconectar) prompt.push('consent');
+      // (reconectar) com a renovação já guardada neste aparelho, entra direto; sem ela (nunca veio,
+      // ou o Google recusou), pede, senão o acesso vence em 1 hora e pede o login de novo.
+      if (!reconectar || !temRenovacao('google', finalidade)) prompt.push('consent');
     } else {
       url = new URL(`${MS}/authorize`);
       url.searchParams.set('response_mode', 'query');
       url.searchParams.set('scope', escoposDoLogin(finalidade, 'microsoft'));
+      if (await ponteMicrosoftPronta()) {
+        pedido.ponte = true;
+        pedido.volta = enderecoDeVolta('microsoft');
+      }
     }
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('code_challenge', desafio);
@@ -299,7 +353,7 @@ async function montarLogin(
   if (mostrarListaDeContas(provedor, finalidade, reconectar)) prompt.push('select_account');
   if (prompt.length) url.searchParams.set('prompt', prompt.join(' '));
   url.searchParams.set('client_id', ID[provedor]);
-  url.searchParams.set('redirect_uri', enderecoDeVolta());
+  url.searchParams.set('redirect_uri', pedido.volta ?? enderecoDeVolta());
   url.searchParams.set('state', estado);
   limparPedidosVencidos();
   gravar(localStorage, pedidoGuardado(estado), pedido);
@@ -635,6 +689,7 @@ export function guardarAcesso(acesso: Acesso, finalidade: Finalidade = 'nuvem') 
     return;
   }
   acessos.set(chaveAcesso(finalidade, acesso.provedor), acesso);
+  if (acesso.renovacao) marcarRenovacao(acesso.provedor, finalidade, true);
   if (finalidade === 'nuvem') gravar(localStorage, CHAVE_PROVEDOR, acesso.provedor);
 }
 
@@ -642,6 +697,29 @@ export async function renovarMicrosoft(
   renovacao: string,
   finalidade: Finalidade,
 ): Promise<Acesso | null> {
+  const novo = await renovarMicrosoftSemMarcar(renovacao, finalidade);
+  if (!novo) marcarRenovacao('microsoft', finalidade, false);
+  return novo;
+}
+
+async function renovarMicrosoftSemMarcar(
+  renovacao: string,
+  finalidade: Finalidade,
+): Promise<Acesso | null> {
+  if (renovacao.startsWith(PREFIXO_PONTE_MS)) {
+    const j = await pedirPonteMicrosoft({
+      tipo: 'renovar',
+      renovacao: renovacao.slice(PREFIXO_PONTE_MS.length),
+      escopo: ESCOPOS[finalidade].microsoft,
+    });
+    const acesso = lerTokenMicrosoft(j, renovacao);
+    if (acesso) return acesso;
+    // Fora do ar, ocupada, ou a ponte desligada (503): passageiro, a renovação continua guardada.
+    if (j.status === 429 || j.status >= 500 || j.status === 0)
+      throw new Error(`A ponte da Microsoft não respondeu agora (${j.error ?? j.status}).`);
+    // A Microsoft recusou (permissão tirada, senha trocada, 90 dias sem usar): entrar de novo.
+    return null;
+  }
   const r = await fetch(`${MS}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -658,6 +736,27 @@ export async function renovarMicrosoft(
   }
   if (!r.ok) return null;
   return lerTokenMicrosoft((await r.json()) as RespostaToken);
+}
+
+/**
+ * Pede à ponte da Microsoft (troca do código, ou renovação). Sem internet, status 0 (passageiro).
+ */
+async function pedirPonteMicrosoft(
+  corpo:
+    | { tipo: 'codigo'; codigo: string; verificador: string; volta: string; escopo: string }
+    | { tipo: 'renovar'; renovacao: string; escopo: string },
+): Promise<RespostaToken & { status: number }> {
+  let r: Response;
+  try {
+    r = await fetch(`${PONTE_MS}/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(corpo),
+    });
+  } catch {
+    return { status: 0, error: 'sem_internet' };
+  }
+  return { ...((await r.json().catch(() => ({}))) as RespostaToken), status: r.status };
 }
 
 /** Pede à ponte o acesso do Google (troca do código, ou renovação). Lança se não der para falar. */
@@ -690,7 +789,10 @@ function lerTokenGoogle(j: RespostaToken, renovacao?: string): Acesso | null {
  * Renova o acesso do Google pela ponte. `null` quando o Google recusou (permissão tirada, ou a
  * renovação venceu): aí é preciso entrar de novo. Lança sem internet.
  */
-export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
+export async function renovarGoogle(
+  renovacao: string,
+  finalidade: Finalidade,
+): Promise<Acesso | null> {
   const j = await pedirPonte({ tipo: 'renovar', renovacao });
   const acesso = lerTokenGoogle(j, renovacao);
   if (acesso) return acesso;
@@ -698,7 +800,10 @@ export async function renovarGoogle(renovacao: string): Promise<Acesso | null> {
   // passageiro e não pode apagar a renovação de quem renovar naquela hora: a ponte sem o segredo
   // (503, numa troca do segredo), o Google fora do ar (temporarily_unavailable), pedidos demais
   // (429). Tenta de novo depois.
-  if (j.error === 'invalid_grant') return null;
+  if (j.error === 'invalid_grant') {
+    marcarRenovacao('google', finalidade, false);
+    return null;
+  }
   throw new Error(
     j.status === 429
       ? 'A ponte do Google pediu para esperar um pouco.'
@@ -730,7 +835,7 @@ export async function acessoValido(
       const novo =
         a.provedor === 'microsoft'
           ? await renovarMicrosoft(a.renovacao, finalidade)
-          : await renovarGoogle(a.renovacao);
+          : await renovarGoogle(a.renovacao, finalidade);
       if (novo) {
         guardarAcesso(novo, finalidade);
         return novo;
@@ -754,13 +859,22 @@ type RespostaToken = {
   error_description?: string;
 };
 
-function lerTokenMicrosoft(j: RespostaToken): Acesso | null {
+/**
+ * `pelaPonte`: veio da ponte da Microsoft (a renovação nova ganha a marca; sem renovação nova,
+ * fica a que já havia). Sem ele, veio direto do navegador.
+ */
+function lerTokenMicrosoft(j: RespostaToken, pelaPonte?: string | true): Acesso | null {
   if (!j.access_token) return null;
+  const nova = j.refresh_token
+    ? `${pelaPonte ? PREFIXO_PONTE_MS : ''}${j.refresh_token}`
+    : typeof pelaPonte === 'string'
+      ? pelaPonte
+      : undefined;
   return {
     provedor: 'microsoft',
     token: j.access_token,
     expiraEm: Date.now() + (j.expires_in ?? 3600) * 1000,
-    ...(j.refresh_token ? { renovacao: j.refresh_token } : {}),
+    ...(nova ? { renovacao: nova } : {}),
     ...(j.scope ? { escopos: j.scope } : {}),
   };
 }
@@ -827,6 +941,19 @@ async function responder(
         ...(escopos ? { escopos } : {}),
       };
     } else r.erro = 'O Google não devolveu o acesso.';
+  } else if (pedido.ponte) {
+    const j = await pedirPonteMicrosoft({
+      tipo: 'codigo',
+      codigo: resposta.get('code') ?? '',
+      verificador: pedido.verificador ?? '',
+      volta: pedido.volta ?? enderecoDeVolta('microsoft'),
+      escopo: ESCOPOS[pedido.finalidade ?? 'nuvem'].microsoft,
+    });
+    const acesso = lerTokenMicrosoft(j, true);
+    if (acesso) r.acesso = acesso;
+    else if (j.status === 0)
+      r.erro = 'Não deu para falar com a Microsoft. Confira a internet e tente de novo.';
+    else r.erro = `A Microsoft recusou: ${j.error_description ?? j.error ?? j.status}`;
   } else {
     try {
       const t = await fetch(`${MS}/token`, {
@@ -836,7 +963,7 @@ async function responder(
           client_id: ID.microsoft,
           grant_type: 'authorization_code',
           code: resposta.get('code') ?? '',
-          redirect_uri: enderecoDeVolta(),
+          redirect_uri: pedido.volta ?? enderecoDeVolta(),
           code_verifier: pedido.verificador ?? '',
           scope: ESCOPOS[pedido.finalidade ?? 'nuvem'].microsoft,
         }),
@@ -961,7 +1088,8 @@ export async function concluirLogin(): Promise<FimDoLogin> {
     gravar(sessionStorage, CHAVE_VOLTOU, v);
     const caminho = lerJson<string>(sessionStorage, CHAVE_VOLTA) ?? '';
     gravar(sessionStorage, CHAVE_VOLTA, null);
-    location.replace(`../${caminho}`);
+    // De <app>/entrar/ ou de <app>/entrar/microsoft/, volta a <app>/.
+    location.replace(`${enderecoDeVolta().replace(/entrar\/$/, '')}${caminho}`);
     return { texto: 'Voltando ao Psixia…' };
   }
   const r = await responder(pedido, estado, resposta);

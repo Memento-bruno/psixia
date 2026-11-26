@@ -30,6 +30,7 @@ Daqui a dois anos, qualquer pessoa (inclusive o Bruno) entende por que o PsiEasy
 | [0028](0028-agenda-publica-mascara.md) | Agenda pública "máscara": só livre ou indisponível sai do aparelho; ficha selada no navegador e guardada cifrada no Worker até o app buscar; WhatsApp com mensagem pronta; reserva automática por código HMAC por agenda depois da 1ª sessão; Worker separado, plano gratuito | Aceita (pedido do Bruno em 2026-11-15) |
 | [0029](0029-area-do-paciente.md) | Área do paciente: entra com Google ou Microsoft, escolhe a psicóloga, preenche os pedidos; documentos em PDF no Drive/OneDrive dele e, pela caixa de passagem selada, no banco e no Drive dela, sem o servidor ler; plano gratuito | Aceita (pedido do Bruno em 2026-11-15) |
 | [0030](0030-nome-solaf-e-volta.md) | Solaf por um dia (PR #202) e a volta para Psixia: migrações de ida e volta ficam, agenda e pasta "Solaf" voltam a "Psixia", arquivos `.solaf` continuam abrindo | Aceita (Bruno, 2026-11-17) |
+| [0031](0031-conexoes-que-duram.md) | Google Drive, Google Agenda e Outlook sem "entre de novo": o Google pede "consent" quando o aparelho não tem renovação, a agenda guarda a renovação já no login, e a ponte da Microsoft no Worker dá a renovação de 90 dias que recomeça a cada uso | Aceita (Bruno, 2026-11-26) |
 
 ## Modelo
 
