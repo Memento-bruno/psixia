@@ -238,6 +238,25 @@ test('não registra sessão vazia; escrevendo, o aviso some', async ({ page }) =
   await expect(nova.getByText(/Nada preenchido ainda/)).toHaveCount(0);
 });
 
+test('ficha aberta antes da meia-noite: Registrar vazio depois dela também não grava', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-chromium', 'Um aparelho basta.');
+  await page.clock.install({ time: new Date('2026-11-26T23:57:00-03:00') });
+  await usarExemplo(page);
+  await page.getByRole('link', { name: /Juliana Castro/ }).click();
+  const nova = page.getByRole('region', { name: 'Nova sessão' });
+  await expect(nova.getByLabel('Data')).toHaveValue('2026-11-26');
+  const abaSessoes = page.getByRole('tab', { name: /Sessões/ });
+  const antes = await abaSessoes.textContent();
+  // Passa da meia-noite com o formulário intocado (a data continua a de ontem).
+  await page.clock.fastForward(6 * 60_000);
+  await nova.getByRole('button', { name: 'Registrar sessão' }).click();
+  await expect(nova.getByText(/Nada preenchido ainda/)).toBeVisible();
+  await expect(nova.getByText('Sessão registrada.')).toHaveCount(0);
+  await expect(abaSessoes).toHaveText(antes ?? '');
+});
+
 test('financeiro do paciente: marcar paga ou não paga não mexe no layout', async ({ page }) => {
   await usarExemplo(page);
   await page

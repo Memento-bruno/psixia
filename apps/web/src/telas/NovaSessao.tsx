@@ -67,9 +67,14 @@ export function NovaSessaoNaFicha({
   // Registrar com o formulário intocado mostra o aviso em vez de gravar; some ao preencher algo.
   const [avisoVazia, setAvisoVazia] = useState(false);
   // Só a sessão de hoje aberta direto na ficha: vinda da Agenda (um horário escolhido) ou com outra
-  // data, é uma sessão sendo marcada ou lançada de propósito.
+  // data, é uma sessão sendo marcada ou lançada de propósito. A data que o formulário trouxe sozinho
+  // também conta como "de hoje": aberto antes da meia-noite e registrado depois, continua vazia.
+  const [dataPadrao, setDataPadrao] = useState(campos.data);
   const vazia =
-    !inicial?.data && !inicial?.hora && campos.data === hojeLocal() && sessaoVazia(campos);
+    !inicial?.data &&
+    !inicial?.hora &&
+    (campos.data === hojeLocal() || campos.data === dataPadrao) &&
+    sessaoVazia(campos);
   useEffect(() => {
     if (!vazia) setAvisoVazia(false);
   }, [vazia]);
@@ -84,6 +89,8 @@ export function NovaSessaoNaFicha({
     const online = !!campos.online;
     const id = await gravar(true);
     if (!id) return;
+    // O formulário recomeça com a data de agora (useCamposSessao › gravar).
+    setDataPadrao(hojeLocal());
     await acompanhamento.gravar(id);
     acompanhamento.zerar();
     transcricao.zerar();
