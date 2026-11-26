@@ -11,9 +11,11 @@ import {
   novaNuvem,
   sincronizarTodos,
 } from '../../../../packages/sync/tests/apoio';
-import { indicadores } from '../app/analises';
+import { dividas, historicoMensal, indicadores } from '../app/analises';
 import { pagamentosDoMes } from '../app/fiscal';
+import { devedoresPainel } from '../app/painel';
 import { listarPacientes } from './consultas';
+import { exportarPlanilha } from './exportar';
 import { definirDataPagamento, marcarLancadoReceitaSaude, marcarNfseEmitida } from './fiscal';
 import {
   criarPaciente,
@@ -213,6 +215,43 @@ describe('pacotes', () => {
     expect(pg.map((x) => [x.data, x.valorCentavos, x.parcela?.numero])).toEqual([
       ['2026-10-06', 20000, 1],
     ]);
+  });
+
+  it('parcela paga antes de vencer fica fora do Total; a vencida em aberto entra no Devendo e na planilha do mês', () => {
+    const b = novo();
+    const p = criarPaciente(b, PACIENTE);
+    criarPacote(b, p, PACOTE);
+    const s1 = criarSessao(b, p, sessao('2026-10-02', { presenca: 'presente' }));
+    const [pac] = listarPacotes(b, p);
+    // A 2ª parcela vence em 05/11 e foi paga adiantada; "hoje" é 20/10.
+    marcarParcelas(b, [pac?.parcelas[1]?.id ?? ''], true, new Date('2026-10-20T12:00:00'));
+    const hoje = '2026-10-20';
+    const ps = listarPacientes(b);
+    const ano = indicadores(ps, null, (d) => !!d?.startsWith('2026'), hoje);
+    const meses = historicoMensal(ps, null, hoje);
+    // O Total do ano é a soma dos meses que a tabela mostra (até o mês de hoje).
+    expect(ano.recebidoCentavos).toBe(meses.reduce((t, m) => t + m.recebidoCentavos, 0));
+    expect(ano.faturadoCentavos).toBe(meses.reduce((t, m) => t + m.faturadoCentavos, 0));
+    expect(ano.recebidoCentavos).toBe(0);
+    expect(ano.aReceberCentavos).toBe(20000);
+    expect(ano.adiantadoCentavos).toBe(20000);
+    // O Devendo do Início bate com o "Total a receber" do Financeiro (a 1ª parcela, vencida).
+    const painel = devedoresPainel(ps, { ano: null, mes: null, pacienteId: null }, hoje);
+    const fin = dividas(ps, hoje).devedores;
+    expect(painel.map((d) => d.centavos)).toEqual([20000]);
+    expect(painel.map((d) => d.centavos)).toEqual(fin.map((d) => d.centavos));
+    // A planilha do mês para a contabilidade conta como a linha do mês no Financeiro: a sessão
+    // do pacote não soma, a parcela vencida entra, e a sessão de depois de hoje fica de fora.
+    criarSessao(b, p, sessao('2026-10-30', { paga: true }));
+    const csv = exportarPlanilha(b, 'contabilidade', { ano: '2026', mes: '10' }, hoje).csv;
+    expect(csv).toContain('02/10/2026;Criança Inventada;111.444.777-35;Presente;No pacote;\r\n');
+    expect(csv).toContain(
+      '05/10/2026;Criança Inventada;111.444.777-35;Parcela 1/2 do pacote;A receber;200,00',
+    );
+    expect(csv).not.toContain('30/10/2026');
+    expect(csv).toContain('Total recebido;;;;;0,00');
+    expect(csv).toContain('Total a receber;;;;;200,00');
+    expect(s1).toBeTruthy();
   });
 
   it('recusa pacote sem valor ou sem sessões', () => {

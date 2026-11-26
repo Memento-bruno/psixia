@@ -290,7 +290,8 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
   await expect(editor.getByRole('list', { name: 'Quem entra' })).toContainText('Gustavo Prado');
   await editor.getByLabel('Só os pacientes que eu escolher').check();
   await expect(contagem).toHaveText('1 paciente');
-  await editor.getByRole('button', { name: 'Salvar' }).click();
+  // Toque duplo no Salvar grava uma campanha só (gravava duas, teste de 26/11).
+  await editor.getByRole('button', { name: 'Salvar' }).dblclick();
   await expect(editor).toHaveCount(0);
 
   const campanha = page.getByRole('region', { name: 'Convite para o grupo' });
@@ -298,9 +299,11 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
   await expect(contatar).toContainText('Gustavo Prado');
   await expect(contatar).toContainText('escolhido por você');
   await categoria(page, 'Relacionamento');
-  await expect(page.getByRole('list', { name: 'Campanhas: Relacionamento' })).toContainText(
-    'Convite para o grupo',
-  );
+  await expect(
+    page
+      .getByRole('list', { name: 'Campanhas: Relacionamento' })
+      .getByRole('button', { name: /Convite para o grupo/ }),
+  ).toHaveCount(1);
 });
 
 test('categorias em cartões: abre embaixo, cria, muda a campanha de categoria (fica lembrado)', async ({

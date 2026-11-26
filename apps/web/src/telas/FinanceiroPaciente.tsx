@@ -62,7 +62,10 @@ const diasDesde = (data: string, hoje: string) =>
       86_400_000,
   );
 
-/** Os 12 meses até o mês de hoje: o faturado (pago + a receber) e, dentro dele, o pago. */
+/**
+ * Os 12 meses até o mês de hoje: o faturado (pago + a receber) e, dentro dele, o pago. Sessão
+ * marcada para depois de hoje não conta (a mesma regra dos cartões acima).
+ */
 function ultimos12(sessoes: readonly SessaoCompleta[], hoje: string): PontoMensal[] {
   const ano = Number(hoje.slice(0, 4));
   const mes = Number(hoje.slice(5, 7)) - 1;
@@ -72,7 +75,7 @@ function ultimos12(sessoes: readonly SessaoCompleta[], hoje: string): PontoMensa
     let faturado = 0;
     let pago = 0;
     for (const s of sessoes) {
-      if (!s.data?.startsWith(chave)) continue;
+      if (!s.data?.startsWith(chave) || s.data > hoje) continue;
       const sit = situacaoFinanceira(s);
       if (sit === 'recebido') pago += s.valor_centavos ?? 0;
       if (sit === 'recebido' || sit === 'a_receber') faturado += s.valor_centavos ?? 0;

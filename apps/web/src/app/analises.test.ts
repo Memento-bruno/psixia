@@ -23,6 +23,7 @@ import {
   sazonalidade,
   somarDias,
   somarMeses,
+  taxaDeSaida,
   variacao,
 } from './analises';
 
@@ -282,6 +283,21 @@ describe('risco de abandono', () => {
     expect(f[0]).toMatchObject({ novos: 1, saidas: 0, ativosNoInicio: 0 });
     expect(f[1]).toMatchObject({ novos: 1, saidas: 1, ativosNoInicio: 1 });
     expect(f[2]).toMatchObject({ novos: 0, saidas: 0, ativosNoInicio: 1 });
+  });
+
+  it('quem entra e sai no mesmo mês não faz a taxa de saída passar de 100%', () => {
+    // Três pacientes de uma sessão só, cada um num mês (inativos): entram e saem no mesmo mês.
+    const ps = ['2026-07-10', '2026-09-10', '2026-10-01'].map((d, i) =>
+      paciente(String(i), [sessao(d)], { status: 'inativo' }),
+    );
+    ps.push(paciente('9', semanal('2026-08-03', '2026-10-19')));
+    const f = fluxoMensal(ps, ['2026-07', '2026-08', '2026-09', '2026-10'], hoje);
+    const t = taxaDeSaida(f) ?? 0;
+    expect(t).toBeGreaterThan(0);
+    expect(t).toBeLessThanOrEqual(1);
+    // 3 saídas sobre 4 novos + 2 ativos no começo dos meses (antes: 3 ÷ 2 = 150%).
+    expect(t).toBeCloseTo(3 / 6);
+    expect(taxaDeSaida([])).toBeNull();
   });
 });
 

@@ -776,7 +776,7 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                       key={h}
                       title={
                         c
-                          ? `${DIAS_SEMANA[d]} ${h}h: ${c.sessoes} sessões, ${Math.round((c.faltas / c.sessoes) * 100)}% de faltas`
+                          ? `${DIAS_SEMANA[d]} ${h}h: ${c.sessoes} ${c.sessoes === 1 ? 'sessão' : 'sessões'}, ${Math.round((c.faltas / c.sessoes) * 100)}% de faltas`
                           : `${DIAS_SEMANA[d]} ${h}h: nenhuma`
                       }
                       className={`h-5 rounded-[4px] ${c ? 'anim-calor' : ''}`}
@@ -792,7 +792,9 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                         } as CSSProperties
                       }
                     >
-                      <span className="sr-only">{c ? `${c.sessoes} sessões` : 'nenhuma'}</span>
+                      <span className="sr-only">
+                        {c ? `${c.sessoes} ${c.sessoes === 1 ? 'sessão' : 'sessões'}` : 'nenhuma'}
+                      </span>
                       {c && (
                         <span
                           aria-hidden

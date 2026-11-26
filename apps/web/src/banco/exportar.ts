@@ -1,7 +1,7 @@
 // Planilhas (CSV) para abrir no Excel: pacientes, sessões, anamnese e histórico. No formato que o
 // Excel brasileiro abre direto (";" entre colunas, UTF-8 com BOM, datas DD/MM/AAAA, reais com
 // vírgula). O filtro de paciente vale para todas; o de ano, para as sessões (como diz a tela).
-import { dataBr, formatarCpf, type Presenca, situacaoFinanceira } from '@psixia/core';
+import { dataBr, formatarCpf, hojeLocal, type Presenca, situacaoFinanceira } from '@psixia/core';
 import type { Banco } from '@psixia/db';
 import { obterFormulario, type TipoFormulario } from './formularios';
 
@@ -69,6 +69,7 @@ export function exportarPlanilha(
   banco: Banco,
   tipo: TipoPlanilha,
   filtro: FiltroPlanilha = {},
+  hoje: string = hojeLocal(),
 ): { nome: string; csv: string; linhas: number } {
   const sufixo = [
     filtro.status === 'ativo' ? 'ativos' : null,
@@ -122,7 +123,7 @@ export function exportarPlanilha(
     return { nome, csv: montarCsv(cab, linhas), linhas: linhas.length };
   }
 
-  if (tipo === 'contabilidade') return contabilidade(banco, filtro, nome);
+  if (tipo === 'contabilidade') return contabilidade(banco, filtro, nome, hoje);
 
   if (tipo === 'sessoes') {
     const onde = ['s.excluido_em IS NULL', 'p.excluido_em IS NULL'];
@@ -144,19 +145,22 @@ export function exportarPlanilha(
     }
     const ss = banco.all<Record<string, string | number | null>>(
       `SELECT p.codigo, p.nome, s.data, s.hora_inicio, s.duracao_min, s.presenca, s.paga,
-              s.valor_centavos, s.objetivo, s.evolucao, s.observacoes
+              s.valor_centavos, s.pacote_id, s.objetivo, s.evolucao, s.observacoes
          FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id
         WHERE ${onde.join(' AND ')}
         ORDER BY s.data, s.hora_inicio, p.nome COLLATE NOCASE`,
       params,
     );
+    // Como nos cards: sessão marcada para depois de hoje não conta, e a de pacote não soma.
     const escolhidas = filtro.situacao
       ? ss.filter(
           (s) =>
+            (s.data === null || String(s.data) <= hoje) &&
             situacaoFinanceira({
               presenca: (s.presenca as Presenca | null) ?? null,
               paga: s.paga === null ? null : Number(s.paga) === 1,
               valor_centavos: s.valor_centavos === null ? null : Number(s.valor_centavos),
+              pacote_id: (s.pacote_id as string | null) ?? null,
             }) === filtro.situacao,
         )
       : ss;
@@ -217,50 +221,92 @@ const NOME_SITUACAO: Record<string, string> = {
   a_receber: 'A receber',
   nao_cobrada: 'Não cobrada',
   a_marcar: 'Presença a marcar',
+  pacote: 'No pacote',
 };
 
 /**
  * Para a contabilidade (pedido do Bruno, 2026-10-23): as sessões de um mês, só com o que o
  * contador usa (data, paciente, CPF, situação e valor) e os totais no fim. Nunca leva texto
- * clínico. Sem mês no filtro, sai vazia: a planilha é sempre de um mês.
+ * clínico. Sem mês no filtro, sai vazia: a planilha é sempre de um mês. As contas são as da linha
+ * do mês no Financeiro: sessão marcada para depois de hoje fica de fora, sessão de pacote não soma
+ * (o dinheiro está nas parcelas) e as parcelas que vencem no mês entram como linhas próprias.
  */
 function contabilidade(
   banco: Banco,
   filtro: FiltroPlanilha,
   nome: string,
+  hoje: string,
 ): { nome: string; csv: string; linhas: number } {
   const cab = ['Data', 'Paciente', 'CPF do paciente', 'Presença', 'Situação', 'Valor (R$)'];
   if (!filtro.ano || !filtro.mes) return { nome, csv: montarCsv(cab, []), linhas: 0 };
   const ss = banco.all<Record<string, string | number | null>>(
-    `SELECT p.nome, p.cpf, s.data, s.presenca, s.paga, s.valor_centavos
+    `SELECT p.nome, p.cpf, s.data, s.presenca, s.paga, s.valor_centavos, s.pacote_id
        FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id
-      WHERE s.excluido_em IS NULL AND p.excluido_em IS NULL AND s.data LIKE ?
+      WHERE s.excluido_em IS NULL AND p.excluido_em IS NULL AND s.data LIKE ? AND s.data <= ?
       ORDER BY s.data, s.hora_inicio, p.nome COLLATE NOCASE`,
-    [`${filtro.ano}-${filtro.mes}-%`],
+    [`${filtro.ano}-${filtro.mes}-%`, hoje],
   );
   const total: Record<string, number> = { recebido: 0, a_receber: 0 };
-  const linhas = ss.map((s) => {
+  const linhas: { data: string; linha: unknown[] }[] = ss.map((s) => {
     const valor = s.valor_centavos === null ? null : Number(s.valor_centavos);
     const situacao = situacaoFinanceira({
       presenca: (s.presenca as Presenca | null) ?? null,
       paga: s.paga === null ? null : Number(s.paga) === 1,
       valor_centavos: valor,
+      pacote_id: (s.pacote_id as string | null) ?? null,
     });
     if (situacao in total) total[situacao] = (total[situacao] ?? 0) + (valor ?? 0);
-    return [
-      data(s.data as string | null),
-      s.nome,
-      s.cpf ? formatarCpf(String(s.cpf)) : '',
-      s.presenca ? NOME_PRESENCA[String(s.presenca)] : 'A marcar',
-      NOME_SITUACAO[situacao],
-      // Sessão não cobrada não soma: o valor fica em branco para não confundir.
-      situacao === 'nao_cobrada' ? '' : reais(valor),
-    ];
+    return {
+      data: String(s.data),
+      linha: [
+        data(s.data as string | null),
+        s.nome,
+        s.cpf ? formatarCpf(String(s.cpf)) : '',
+        s.presenca ? NOME_PRESENCA[String(s.presenca)] : 'A marcar',
+        NOME_SITUACAO[situacao],
+        // Sessão não cobrada (ou paga pelo pacote) não soma: o valor fica em branco.
+        situacao === 'nao_cobrada' || situacao === 'pacote' ? '' : reais(valor),
+      ],
+    };
   });
+  // Parcelas de pacote do mês, pela data de vencimento (como no Financeiro): paga = recebido,
+  // vencida e não paga = a receber; a que ainda vai vencer fica de fora.
+  const parcelas = banco.all<Record<string, string | number | null>>(
+    `SELECT pa.nome, pa.cpf, x.vencimento, x.numero, x.valor_centavos, x.paga,
+            (SELECT count(*) FROM parcelas_pacote y
+              WHERE y.pacote_id = x.pacote_id AND y.excluido_em IS NULL) AS de
+       FROM parcelas_pacote x
+       JOIN pacotes pc ON pc.id = x.pacote_id AND pc.excluido_em IS NULL
+       JOIN pacientes pa ON pa.id = pc.paciente_id AND pa.excluido_em IS NULL
+      WHERE x.excluido_em IS NULL AND x.vencimento LIKE ? AND x.vencimento <= ?`,
+    [`${filtro.ano}-${filtro.mes}-%`, hoje],
+  );
+  for (const x of parcelas) {
+    const valor = Number(x.valor_centavos);
+    const situacao = Number(x.paga) === 1 ? 'recebido' : 'a_receber';
+    total[situacao] = (total[situacao] ?? 0) + valor;
+    linhas.push({
+      data: String(x.vencimento),
+      linha: [
+        data(x.vencimento as string),
+        x.nome,
+        x.cpf ? formatarCpf(String(x.cpf)) : '',
+        `Parcela ${Number(x.numero)}/${Number(x.de)} do pacote`,
+        NOME_SITUACAO[situacao],
+        reais(valor),
+      ],
+    });
+  }
+  // Por data (estável: as sessões do mesmo dia ficam na ordem da consulta).
+  linhas.sort((a, b) => a.data.localeCompare(b.data));
   const rodape = [
     [],
     ['Total recebido', '', '', '', '', reais(total.recebido ?? 0)],
     ['Total a receber', '', '', '', '', reais(total.a_receber ?? 0)],
   ];
-  return { nome, csv: montarCsv(cab, [...linhas, ...rodape]), linhas: linhas.length };
+  return {
+    nome,
+    csv: montarCsv(cab, [...linhas.map((l) => l.linha), ...rodape]),
+    linhas: linhas.length,
+  };
 }

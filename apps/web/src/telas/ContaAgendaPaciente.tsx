@@ -1,7 +1,7 @@
 // Ficha › Cadastro: a conta Google ou Microsoft com que o paciente entrou na agenda pública (ADR
 // 0028, fase 7). Só aparece se ele entrou alguma vez. Liberada depois do 1º atendimento com
 // presença, ou antes com "Liberar agora"; "Revogar" tira a reserva automática (alta também tira).
-import { dataBr } from '@psixia/core';
+import { dataBr, hojeLocal } from '@psixia/core';
 import { Botao } from '@psixia/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { pedir } from '../banco/cliente';
@@ -39,7 +39,7 @@ export function ContaNaAgenda({ pacienteId }: { pacienteId: string }) {
       <h3 className="m-0 mr-1 text-base font-semibold">Reserva pela agenda pública</h3>
       <span className="flex-1 basis-56 text-sm text-texto-suave">
         {TEXTO[contas[0]?.situacao ?? 'ligada']}
-        {liberada && quando && ` Desde ${dataBr(quando.slice(0, 10))}.`}
+        {liberada && quando && ` Desde ${dataBr(hojeLocal(new Date(quando)))}.`}
       </span>
       {liberada ? (
         <Botao onClick={() => void mudar(false)}>Revogar</Botao>

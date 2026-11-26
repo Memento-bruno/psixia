@@ -68,6 +68,7 @@ export function TelaFormularios() {
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState<string>();
   const navegar = useNavigate();
+  const criando = useRef(false);
 
   useEffect(() => {
     pedir('listarModelos', {}).then(setModelos);
@@ -75,12 +76,17 @@ export function TelaFormularios() {
 
   async function criar(e: FormEvent) {
     e.preventDefault();
+    // Toque duplo em Criar fazia dois formulários iguais (teste 10.5, 26/11): um de cada vez.
+    if (criando.current) return;
+    criando.current = true;
     setErro(undefined);
     try {
       const id = await pedir('criarModelo', { nome });
       await navegar({ to: '/configuracoes/formularios/$id', params: { id } });
     } catch (x) {
       setErro(mensagemDe(x));
+    } finally {
+      criando.current = false;
     }
   }
 

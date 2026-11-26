@@ -122,6 +122,11 @@ export function lerQuestionarioDoTexto(
   /** "0 = Nada" depois das perguntas: as respostas do questionário vindo no fim (teste geral, 03/11). */
   const opcoesDepois: OpcaoResposta[] = [];
   let atual: Bloco | undefined;
+  /** Os pontos da linha anterior, quando ela foi uma resposta depois das perguntas. */
+  let respostaAnterior: number | undefined;
+  /** "Nada (0)": a resposta com os pontos no fim (sem "0 = " na frente). */
+  const comPontosNoFim = (l: string | undefined) =>
+    l !== undefined && !OPCAO_ANTES.test(l) && !lerFaixa(l) ? lerOpcao(l) : null;
   for (const [i, linha] of linhas.entries()) {
     const m = ITEM.exec(linha);
     const n = m ? Number(m[1]) : Number.NaN;
@@ -132,9 +137,19 @@ export function lerQuestionarioDoTexto(
     const pontosAntes = ultimaAntes === undefined ? undefined : lerOpcao(ultimaAntes)?.pontos;
     const continuaRespostas =
       !atual && pontosAntes !== undefined && lerOpcao(linha) && !(n <= pontosAntes);
-    if (m && m[2] !== undefined && n === esperado && !continuaRespostas) {
+    // O mesmo depois das perguntas (teste 10.2, 26/11): com 3 perguntas, "4 - Sempre" logo depois
+    // de "3 - Muito" é resposta, não a pergunta 4. Só é pergunta se a próxima linha recomeça as
+    // respostas ("4 - Pergunta" e então "0 - Nada").
+    const pontosProxima = lerOpcao(linhas[i + 1] ?? '')?.pontos;
+    const continuaDepois =
+      respostaAnterior !== undefined &&
+      lerOpcao(linha) !== null &&
+      n > respostaAnterior &&
+      !(pontosProxima !== undefined && pontosProxima < n);
+    if (m && m[2] !== undefined && n === esperado && !continuaRespostas && !continuaDepois) {
       atual = { n, texto: m[2], proprias: [], linha: i };
       blocos.push(atual);
+      respostaAnterior = undefined;
       continue;
     }
     if (!atual) {
@@ -144,8 +159,18 @@ export function lerQuestionarioDoTexto(
     const comSinal = OPCAO_ANTES.exec(linha);
     if (comSinal?.[1] && comSinal[2] && !lerFaixa(linha)) {
       opcoesDepois.push({ pontos: Number(comSinal[1]), rotulo: semReguaNoFim(comSinal[2]) });
+      respostaAnterior = Number(comSinal[1]);
       continue;
     }
+    // "Nada (0)", "Pouco (1)"… depois das perguntas: só em sequência (duas ou mais seguidas), para
+    // não confundir com o fim de uma pergunta.
+    const noFim = comPontosNoFim(linha);
+    if (noFim && (comPontosNoFim(linhas[i - 1]) || comPontosNoFim(linhas[i + 1]))) {
+      opcoesDepois.push(noFim);
+      respostaAnterior = noFim.pontos;
+      continue;
+    }
+    respostaAnterior = undefined;
     const solta = OPCAO_SOLTA.exec(linha);
     if (solta?.[1] && solta[2] && !lerFaixa(linha) && Number(solta[1]) === atual.proprias.length) {
       atual.proprias.push({ pontos: Number(solta[1]), rotulo: semReguaNoFim(solta[2]) });

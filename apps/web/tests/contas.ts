@@ -64,7 +64,12 @@ export class Contas {
       });
       return route.fulfill({
         status: r.status,
-        headers: { ...cors, ...(r.tipo ? { 'Content-Type': r.tipo } : {}) },
+        headers: {
+          ...cors,
+          'Access-Control-Expose-Headers': 'Location',
+          ...(r.tipo ? { 'Content-Type': r.tipo } : {}),
+          ...r.cabecalhos,
+        },
         ...(r.corpo === undefined ? {} : { body: Buffer.from(r.corpo) }),
       });
     });

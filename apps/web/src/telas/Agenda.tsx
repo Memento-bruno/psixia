@@ -448,8 +448,8 @@ function HorariosLivres({
       <h2 className="m-0 flex items-center gap-1.5 text-[15px] font-semibold">
         Horários livres
         <Info rotulo="Sobre os horários livres">
-          Os horários vazios dentro do seu horário de atendimento (Configurações › Google Agenda e
-          Outlook). O número mostra quantas pessoas da lista de espera aceitam aquele horário.
+          Os horários vazios dentro do seu horário de atendimento (Configurações › Horários de
+          atendimento). O número mostra quantas pessoas da lista de espera aceitam aquele horário.
         </Info>
       </h2>
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">

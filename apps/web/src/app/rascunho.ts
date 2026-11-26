@@ -14,6 +14,9 @@ export function useRascunho<T>(nome: string, atual: T, aplicar: (t: T) => void, 
   const inicial = useRef<T | null>(null);
   const pendente = useRef<T | null>(null);
   const encerrado = useRef(false);
+  // A gravação marcada para depois da pausa: salvar ou descartar antes dela a cancela, senão ela
+  // grava de novo, por cima do "apagado", o rascunho do que acabou de ser salvo.
+  const marcado = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [lido, setLido] = useState(false);
   const [recuperado, setRecuperado] = useState<string>();
   if (pronto && inicial.current === null) inicial.current = atual;
@@ -39,10 +42,12 @@ export function useRascunho<T>(nome: string, atual: T, aplicar: (t: T) => void, 
     const igual = assinatura === JSON.stringify(inicial.current);
     pendente.current = igual ? null : atual;
     const t = setTimeout(() => {
+      marcado.current = undefined;
       pendente.current = null;
       if (encerrado.current) return;
       pedir('salvarRascunho', { nome, dados: igual ? null : atual }).catch(() => {});
     }, ESPERA_MS);
+    marcado.current = t;
     return () => clearTimeout(t);
   }, [assinatura, lido, nome]);
 
@@ -61,12 +66,14 @@ export function useRascunho<T>(nome: string, atual: T, aplicar: (t: T) => void, 
     /** Volta o formulário ao que estava no banco e apaga o rascunho. */
     async descartar() {
       if (inicial.current !== null) aplicar(inicial.current);
+      clearTimeout(marcado.current);
       setRecuperado(undefined);
       pendente.current = null;
       await pedir('salvarRascunho', { nome, dados: null });
     },
     /** Depois de salvar: apaga o rascunho. Sem `novo`, para de gravar (a tela vai fechar); com `novo`, o formulário continua aberto e `novo` passa a ser o ponto de partida. */
     async salvo(novo?: T) {
+      clearTimeout(marcado.current);
       pendente.current = null;
       setRecuperado(undefined);
       if (novo === undefined) encerrado.current = true;

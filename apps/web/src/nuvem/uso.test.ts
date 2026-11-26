@@ -156,6 +156,8 @@ describe('contador do app', () => {
 
 describe('quem usa e com que frequência', () => {
   it('conta dias de uso por pessoa e as pessoas ativas', () => {
+    // listarUsuarios conta a partir de "agora": fixa o relógio em T0.
+    vi.useFakeTimers({ now: T0, toFake: ['Date'] });
     const b = novoBanco();
     const DIA = 86_400_000;
     for (let i = 0; i < 10; i++) {
@@ -172,5 +174,6 @@ describe('quem usa e com que frequência', () => {
     expect(por('ana@exemplo.com')?.cadastro).toBe(T0);
     const r = resumo(b, T0);
     expect(r).toMatchObject({ usuarios: 3, ativosHoje: 1, ativos7: 1, ativos30: 2 });
+    vi.useRealTimers();
   });
 });

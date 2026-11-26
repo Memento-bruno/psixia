@@ -369,7 +369,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
           >
             {grupoAberto.campanhas.map((c) => {
               const l = listas.get(c.id);
-              const r = resultado(c.id, estado.contatos, pacientes);
+              const r = resultado(c.id, estado.contatos, pacientes, c.publico);
               const ativa = c.id === atual?.id;
               return (
                 <li key={c.id}>
@@ -875,8 +875,13 @@ function EditorCampanha({
   const alerta = alertaEtico(`${c.assunto} ${c.texto} ${c.visual ? textoDoVisual(c.visual) : ''}`);
   const muda = <K extends keyof Campanha>(k: K, v: Campanha[K]) => setC((x) => ({ ...x, [k]: v }));
 
+  // Toque duplo no Salvar gravava duas campanhas iguais (teste 8.6, 26/11): uma gravação por vez.
+  const gravando = useRef(false);
+
   async function salvar(e: FormEvent) {
     e.preventDefault();
+    if (gravando.current) return;
+    gravando.current = true;
     try {
       let escolhida = categoria === NOVA_CATEGORIA ? '' : categoria;
       if (categoria === NOVA_CATEGORIA) {
@@ -897,6 +902,8 @@ function EditorCampanha({
     } catch (erro) {
       if (erro instanceof ErroBanco && erro.codigo === 'invalido') setErros(erro.campos);
       else throw erro;
+    } finally {
+      gravando.current = false;
     }
   }
 

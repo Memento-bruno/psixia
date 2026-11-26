@@ -12,6 +12,7 @@ export interface Resposta {
   status: number;
   tipo?: string;
   corpo?: Uint8Array | string;
+  cabecalhos?: Record<string, string>;
 }
 
 const PAGINA = 3;
@@ -31,6 +32,8 @@ export class NuvemFalsa {
   readonly drive = new Map<string, { nome: string; dados: Uint8Array }>();
   readonly onedrive = new Map<string, { id: string; dados: Uint8Array }>();
   private proximoId = 1;
+  /** Envios "retomáveis" (arquivos acima de 4 MB) já começados: o nome de cada um. */
+  private retomaveis = new Map<string, string>();
   pedidos = 0;
 
   atender(p: Pedido): Resposta {
@@ -39,6 +42,16 @@ export class NuvemFalsa {
     if (url.hostname === 'download.falso') {
       const item = [...this.onedrive.values()].find((i) => i.id === url.pathname.slice(1));
       return item ? { status: 200, corpo: item.dados } : { status: 404 };
+    }
+    // O endereço de um envio retomável já começado vale sem o acesso, como no Drive de verdade.
+    const envio = url.searchParams.get('upload_id');
+    if (url.hostname === 'www.googleapis.com' && envio && p.metodo === 'PUT') {
+      const nome = this.retomaveis.get(envio);
+      if (nome === undefined) return { status: 404 };
+      this.retomaveis.delete(envio);
+      const id = `g${this.proximoId++}`;
+      this.drive.set(id, { nome, dados: p.corpo.slice() });
+      return json(200, { id });
     }
     const auth = p.cabecalhos.authorization ?? p.cabecalhos.Authorization;
     if (auth !== `Bearer ${TOKEN_VALIDO}`) return json(401, { error: 'token inválido' });
@@ -49,6 +62,25 @@ export class NuvemFalsa {
 
   private atenderDrive(p: Pedido, url: URL): Resposta {
     const caminho = url.pathname;
+    if (
+      p.metodo === 'POST' &&
+      caminho === '/upload/drive/v3/files' &&
+      url.searchParams.get('uploadType') === 'resumable'
+    ) {
+      const meta = JSON.parse(new TextDecoder().decode(p.corpo)) as {
+        name: string;
+        parents: string[];
+      };
+      if (meta.parents?.[0] !== 'appDataFolder') return { status: 403 };
+      const envio = `r${this.proximoId++}`;
+      this.retomaveis.set(envio, meta.name);
+      return {
+        status: 200,
+        cabecalhos: {
+          Location: `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=${envio}`,
+        },
+      };
+    }
     if (p.metodo === 'POST' && caminho === '/upload/drive/v3/files') {
       const tipo = p.cabecalhos['content-type'] ?? p.cabecalhos['Content-Type'] ?? '';
       const limite = tipo.split('boundary=')[1];
@@ -161,7 +193,7 @@ export class NuvemFalsa {
     });
     return new Response(r.status === 204 ? null : (r.corpo as BodyInit | undefined), {
       status: r.status,
-      headers: r.tipo ? { 'Content-Type': r.tipo } : {},
+      headers: { ...(r.tipo ? { 'Content-Type': r.tipo } : {}), ...r.cabecalhos },
     });
   };
 }

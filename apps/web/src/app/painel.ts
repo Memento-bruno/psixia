@@ -194,6 +194,12 @@ export function devedoresPainel(
       centavos += s.valor_centavos ?? 0;
       n++;
     }
+    // Parcela de pacote vencida e não paga também é dívida, como no Financeiro (`dividas`).
+    for (const x of p.parcelas ?? []) {
+      if (x.paga || x.vencimento > hoje || !noPeriodo(x.vencimento, f)) continue;
+      centavos += x.valor_centavos;
+      n++;
+    }
     if (n) r.push({ id: p.id, nome: p.nome, codigo: p.codigo, centavos, sessoes: n });
   }
   return r.sort((a, b) => b.centavos - a.centavos || a.nome.localeCompare(b.nome, 'pt-BR'));

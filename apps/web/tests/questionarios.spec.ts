@@ -141,9 +141,19 @@ test('sobe o PDF de um questionário e o Psixia monta as perguntas para revisar'
   await expect(lido).toContainText('Nada (0), Um pouco (1), Bastante (2), Muito (3)');
   await expect(lido).toContainText('0 a 3 Minimo, 4 a 7 Leve, 8 a 12 Alto');
   await print(page, '5-importar', info);
-  await lido.getByRole('button', { name: 'Criar e revisar' }).click();
+  // Toque duplo cria um questionário só (criava dois, teste de 26/11).
+  await lido.getByRole('button', { name: 'Criar e revisar' }).dblclick();
   await expect(page.getByRole('textbox', { name: 'Pergunta 2' })).toHaveValue(
     'Tive dificuldade para comecar tarefas',
   );
+  const criados = await page.evaluate(async () => {
+    const w = window as unknown as {
+      pedirAoBanco: (t: string, d: unknown) => Promise<{ nome: string }[]>;
+    };
+    return (await w.pedirAoBanco('listarQuestionarios', {})).filter((q) =>
+      q.nome.startsWith('Escala Inventada'),
+    ).length;
+  });
+  expect(criados).toBe(1);
   await print(page, '6-importado', info);
 });
