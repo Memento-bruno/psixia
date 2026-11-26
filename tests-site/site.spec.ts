@@ -228,6 +228,32 @@ test('o app abre no site publicado, sem erros e sem mandar nada para fora', asyn
   expect(fora).toEqual([]);
 });
 
+test('o app instala o service worker no site publicado e abre sem internet', async ({
+  page,
+  context,
+  request,
+}) => {
+  // Um arquivo da lista do service worker que não existe no site (as entradas das páginas de
+  // entrar/, 25/11) fazia a instalação falhar: o app parava de abrir sem internet.
+  const sw = await (await request.get('/app/sw.js')).text();
+  const lista = JSON.parse(sw.match(/const ARQUIVOS = (\[.*\]);/)?.[1] ?? '[]') as string[];
+  expect(lista.length).toBeGreaterThan(5);
+  const faltam: string[] = [];
+  for (const f of lista) if (!(await request.get(`/app/${f}`)).ok()) faltam.push(f);
+  expect(faltam).toEqual([]);
+
+  await page.goto('/app/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 20_000 })
+    .toBe(true);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Entrar no Psixia' })).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
 test('sincronização no site publicado: login numa janela, Drive sob a CSP e o isolamento', async ({
   page,
   context,

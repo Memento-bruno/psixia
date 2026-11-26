@@ -165,26 +165,34 @@ const icones: Plugin = {
 // Service worker (src/sw/sw.js) com a lista de todos os arquivos do build, para o app abrir sem
 // internet. O compilador de PDF (11 MB) fica de fora da lista: é guardado no
 // primeiro uso.
+// Roda depois do plugin de HTML do Vite (`order: 'post'`): ele tira do build o arquivo de entrada
+// de uma página que só importa outro (as duas páginas de entrar/ usam o mesmo src/entrar.ts, 25/11).
+// Antes, esses arquivos entravam na lista, não existiam no site, e o service worker não instalava
+// (o app deixava de abrir sem internet). As páginas .html ficam fora da lista, como antes.
 const serviceWorker: Plugin = {
   name: 'psixia-sw',
   apply: 'build',
-  generateBundle(_opcoes, bundle) {
-    const arquivos = [
-      './',
-      ...Object.keys(bundle)
-        .filter(
-          (f) =>
-            !f.startsWith('assets/typst_ts_web_compiler') &&
-            !f.startsWith('assets/transcricao/') &&
-            !f.endsWith('.map'),
-        )
-        .sort(),
-    ];
-    const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);
-    const codigo = readFileSync(new URL('./src/sw/sw.js', import.meta.url), 'utf8')
-      .replace('__VERSAO__', versao)
-      .replace('__ARQUIVOS__', JSON.stringify(arquivos));
-    this.emitFile({ type: 'asset', fileName: 'sw.js', source: codigo });
+  generateBundle: {
+    order: 'post',
+    handler(_opcoes, bundle) {
+      const arquivos = [
+        './',
+        ...Object.keys(bundle)
+          .filter(
+            (f) =>
+              !f.startsWith('assets/typst_ts_web_compiler') &&
+              !f.startsWith('assets/transcricao/') &&
+              !f.endsWith('.map') &&
+              !f.endsWith('.html'),
+          )
+          .sort(),
+      ];
+      const versao = createHash('sha256').update(arquivos.join('\n')).digest('hex').slice(0, 12);
+      const codigo = readFileSync(new URL('./src/sw/sw.js', import.meta.url), 'utf8')
+        .replace('__VERSAO__', versao)
+        .replace('__ARQUIVOS__', JSON.stringify(arquivos));
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: codigo });
+    },
   },
 };
 
