@@ -168,6 +168,10 @@ for (const nome of ['dragleave', 'drop']) {
 }
 soltar.addEventListener('drop', (ev) => adicionar([...ev.dataTransfer.files]));
 
+/** Sem rede, o fetch falha com o texto do navegador em inglês ("Failed to fetch"). */
+const SEM_INTERNET = 'Sem conexão com a internet. Confira e tente de novo.';
+const mensagemDe = (e) => (e instanceof TypeError ? SEM_INTERNET : e.message);
+
 async function mandarAnexo(a, id, chave) {
   const q = new URLSearchParams({ relato: String(id), chave, nome: a.arquivo.name });
   const r = await fetch(`/api/suporte/anexo?${q}`, {
@@ -214,7 +218,7 @@ $('form').addEventListener('submit', async (ev) => {
         try {
           await mandarAnexo(a, j.id, j.chave);
         } catch (e) {
-          falhas.push(`“${a.arquivo.name}”: ${e.message}`);
+          falhas.push(`“${a.arquivo.name}”: ${mensagemDe(e)}`);
         }
       }
     }
@@ -230,7 +234,7 @@ $('form').addEventListener('submit', async (ev) => {
       );
     else dizer('Recebemos o seu relato. Obrigado por ajudar a melhorar o Psixia!', 'ok');
   } catch (e) {
-    dizer(e.message, 'erro');
+    dizer(mensagemDe(e), 'erro');
   } finally {
     $('enviar').disabled = false;
   }

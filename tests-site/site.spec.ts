@@ -323,3 +323,17 @@ test('site do Psixia: início, privacidade e termos, sem erro de CSP, com sumár
   await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
   expect(erros).toEqual([]);
 });
+
+test('suporte sem internet: a mensagem fica em português e o texto não se perde', async ({
+  page,
+}) => {
+  await page.route('**/api/suporte', (r) => r.abort('internetdisconnected'));
+  await page.goto('/suporte.html');
+  await page.locator('#mensagem').fill('Um relato inventado para o teste.');
+  await page.locator('#enviar').click();
+  await expect(page.locator('#status')).toHaveText(
+    'Sem conexão com a internet. Confira e tente de novo.',
+  );
+  await expect(page.locator('#mensagem')).toHaveValue('Um relato inventado para o teste.');
+  await expect(page.locator('#enviar')).toBeEnabled();
+});
