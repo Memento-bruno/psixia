@@ -60,6 +60,8 @@ const SINONIMOS: Record<string, string> = {
   telefone: 'celular',
   e_mail: 'email',
   valor_da_sessao: 'valor',
+  // O cabeçalho da planilha de pacientes que o próprio Psixia exporta (exportar.ts).
+  'valor_da_sessao_(r$)': 'valor',
 };
 
 export type ResultadoPlanilha = {
@@ -99,10 +101,19 @@ export function importarPlanilhaPacientes(banco: Banco, texto: string): Resultad
     [normalizar(nome).replace(/_/g, ' '), nasc ?? '', digitos(cel ?? '')].join('|');
   const chaves = new Set(
     banco
-      .all<{ nome: string; nascimento: string | null; celular: string | null }>(
-        'SELECT nome, nascimento, celular FROM pacientes WHERE excluido_em IS NULL',
+      .all<{
+        nome: string;
+        nascimento: string | null;
+        nascimento_confirmado: number;
+        celular: string | null;
+      }>(
+        'SELECT nome, nascimento, nascimento_confirmado, celular FROM pacientes WHERE excluido_em IS NULL',
       )
-      .map((p) => chave(p.nome, p.nascimento, p.celular)),
+      // O nascimento não confirmado (o 01/01/2000 do app antigo) sai vazio na planilha exportada:
+      // na chave, conta como vazio também.
+      .map((p) =>
+        chave(p.nome, Number(p.nascimento_confirmado) === 1 ? p.nascimento : null, p.celular),
+      ),
   );
   const r: ResultadoPlanilha = { importados: 0, recusados: [] };
   for (const [i, l] of linhas.entries()) {

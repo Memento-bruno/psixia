@@ -149,6 +149,29 @@ describe('planilhas', () => {
     expect(listarPacientes(b).length).toBe(antes + 2);
   });
 
+  it('reimportar a planilha exportada não duplica quem veio sem CPF e com o nascimento 01/01/2000 do app antigo, e traz o valor', () => {
+    const b = abrirBancoNode();
+    aplicarMigracoes(b);
+    importarPlanilhaPacientes(
+      b,
+      'Nome;Data de nascimento;CPF;Celular\nLegado Sem Cpf Inventado;01/01/2000;;(11) 97777-5555\n',
+    );
+    // Como o app antigo deixa: 01/01/2000 é "não informado" (nascimento_confirmado = 0).
+    b.run("UPDATE pacientes SET nascimento_confirmado = 0 WHERE nome = 'Legado Sem Cpf Inventado'");
+    const { csv } = exportarPlanilha(b, 'pacientes', {});
+    expect(importarPlanilhaPacientes(b, csv).importados).toBe(0);
+    expect(listarPacientes(b)).toHaveLength(1);
+
+    // Num consultório vazio, a planilha exportada traz também o valor da sessão.
+    const outro = abrirBancoNode();
+    aplicarMigracoes(outro);
+    const comValor = montarCsv(['Nome', 'Valor da sessão (R$)'], [['Valor Inventado', '150,00']]);
+    expect(importarPlanilhaPacientes(outro, comValor).importados).toBe(1);
+    expect(outro.all<{ v: number }>('SELECT valor_sessao_centavos AS v FROM pacientes')).toEqual([
+      { v: 15000 },
+    ]);
+  });
+
   it('a planilha de cada card tem as mesmas linhas que o número do card', () => {
     const b = comExemplo();
     const ps = listarPacientes(b);
