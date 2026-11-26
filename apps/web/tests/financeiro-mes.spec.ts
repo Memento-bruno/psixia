@@ -33,18 +33,21 @@ test('mês a mês: abrir o mês, cobrar, marcar pago e criar a campanha de quem 
 
   // O mês da dívida mais antiga do exemplo (14 dias atrás), no fuso do app.
   const base = fixo ? new Date(fixo) : new Date();
-  const [ano, mes] = new Intl.DateTimeFormat('en-CA', {
+  const fuso = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
     month: '2-digit',
-  })
+  });
+  const [ano, mes] = fuso
     .format(new Date(base.getTime() - 14 * 86_400_000))
     .split('-')
     .map(Number) as [number, number];
+  // O ano de hoje no fuso do app (o do computador que roda o teste pode já estar no ano seguinte).
+  const anoHoje = Number(fuso.format(base).slice(0, 4));
   const nome = NOMES[mes - 1] ?? '';
   // O seletor de ano fica no ano da dívida (nos primeiros dias de janeiro, o ano anterior).
   const seletorAno = page.getByRole('combobox', { name: 'Ano', exact: true });
-  if (ano !== new Date(fixo ?? Date.now()).getFullYear()) {
+  if (ano !== anoHoje) {
     await expect(seletorAno.first().locator('option', { hasText: String(ano) })).toBeAttached();
     await seletorAno.first().selectOption(String(ano));
     await expect(seletorAno.first()).toHaveValue(String(ano));
