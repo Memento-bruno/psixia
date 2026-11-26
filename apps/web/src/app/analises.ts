@@ -8,20 +8,34 @@ import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 // ─── Parcelas de pacote (grupo fiscal, 06/11) ──────────────────────────────────────────────
 // O dinheiro de um pacote está nas parcelas, pela data de vencimento: paga = recebido; vencida e
 // não paga = a receber; a vencer e não paga ainda não conta. As sessões do pacote não somam valor
-// (situação `pacote`), então nada conta duas vezes.
+// (situação `pacote`), então nada conta duas vezes. Parcela que vence depois de hoje e já foi paga
+// é como a sessão futura paga: fica fora dos totais (vai para `adiantado`), senão o Total do ano
+// somava um mês que a tabela ainda não mostra.
 
-export type SomaParcelas = { recebido: number; aReceber: number; nAReceber: number };
+export type SomaParcelas = {
+  recebido: number;
+  aReceber: number;
+  nAReceber: number;
+  /** Paga antes de vencer (vencimento depois de hoje): fora de `recebido`. */
+  adiantado: number;
+  nAdiantadas: number;
+};
 
 export function somaParcelas(
   p: Pick<PacienteLista, 'parcelas'>,
   filtro: (data: string | null) => boolean,
   hoje: string = hojeLocal(),
 ): SomaParcelas {
-  const r: SomaParcelas = { recebido: 0, aReceber: 0, nAReceber: 0 };
+  const r: SomaParcelas = { recebido: 0, aReceber: 0, nAReceber: 0, adiantado: 0, nAdiantadas: 0 };
   for (const x of p.parcelas ?? []) {
     if (!filtro(x.vencimento)) continue;
-    if (x.paga) r.recebido += x.valor_centavos;
-    else if (x.vencimento <= hoje) {
+    if (x.vencimento > hoje) {
+      if (x.paga) {
+        r.adiantado += x.valor_centavos;
+        r.nAdiantadas++;
+      }
+    } else if (x.paga) r.recebido += x.valor_centavos;
+    else {
       r.aReceber += x.valor_centavos;
       r.nAReceber++;
     }
@@ -243,7 +257,7 @@ export function indicadores(
   const atendidos = new Set<string>();
   let novos = 0;
   let faltas = 0;
-  const pac: SomaParcelas = { recebido: 0, aReceber: 0, nAReceber: 0 };
+  const pac = { recebido: 0, aReceber: 0, nAReceber: 0 };
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
     if (p.parcelas?.length) {
@@ -251,6 +265,8 @@ export function indicadores(
       pac.recebido += x.recebido;
       pac.aReceber += x.aReceber;
       pac.nAReceber += x.nAReceber;
+      adiantadoCentavos += x.adiantado;
+      sessoesAdiantadas += x.nAdiantadas;
     }
     let primeira: string | null = null;
     for (const s of p.sessoes) {
@@ -330,7 +346,8 @@ export function historicoMensal(
   for (const p of pacientes) {
     if (pacienteId && p.id !== pacienteId) continue;
     for (const x of p.parcelas ?? []) {
-      if (x.vencimento > hoje && !x.paga) continue;
+      // A vencer (paga ou não) fica fora, como a sessão futura (somaParcelas).
+      if (x.vencimento > hoje) continue;
       const k = x.vencimento.slice(0, 7);
       if (k < primeiro) primeiro = k;
       const m = parcelas.get(k) ?? { recebido: 0, aReceber: 0 };
@@ -655,6 +672,16 @@ export function fluxoMensal(
     }
     return { chave, novos, saidas, ativosNoInicio: ativos };
   });
+}
+
+/**
+ * Quantos saem por mês (0 a 1): as saídas sobre quem esteve em terapia em cada mês, os do começo
+ * do mês e os que entraram nele (quem entra e sai no mesmo mês também conta; sem os novos na base,
+ * a taxa passava de 100%). `null` sem ninguém.
+ */
+export function taxaDeSaida(fluxo: readonly FluxoMes[]): number | null {
+  const base = fluxo.reduce((t, f) => t + f.ativosNoInicio + f.novos, 0);
+  return base ? fluxo.reduce((t, f) => t + f.saidas, 0) / base : null;
 }
 
 /** Tempo médio em terapia (meses) de quem já saiu: da primeira à última vinda. */

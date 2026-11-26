@@ -39,6 +39,7 @@ import {
   riscoDeAbandono,
   saidasNoPeriodo,
   somarMeses,
+  taxaDeSaida,
   tempoMedioEmTerapia,
   variacao,
 } from '../app/analises';
@@ -528,10 +529,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
 
   const emRisco = riscos.filter((r) => r.nivel === 'alto' || r.nivel === 'medio');
   const pararam = riscos.filter((r) => r.nivel === 'saiu');
-  const taxaSaida = (() => {
-    const base = fluxo.reduce((t, f) => t + f.ativosNoInicio, 0);
-    return base ? fluxo.reduce((t, f) => t + f.saidas, 0) / base : null;
-  })();
+  const taxaSaida = taxaDeSaida(fluxo);
 
   const num = (
     id: IdWidget,
