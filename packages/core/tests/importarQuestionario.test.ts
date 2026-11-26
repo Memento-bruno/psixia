@@ -158,3 +158,46 @@ describe('faixas com prefixo e com decimais', () => {
     ]);
   });
 });
+
+describe('respostas depois das perguntas (teste 10.2, 26/11)', () => {
+  it('"4 - Sempre" depois de "3 - Muito" é resposta, mesmo com 3 perguntas', () => {
+    const r = lerQuestionarioDoTexto(
+      'Escala Z\n1. Nervoso\n2. Cansado\n3. Triste\n0 - Nunca\n1 - Pouco\n2 - Às vezes\n3 - Muito\n4 - Sempre\n0 a 5 Baixo\n6 a 12 Alto',
+      'texto',
+    );
+    expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Nervoso', 'Cansado', 'Triste']);
+    expect(r.estrutura.opcoes.map((o) => o.pontos)).toEqual([0, 1, 2, 3, 4]);
+    expect(r.estrutura.faixas.map((f) => f.rotulo)).toEqual(['Baixo', 'Alto']);
+  });
+
+  it('respostas "0 - Nada" embaixo de cada pergunta não engolem a próxima pergunta', () => {
+    const r = lerQuestionarioDoTexto(
+      'Escala Z\n1. Nervoso\n0 - Nunca\n1 - Pouco\n2 - Muito\n2. Cansado\n0 - Nunca\n1 - Pouco\n2 - Muito',
+      'texto',
+    );
+    expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Nervoso', 'Cansado']);
+    expect(r.estrutura.opcoes.map((o) => o.rotulo)).toEqual(['Nunca', 'Pouco', 'Muito']);
+  });
+
+  it('a pergunta "3 - texto" depois das respostas da pergunta 2 continua pergunta', () => {
+    const r = lerQuestionarioDoTexto(
+      'Escala Z\n1 - Nervoso\n0 - Nunca\n1 - Pouco\n2 - Cansado\n0 - Nunca\n1 - Pouco\n2 - Muito\n3 - Triste\n0 - Nunca\n1 - Pouco',
+      'texto',
+    );
+    expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Nervoso', 'Cansado', 'Triste']);
+  });
+
+  it('"Nada (0)" em sequência depois das perguntas', () => {
+    const r = lerQuestionarioDoTexto(
+      'Escala Z\n1) Nervoso\n2) Cansado\n3) Triste\nNunca (0)\nÀs vezes (1)\nSempre (2)\nLeve: 0 a 3\nGrave: 4 a 6',
+      'texto',
+    );
+    expect(r.estrutura.itens.map((i) => i.texto)).toEqual(['Nervoso', 'Cansado', 'Triste']);
+    expect(r.estrutura.opcoes.map((o) => `${o.pontos}:${o.rotulo}`)).toEqual([
+      '0:Nunca',
+      '1:Às vezes',
+      '2:Sempre',
+    ]);
+    expect(r.avisos).toEqual([]);
+  });
+});
