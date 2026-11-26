@@ -36,7 +36,14 @@ import { BotaoCopiar } from './KitWhatsApp';
 type Titulo = ConfigAgendaPublica['titulo'];
 
 export function AgendaPublicaConfig() {
+  const prefs = usePreferencias();
   const [config, setConfig] = useState<ConfigAgendaPublica | null | undefined>(undefined);
+  // Um link da agenda que ela já colou em "Link de agendamento" também serve para incorporar,
+  // mesmo que a agenda ainda não tenha sido criada neste aparelho.
+  const colado = prefs.linkAgendamento?.trim().replace(/\/+$/, '') ?? '';
+  const caminhoColado = colado.startsWith(`${AGENDA_URL}/`)
+    ? colado.slice(AGENDA_URL.length + 1)
+    : '';
   useEffect(() => {
     void pedir('obterAgendaPublica', {}).then(setConfig);
   }, []);
@@ -59,7 +66,15 @@ export function AgendaPublicaConfig() {
       {config === undefined ? null : config ? (
         <AgendaCriada config={config} aoMudar={setConfig} />
       ) : (
-        <CriarAgenda aoCriar={setConfig} />
+        <>
+          {caminhoColado && (
+            <Incorporar
+              opcoes={[{ id: 'colado', nome: 'Seu link', caminho: caminhoColado }]}
+              emUso={null}
+            />
+          )}
+          <CriarAgenda aoCriar={setConfig} />
+        </>
       )}
     </section>
   );
@@ -242,6 +257,7 @@ function AgendaCriada({
   const texto = textoSituacao(situacao);
   return (
     <div className="flex flex-col gap-4">
+      <IncorporarDaConfig config={config} aoMudar={aoMudar} />
       <ul aria-label="Links da agenda" className="m-0 flex list-none flex-col gap-2 p-0">
         {config.links.map((l) => (
           <ItemLink
@@ -252,7 +268,6 @@ function AgendaCriada({
           />
         ))}
       </ul>
-      <Incorporar apelido={config.apelido} links={config.links} />
       <form
         onSubmit={(ev) => void novoLink(ev)}
         noValidate
@@ -333,15 +348,68 @@ function Escolha<T extends string>({
   );
 }
 
-function Incorporar({ apelido, links }: { apelido: string; links: LinkAgenda[] }) {
-  const ativos = links.filter((l) => l.ativo);
-  const [id, setId] = useState('principal');
+type OpcaoLink = { id: string; nome: string; caminho: string };
+
+/** O link que já está nas mensagens ({link_agendamento}) vem primeiro; senão o principal; senão o 1º no ar. */
+function linkInicial(opcoes: OpcaoLink[], emUso: string | null): string {
+  const uso = emUso?.replace(/\/+$/, '');
+  return (
+    opcoes.find((o) => uso === `${AGENDA_URL}/${o.caminho}`)?.id ??
+    opcoes.find((o) => o.id === 'principal')?.id ??
+    opcoes[0]?.id ??
+    ''
+  );
+}
+
+function IncorporarDaConfig({
+  config,
+  aoMudar,
+}: {
+  config: ConfigAgendaPublica;
+  aoMudar: (c: ConfigAgendaPublica) => void;
+}) {
+  const prefs = usePreferencias();
+  const ativos = config.links.filter((l) => l.ativo);
+  if (!ativos.length) {
+    return (
+      <section
+        aria-label="Incorporar no seu site"
+        className="flex flex-col gap-2 rounded-xl border border-borda p-3"
+      >
+        <h3 className="m-0 text-sm font-semibold">Incorporar no seu site</h3>
+        <p className="m-0 text-sm text-texto-suave">
+          Todos os links da agenda estão desligados. Ligue o link principal para pegar o código.
+        </p>
+        <Botao
+          variante="secundaria"
+          className="self-start"
+          onClick={() =>
+            void pedir('mudarLinkAgenda', {
+              id: 'principal',
+              acao: 'ligar',
+            }).then(aoMudar)
+          }
+        >
+          Ligar o link principal
+        </Botao>
+      </section>
+    );
+  }
+  const opcoes = ativos.map((l) => ({
+    id: l.id,
+    nome: l.nome,
+    caminho: enderecoDaAgenda(config.apelido, l.id).slice(AGENDA_URL.length + 1),
+  }));
+  return <Incorporar opcoes={opcoes} emUso={prefs.linkAgendamento} />;
+}
+
+function Incorporar({ opcoes, emUso }: { opcoes: OpcaoLink[]; emUso: string | null }) {
+  const [id, setId] = useState(() => linkInicial(opcoes, emUso));
   const [op, setOp] = useState<OpcoesEmbed>(EMBED_PADRAO);
   const mudar = (p: Partial<OpcoesEmbed>) => setOp((o) => ({ ...o, ...p }));
-  const escolhido = ativos.find((l) => l.id === id) ?? ativos[0];
+  const escolhido = opcoes.find((l) => l.id === id) ?? opcoes[0];
   if (!escolhido) return null;
-  const endereco = enderecoDaAgenda(apelido, escolhido.id);
-  const caminho = endereco.slice(AGENDA_URL.length + 1);
+  const caminho = escolhido.caminho;
   const blocos = [
     {
       titulo: 'Código com ajuste automático de altura (recomendado)',
@@ -376,11 +444,11 @@ function Incorporar({ apelido, links }: { apelido: string; links: LinkAgenda[] }
           {AGENDA_URL.replace('https://', '')}.
         </Info>
       </h3>
-      {ativos.length > 1 && (
+      {opcoes.length > 1 && (
         <Escolha
           rotulo="Qual link incorporar"
           valor={escolhido.id}
-          opcoes={ativos.map((l) => [l.id, l.nome] as const)}
+          opcoes={opcoes.map((l) => [l.id, l.nome] as const)}
           aoMudar={setId}
         />
       )}
@@ -674,7 +742,10 @@ function Preferencias({
       />
       <Segmentado
         rotulo="Guardar pedidos que não viram atendimento por"
-        opcoes={GUARDA_PEDIDO_MESES_OPCOES.map((m) => ({ valor: String(m), rotulo: `${m} meses` }))}
+        opcoes={GUARDA_PEDIDO_MESES_OPCOES.map((m) => ({
+          valor: String(m),
+          rotulo: `${m} meses`,
+        }))}
         valor={guarda}
         aoMudar={setGuarda}
       />
@@ -702,7 +773,10 @@ function Preferencias({
           />
           <Segmentado
             rotulo="Pode cancelar até"
-            opcoes={['12', '24', '48'].map((h) => ({ valor: h, rotulo: `${h} h antes` }))}
+            opcoes={['12', '24', '48'].map((h) => ({
+              valor: h,
+              rotulo: `${h} h antes`,
+            }))}
             valor={cancelarHoras}
             aoMudar={setCancelarHoras}
           />
