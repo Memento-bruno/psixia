@@ -85,72 +85,70 @@ export function TelaProfissional() {
         info="Saem no recibo e na declaração. Endereço, telefone e e-mail saem numa linha no pé do documento."
       />
       <CorpoTela colunas>
-        {/* Duas colunas: o formulário alto à esquerda, os cartões menores empilhados à direita. */}
-        <form onSubmit={(e) => void salvar(e)} noValidate className={SECAO}>
-          <h2 className="m-0 text-sm font-semibold">Dados para os documentos</h2>
-          <CampoTexto
-            rotulo="Nome como sai nos documentos"
-            value={c.nome}
-            onChange={mudar('nome')}
-            erro={erros.nome}
-          />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <CampoTexto
-              rotulo="CRP"
-              value={c.crp}
-              onChange={mudar('crp')}
-              erro={erros.crp}
-              placeholder="06/123456"
-            />
-            <CampoTexto
-              rotulo="CPF (opcional)"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="000.000.000-00"
-              value={c.cpf}
-              onChange={(e) => mudar('cpf')({ target: { value: mascararCpf(e.target.value) } })}
-              erro={erros.cpf}
-              ajuda="Alguns planos de saúde pedem no recibo."
-            />
-            <CampoTexto
-              rotulo="CNPJ (opcional)"
-              inputMode="numeric"
-              value={c.cnpj}
-              onChange={mudar('cnpj')}
-              erro={erros.cnpj}
-            />
-            <CampoTexto
-              rotulo="Data de nascimento"
-              type="date"
-              value={c.nascimento}
-              onChange={mudar('nascimento')}
-            />
-            <CampoTexto rotulo="Endereço" value={c.logradouro} onChange={mudar('logradouro')} />
-            <CampoTexto rotulo="Número" value={c.numero} onChange={mudar('numero')} />
-            <CampoTexto rotulo="Cidade" value={c.cidade} onChange={mudar('cidade')} />
-            <CampoTexto rotulo="UF" value={c.uf} onChange={mudar('uf')} maxLength={2} />
-            <CampoTexto
-              rotulo="CEP"
-              inputMode="numeric"
-              value={c.cep}
-              onChange={mudar('cep')}
-              erro={erros.cep}
-            />
-            <CampoTexto
-              rotulo="Telefone"
-              type="tel"
-              value={c.telefone}
-              onChange={mudar('telefone')}
-            />
-            <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
-          </div>
-          <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
-            Salvar dados
-          </Botao>
-        </form>
+        {/* Duas colunas: o formulário alto à esquerda, foto/logo embaixo dele; os outros cartões empilhados à direita. */}
         <div className="flex min-w-0 flex-col gap-4">
-          <SecaoTratamento />
-          <SecaoPix />
+          <form onSubmit={(e) => void salvar(e)} noValidate className={SECAO}>
+            <h2 className="m-0 text-sm font-semibold">Dados para os documentos</h2>
+            <CampoTexto
+              rotulo="Nome como sai nos documentos"
+              value={c.nome}
+              onChange={mudar('nome')}
+              erro={erros.nome}
+            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <CampoTexto
+                rotulo="CRP"
+                value={c.crp}
+                onChange={mudar('crp')}
+                erro={erros.crp}
+                placeholder="06/123456"
+              />
+              <CampoTexto
+                rotulo="CPF (opcional)"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="000.000.000-00"
+                value={c.cpf}
+                onChange={(e) => mudar('cpf')({ target: { value: mascararCpf(e.target.value) } })}
+                erro={erros.cpf}
+                ajuda="Alguns planos de saúde pedem no recibo."
+              />
+              <CampoTexto
+                rotulo="CNPJ (opcional)"
+                inputMode="numeric"
+                value={c.cnpj}
+                onChange={mudar('cnpj')}
+                erro={erros.cnpj}
+              />
+              <CampoTexto
+                rotulo="Data de nascimento"
+                type="date"
+                value={c.nascimento}
+                onChange={mudar('nascimento')}
+              />
+              <CampoTexto rotulo="Endereço" value={c.logradouro} onChange={mudar('logradouro')} />
+              <CampoTexto rotulo="Número" value={c.numero} onChange={mudar('numero')} />
+              <CampoTexto rotulo="Cidade" value={c.cidade} onChange={mudar('cidade')} />
+              <CampoTexto rotulo="UF" value={c.uf} onChange={mudar('uf')} maxLength={2} />
+              <CampoTexto
+                rotulo="CEP"
+                inputMode="numeric"
+                value={c.cep}
+                onChange={mudar('cep')}
+                erro={erros.cep}
+              />
+              <CampoTexto
+                rotulo="Telefone"
+                type="tel"
+                value={c.telefone}
+                onChange={mudar('telefone')}
+              />
+              <CampoTexto rotulo="E-mail" type="email" value={c.email} onChange={mudar('email')} />
+            </div>
+            <Botao type="submit" variante="primaria" disabled={gravando} className="w-fit">
+              Salvar dados
+            </Botao>
+          </form>
           <section className={SECAO}>
             <h2 className="m-0 text-sm font-semibold">Foto, logo e assinatura</h2>
             {/* Lado a lado onde couber (31/10); no celular, uma embaixo da outra. */}
@@ -160,6 +158,10 @@ export function TelaProfissional() {
               <EscolherImagem tipo="assinatura" rotulo="Assinatura" />
             </div>
           </section>
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <SecaoTratamento />
+          <SecaoPix />
           {/* Grupo G (06/11): e-Psi do atendimento online e divulgação ética. */}
           <SecaoEpsi />
           <SecaoDivulgacao />
