@@ -152,10 +152,11 @@ test('metas com nota por sessão, aliança pelo paciente e gráficos na ficha', 
   await page.getByRole('button', { name: 'Nova meta' }).click();
   await page.getByLabel('Meta', { exact: true }).fill('Dormir melhor (inventada)');
   await page.getByLabel('Indicador').fill('7 h por noite');
-  await page.getByRole('button', { name: 'Adicionar meta' }).click();
-  await expect(
-    page.getByRole('listitem', { name: 'Meta: Dormir melhor (inventada)' }),
-  ).toBeVisible();
+  // Dois toques rápidos criam uma meta só.
+  await page.getByRole('button', { name: 'Adicionar meta' }).dblclick();
+  await expect(page.getByRole('listitem', { name: 'Meta: Dormir melhor (inventada)' })).toHaveCount(
+    1,
+  );
 
   await page.getByRole('tab', { name: 'Atendimento' }).click();
   const nova = page.getByRole('region', { name: 'Nova sessão' });
@@ -256,8 +257,10 @@ test('horas de supervisão: registra e soma', async ({ page }, info) => {
   await page.getByRole('radio', { name: 'Horas' }).click();
   await page.getByLabel('Minutos').fill('90');
   await page.getByLabel('Supervisora ou supervisor').fill('Supervisora Inventada');
-  await page.getByRole('button', { name: 'Registrar', exact: true }).click();
+  // Dois toques rápidos registram uma supervisão só.
+  await page.getByRole('button', { name: 'Registrar', exact: true }).dblclick();
   const lista = page.getByRole('list', { name: 'Supervisões registradas' });
+  await expect(lista.getByRole('listitem')).toHaveCount(1);
   await expect(lista).toContainText('1 h 30 min');
   await expect(lista).toContainText('Supervisora Inventada');
   await print(page, '7-horas-supervisao', info);

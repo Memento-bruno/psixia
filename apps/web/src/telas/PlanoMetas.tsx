@@ -14,7 +14,7 @@ import {
   Target,
   Trash2,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { ITENS_ALIANCA, quedaNaAlianca } from '../app/alianca';
 import { REGRAS } from '../app/ia';
 import { ErroBanco, pedir } from '../banco/cliente';
@@ -262,17 +262,24 @@ function PlanoEmTexto({
   const linhas = linhasDoPlano(plano);
   const [escolhidas, setEscolhidas] = useState<Set<number> | null>(null);
   const jaVirou = metas.some((m) => m.origem === 'plano');
+  // Dois toques rápidos criavam as metas duas vezes.
+  const criando = useRef(false);
   async function criar() {
-    if (!escolhidas) return;
-    await pedir('criarMetas', {
-      pacienteId: ficha.id,
-      origem: 'plano',
-      metas: linhas
-        .filter((_, i) => escolhidas.has(i))
-        .map((texto) => ({ texto, prazo: null, indicador: null, status: 'ativa' as const })),
-    });
-    setEscolhidas(null);
-    await aoCriar();
+    if (!escolhidas || criando.current) return;
+    criando.current = true;
+    try {
+      await pedir('criarMetas', {
+        pacienteId: ficha.id,
+        origem: 'plano',
+        metas: linhas
+          .filter((_, i) => escolhidas.has(i))
+          .map((texto) => ({ texto, prazo: null, indicador: null, status: 'ativa' as const })),
+      });
+      setEscolhidas(null);
+      await aoCriar();
+    } finally {
+      criando.current = false;
+    }
   }
   return (
     <Bloco
@@ -353,12 +360,21 @@ function FormMeta({
 }) {
   const [d, setD] = useState(inicial);
   const [erro, setErro] = useState<Record<string, string>>({});
+  // Dois toques rápidos em "Adicionar meta" criavam a meta duas vezes.
+  const gravando = useRef(false);
+  const [ocupado, setOcupado] = useState(false);
   async function salvar() {
+    if (gravando.current) return;
+    gravando.current = true;
+    setOcupado(true);
     try {
       await aoSalvar(d);
     } catch (e) {
       if (e instanceof ErroBanco) setErro(e.campos);
       else throw e;
+    } finally {
+      gravando.current = false;
+      setOcupado(false);
     }
   }
   return (
@@ -393,7 +409,12 @@ function FormMeta({
         />
       </div>
       <div className="flex gap-2">
-        <Botao variante="primaria" tamanho="pequeno" onClick={() => void salvar()}>
+        <Botao
+          variante="primaria"
+          tamanho="pequeno"
+          disabled={ocupado}
+          onClick={() => void salvar()}
+        >
           <Check size={15} aria-hidden />
           {novo ? 'Adicionar meta' : 'Salvar meta'}
         </Botao>
@@ -535,6 +556,8 @@ function SugerirMetas({
   const [sugestoes, setSugestoes] = useState<DadosMeta[]>();
   const [marcadas, setMarcadas] = useState<Set<number>>(new Set());
   const [aviso, setAviso] = useState<string>();
+  // Dois toques rápidos em "Adicionar" criavam as metas sugeridas duas vezes.
+  const adicionando = useRef(false);
   if (ia.situacao === undefined) return null;
   if (ia.situacao === 'indisponivel')
     return (
@@ -571,14 +594,19 @@ function SugerirMetas({
     setMarcadas(new Set(s.keys()));
   }
   async function adicionar() {
-    if (!sugestoes) return;
-    await pedir('criarMetas', {
-      pacienteId,
-      origem: 'ia',
-      metas: sugestoes.filter((_, i) => marcadas.has(i)),
-    });
-    setSugestoes(undefined);
-    await aoCriar();
+    if (!sugestoes || adicionando.current) return;
+    adicionando.current = true;
+    try {
+      await pedir('criarMetas', {
+        pacienteId,
+        origem: 'ia',
+        metas: sugestoes.filter((_, i) => marcadas.has(i)),
+      });
+      setSugestoes(undefined);
+      await aoCriar();
+    } finally {
+      adicionando.current = false;
+    }
   }
   return (
     <div className="flex flex-col gap-2">

@@ -8,7 +8,7 @@ import { fraquezaDaSenha, SENHA_MINIMA } from '@psixia/crypto/regras';
 import { Botao, CampoArea, CampoEscolha, CampoTexto, Etiqueta, Info, Segmentado } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import { FileDown, FileLock2, FolderOpen, Plus, Sparkles, Trash2, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { carregarModulo } from '../app/carregarModulo';
 import {
   aplicarTrocas,
@@ -648,7 +648,11 @@ function HorasSupervisao() {
   useEffect(() => {
     void recarregar();
   }, [recarregar]);
+  // Dois toques rápidos em "Registrar" gravavam a mesma supervisão duas vezes.
+  const gravando = useRef(false);
   async function registrar() {
+    if (gravando.current) return;
+    gravando.current = true;
     try {
       await pedir('salvarHoraSupervisao', {
         id: null,
@@ -665,6 +669,8 @@ function HorasSupervisao() {
       await recarregar();
     } catch (e) {
       if (e instanceof ErroBanco) setErros(e.campos);
+    } finally {
+      gravando.current = false;
     }
   }
   async function excluir(h: HoraSupervisao) {

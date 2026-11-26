@@ -615,6 +615,8 @@ test('anamnese e histórico: preenche, salva e o alerta e o plano aparecem na fi
   await page.getByRole('tab', { name: /Sessões/ }).click();
   await page.getByRole('tab', { name: 'Anamnese' }).click();
   await expect(page.getByText('Texto inventado.')).toBeVisible();
+  // Salvo logo depois de digitar: o rascunho não volta por cima do que foi salvo.
+  await expect(page.getByText(/Rascunho recuperado/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Editar História de Vida' }).click();
   await expect(page.getByLabel('Mora com quem?')).toHaveValue('Texto inventado.');
   await page.getByLabel('Mora com quem?').fill('Outro texto inventado.');
