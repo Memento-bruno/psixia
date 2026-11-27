@@ -78,7 +78,7 @@ test('layouts', async ({ page }, info) => {
     const url = url0.replace('/11', `/${id}`);
     await ir(page, url);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `${SAIDA}/${qual}/${nome}.png`, fullPage: true });
+    await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/${nome}.png`, fullPage: true });
     // Largura útil: quanto do <main> o conteúdo ocupa.
     const medida = await page.evaluate(() => {
       const main = document.querySelector('main');
@@ -99,7 +99,7 @@ test('layouts', async ({ page }, info) => {
     const sessao = /sessoes\/([^/?#]+)/.exec(links[0] ?? '')?.[1];
     if (sessao) {
       await ir(page, `/pacientes/${id}/sessoes/${sessao}`);
-      await page.screenshot({ path: `${SAIDA}/${qual}/sessao.png`, fullPage: true });
+      await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/sessao.png`, fullPage: true });
     }
   }
 });

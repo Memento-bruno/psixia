@@ -30,7 +30,7 @@ import {
   GOOGLE_VERIFICADO,
 } from '../nuvem/conta';
 import { PreferenciasAgenda } from './AgendamentoPaciente';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, SECAO } from './comum';
 
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -221,7 +221,7 @@ function CartaoAgenda({
   return (
     <section
       aria-label={nome}
-      className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className={SECAO}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-[15px] font-semibold">{nome}</h2>

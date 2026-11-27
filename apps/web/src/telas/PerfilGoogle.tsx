@@ -85,7 +85,7 @@ export function TelaPerfilGoogle() {
         titulo="Perfil no Google"
         info="O Perfil da Empresa no Google é grátis e faz o consultório aparecer na busca e no Google Maps. Aqui o Psixia monta os textos com os seus dados para você copiar e colar lá. O Psixia não envia nada ao Google."
       />
-      <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {faltando.length > 0 && (
           <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
             Falta {faltando.join(', ')} em{' '}

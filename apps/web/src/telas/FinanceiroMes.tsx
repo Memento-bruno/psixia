@@ -224,7 +224,7 @@ export function TelaMesFinanceiro({ mes }: { mes: string }) {
           />
         </div>
 
-        <section aria-labelledby="devendo-mes" className={`${caixa} p-4`}>
+        <section aria-labelledby="devendo-mes" className={`${caixa} p-4 md:p-5`}>
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="devendo-mes" className="m-0 text-base font-semibold">
               Quem está devendo {soMes} ({devedores.length})

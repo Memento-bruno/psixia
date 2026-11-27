@@ -66,7 +66,7 @@ export function TelaKitWhatsApp() {
         titulo="Kit WhatsApp Business"
         info="Textos prontos para o app WhatsApp Business, que é grátis: a saudação para quem escreve pela primeira vez, a mensagem de ausência fora do horário, respostas rápidas e etiquetas. Copie aqui e cole lá; o Psixia não envia nada."
       />
-      <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {faltando.length > 0 && (
           <p className="m-0 rounded-ui bg-aviso-fundo p-3 text-sm text-aviso">
             Falta {faltando.join(' e ')} em{' '}

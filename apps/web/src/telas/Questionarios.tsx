@@ -111,7 +111,7 @@ export function TelaQuestionarios({ paciente }: { paciente?: string | undefined 
           </p>
         )}
         <ImportarPdf paciente={paciente} />
-        <section aria-label="Criar questionário" className="flex flex-col gap-3">
+        <section aria-label="Criar questionário" className={SECAO}>
           <div className="flex items-center gap-1.5">
             <h2 className="m-0 text-base font-semibold">Novo questionário</h2>
             <Info rotulo="Sobre os modelos e direitos autorais">{AVISO_DIREITOS}</Info>
@@ -349,7 +349,7 @@ export function TelaEditarQuestionario({
         info={AVISO_DIREITOS}
         acao={botaoSalvar}
       />
-      <div className="flex flex-col gap-6 px-4 pt-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {q.aplicacoes > 0 && (
           <p className="m-0 rounded-ui bg-info-fundo p-3 text-sm text-info">
             Já aplicado. Pode mudar à vontade: as aplicações antigas continuam com as perguntas e os
@@ -613,7 +613,7 @@ export function TelaEditarQuestionario({
 
 function Bloco({ titulo, info, children }: { titulo: string; info?: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4">
+    <section className={SECAO}>
       <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
         {titulo}
         {info && <Info rotulo={`Sobre: ${titulo}`}>{info}</Info>}
@@ -934,7 +934,7 @@ function ImportarPdf({ paciente }: { paciente?: string | undefined }) {
       {q && lido && (
         <section
           aria-label="O que o Psixia leu"
-          className="flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+          className={SECAO}
         >
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">{q.nome}</span>

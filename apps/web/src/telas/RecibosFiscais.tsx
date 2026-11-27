@@ -213,8 +213,8 @@ function ReceitaSaude({
     );
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:px-6">
-      <section aria-labelledby="arquivo-receita" className={`${caixa} flex flex-col gap-3 p-4`}>
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
+      <section aria-labelledby="arquivo-receita" className={`${caixa} flex flex-col gap-3 p-4 md:p-5`}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="arquivo-receita" className="m-0 text-base font-semibold">
             Arquivo para o Receita Saúde
@@ -290,7 +290,7 @@ function ReceitaSaude({
       </section>
 
       {comProblema.length > 0 && (
-        <section aria-labelledby="corrigir" className={`${caixa} p-4`}>
+        <section aria-labelledby="corrigir" className={`${caixa} p-4 md:p-5`}>
           <div className="flex items-center gap-2">
             <h2 id="corrigir" className="m-0 text-base font-semibold">
               O que falta corrigir ({comProblema.length})
@@ -482,8 +482,8 @@ function Nfse({
   }
 
   return (
-    <div className="flex flex-col gap-4 px-4 pt-4 pb-10 lg:px-6">
-      <section aria-labelledby="emissor" className={`${caixa} flex flex-col gap-3 p-4`}>
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
+      <section aria-labelledby="emissor" className={`${caixa} flex flex-col gap-3 p-4 md:p-5`}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="emissor" className="m-0 text-base font-semibold">
             Nota fiscal de serviço (NFS-e)
