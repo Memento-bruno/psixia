@@ -23,7 +23,7 @@ import {
 } from '../banco/pedidosHorario';
 import type { ReservaAgenda } from '../banco/reservaAgenda';
 import { AgendarSessao } from './AgendarSessao';
-import { CabecalhoInterno } from './comum';
+import { CabecalhoInterno, SECAO } from './comum';
 
 /** O horário pedido cruza alguma sessão marcada? (a máscara é da hora cheia; a agenda pode ter mudado) */
 export function horarioOcupado(pacientes: readonly PacienteLista[], p: PedidoHorario): boolean {
@@ -131,7 +131,7 @@ export function TelaPedidosHorario() {
           </Botao>
         }
       />
-      <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {aviso && (
           <p role="status" className="m-0 text-sm text-texto-suave">
             {aviso}
@@ -151,7 +151,7 @@ export function TelaPedidosHorario() {
             paciente, use "Cadastrar e agendar" antes.
           </p>
         )}
-        <section aria-label="Pedidos em aberto" className="flex flex-col gap-2">
+        <section aria-label="Pedidos em aberto" className={SECAO}>
           <h2 className="m-0 text-[15px] font-semibold">Em aberto ({novos.length})</h2>
           {lista !== null && novos.length === 0 && (
             <p className="m-0 flex items-center gap-2 text-sm text-texto-suave">
@@ -184,7 +184,7 @@ export function TelaPedidosHorario() {
           />
         )}
         {resolvidos.length > 0 && (
-          <section aria-label="Pedidos respondidos" className="flex flex-col gap-2">
+          <section aria-label="Pedidos respondidos" className={SECAO}>
             <Botao
               variante="link"
               className="self-start"
@@ -288,7 +288,7 @@ function ReservasDaPagina({
 }) {
   const porId = new Map(pacientes.map((p) => [p.id, p]));
   return (
-    <section aria-label="Reservas pela página" className="flex flex-col gap-2">
+    <section aria-label="Reservas pela página" className={SECAO}>
       <h2 className="m-0 text-[15px] font-semibold">Reservas pela página ({reservas.length})</h2>
       <p className="m-0 text-xs text-texto-suave">
         Pacientes liberados que reservaram sozinhos. Já estão na sua agenda; cancelamento do

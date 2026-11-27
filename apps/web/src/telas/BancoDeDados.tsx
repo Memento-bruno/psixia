@@ -40,7 +40,7 @@ export function TelaBancoDeDados() {
         }
         info="O banco de dados guarda os pacientes, as sessões, o prontuário e as configurações. Ele fica cifrado neste aparelho e, com a sincronização, na sua conta Google ou Microsoft."
       />
-      <div className="grid grid-cols-1 gap-4 px-4 pt-4 lg:px-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 px-4 pt-4 pb-8 lg:px-6 xl:grid-cols-2">
         <Cartao icone={HardDriveDownload} titulo="Backup">
           <FazerBackup />
           <details className="mt-1">

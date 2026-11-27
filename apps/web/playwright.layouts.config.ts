@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:4178',
     locale: 'pt-BR',
+    colorScheme: process.env.ESCURO ? 'dark' : 'light',
     timezoneId: 'America/Sao_Paulo',
     launchOptions: { executablePath: '/opt/pw-browsers/chromium' },
   },

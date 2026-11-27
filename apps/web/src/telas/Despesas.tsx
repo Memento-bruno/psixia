@@ -39,7 +39,7 @@ import { ErroBanco, pedir } from '../banco/cliente';
 import type { ArquivoEnviado, DadosDespesa } from '../banco/despesas';
 import { abrirArquivo, lerArquivo } from './arquivosFiscais';
 import { AbaCarneLeao, AbaSimulador } from './CarneLeao';
-import { CabecalhoInterno, Carregando } from './comum';
+import { CabecalhoInterno, Carregando, SECAO } from './comum';
 import { reais as reaisCampo } from './FormPaciente';
 import { AbaContador, AbaFormacao, AbaObrigacoes, AbaSala } from './ObrigacoesFiscais';
 
@@ -84,7 +84,7 @@ export function TelaDespesas({ aba = 'livro' }: { aba?: AbaDespesas | undefined 
         role="tabpanel"
         id={`painel-${aba}`}
         aria-labelledby={`aba-${aba}`}
-        className="flex flex-col gap-4 px-4 py-4 lg:px-6"
+        className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6"
       >
         {!fiscal.carregado ? (
           <Carregando />
@@ -161,7 +161,7 @@ export function Caixa({
   return (
     <section
       aria-label={titulo}
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className={SECAO}
     >
       <header className="flex flex-wrap items-center gap-2">
         <span

@@ -107,7 +107,7 @@ export function TelaListaEspera() {
           </Botao>
         }
       />
-      <div className="flex flex-col gap-4 px-4 py-4 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {editando && (
           <FormEspera
             key={editando.id ?? 'nova'}

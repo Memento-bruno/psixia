@@ -271,7 +271,7 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
           </div>
         }
       />
-      <div className="flex flex-col gap-4 px-4 pb-8 lg:px-6">
+      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
         {/* As explicações ficam no ⓘ (pedido do Bruno, 31/10); a garantia principal continua à vista. */}
         <p className="m-0 flex items-center gap-2 text-sm text-texto">
           <ShieldCheck size={18} aria-hidden className="shrink-0 text-primaria" />
