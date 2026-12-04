@@ -49,9 +49,15 @@ test('painel: comparação em botões, previsão, trimestre e risco de abandono'
   );
   await expect(painel.getByRole('group', { name: 'Recebido' })).toContainText(/vs\. \d{4} até/);
   await expect(painel.getByRole('img', { name: /^Receita mensal:/ })).toBeVisible();
-  await expect(painel.getByRole('group', { name: 'Receita mensal e previsão' })).toContainText(
-    'Pior cenário',
-  );
+  const receita = painel.getByRole('group', { name: 'Receita mensal e previsão' });
+  await expect(receita).toContainText('Pior cenário');
+  // Modelo estatístico (04/12): explicação na legenda e previsão 12 meses à frente.
+  await expect(receita).toContainText('Holt-Winters');
+  await expect(receita).toContainText('8 em cada 10 meses caem entre o pior e o melhor');
+  const anoSeguinte = String(new Date().getFullYear() + 1);
+  await expect(
+    page.getByLabel('Ano', { exact: true }).locator(`option[value="${anoSeguinte}"]`),
+  ).toHaveCount(1);
   await expect(painel.getByRole('group', { name: 'Aniversários', exact: true })).toBeVisible();
   await expect(painel.getByRole('group', { name: 'Devendo', exact: true })).toBeVisible();
   await expect(painel.getByRole('group', { name: 'Risco de abandono' })).toBeVisible();

@@ -4,6 +4,7 @@
 // dos cards, para card e gráfico nunca discordarem.
 import { hojeLocal, resumoFinanceiro, situacaoFinanceira } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
+import { MINIMO_SAZONAL, preverSerie, type TipoModelo } from './previsao';
 
 // ─── Parcelas de pacote (grupo fiscal, 06/11) ──────────────────────────────────────────────
 // O dinheiro de um pacote está nas parcelas, pela data de vencimento: paga = recebido; vencida e
@@ -395,45 +396,30 @@ export function percentil(ordenada: readonly number[], p: number): number {
 
 const media = (xs: readonly number[]) => xs.reduce((t, x) => t + x, 0) / xs.length;
 
-/**
- * Sazonalidade: quanto cada mês do ano costuma ficar acima ou abaixo da média do seu ano. Só
- * conta com pelo menos 2 anos completos; antes disso, todo mês vale 1 (sem sazonalidade).
- */
-export function sazonalidade(meses: readonly { chave: string; valor: number | null }[]): number[] {
-  const porAno = new Map<string, (number | null)[]>();
-  for (const m of meses) {
-    const a = m.chave.slice(0, 4);
-    const l = porAno.get(a) ?? Array<number | null>(12).fill(null);
-    l[Number(m.chave.slice(5, 7)) - 1] = m.valor;
-    porAno.set(a, l);
-  }
-  const razoes: number[][] = Array.from({ length: 12 }, () => []);
-  for (const l of porAno.values()) {
-    if (l.some((v) => v === null || v <= 0)) continue;
-    const md = media(l as number[]);
-    l.forEach((v, i) => {
-      razoes[i]?.push((v as number) / md);
-    });
-  }
-  if ((razoes[0]?.length ?? 0) < 2) return Array(12).fill(1);
-  return razoes.map((r) => media(r));
-}
-
 export type Previsao = {
-  /** Mês (`2026-11`) → cenários. Inclui o mês de hoje (valor do mês inteiro). */
+  /** Mês (`2026-11`) → cenários. Do mês de hoje (valor do mês inteiro) até 11 meses depois. */
   meses: Map<string, Cenarios>;
   /** Quantos meses de história a previsão usou. */
   base: number;
+  /** O modelo levou em conta o peso de cada mês do ano. */
   sazonal: boolean;
+  /** Qual versão do modelo ganhou na validação (ver app/previsao.ts). */
+  modelo: TipoModelo;
+  /** Erro médio da validação nos meses passados (0,08 = 8%); `null` sem validação. */
+  erroValidacao: number | null;
 };
 
+/** Quantos meses a previsão cobre, contando o de hoje: sempre um ano inteiro à frente. */
+export const HORIZONTE_MESES = 12;
+
 /**
- * Previsão de uma medida mensal até dezembro do ano de hoje.
- * - Médio: média dos últimos 6 meses completos (sem o efeito do mês do ano, quando há
- *   sazonalidade), vezes o peso do mês previsto.
- * - Melhor e pior: o médio vezes os erros reais que esse mesmo método teria cometido nos meses
- *   passados (os 20% melhores e os 20% piores). A faixa é a oscilação real do consultório.
- * Meses sem valor (`null`) ficam fora da conta. `teto` limita taxas (presença ≤ 1).
+ * Previsão estatística de uma medida mensal para os próximos 12 meses (o de hoje incluído), pelo
+ * modelo de Holt-Winters de app/previsao.ts: patamar, tendência amortecida e, com 2 anos de
+ * história, o peso de cada mês do ano.
+ * - Médio: o valor mais provável (mediana) do modelo.
+ * - Pior e melhor: o intervalo de 80% (8 em cada 10 meses caem entre eles; 1 em 10 abaixo do
+ *   pior, 1 em 10 acima do melhor), calibrado pelos erros que o modelo teria cometido no passado.
+ * Meses sem valor (`null`) não puxam o modelo. `teto` limita taxas (presença ≤ 1).
  */
 export function prever(
   serie: readonly { chave: string; valor: number | null }[],
@@ -442,41 +428,59 @@ export function prever(
 ): Previsao | null {
   const mesHoje = hoje.slice(0, 7);
   const completos = serie.filter((m) => m.chave < mesHoje);
-  const saz = sazonalidade(completos);
-  const sazonal = saz.some((s) => s !== 1);
-  const peso = (chave: string) => saz[Number(chave.slice(5, 7)) - 1] || 1;
-  const limpos = completos
-    .filter((m): m is { chave: string; valor: number } => m.valor !== null)
-    .map((m) => ({ chave: m.chave, valor: m.valor, semSaz: m.valor / peso(m.chave) }));
-  if (limpos.length < 3) return null;
-
-  const nivel = (ate: number) =>
-    media(limpos.slice(Math.max(0, ate - 6), ate).map((m) => m.semSaz));
-  const base = nivel(limpos.length);
-
-  // Erros que o método teria cometido: para cada mês com pelo menos 3 meses antes dele.
-  const erros: number[] = [];
-  for (let i = 3; i < limpos.length; i++) {
-    const previsto = nivel(i) * peso(limpos[i]?.chave ?? '');
-    if (previsto > 0) erros.push((limpos[i]?.valor ?? 0) / previsto);
-  }
-  const ultimos = erros.slice(-24).sort((a, b) => a - b);
-  const [baixo, alto] =
-    ultimos.length >= 4
-      ? [Math.min(1, percentil(ultimos, 0.2)), Math.max(1, percentil(ultimos, 0.8))]
-      : [0.85, 1.15];
+  // A série começa no primeiro mês com valor (antes disso o consultório não existia no app).
+  const inicio = completos.findIndex((m) => m.valor !== null);
+  if (inicio < 0) return null;
+  const usados = completos.slice(inicio);
+  const primeiro = usados[0]?.chave ?? mesHoje;
+  // Meses que faltam na série (não deveria, mas a lista pode pular) entram como sem valor.
+  const y: (number | null)[] = [];
+  const porChave = new Map(usados.map((m) => [m.chave, m.valor]));
+  for (let k = primeiro; k < mesHoje; k = somarMeses(`${k}-01`, 1).slice(0, 7))
+    y.push(porChave.get(k) ?? null);
+  const r = preverSerie(y, Number(primeiro.slice(5, 7)) - 1, HORIZONTE_MESES);
+  if (!r) return null;
 
   const meses = new Map<string, Cenarios>();
-  const fim = `${hoje.slice(0, 4)}-12`;
-  for (let k = mesHoje; k <= fim; k = somarMeses(`${k}-01`, 1).slice(0, 7)) {
-    const medio = Math.min(teto, base * peso(k));
+  r.faixas.forEach((f, i) => {
+    const k = somarMeses(`${mesHoje}-01`, i).slice(0, 7);
     meses.set(k, {
-      pior: Math.min(teto, medio * baixo),
-      medio,
-      melhor: Math.min(teto, medio * alto),
+      pior: Math.min(teto, f.p10),
+      medio: Math.min(teto, f.p50),
+      melhor: Math.min(teto, f.p90),
     });
-  }
-  return { meses, base: limpos.length, sazonal };
+  });
+  return {
+    meses,
+    base: r.ajuste.n,
+    sazonal: r.ajuste.tipo === 'sazonal',
+    modelo: r.ajuste.tipo,
+    erroValidacao: r.ajuste.erroValidacao,
+  };
+}
+
+/** A explicação da previsão, em português simples, para a legenda dos gráficos. */
+export function explicarPrevisao(p: Pick<Previsao, 'base' | 'modelo' | 'erroValidacao'>): string {
+  const aprende =
+    p.modelo === 'sazonal'
+      ? 'aprende o patamar de hoje, a tendência e o peso de cada mês do ano (férias, fim de ano)'
+      : p.modelo === 'tendencia'
+        ? 'aprende o patamar de hoje e a tendência (crescendo ou caindo)'
+        : 'acompanha o patamar de hoje (os dados não mostram tendência firme)';
+  const semSazonal =
+    p.modelo === 'sazonal'
+      ? ''
+      : p.base < MINIMO_SAZONAL
+        ? ` O peso de cada mês do ano entra com ${MINIMO_SAZONAL} meses de histórico.`
+        : ' O peso de cada mês do ano ficou de fora porque não melhorou a previsão aqui.';
+  const erro =
+    p.erroValidacao === null
+      ? ''
+      : ` Testada nos meses passados, errou em média ${Math.round(p.erroValidacao * 100)}%.`;
+  return (
+    `Previsão estatística dos próximos 12 meses (modelo de Holt-Winters) com ${p.base} ${p.base === 1 ? 'mês' : 'meses'} de histórico: ${aprende}.${semSazonal}` +
+    ` O cenário médio é o valor mais provável; 8 em cada 10 meses caem entre o pior e o melhor.${erro}`
+  );
 }
 
 /**

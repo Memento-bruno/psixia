@@ -197,23 +197,27 @@ export type PrevisaoReceita = Previsao & {
   faltaNoMes: number;
   /** Agenda cheia no mês (centavos): nenhum cenário passa disso. `null` sem agenda. */
   teto: Map<string, number> | null;
-  /** Feriados em dia de atendimento, de hoje até dezembro. */
+  /** Feriados em dia de atendimento, de hoje até o fim da previsão (12 meses). */
   feriadosNoResto: number;
-  /** A carteira que deu o pior cenário; `null` = pior pela oscilação do histórico. */
+  /** A carteira que segurou o pior cenário em algum mês; `null` = pior só pelo modelo. */
   carteira: Carteira | null;
 };
 
 /**
  * Receita prevista por dia de atendimento: o faturado de cada mês dividido pelos dias em que ela
- * atendeu (sem feriados) vira a série que `prever` projeta; depois multiplica pelos dias de
- * atendimento de cada mês que vem. Com a agenda, nenhum cenário passa do faturado de um dia cheio
- * vezes os dias de atendimento do mês.
+ * atendeu (sem feriados) vira a série que `prever` projeta (modelo de Holt-Winters, com o peso de
+ * cada mês do ano); depois multiplica pelos dias de atendimento de cada mês que vem. Com a agenda,
+ * nenhum cenário passa do faturado de um dia cheio vezes os dias de atendimento do mês.
  */
 export function preverReceita(
   historico: readonly Mes[],
   agenda: Agenda | null,
   hoje: string,
-  /** Com a carteira, o pior cenário é o dela (ver `Carteira`), nunca acima do médio. */
+  /**
+   * Com a carteira, o pior cenário nunca fica abaixo do que os pacientes de hoje trazem sozinhos
+   * (ver `Carteira`): nos primeiros meses isso evita um pior irreal; depois ela encolhe com as
+   * saídas e o pior volta a ser o do modelo. Nunca acima do médio.
+   */
   carteira: Carteira | null = null,
 ): PrevisaoReceita | null {
   const dias = agenda?.dias ?? new Set([1, 2, 3, 4, 5]);
@@ -230,21 +234,23 @@ export function preverReceita(
   let feriadosNoResto = 0;
   const usaCarteira = !!carteira && carteira.porDia > 0;
   let mesesAFrente = 0;
+  let carteiraSegurou = false;
   for (const [k, c] of p.meses) {
     const n = nDias(k);
     const limite = agenda ? agenda.faturadoPorDia * n : Number.POSITIVE_INFINITY;
     teto?.set(k, limite);
     const medio = Math.min(limite, c.medio * n);
     // Carteira: o mês de hoje inteiro com os pacientes de hoje; a cada mês seguinte, menos os que saem.
-    const pior =
+    const daCarteira =
       usaCarteira && carteira
         ? carteira.porDia * n * (1 - carteira.saidaMensal) ** mesesAFrente
-        : c.pior * n;
+        : 0;
+    if (daCarteira > c.pior * n) carteiraSegurou = true;
     mesesAFrente++;
     meses.set(k, {
-      pior: Math.min(limite, medio, pior),
+      pior: Math.min(limite, medio, Math.max(c.pior * n, daCarteira)),
       medio,
-      melhor: Math.min(limite, c.melhor * n),
+      melhor: Math.max(medio, Math.min(limite, c.melhor * n)),
     });
     const f = feriados(Number(k.slice(0, 4)));
     for (const [d] of f)
@@ -258,7 +264,7 @@ export function preverReceita(
     teto,
     faltaNoMes,
     feriadosNoResto,
-    carteira: usaCarteira ? carteira : null,
+    carteira: carteiraSegurou ? carteira : null,
   };
 }
 
