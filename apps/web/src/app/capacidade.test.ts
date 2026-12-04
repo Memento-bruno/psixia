@@ -112,7 +112,7 @@ describe('agenda e previsão da receita', () => {
     expect(dez).toBeGreaterThan(nov);
   });
 
-  it('o pior cenário vem da carteira de hoje e nunca é zero, mesmo com meses parados', () => {
+  it('a carteira de hoje segura o pior cenário: nunca zero, mesmo com meses parados', () => {
     // Histórico com férias (meses zerados): pela oscilação, o pior cairia a zero.
     const historico: Mes[] = [];
     for (let m = 1; m <= 9; m++)

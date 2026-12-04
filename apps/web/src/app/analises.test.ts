@@ -8,6 +8,7 @@ import {
   dataDeSaida,
   diasEntre,
   dividas,
+  explicarPrevisao,
   faixasEtarias,
   faltasPorMes,
   faturadoPorDiaDaSemana,
@@ -20,7 +21,6 @@ import {
   prever,
   riscoDeAbandono,
   ritmoDoPaciente,
-  sazonalidade,
   somarDias,
   somarMeses,
   taxaDeSaida,
@@ -153,11 +153,7 @@ describe('indicadores', () => {
 });
 
 describe('previsão', () => {
-  it('sem sazonalidade com menos de 2 anos completos', () => {
-    expect(sazonalidade([{ chave: '2026-01', valor: 1 }])).toEqual(Array(12).fill(1));
-  });
-
-  it('média dos últimos 6 meses, faixa pelos erros passados, até dezembro', () => {
+  it('prevê os 12 meses seguintes, do mês de hoje em diante, com pior ≤ médio ≤ melhor', () => {
     const serie = [
       ['2026-01', 100],
       ['2026-02', 110],
@@ -172,25 +168,36 @@ describe('previsão', () => {
     ].map(([chave, valor]) => ({ chave: chave as string, valor: valor as number }));
     const p = prever(serie, '2026-10-23');
     expect(p?.sazonal).toBe(false);
-    expect([...(p?.meses.keys() ?? [])]).toEqual(['2026-10', '2026-11', '2026-12']);
+    const chaves = [...(p?.meses.keys() ?? [])];
+    expect(chaves).toHaveLength(12);
+    expect(chaves[0]).toBe('2026-10');
+    expect(chaves.at(-1)).toBe('2027-09');
+    // O mês corrente (incompleto, 30) fica fora: a previsão fica perto do patamar de ~100.
     const nov = p?.meses.get('2026-11');
-    // média de abr a set = 103,3 (o mês corrente, incompleto, fica fora)
-    expect(nov?.medio).toBeCloseTo(620 / 6);
-    expect(nov?.pior).toBeLessThan(nov?.medio ?? 0);
-    expect(nov?.melhor).toBeGreaterThan(nov?.medio ?? 0);
+    expect(nov?.medio).toBeGreaterThan(85);
+    expect(nov?.medio).toBeLessThan(115);
+    for (const c of p?.meses.values() ?? []) {
+      expect(c.pior).toBeLessThan(c.medio);
+      expect(c.melhor).toBeGreaterThan(c.medio);
+    }
   });
 
-  it('com 2 anos completos, dezembro mais fraco fica mais fraco na previsão', () => {
+  it('com 3 anos de dezembro fraco, dezembro sai mais fraco na previsão', () => {
     const serie: { chave: string; valor: number }[] = [];
-    for (const a of ['2024', '2025'])
+    for (const a of ['2023', '2024', '2025'])
       for (let m = 1; m <= 12; m++)
-        serie.push({ chave: `${a}-${String(m).padStart(2, '0')}`, valor: m === 12 ? 50 : 100 });
+        serie.push({
+          chave: `${a}-${String(m).padStart(2, '0')}`,
+          valor: (m === 12 ? 50 : 100) * (1 + 0.03 * Math.sin(m * 7)),
+        });
     for (let m = 1; m <= 9; m++) serie.push({ chave: `2026-0${m}`, valor: 100 });
     const p = prever(serie, '2026-10-05');
     expect(p?.sazonal).toBe(true);
+    expect(p?.modelo).toBe('sazonal');
     expect(p?.meses.get('2026-12')?.medio).toBeLessThan(
       (p?.meses.get('2026-11')?.medio ?? 0) * 0.7,
     );
+    expect(explicarPrevisao(p as NonNullable<typeof p>)).toContain('peso de cada mês do ano');
   });
 
   it('taxas não passam de 100% e pouco histórico não prevê', () => {

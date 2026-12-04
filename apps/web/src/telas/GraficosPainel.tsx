@@ -210,7 +210,7 @@ export function GraficoMensal({
       if (q.pago != null) partes.push(`pago ${formatar(q.pago)}`);
       if (q.previsao)
         partes.push(
-          `previsão de ${formatar(q.previsao.pior)} a ${formatar(q.previsao.melhor)}, média ${formatar(q.previsao.medio)}`,
+          `previsão provável ${formatar(q.previsao.medio)}, pior ${formatar(q.previsao.pior)}, melhor ${formatar(q.previsao.melhor)}`,
         );
       if (q.comparado != null)
         partes.push(`${rotuloComparado ?? 'comparado'} ${formatar(q.comparado)}`);
@@ -227,7 +227,7 @@ export function GraficoMensal({
             {p.valor !== null && ` · ${p.parcial ? 'até hoje ' : ''}${formatar(p.valor)}`}
             {p.pago != null && ` (pago ${formatar(p.pago)})`}
             {p.previsao &&
-              ` · previsão ${formatar(p.previsao.pior)} a ${formatar(p.previsao.melhor)} (média ${formatar(p.previsao.medio)})`}
+              ` · previsão provável ${formatar(p.previsao.medio)} (pior ${formatar(p.previsao.pior)}, melhor ${formatar(p.previsao.melhor)})`}
             {p.comparado != null &&
               ` · ${rotuloComparado ?? 'comparado'}: ${formatar(p.comparado)}`}
           </>

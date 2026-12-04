@@ -25,6 +25,7 @@ import {
   comparacao,
   concentracao,
   DIAS_SEMANA,
+  explicarPrevisao,
   faixasEtarias,
   fluxoMensal,
   historicoMensal,
@@ -313,6 +314,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       pacientes.flatMap((p) => p.sessoes.map((s) => s.data?.slice(0, 4))).filter(Boolean),
     );
     a.add(hoje.slice(0, 4));
+    // O ano que vem também, para ver a previsão dos 12 meses à frente.
+    a.add(String(Number(hoje.slice(0, 4)) + 1));
     if (filtro.ano) a.add(filtro.ano);
     return [...a].sort().reverse() as string[];
   }, [pacientes, hoje, filtro.ano]);
@@ -374,6 +377,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
   );
   const anoAtual = hoje.slice(0, 4);
   const mesHoje = hoje.slice(0, 7);
+  /** A previsão cobre 12 meses: o ano de hoje e o seguinte podem mostrá-la. */
+  const anoComPrevisao = filtro.ano === anoAtual || filtro.ano === String(Number(anoAtual) + 1);
   const previsoes = useMemo(() => {
     const serie = (f: (m: (typeof historico)[number]) => number | null) =>
       historico.map((m) => ({ chave: m.chave, valor: f(m) }));
@@ -403,7 +408,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     } = {},
   ): PontoMensal[] | null => {
     if (!filtro.ano) return null;
-    const comPrevisao = filtro.ano === anoAtual && prev;
+    const comPrevisao = anoComPrevisao && prev;
     return MESES.map((nome, i) => {
       const chave = `${filtro.ano}-${String(i + 1).padStart(2, '0')}`;
       const m = porMes.get(chave);
@@ -497,7 +502,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         ...(comparar && filtro.comparar
           ? [{ nome: `${Number(filtro.ano) - 1}`, marca: marcaLinha('var(--texto-fraco)', '1 4') }]
           : []),
-        ...(filtro.ano === anoAtual
+        ...(anoComPrevisao
           ? CENARIOS.map((c) => ({ nome: c.nome, marca: marcaLinha(c.cor, c.traco) }))
           : []),
       ]}
@@ -516,6 +521,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       if (m.chave.startsWith(anoAtual) && m.chave < mesHoje) realizado += m.faturadoCentavos;
     const total = { pior: realizado, medio: realizado, melhor: realizado };
     for (const [k, c0] of p.meses) {
+      if (!k.startsWith(anoAtual)) continue;
       const c =
         k === mesHoje
           ? mesCorrenteSomado(c0, porMes.get(k)?.faturadoCentavos ?? 0, hoje, p.faltaNoMes)
@@ -656,24 +662,24 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
           sub={
             <>
               {`Faturado (barra clara) e pago (barra forte) ${filtro.ano ? `em ${filtro.ano}` : ''}.`}
-              {filtro.ano === anoAtual && !previsoes.receita && (
+              {anoComPrevisao && !previsoes.receita && (
                 <span className="block pt-1.5">
                   A previsão aparece com 3 meses completos de histórico.
                 </span>
               )}
-              {filtro.ano === anoAtual && previsoes.receita && (
+              {anoComPrevisao && previsoes.receita && (
                 <span className="block pt-1.5">
-                  Previsão por dia de atendimento
+                  {explicarPrevisao(previsoes.receita)} Conta por dia de atendimento
                   {agenda ? ` (${nomeDosDias(agenda.dias)})` : ''}, sem os feriados nacionais
                   {previsoes.receita.feriadosNoResto
-                    ? ` (${previsoes.receita.feriadosNoResto} até dezembro)`
+                    ? ` (${previsoes.receita.feriadosNoResto} nos próximos 12 meses)`
                     : ''}
                   .
                   {agenda
                     ? ` Nenhum cenário passa da agenda cheia: até ${agenda.sessoesPorDia} sessões e R$ ${reaisCurtos(agenda.faturadoPorDia)} por dia, o dia mais cheio comum do último ano.`
                     : ''}
                   {previsoes.receita.carteira
-                    ? ` Pior cenário: só os ${previsoes.receita.carteira.pacientes} pacientes em atendimento hoje, no ritmo e no valor dos últimos 3 meses (e deste mês), nenhum paciente novo e ${porcento(previsoes.receita.carteira.saidaMensal)} deles saindo a cada mês (a saída de um mês ruim do último ano).`
+                    ? ` Nos primeiros meses, o pior cenário não fica abaixo do que os ${previsoes.receita.carteira.pacientes} pacientes em atendimento hoje trazem sozinhos (no ritmo e no valor dos últimos 3 meses, sem paciente novo e com ${porcento(previsoes.receita.carteira.saidaMensal)} deles saindo a cada mês).`
                     : ''}
                 </span>
               )}
@@ -713,7 +719,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                         },
                       ]
                     : []),
-                  ...(filtro.ano === anoAtual
+                  ...(anoComPrevisao
                     ? CENARIOS.map((c) => ({ nome: c.nome, marca: marcaLinha(c.cor, c.traco) }))
                     : []),
                 ]}

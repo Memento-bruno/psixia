@@ -170,11 +170,13 @@ export function TelaFinanceiro() {
     let total = 0;
     for (const m of historico)
       if (m.chave.startsWith(ano) && m.chave < mesHoje) total += m.faturadoCentavos;
-    for (const [k, c] of p.meses)
+    for (const [k, c] of p.meses) {
+      if (!k.startsWith(ano)) continue;
       total +=
         k === mesHoje
           ? mesCorrenteSomado(c, porMes.get(k)?.faturadoCentavos ?? 0, hoje, p.faltaNoMes).medio
           : c.medio;
+    }
     return total;
   }, [ano, anoAtual, historico, pacientes, hoje, mesHoje, porMes]);
 
