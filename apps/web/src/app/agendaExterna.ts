@@ -45,6 +45,7 @@ import { acessoDaConta } from './conta';
 import { eventosDasObrigacoes } from './obrigacoesNaAgenda';
 import { usePreferencias } from './preferencias';
 import { useSessao } from './sessao';
+import { emTutorial } from './tutorial';
 
 const ESPERA_MS = 4_000;
 export const PROVEDORES_AGENDA: readonly Provedor[] = ['google', 'microsoft'];
@@ -218,6 +219,8 @@ export function sincronizarAgenda(
   pacientes: readonly PacienteLista[],
   modo: ModoAgenda = 'agora',
 ): Promise<void> {
+  // Pacientes inventados do tutorial nunca vão para a agenda do Google ou do Outlook.
+  if (emTutorial()) return Promise.resolve();
   if (rodando) {
     const antes = pendente?.modo;
     pendente = { pacientes, modo: antes && PESO[antes] > PESO[modo] ? antes : modo };

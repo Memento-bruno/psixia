@@ -19,6 +19,7 @@ import type { SituacaoSync } from '../banco/sincronia';
 import { acessoGuardado, esquecerAcesso } from '../nuvem/conta';
 import { acessoDaConta, contaRecusada, recusarAcesso } from './conta';
 import { useSessao } from './sessao';
+import { useEmTutorial } from './tutorial';
 
 /** Com o app na tela, olha a nuvem de tempos em tempos (o que outro aparelho mandou). */
 export const INTERVALO_MS = 5 * 60_000;
@@ -69,6 +70,8 @@ export function useSincronia(): Sincronia {
 
 export function ProvedorSincronia({ children }: { children: ReactNode }) {
   const app = useSessao();
+  // No tutorial o banco aberto é o inventado: nada de nuvem até ele acabar.
+  const tutorial = useEmTutorial();
   const [situacao, setSituacao] = useState<SituacaoSync>();
   const [rodada, setRodada] = useState<EstadoRodada>({ tipo: 'parado' });
   const ligada = useRef(false);
@@ -128,7 +131,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (app.situacao !== 'aberto') {
+    if (app.situacao !== 'aberto' || tutorial) {
       ligada.current = false;
       setSituacao(undefined);
       setRodada({ tipo: 'parado' });
@@ -185,7 +188,7 @@ export function ProvedorSincronia({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', aoMudarVisibilidade);
       window.removeEventListener('online', aoConectar);
     };
-  }, [app.situacao, atualizar, rodar]);
+  }, [app.situacao, tutorial, atualizar, rodar]);
 
   // Esperando a pessoa entrar de novo: assim que o login guardar o acesso nesta aba, sincroniza
   // (sem esperar a próxima rodada de 5 minutos). Só olha a aba, sem internet.

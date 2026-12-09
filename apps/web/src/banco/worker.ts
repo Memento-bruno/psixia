@@ -113,6 +113,7 @@ import {
   obterModeloDocumento,
   salvarModeloDocumento,
 } from './modelosDocumento';
+import type { DadosPaciente } from './pacientes';
 import {
   arquivarPaciente,
   cadastroGravado,
@@ -1022,6 +1023,152 @@ function paraConferir(banco: Banco, r: Relatorio): string[] {
   ];
 }
 
+// ─── Tutorial (09/12/2026) ───────────────────────────────────────────────────────────────────
+// Durante o tutorial o app mostra um consultório inventado, SÓ EM MEMÓRIA. O banco de verdade fica
+// guardado aqui, aberto e intocado, e volta ao fim (ou ao bloquear). Nada do inventado vai para o
+// disco, para a conta ou para a nuvem: os pedidos que falam com fora ficam recusados até o fim.
+let bancoReal: Banco | null = null;
+
+/** Pedidos que não fazem sentido (ou seriam perigosos) com o consultório inventado na tela. */
+const FORA_DO_TUTORIAL = new Set<string>([
+  'entrarComConta',
+  'passarParaConta',
+  'guardarRenovacaoDaConta',
+  'guardarRenovacaoDoEmail',
+  'desbloquear',
+  'abrirPelaAba',
+  'ligarPasskey',
+  'desligarPasskey',
+  'desbloquearComPasskey',
+  'sairLimpando',
+  'importarLegado',
+  'carregarExemplo',
+  'gravarExemplo',
+  'apagarDados',
+  'exportarBackup',
+  'restaurarBackup',
+  'importarPlanilhaPacientes',
+  'salvarAgendaExterna',
+  'desligarAgendaExterna',
+  'salvarWhatsAppApi',
+  'prepararAgendaPublica',
+  'salvarAgendaPublica',
+  'criarLinkAgenda',
+  'mudarLinkAgenda',
+  'esquecerAgendaPublica',
+  'assinarPedidoAgenda',
+  'receberPedidosAgenda',
+  'receberReservasAgenda',
+  'receberCaixaDaAgenda',
+  'criarPedidoPaciente',
+  'receberRespostas',
+  'convidarArea',
+  'liberarNaArea',
+  'recolherDaArea',
+  'desligarArea',
+  'envelopesParaEnviar',
+  'marcarEntregues',
+  'salvarImagem',
+  'removerImagem',
+]);
+
+/**
+ * Tutorial: quem está em atendimento já tem as próximas semanas marcadas (mesmo dia da semana,
+ * hora e valor da última sessão), para a agenda, a previsão e o "a marcar" aparecerem cheios.
+ */
+function marcarSessoesFuturas(b: Banco, hoje: string): void {
+  const dia = 86_400_000;
+  const base = Date.parse(`${hoje}T00:00:00Z`);
+  const ativos = b.all<{
+    paciente_id: string;
+    data: string;
+    hora_inicio: string | null;
+    duracao_min: number | null;
+    valor_centavos: number | null;
+  }>(
+    `SELECT s.paciente_id, s.data, s.hora_inicio, s.duracao_min, s.valor_centavos
+       FROM sessoes s JOIN pacientes p ON p.id = s.paciente_id
+      WHERE s.excluido_em IS NULL AND p.status = 'ativo'
+        AND s.data = (SELECT max(data) FROM sessoes WHERE paciente_id = s.paciente_id AND excluido_em IS NULL)
+        AND s.data >= ?`,
+    [new Date(base - 21 * dia).toISOString().slice(0, 10)],
+  );
+  for (const a of ativos) {
+    const semana = new Date(Date.parse(`${a.data}T00:00:00Z`)).getUTCDay();
+    for (let k = 0; k < 28; k++) {
+      const d = new Date(base + (k + 1) * dia);
+      if (d.getUTCDay() !== semana) continue;
+      criarSessao(b, a.paciente_id, {
+        data: d.toISOString().slice(0, 10),
+        hora_inicio: a.hora_inicio,
+        duracao_min: a.duracao_min ?? 50,
+        presenca: null,
+        paga: null,
+        valor_centavos: a.valor_centavos,
+        objetivo: null,
+        evolucao: null,
+        observacoes: null,
+      });
+    }
+  }
+}
+
+/** Monta o consultório inventado do tutorial (só em memória). */
+function montarBancoDoTutorial(hoje: string): Banco {
+  const exemplo = new sqlite3.oo1.DB(':memory:', 'c');
+  let dados: Uint8Array;
+  try {
+    escreverBancoLegado(
+      adaptarBancoWasm(exemplo),
+      bancoDeExemplo({ hoje, pacientes: 24, cheio: true, semente: 9122026 }),
+      'v1.0.6.0',
+    );
+    dados = sqlite3.capi.sqlite3_js_db_export(exemplo);
+  } finally {
+    exemplo.close();
+  }
+  const b = adaptarBancoWasm(new sqlite3.oo1.DB(':memory:', 'c'));
+  aplicarMigracoes(b);
+  instalarCaptura(b);
+  migrarListasPorItem(b);
+  garantirFormulariosPadrao(b);
+  const origem = abrirCopiaSomenteLeitura(sqlite3, dados);
+  try {
+    semCaptura(b, () =>
+      importarLegado(origem, b, {
+        arquivoHash: hashArquivo(dados),
+        nomeArquivo: `tutorial-${hoje}.db`,
+      }),
+    );
+  } finally {
+    origem.close();
+  }
+  marcarSessoesFuturas(b, hoje);
+  return b;
+}
+
+/** O paciente do tutorial com mais sessões (para mostrar a ficha completa). */
+function pacienteMaisCompleto(b: Banco): string | null {
+  return (
+    valor<string>(
+      b,
+      `SELECT p.id FROM pacientes p JOIN sessoes s ON s.paciente_id = p.id
+        WHERE p.excluido_em IS NULL AND p.status = 'ativo' AND s.excluido_em IS NULL
+        GROUP BY p.id ORDER BY count(*) DESC LIMIT 1`,
+      [],
+    ) ?? null
+  );
+}
+
+/** Volta ao banco de verdade, fechando o inventado. */
+function voltarDoTutorial(): void {
+  if (!bancoReal) return;
+  const inventado = banco;
+  banco = bancoReal;
+  bancoReal = null;
+  inventado?.close();
+}
+
 const situacao = (): Situacao => (banco ? 'aberto' : lerCofre() ? 'bloqueado' : 'novo');
 
 function aberto(): Banco {
@@ -1268,6 +1415,7 @@ const tratadores: {
     return 'aberto';
   },
   bloquear: async () => {
+    voltarDoTutorial();
     fecharBanco();
     return situacao();
   },
@@ -1370,6 +1518,57 @@ const tratadores: {
     } finally {
       origem.close();
     }
+  },
+  entrarTutorial: async ({ hoje }) => {
+    const real = aberto();
+    if (!bancoReal) {
+      // Uma rodada da nuvem no meio terminaria escrevendo no banco inventado.
+      await rodadaEmAndamento?.catch(() => undefined);
+      const inventado = montarBancoDoTutorial(hoje);
+      // Os dados profissionais de verdade (preenchidos no começo do tutorial) aparecem nos
+      // documentos e no alto da tela também com os pacientes inventados.
+      const prof = obterProfissional(real);
+      if (prof) salvarProfissional(inventado, prof);
+      bancoReal = real;
+      banco = inventado;
+    }
+    return { paciente: pacienteMaisCompleto(aberto()) };
+  },
+  sairTutorial: async ({ levarPaciente }) => {
+    if (!bancoReal) return { levado: null };
+    let levado: string | null = null;
+    let erro: string | undefined;
+    const p = levarPaciente ? obterPaciente(aberto(), levarPaciente) : null;
+    if (p) {
+      // O paciente cadastrado no tutorial vai para os dados de verdade (sem convênio: os do
+      // tutorial são inventados).
+      const dados: DadosPaciente = {
+        nome: p.nome,
+        nascimento: p.nascimento,
+        sexo: p.sexo,
+        escolaridade: p.escolaridade,
+        formacao: p.formacao,
+        profissao: p.profissao,
+        nacionalidade: p.nacionalidade,
+        naturalidade: p.naturalidade,
+        cpf: p.cpf,
+        email: p.email,
+        celular: p.celular,
+        valor_sessao_centavos: p.valor_sessao_centavos,
+        status: p.status,
+        contato_nome: p.contato_nome,
+        contato_telefone: p.contato_telefone,
+        pagador_nome: p.pagador_nome ?? null,
+        pagador_cpf: p.pagador_cpf ?? null,
+      };
+      try {
+        levado = criarPaciente(bancoReal, dados);
+      } catch (e) {
+        erro = (e as Error).message;
+      }
+    }
+    voltarDoTutorial();
+    return erro ? { levado, erro } : { levado };
   },
   carregarExemplo: async ({ hoje }) => {
     // O banco de exemplo é montado aqui, no formato do app antigo, e entra pelo mesmo caminho de
@@ -2113,6 +2312,11 @@ self.onmessage = async (ev: MessageEvent<Mensagem>) => {
   let retorno: Retorno;
   try {
     await pronto;
+    if (bancoReal && (FORA_DO_TUTORIAL.has(tipo) || tipo.startsWith('sync')))
+      throw new ErroApp(
+        'tutorial',
+        'Termine ou pule o tutorial antes (ele usa pacientes inventados).',
+      );
     const fn = tratadores[tipo] as (d: unknown) => Promise<unknown>;
     const resultado = await fn(dados);
     // A tela sincroniza logo depois de uma gravação (em vez de perguntar à nuvem a cada minuto).
