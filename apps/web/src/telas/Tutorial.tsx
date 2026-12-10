@@ -616,6 +616,16 @@ function Cartao({
   const larguraTela = window.innerWidth;
   const alturaTela = window.innerHeight;
   const celular = larguraTela < 768;
+  // No celular o cartão fica por cima do fim da página: um espaço a mais embaixo deixa rolar até
+  // o botão de salvar aparecer acima dele.
+  useEffect(() => {
+    if (!celular) return;
+    const antes = document.body.style.paddingBottom;
+    document.body.style.paddingBottom = `${altura + 24}px`;
+    return () => {
+      document.body.style.paddingBottom = antes;
+    };
+  }, [celular, altura]);
   const largura = Math.min(400, larguraTela - 24);
   let estilo: CSSProperties;
   if (celular) {
