@@ -104,3 +104,25 @@ describe('lembretes na agenda do Google ou do Outlook', () => {
     for (const e of l) expect(e.descricao).not.toMatch(/R\$/);
   });
 });
+
+describe('obrigações de quem tem CNPJ (10/12/2026)', () => {
+  it('Simples: DAS no dia 20 (ou o dia útil seguinte), pró-labore e DEFIS; sem DARF 0190', () => {
+    const l = obrigacoesEntre('2026-11-01', '2026-11-30', CRP_PADRAO, new Map(), 'simples');
+    expect(l.some((o) => o.tipo === 'darf')).toBe(false);
+    // 20/11/2026 é feriado (Consciência Negra): o DAS vai para segunda, 23.
+    expect(l.find((o) => o.id === 'das:2026-10')?.data).toBe('2026-11-23');
+    // A guia do pró-labore antecipa para quinta, 19.
+    expect(l.find((o) => o.id === 'prolabore:2026-10')?.data).toBe('2026-11-19');
+    const ano = obrigacoesEntre('2027-01-01', '2027-12-31', CRP_PADRAO, new Map(), 'simples');
+    expect(ano.find((o) => o.id === 'defis:2027')?.data).toBe('2027-03-31');
+    expect(ano.some((o) => o.tipo === 'recibos')).toBe(false);
+  });
+
+  it('Lucro Presumido: PIS/Cofins até 2026 e IRPJ/CSLL por trimestre', () => {
+    const l = obrigacoesEntre('2026-12-01', '2027-02-28', CRP_PADRAO, new Map(), 'presumido');
+    expect(l.find((o) => o.id === 'piscofins:2026-11')?.data).toBe('2026-12-24');
+    expect(l.some((o) => o.id === 'piscofins:2027-01')).toBe(false);
+    expect(l.find((o) => o.id === 'irpj:2026-T4')?.data).toBe('2027-01-29');
+    expect(l.some((o) => o.tipo === 'darf' || o.tipo === 'das')).toBe(false);
+  });
+});

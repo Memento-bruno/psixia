@@ -8,7 +8,12 @@ import {
   carneLeaoDoAno,
   type Despesa,
   dedutivelPorMes,
+  type ImpostosEmpresa,
+  impostosDaEmpresa,
   type MesCarneLeao,
+  parametrosEmpresa,
+  previdenciaPorMes,
+  receita12Meses,
   receitasPorMes,
 } from './despesas';
 import { useSessao } from './sessao';
@@ -21,8 +26,15 @@ export type DadosFiscais = {
   carregado: boolean;
   despesas: Despesa[];
   config: ConfigFiscal | null;
+  /** Recebido por mês que entra no Carnê-Leão (de pessoa física). */
   receitas: Map<string, number>;
+  /** Recebido por mês de todos os pacientes (a receita da empresa, com CNPJ). */
+  receitasTodas: Map<string, number>;
   livroCaixa: Map<string, number>;
+  /** INSS pago por mês (previdência oficial). */
+  previdencia: Map<string, number>;
+  /** Com CNPJ: os impostos da empresa no mês; `null` para quem atende como pessoa física. */
+  empresa: (mes: string) => ImpostosEmpresa | null;
   /** O Carnê-Leão do ano (memorizado por ano). */
   carneLeao: (ano: string) => MesCarneLeao[];
   /** DARF estimado por mês de referência, para os lembretes. */
@@ -65,26 +77,55 @@ export function useFiscal(): DadosFiscais {
   }, [recarregar]);
 
   const receitas = useMemo(() => receitasPorMes(pacientes, new Set(fora)), [pacientes, fora]);
+  const receitasTodas = useMemo(() => receitasPorMes(pacientes), [pacientes]);
   const livroCaixa = useMemo(() => dedutivelPorMes(despesas), [despesas]);
+  const previdencia = useMemo(() => previdenciaPorMes(despesas), [despesas]);
+  const dependentes = config?.dependentes ?? 0;
   const carneLeao = useMemo(() => {
     const cache = new Map<string, MesCarneLeao[]>();
     return (ano: string) => {
       let r = cache.get(ano);
       if (!r) {
-        r = carneLeaoDoAno(ano, receitas, livroCaixa);
+        r = carneLeaoDoAno(ano, receitas, livroCaixa, { previdencia, dependentes });
         cache.set(ano, r);
       }
       return r;
     };
-  }, [receitas, livroCaixa]);
+  }, [receitas, livroCaixa, previdencia, dependentes]);
+  const pf = !config || config.regime === 'pf';
   const darfPorMes = useCallback(
     (anos: readonly string[]) => {
       const m = new Map<string, number>();
-      for (const a of anos) for (const x of carneLeao(a)) m.set(x.mes, x.darf);
+      if (pf) for (const a of anos) for (const x of carneLeao(a)) m.set(x.mes, x.darf);
       return m;
     },
-    [carneLeao],
+    [carneLeao, pf],
+  );
+  const empresa = useCallback(
+    (mes: string) =>
+      !config || config.regime === 'pf'
+        ? null
+        : impostosDaEmpresa(
+            config.regime,
+            mes,
+            receitasTodas.get(mes) ?? 0,
+            receita12Meses(receitasTodas, mes),
+            parametrosEmpresa(config),
+          ),
+    [config, receitasTodas],
   );
 
-  return { carregado, despesas, config, receitas, livroCaixa, carneLeao, darfPorMes, recarregar };
+  return {
+    carregado,
+    despesas,
+    config,
+    receitas,
+    receitasTodas,
+    livroCaixa,
+    previdencia,
+    carneLeao,
+    empresa,
+    darfPorMes,
+    recarregar,
+  };
 }

@@ -30,7 +30,7 @@ function useObrigacoes(de: string, ate: string): { lista: Obrigacao[]; ligado: b
     const anos = new Set([de.slice(0, 4), ate.slice(0, 4)]);
     // O DARF de janeiro é do dezembro anterior.
     anos.add(String(Number(de.slice(0, 4)) - 1));
-    return obrigacoesEntre(de, ate, f.config.crp, f.darfPorMes([...anos]));
+    return obrigacoesEntre(de, ate, f.config.crp, f.darfPorMes([...anos]), f.config.regime);
   }, [f.config, f.darfPorMes, de, ate]);
   return { lista, ligado: !!f.config?.lembretes };
 }

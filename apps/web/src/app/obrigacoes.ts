@@ -4,7 +4,14 @@
 // de fora e nada fica consultando de tempos em tempos (ADR 0024). As datas são estimativas: o último
 // dia útil considera os feriados nacionais e os dias sem banco (Carnaval, 31/12).
 
-export type TipoObrigacao = 'darf' | 'crp' | 'irpf' | 'recibos';
+// Com CNPJ (10/12/2026), no lugar do DARF do Carnê-Leão e dos recibos do Receita Saúde: o DAS e a
+// DEFIS do Simples, ou PIS/Cofins e o IRPJ/CSLL trimestral do Lucro Presumido, e o INSS e o IR do
+// pró-labore (DCTFWeb) nos dois.
+
+export type TipoObrigacao = 'darf' | 'crp' | 'irpf' | 'recibos' | 'das' | 'empresa';
+
+/** Como a psicóloga atende (o mesmo `Regime` de app/despesas.ts). */
+type RegimeObrigacoes = 'pf' | 'simples' | 'presumido';
 
 export type Obrigacao = {
   /** Único e estável (`darf:2026-10`, `crp:2026:2`…): marca o lembrete visto e o evento na agenda. */
@@ -122,6 +129,20 @@ export function ultimoDiaUtil(mes: string): string {
   return d;
 }
 
+/** O dia `dia` do mês ou, se não for útil, o próximo dia útil (DAS do Simples). */
+export function diaOuProximoUtil(mes: string, dia: number): string {
+  let d = `${mes}-${dd(dia)}`;
+  while (!diaUtil(d)) d = somar(d, 1);
+  return d;
+}
+
+/** O dia `dia` do mês ou, se não for útil, o dia útil anterior (DCTFWeb, PIS/Cofins). */
+export function diaOuUtilAntes(mes: string, dia: number): string {
+  let d = `${mes}-${dd(dia)}`;
+  while (!diaUtil(d)) d = somar(d, -1);
+  return d;
+}
+
 const mesAntes = (mes: string) => {
   const a = Number(mes.slice(0, 4));
   const m = Number(mes.slice(5, 7));
@@ -154,12 +175,16 @@ export function obrigacoesEntre(
   ate: string,
   crp: ConfigCrp = CRP_PADRAO,
   darf: ReadonlyMap<string, number> = new Map(),
+  regime: RegimeObrigacoes = 'pf',
 ): Obrigacao[] {
   const r: Obrigacao[] = [];
   const anoDe = Number(de.slice(0, 4));
   const anoAte = Number(ate.slice(0, 4));
   for (let ano = anoDe; ano <= anoAte; ano++) {
-    for (let m = 1; m <= 12; m++) {
+    if (regime !== 'pf') {
+      obrigacoesDaEmpresa(ano, regime, r);
+    }
+    for (let m = 1; m <= 12 && regime === 'pf'; m++) {
       const mes = `${ano}-${dd(m)}`;
       const ref = mesAntes(mes);
       const valor = darf.get(ref);
@@ -176,13 +201,14 @@ export function obrigacoesEntre(
               : 'Pela estimativa, nada a pagar neste mês.',
       });
     }
-    r.push({
-      id: `recibos:${ano}`,
-      tipo: 'recibos',
-      data: ultimoDia(ano, 2),
-      titulo: `Recibos atrasados de ${ano - 1}`,
-      detalhe: `Fim do prazo para emitir no Receita Saúde os recibos de ${ano - 1} que ficaram para trás.`,
-    });
+    if (regime === 'pf')
+      r.push({
+        id: `recibos:${ano}`,
+        tipo: 'recibos',
+        data: ultimoDia(ano, 2),
+        titulo: `Recibos atrasados de ${ano - 1}`,
+        detalhe: `Fim do prazo para emitir no Receita Saúde os recibos de ${ano - 1} que ficaram para trás.`,
+      });
     r.push({
       id: `irpf:${ano}`,
       tipo: 'irpf',
@@ -212,6 +238,56 @@ export function obrigacoesEntre(
     .sort((a, b) => a.data.localeCompare(b.data));
 }
 
+/** Os vencimentos do ano de quem atende com CNPJ (datas de pagamento em `ano`). */
+function obrigacoesDaEmpresa(ano: number, regime: 'simples' | 'presumido', r: Obrigacao[]) {
+  for (let m = 1; m <= 12; m++) {
+    const mes = `${ano}-${dd(m)}`;
+    const ref = mesAntes(mes);
+    if (regime === 'simples')
+      r.push({
+        id: `das:${ref}`,
+        tipo: 'das',
+        data: diaOuProximoUtil(mes, 20),
+        titulo: `DAS do Simples de ${nomeDoMes(ref)}`,
+        detalhe: 'Sobre a receita da empresa no mês. Sai no PGDAS-D, no portal do Simples.',
+      });
+    r.push({
+      id: `prolabore:${ref}`,
+      tipo: 'empresa',
+      data: diaOuUtilAntes(mes, 20),
+      titulo: `INSS e IR do pró-labore de ${nomeDoMes(ref)}`,
+      detalhe: 'A guia da DCTFWeb, sobre o pró-labore pago no mês.',
+    });
+    if (regime === 'presumido' && ref < '2027-01')
+      r.push({
+        id: `piscofins:${ref}`,
+        tipo: 'empresa',
+        data: diaOuUtilAntes(mes, 25),
+        titulo: `PIS e Cofins de ${nomeDoMes(ref)}`,
+        detalhe: 'Sobre a receita da empresa no mês (3,65%). Desde 2027, a CBS entra no lugar.',
+      });
+    if (regime === 'presumido' && [1, 4, 7, 10].includes(m)) {
+      const tri = m === 1 ? 4 : (m - 1) / 3;
+      const anoTri = m === 1 ? ano - 1 : ano;
+      r.push({
+        id: `irpj:${anoTri}-T${tri}`,
+        tipo: 'empresa',
+        data: ultimoDiaUtil(mes),
+        titulo: `IRPJ e CSLL do ${tri}º trimestre de ${anoTri}`,
+        detalhe: 'Cota única ou primeira de três cotas, sobre o lucro presumido do trimestre.',
+      });
+    }
+  }
+  if (regime === 'simples')
+    r.push({
+      id: `defis:${ano}`,
+      tipo: 'das',
+      data: `${ano}-03-31`,
+      titulo: `DEFIS ${ano}`,
+      detalhe: `A declaração anual do Simples sobre ${ano - 1}, no portal do Simples.`,
+    });
+}
+
 /** Quantos dias faltam de `hoje` até `data` (negativo: já passou). */
 export function diasAte(hoje: string, data: string): number {
   const a = utc(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), Number(hoje.slice(8, 10)));
@@ -238,8 +314,9 @@ export function eventosDeLembretes(
   de: string,
   ate: string,
   crp: ConfigCrp,
+  regime: RegimeObrigacoes = 'pf',
 ): { sessaoId: string; inicio: string; fim: string; titulo: string; descricao: string }[] {
-  return obrigacoesEntre(de, ate, { ...crp, valor_centavos: null }).map((o) => ({
+  return obrigacoesEntre(de, ate, { ...crp, valor_centavos: null }, new Map(), regime).map((o) => ({
     sessaoId: `${PREFIXO_LEMBRETE}${o.id}`,
     inicio: `${o.data}T09:00`,
     fim: `${o.data}T09:15`,

@@ -51,7 +51,13 @@ export function AbaObrigacoes({ fiscal }: { fiscal: DadosFiscais }) {
       hoje.slice(0, 4),
       String(Number(hoje.slice(0, 4)) + 1),
     ];
-    return obrigacoesEntre(hoje, somarDias(hoje, 365), config.crp, fiscal.darfPorMes(anos));
+    return obrigacoesEntre(
+      hoje,
+      somarDias(hoje, 365),
+      config.crp,
+      fiscal.darfPorMes(anos),
+      config.regime,
+    );
   }, [config, fiscal.darfPorMes, hoje]);
   if (!config) return null;
   const mudar = async (c: Partial<ConfigFiscal>) => {
@@ -66,7 +72,13 @@ export function AbaObrigacoes({ fiscal }: { fiscal: DadosFiscais }) {
       <Caixa
         icone={CalendarClock}
         titulo="Próximos vencimentos"
-        info="O DARF do Carnê-Leão vence no último dia útil do mês seguinte ao recebimento. A declaração do IRPF costuma terminar no último dia útil de maio. As datas consideram os feriados nacionais; confira as do seu município e do seu Conselho."
+        info={
+          config.regime === 'pf'
+            ? 'O DARF do Carnê-Leão vence no último dia útil do mês seguinte ao recebimento. A declaração do IRPF costuma terminar no último dia útil de maio. As datas consideram os feriados nacionais; confira as do seu município e do seu Conselho.'
+            : config.regime === 'simples'
+              ? 'O DAS do Simples vence no dia 20 do mês seguinte (no dia útil seguinte, se cair em feriado ou fim de semana); o INSS e o IR do pró-labore, no dia 20 (no dia útil anterior). A DEFIS vai até 31 de março. Confira as datas com seu contador.'
+              : 'PIS e Cofins vencem no dia 25 do mês seguinte (até 2026; em 2027 a CBS entra no lugar); IRPJ e CSLL, no último dia útil do mês seguinte ao fim do trimestre; o INSS e o IR do pró-labore, no dia 20. Confira as datas com seu contador.'
+        }
       >
         <div className="flex flex-col gap-2">
           <label className="flex items-center gap-2 text-sm">
