@@ -285,7 +285,7 @@ export function ListaPacientes({
               <GraduationCap size={16} aria-hidden />
               <span className="max-sm:sr-only">Supervisão</span>
             </Link>
-            <Link to="/pacientes/novo" className={BOTAO_NOVO}>
+            <Link to="/pacientes/novo" className={BOTAO_NOVO} data-tutorial="novo-paciente">
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Novo
             </Link>

@@ -87,7 +87,12 @@ export function TelaProfissional() {
       <CorpoTela colunas>
         {/* Duas colunas: o formulário alto à esquerda, foto/logo embaixo dele; os outros cartões empilhados à direita. */}
         <div className="flex min-w-0 flex-col gap-4">
-          <form onSubmit={(e) => void salvar(e)} noValidate className={SECAO}>
+          <form
+            onSubmit={(e) => void salvar(e)}
+            noValidate
+            className={SECAO}
+            data-tutorial="profissional"
+          >
             <h2 className="m-0 text-sm font-semibold">Dados para os documentos</h2>
             <CampoTexto
               rotulo="Nome como sai nos documentos"

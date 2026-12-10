@@ -588,6 +588,7 @@ function FormPaciente({
     <form
       onSubmit={(e) => void salvar(e)}
       noValidate
+      data-tutorial={ficha ? undefined : 'cadastro-paciente'}
       className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6"
     >
       <fieldset className="m-0 flex flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">

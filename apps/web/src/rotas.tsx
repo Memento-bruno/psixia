@@ -249,6 +249,7 @@ function AppAberto() {
                 key={n.para}
                 to={n.para}
                 className={classe}
+                data-tutorial-menu={n.para}
                 aria-current={caminho.startsWith(n.para) ? 'page' : undefined}
               >
                 {conteudo}
@@ -261,7 +262,14 @@ function AppAberto() {
           icone: LifeBuoy,
           ativo: false,
           link: (conteudo, classe) => (
-            <a key="suporte" href={LINK_SUPORTE} target="_blank" rel="noopener" className={classe}>
+            <a
+              key="suporte"
+              href={LINK_SUPORTE}
+              target="_blank"
+              rel="noopener"
+              className={classe}
+              data-tutorial-menu="suporte"
+            >
               {conteudo}
             </a>
           ),

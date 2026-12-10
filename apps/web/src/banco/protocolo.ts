@@ -183,6 +183,16 @@ export type Pedidos = PedidosConformidade & {
   gravarExemplo: { pedido: { pacientes: PacienteExemplo[] }; resposta: true };
   /** O banco de exemplo (100 pacientes inventados, sessões até `hoje`), pelo caminho da importação. */
   carregarExemplo: { pedido: { hoje: string }; resposta: ResumoImportacao };
+  /**
+   * Tutorial (09/12): troca, só em memória, para um consultório inventado; o de verdade fica
+   * guardado e intocado. Devolve o paciente inventado mais completo (para mostrar a ficha).
+   */
+  entrarTutorial: { pedido: { hoje: string }; resposta: { paciente: string | null } };
+  /** Fim do tutorial: volta ao banco de verdade, levando (se pedido) o paciente cadastrado nele. */
+  sairTutorial: {
+    pedido: { levarPaciente?: string };
+    resposta: { levado: string | null; erro?: string };
+  };
   /** Quantos pacientes e sessões este consultório tem (incluindo a lixeira). */
   contarDados: { pedido: Record<string, never>; resposta: ApagadoDoBanco };
   /**

@@ -155,3 +155,32 @@
     animation-play-state: paused;
   }
 }
+
+/* Tutorial guiado (09/12/2026): a borda dourada que mostra onde clicar, com o resto da tela mais escuro. */
+.tutorial-destaque {
+  border: 3px solid #d4a017;
+  box-shadow:
+    0 0 0 4px rgb(212 160 23 / 0.35),
+    0 0 22px 4px rgb(212 160 23 / 0.55),
+    0 0 0 200vmax rgb(15 23 42 / 0.38);
+  transition:
+    top 0.2s ease,
+    left 0.2s ease,
+    width 0.2s ease,
+    height 0.2s ease;
+  animation: psx-tutorial-pulso 1.6s ease-in-out infinite;
+}
+@keyframes psx-tutorial-pulso {
+  50% {
+    box-shadow:
+      0 0 0 7px rgb(212 160 23 / 0.2),
+      0 0 30px 8px rgb(212 160 23 / 0.7),
+      0 0 0 200vmax rgb(15 23 42 / 0.38);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-destaque {
+    animation: none;
+    transition: none;
+  }
+}

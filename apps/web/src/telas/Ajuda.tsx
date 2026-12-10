@@ -9,6 +9,7 @@ import { useSincronia } from '../app/sincronia';
 import { EMAIL_SUPORTE, linkEmailSuporte, textoSuporte } from '../app/suporte';
 import { provedorLembrado } from '../nuvem/conta';
 import { CabecalhoInterno, CorpoTela, SECAO } from './comum';
+import { refazerTutorial } from './Tutorial';
 
 function Pergunta({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -86,6 +87,15 @@ export function TelaAjuda() {
         titulo="Ajuda e suporte"
       />
       <CorpoTela colunas>
+        <section className={SECAO}>
+          <h2 className="m-0 text-sm font-semibold">Tutorial</h2>
+          <p className="m-0 text-sm text-texto-suave">
+            Mostra onde fica cada coisa, com pacientes inventados (nada muda nos seus dados).
+          </p>
+          <Botao variante="primaria" className="w-fit" onClick={refazerTutorial}>
+            Fazer o tutorial de novo
+          </Botao>
+        </section>
         <section className={SECAO}>
           <h2 className="m-0 text-sm font-semibold">Dúvidas comuns</h2>
           <div className="flex flex-col">

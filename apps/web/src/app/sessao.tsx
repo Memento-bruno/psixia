@@ -9,6 +9,7 @@ import { type Atendimento, TIPOS_PADRAO } from '../banco/convenios';
 import type { ResumoImportacao, Situacao } from '../banco/protocolo';
 import { apagarAcessosAntigos, esquecerAcessos } from '../nuvem/conta';
 import { esquecerFiscal } from './fiscalDoAno';
+import { esquecerTutorial } from './tutorial';
 
 /** Sem tocar na tela por este tempo, o app se fecha e pede a digital (ou a conta) de novo. */
 export const BLOQUEIO_MINUTOS = 10;
@@ -170,6 +171,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     esquecerAcessos();
     await esquecerChaveDaAba();
     setSituacao(await pedir('bloquear', {}));
+    // O worker já voltou ao banco de verdade antes de fechar.
+    esquecerTutorial();
     setPacientes([]);
     setCarregado(false);
     esquecerFiscal();

@@ -19,6 +19,7 @@ import { AGENDA_URL } from './endereco';
 import { lerPreferencias } from './preferencias';
 import { montarPublicacao, ocupadosDe } from './publicacaoAgenda';
 import { useSessao } from './sessao';
+import { emTutorial } from './tutorial';
 
 // O Worker da agenda pública (outra origem; ADR 0028, item 1): o endereço vem de endereco.ts.
 export { AGENDA_URL };
@@ -178,6 +179,7 @@ function cabeNoCorpo(fila: readonly EnvelopeParaEnviar[]): EnvelopeParaEnviar[] 
  * entraram, ou null se não era hora (ou não há agenda).
  */
 export function buscarPedidosAgenda(forcar = false): Promise<ResultadoBusca | null> {
+  if (emTutorial()) return Promise.resolve(null);
   if (buscando) {
     if (!forcar) return buscando;
     // Pedida agora (ex.: "Liberar na área do paciente"): a busca em curso pode ter lido a fila de
@@ -311,6 +313,8 @@ export function publicarAgenda(
   pacientes: readonly PacienteLista[],
   modo: 'auto' | 'agora' | 'forcar' = 'auto',
 ): Promise<SituacaoPublicacao> {
+  // Tutorial: os horários inventados nunca vão para a agenda pública.
+  if (emTutorial()) return Promise.resolve({ tipo: 'nada' });
   if (rodando) return rodando;
   rodando = (async (): Promise<SituacaoPublicacao> => {
     const config = await pedir('obterAgendaPublica', {});
