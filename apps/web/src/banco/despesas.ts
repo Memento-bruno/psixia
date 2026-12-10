@@ -1,6 +1,8 @@
 // Despesas, impostos e formação no banco (grupo B, 06/11/2026): o livro-caixa, os comprovantes e
 // certificados (na tabela `arquivos`, como a logo e a assinatura), a supervisão e os cursos, a
 // configuração fiscal e o pacote do contador (um .zip feito aqui mesmo, no aparelho).
+
+import type { PlanoInss } from '@psixia/core';
 import { dataBr, formatarReais } from '@psixia/core';
 import { type Banco, emTransacao, inserir, type Linha, schema, uuidv7, valor } from '@psixia/db';
 import {
@@ -9,7 +11,13 @@ import {
   categoriaDe,
   type Despesa,
   dedutivelPorMes,
+  impostosDaEmpresa,
   mesmoDiaEm,
+  NOME_REGIME,
+  parametrosEmpresa,
+  previdenciaPorMes,
+  type Regime,
+  receita12Meses,
   receitasPorMes,
   recorrentesPendentes,
   TIPOS_FORMACAO,
@@ -430,7 +438,23 @@ export type ConfigFiscal = {
   lembretes: boolean;
   /** Copiar os lembretes para a agenda "Psixia" do Google ou do Outlook (quando ligada). */
   copiarAgenda: boolean;
+  /** Como atende (10/12/2026): pessoa física (Carnê-Leão) ou empresa no Simples ou no Presumido. */
+  regime: Regime;
+  /** Dependentes no IR (R$ 189,59 por mês cada). */
+  dependentes: number;
+  /** O plano de INSS de autônoma (para a estimativa, quando o INSS do mês não foi lançado). */
+  inssPlano: PlanoInss;
+  /** ISS fixo de autônoma por ano, da prefeitura; `null` = não sabe ou não paga. */
+  issFixoAnual_centavos: number | null;
+  /** Com CNPJ: pró-labore mensal da sócia; `null` = um salário mínimo. */
+  proLabore_centavos: number | null;
+  /** Lucro Presumido: alíquota do ISS da prefeitura (de 2% a 5%). */
+  issAliquota: number;
+  /** Com CNPJ: o contador por mês (entra no total). */
+  contador_centavos: number | null;
 };
+
+export const REGIMES: readonly Regime[] = ['pf', 'simples', 'presumido'];
 
 export const FISCAL_PADRAO: ConfigFiscal = {
   crp: CRP_PADRAO,
@@ -438,7 +462,16 @@ export const FISCAL_PADRAO: ConfigFiscal = {
   incluirConvenios: false,
   lembretes: true,
   copiarAgenda: false,
+  regime: 'pf',
+  dependentes: 0,
+  inssPlano: 'normal',
+  issFixoAnual_centavos: null,
+  proLabore_centavos: null,
+  issAliquota: 0.05,
+  contador_centavos: null,
 };
+
+const centavosOuNull = (v: unknown) => (typeof v === 'number' && v > 0 ? Math.round(v) : null);
 
 export function obterFiscal(banco: Banco): ConfigFiscal {
   const v = valor<string>(
@@ -472,6 +505,21 @@ export function obterFiscal(banco: Banco): ConfigFiscal {
       incluirConvenios: c.incluirConvenios === true,
       lembretes: c.lembretes !== false,
       copiarAgenda: c.copiarAgenda === true,
+      regime: REGIMES.includes(c.regime as Regime) ? (c.regime as Regime) : 'pf',
+      dependentes:
+        typeof c.dependentes === 'number' && c.dependentes > 0
+          ? Math.min(20, Math.floor(c.dependentes))
+          : 0,
+      inssPlano: (['normal', 'simplificado', 'nenhum'] as const).includes(c.inssPlano as PlanoInss)
+        ? (c.inssPlano as PlanoInss)
+        : 'normal',
+      issFixoAnual_centavos: centavosOuNull(c.issFixoAnual_centavos),
+      proLabore_centavos: centavosOuNull(c.proLabore_centavos),
+      issAliquota:
+        typeof c.issAliquota === 'number' && c.issAliquota >= 0.02 && c.issAliquota <= 0.05
+          ? c.issAliquota
+          : FISCAL_PADRAO.issAliquota,
+      contador_centavos: centavosOuNull(c.contador_centavos),
     };
   } catch {
     return { ...FISCAL_PADRAO, crp: { ...CRP_PADRAO } };
@@ -483,6 +531,11 @@ export function salvarFiscal(banco: Banco, c: ConfigFiscal, agora = new Date()) 
   if (!(c.crp.parcelas >= 1 && c.crp.parcelas <= 12)) erros.parcelas = 'De 1 a 12 parcelas.';
   if (!/^\d{2}-\d{2}$/.test(c.crp.primeiro)) erros.primeiro = 'Escolha a data do vencimento.';
   if (c.sala && !(c.sala.valor_centavos > 0)) erros.sala = 'Digite o valor da sala.';
+  if (!REGIMES.includes(c.regime)) erros.regime = 'Escolha como você atende.';
+  if (!(Number.isInteger(c.dependentes) && c.dependentes >= 0 && c.dependentes <= 20))
+    erros.dependentes = 'De 0 a 20 dependentes.';
+  if (!(c.issAliquota >= 0.02 && c.issAliquota <= 0.05))
+    erros.issAliquota = 'O ISS vai de 2% a 5%.';
   if (Object.keys(erros).length) throw new ErroValidacao(erros);
   const iso = agora.toISOString();
   banco.run(
@@ -589,47 +642,88 @@ export function pacoteContador(
     ),
   });
 
-  // A prévia do Carnê-Leão (estimativa) com as mesmas contas da tela.
+  // A prévia dos impostos (estimativa) com as mesmas contas da tela: o Carnê-Leão de quem atende
+  // como pessoa física, ou os impostos da empresa de quem tem CNPJ.
   const config = obterFiscal(banco);
-  const receitas = receitasPorMes(listarPacientes(banco), tiposForaDoCarneLeao(banco, config));
-  const previa = carneLeaoDoAno(ano, receitas, dedutivelPorMes(todas)).filter(
-    (m) => !mes || m.mes === periodo,
-  );
-  arquivos.push({
-    nome: `carne-leao ${periodo} (estimativa).csv`,
-    bytes: texto(
-      montarCsv(
-        [
-          'Mês',
-          'Receitas de pessoa física (R$)',
-          'Livro-caixa do mês (R$)',
-          'Saldo de meses anteriores (R$)',
-          'Dedução usada (R$)',
-          'Base de cálculo (R$)',
-          'Imposto pela tabela (R$)',
-          'Redução 2026 (R$)',
-          'DARF 0190 estimado (R$)',
-          'Vencimento',
-        ],
-        [
-          ...previa.map((m) => [
-            nomeDoMes(m.mes),
-            reais(m.receita),
-            reais(m.livroCaixa),
-            reais(m.saldoAnterior),
-            `${reais(m.deducao)}${m.simplificado ? ' (desconto simplificado)' : ''}`,
-            reais(m.base),
-            reais(m.imposto.pelaTabela),
-            reais(m.imposto.reducao),
-            reais(m.darf),
-            dataBr(m.vencimento),
-          ]),
-          [],
-          ['Estimativa feita pelo Psixia. Confira com seu contador antes de pagar.'],
-        ],
+  if (config.regime === 'pf') {
+    const receitas = receitasPorMes(listarPacientes(banco), tiposForaDoCarneLeao(banco, config));
+    const previa = carneLeaoDoAno(ano, receitas, dedutivelPorMes(todas), {
+      previdencia: previdenciaPorMes(todas),
+      dependentes: config.dependentes,
+    }).filter((m) => !mes || m.mes === periodo);
+    arquivos.push({
+      nome: `carne-leao ${periodo} (estimativa).csv`,
+      bytes: texto(
+        montarCsv(
+          [
+            'Mês',
+            'Receitas de pessoa física (R$)',
+            'Livro-caixa do mês (R$)',
+            'Saldo de meses anteriores (R$)',
+            'INSS pago (R$)',
+            'Dependentes (R$)',
+            'Dedução usada (R$)',
+            'Base de cálculo (R$)',
+            'Imposto pela tabela (R$)',
+            'Redução da Lei 15.270 (R$)',
+            'DARF 0190 estimado (R$)',
+            'Vencimento',
+          ],
+          [
+            ...previa.map((m) => [
+              nomeDoMes(m.mes),
+              reais(m.receita),
+              reais(m.livroCaixa),
+              reais(m.saldoAnterior),
+              reais(m.previdencia),
+              reais(m.dependentes),
+              `${reais(m.deducao)}${m.simplificado ? ' (desconto simplificado)' : ''}`,
+              reais(m.base),
+              reais(m.imposto.pelaTabela),
+              reais(m.imposto.reducao),
+              reais(m.darf),
+              dataBr(m.vencimento),
+            ]),
+            [],
+            ['Estimativa feita pelo Psixia. Confira com seu contador antes de pagar.'],
+          ],
+        ),
       ),
-    ),
-  });
+    });
+  } else {
+    const receitas = receitasPorMes(listarPacientes(banco));
+    const meses = mes
+      ? [periodo]
+      : Array.from({ length: 12 }, (_, i) => `${ano}-${String(i + 1).padStart(2, '0')}`);
+    const linhas: string[][] = [];
+    for (const m of meses) {
+      const x = impostosDaEmpresa(
+        config.regime,
+        m,
+        receitas.get(m) ?? 0,
+        receita12Meses(receitas, m),
+        parametrosEmpresa(config),
+      );
+      for (const l of x.linhas)
+        linhas.push([nomeDoMes(m), reais(x.receita), l.rotulo, reais(l.valor), l.detalhe ?? '']);
+      linhas.push([nomeDoMes(m), reais(x.receita), 'Total', reais(x.total), '']);
+    }
+    arquivos.push({
+      nome: `impostos da empresa ${periodo} (estimativa).csv`,
+      bytes: texto(
+        montarCsv(
+          ['Mês', 'Receita (R$)', 'Imposto', 'Valor (R$)', 'Detalhe'],
+          [
+            ...linhas,
+            [],
+            [
+              `${NOME_REGIME[config.regime]}. Estimativa feita pelo Psixia: confira com seu contador.`,
+            ],
+          ],
+        ),
+      ),
+    });
+  }
 
   const formacoes = listarFormacoes(banco)
     .filter((f) => f.data.startsWith(periodo))

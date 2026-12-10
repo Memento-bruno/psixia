@@ -1,18 +1,27 @@
-// Despesas e impostos da psicóloga autônoma (grupo B, pedido do Bruno, 06/11/2026): categorias do
-// livro-caixa, despesas recorrentes, a prévia do Carnê-Leão, o custo da sala sublocada e o simulador
-// PF x PJ. Só contas puras: rodam na tela, no worker do banco e nos testes. Os números da Receita
-// ficam em @psixia/core › impostos. Tudo aqui é ESTIMATIVA: as telas dizem "confira com seu contador".
+// Despesas e impostos da psicóloga (grupo B, pedido do Bruno, 06/11/2026; revisto em 10/12/2026
+// para cobrir pessoa física e CNPJ): categorias do livro-caixa, despesas recorrentes, a prévia do
+// Carnê-Leão, os impostos da empresa (Simples ou Lucro Presumido), o custo da sala sublocada e o
+// simulador PF x PJ. Só contas puras: rodam na tela, no worker do banco e nos testes. Os números da
+// Receita ficam em @psixia/core › impostos. Tudo aqui é ESTIMATIVA: as telas dizem "confira com seu
+// contador".
 import {
-  aliquotaEfetivaSimples,
+  type ApuracaoSimples,
+  cbsIbsDoMes,
   DARF_MINIMO,
+  DEDUCAO_DEPENDENTE_MENSAL,
   DESCONTO_SIMPLIFICADO_MENSAL,
+  dasDoMes,
+  encargosDoProLabore,
   FATOR_R_MINIMO,
   type ImpostoMensal,
   INSS_2026,
   impostoMensal,
-  SIMPLES_ANEXO_III,
-  SIMPLES_ANEXO_V,
+  inssAutonoma,
+  irSobreDividendos,
+  type PlanoInss,
+  presumidoDoMes,
   situacaoFinanceira,
+  valoresInss,
 } from '@psixia/core';
 import type { PacienteLista, SessaoResumo } from '../banco/consultas';
 import { DURACAO_PADRAO } from './agenda';
@@ -119,8 +128,23 @@ export type Despesa = {
 export const valorDedutivel = (d: Pick<Despesa, 'valor_centavos' | 'dedutivel' | 'rateio'>) =>
   d.dedutivel ? Math.round(d.valor_centavos * (d.rateio ?? 1)) : 0;
 
-/** O livro-caixa dedutível de cada mês (`AAAA-MM` → centavos). */
+/** A categoria do INSS pago: no Carnê-Leão é "previdência oficial", não livro-caixa. */
+export const CATEGORIA_INSS = 'inss';
+
+/**
+ * O livro-caixa dedutível de cada mês (`AAAA-MM` → centavos). O INSS fica de fora: no Carnê-Leão ele
+ * entra como previdência oficial, que não passa para o mês seguinte (veja `previdenciaPorMes`).
+ */
 export function dedutivelPorMes(despesas: readonly Despesa[]): Map<string, number> {
+  return somarPorMes(despesas.filter((d) => d.categoria !== CATEGORIA_INSS));
+}
+
+/** O INSS pago em cada mês (a previdência oficial do Carnê-Leão). */
+export function previdenciaPorMes(despesas: readonly Despesa[]): Map<string, number> {
+  return somarPorMes(despesas.filter((d) => d.categoria === CATEGORIA_INSS));
+}
+
+function somarPorMes(despesas: readonly Despesa[]): Map<string, number> {
   const r = new Map<string, number>();
   for (const d of despesas) {
     const v = valorDedutivel(d);
@@ -216,9 +240,15 @@ export type MesCarneLeao = {
   livroCaixa: number;
   /** O que sobrou dos meses anteriores do mesmo ano. */
   saldoAnterior: number;
-  /** Quanto foi deduzido da receita (livro-caixa ou desconto simplificado). */
+  /** O livro-caixa usado no mês (até o que recebeu). */
+  livroCaixaUsado: number;
+  /** INSS pago no mês (previdência oficial). */
+  previdencia: number;
+  /** Dependentes × R$ 189,59. */
+  dependentes: number;
+  /** Quanto foi deduzido da receita (as deduções legais ou o desconto simplificado). */
   deducao: number;
-  /** O desconto simplificado (R$ 607,20) rendeu mais que o livro-caixa. */
+  /** O desconto simplificado (R$ 607,20) rendeu mais que livro-caixa + INSS + dependentes. */
   simplificado: boolean;
   /** Livro-caixa que passa para o mês seguinte (só dentro do ano). */
   saldoSeguinte: number;
@@ -232,28 +262,41 @@ export type MesCarneLeao = {
   vencimento: string;
 };
 
+export type ExtrasCarneLeao = {
+  /** INSS pago em cada mês (previdência oficial). */
+  previdencia?: ReadonlyMap<string, number>;
+  /** Quantos dependentes (R$ 189,59 cada, por mês). */
+  dependentes?: number;
+};
+
 /**
- * O Carnê-Leão de cada mês do ano, de janeiro a dezembro. O livro-caixa que passa da receita de um
- * mês vai para os meses seguintes, mas não para o ano seguinte. Em cada mês fica o que for maior: o
- * livro-caixa ou o desconto simplificado mensal (um substitui o outro).
+ * O Carnê-Leão de cada mês do ano, de janeiro a dezembro. O livro-caixa vai até o que recebeu no
+ * mês; o que passa vai para os meses seguintes, mas não para o ano seguinte. Depois vêm as outras
+ * deduções (INSS pago e dependentes), que não passam de mês. Em cada mês fica o que for maior: essas
+ * deduções todas ou o desconto simplificado mensal, que substitui todas elas.
  */
 export function carneLeaoDoAno(
   ano: string,
   receitas: ReadonlyMap<string, number>,
   livroCaixa: ReadonlyMap<string, number>,
+  extras: ExtrasCarneLeao = {},
 ): MesCarneLeao[] {
   const r: MesCarneLeao[] = [];
   let saldo = 0;
   let acumulado = 0;
+  const porDependentes =
+    Math.max(0, Math.floor(extras.dependentes ?? 0)) * DEDUCAO_DEPENDENTE_MENSAL;
   for (let i = 1; i <= 12; i++) {
     const mes = `${ano}-${String(i).padStart(2, '0')}`;
     const receita = receitas.get(mes) ?? 0;
     const doMes = livroCaixa.get(mes) ?? 0;
+    const previdencia = extras.previdencia?.get(mes) ?? 0;
     const disponivel = saldo + doMes;
     const pelaCaixa = Math.min(disponivel, receita);
+    const legais = Math.min(receita, pelaCaixa + previdencia + porDependentes);
     const pelaSimplificada = Math.min(DESCONTO_SIMPLIFICADO_MENSAL, receita);
-    const simplificado = pelaSimplificada > pelaCaixa;
-    const deducao = simplificado ? pelaSimplificada : pelaCaixa;
+    const simplificado = pelaSimplificada > legais;
+    const deducao = simplificado ? pelaSimplificada : legais;
     const saldoSeguinte = simplificado ? 0 : disponivel - pelaCaixa;
     const base = receita - deducao;
     const imposto = impostoMensal(base, mes, receita);
@@ -265,6 +308,9 @@ export function carneLeaoDoAno(
       receita,
       livroCaixa: doMes,
       saldoAnterior: saldo,
+      livroCaixaUsado: simplificado ? 0 : pelaCaixa,
+      previdencia,
+      dependentes: porDependentes,
       deducao,
       simplificado,
       saldoSeguinte,
@@ -336,9 +382,164 @@ export function custoSalaNoMes(
 /** A marca da despesa da sala do mês, para não lançar duas vezes. */
 export const origemSala = (mes: string) => `sala:${mes}`;
 
+// ─── Impostos da empresa (CNPJ) ──────────────────────────────────────────────────────────────
+
+export type Regime = 'pf' | 'simples' | 'presumido';
+
+export const NOME_REGIME: Record<Regime, string> = {
+  pf: 'Pessoa física (Carnê-Leão)',
+  simples: 'Empresa no Simples Nacional',
+  presumido: 'Empresa no Lucro Presumido',
+};
+
+export type LinhaImposto = { rotulo: string; valor: number; detalhe?: string };
+
+export type ParametrosEmpresa = {
+  /** Pró-labore mensal da sócia; `null` = um salário mínimo. */
+  proLabore: number | null;
+  /** ISS da prefeitura no Lucro Presumido (0,02 a 0,05). */
+  issAliquota: number;
+  contador: number;
+  dependentes: number;
+};
+
+export type ImpostosEmpresa = {
+  mes: string;
+  receita: number;
+  proLabore: number;
+  linhas: LinhaImposto[];
+  total: number;
+  /** No Simples, o anexo, o Fator R e a alíquota. */
+  simples?: ApuracaoSimples;
+  aviso?: string;
+};
+
+const pct = (a: number, casas = 2) =>
+  `${(a * 100).toLocaleString('pt-BR', { maximumFractionDigits: casas })}%`;
+
+/** O Fator R para mostrar (acima de 100%, quando a receita é pequena perto do pró-labore). */
+export const textoFatorR = (r: number) => (r > 1 ? 'acima de 100%' : pct(r, 1));
+
+/**
+ * A receita dos 12 meses antes de `mes` (RBT12 do Simples). Se a clínica tem menos de 12 meses de
+ * história, a média dos meses desde a primeira receita × 12 (LC 123/2006, art. 18, § 2º).
+ */
+export function receita12Meses(receitas: ReadonlyMap<string, number>, mes: string): number {
+  const antes = [...receitas.entries()].filter(([m, v]) => m < mes && v > 0).map(([m]) => m);
+  if (!antes.length) return 0;
+  const primeiro = antes.sort()[0] as string;
+  let total = 0;
+  let meses = 0;
+  let [a, m] = [Number(mes.slice(0, 4)), Number(mes.slice(5, 7))];
+  for (let i = 0; i < 12; i++) {
+    m--;
+    if (m === 0) {
+      m = 12;
+      a--;
+    }
+    const chave = `${a}-${String(m).padStart(2, '0')}`;
+    if (chave < primeiro) break;
+    total += receitas.get(chave) ?? 0;
+    meses++;
+  }
+  return meses === 12 ? total : Math.round((total / meses) * 12);
+}
+
+/** Os parâmetros da empresa a partir da configuração fiscal. */
+export const parametrosEmpresa = (c: {
+  proLabore_centavos: number | null;
+  issAliquota: number;
+  contador_centavos: number | null;
+  dependentes: number;
+}): ParametrosEmpresa => ({
+  proLabore: c.proLabore_centavos,
+  issAliquota: c.issAliquota,
+  contador: c.contador_centavos ?? 0,
+  dependentes: c.dependentes,
+});
+
+/** O pró-labore usado: o configurado ou, sem ele, um salário mínimo. */
+export const proLaboreDe = (p: Pick<ParametrosEmpresa, 'proLabore'>, mes: string) =>
+  p.proLabore && p.proLabore > 0 ? p.proLabore : valoresInss(Number(mes.slice(0, 4))).salarioMinimo;
+
+/**
+ * Os impostos do mês de quem atende com CNPJ: no Simples, o DAS (anexo pelo Fator R, com a folha
+ * = pró-labore × 12) mais INSS e IR do pró-labore; no Lucro Presumido, PIS/Cofins (ou CBS e IBS
+ * desde 2027), ISS, IRPJ e CSLL (a parte do mês do trimestre), INSS patronal e o da sócia.
+ */
+export function impostosDaEmpresa(
+  regime: Exclude<Regime, 'pf'>,
+  mes: string,
+  receita: number,
+  rbt12: number,
+  p: ParametrosEmpresa,
+): ImpostosEmpresa {
+  const proLabore = proLaboreDe(p, mes);
+  const { inss, ir } = encargosDoProLabore(proLabore, mes, p.dependentes);
+  const linhas: LinhaImposto[] = [];
+  let simples: ApuracaoSimples | undefined;
+  let aviso: string | undefined;
+  if (regime === 'simples') {
+    simples = dasDoMes(receita, rbt12, proLabore * 12);
+    if (simples.aliquota === null) aviso = 'Receita acima do limite do Simples Nacional.';
+    linhas.push({
+      rotulo: `DAS do Simples, Anexo ${simples.anexo}`,
+      valor: simples.das,
+      detalhe: `${simples.aliquota === null ? '–' : pct(simples.aliquota)} da receita · Fator R ${textoFatorR(simples.fatorR)}`,
+    });
+  } else {
+    const pr = presumidoDoMes(receita, mes);
+    const ref = cbsIbsDoMes(receita, mes);
+    if (ref.cobrado)
+      linhas.push({
+        rotulo: 'CBS e IBS (reforma)',
+        valor: ref.cbs + ref.ibs,
+        detalhe: `${pct(ref.aliquota)} da receita, com a redução de 60% da saúde`,
+      });
+    else linhas.push({ rotulo: 'PIS e Cofins', valor: pr.pisCofins, detalhe: '3,65% da receita' });
+    linhas.push({
+      rotulo: 'ISS da prefeitura',
+      valor: Math.round(receita * p.issAliquota),
+      detalhe: `${pct(p.issAliquota)} da receita`,
+    });
+    linhas.push({ rotulo: 'IRPJ (parte do mês)', valor: pr.irpj, detalhe: 'pago por trimestre' });
+    linhas.push({ rotulo: 'CSLL (parte do mês)', valor: pr.csll, detalhe: 'paga por trimestre' });
+    linhas.push({
+      rotulo: 'INSS da empresa sobre o pró-labore',
+      valor: Math.round(proLabore * INSS_2026.patronal),
+      detalhe: '20%',
+    });
+  }
+  linhas.push({
+    rotulo: `INSS do pró-labore de ${reaisSimples(proLabore)}`,
+    valor: inss,
+    detalhe: '11%, descontado da sócia',
+  });
+  linhas.push({ rotulo: 'IR do pró-labore', valor: ir });
+  if (p.contador > 0) linhas.push({ rotulo: 'Contador', valor: p.contador });
+  const semDividendos = linhas.reduce((t, l) => t + l.valor, 0);
+  // O que sobra vira lucro distribuído (isento até R$ 50.000,00 por mês).
+  const dividendos = irSobreDividendos(receita - semDividendos - proLabore, mes);
+  if (dividendos)
+    linhas.push({
+      rotulo: 'IR sobre lucros acima de R$ 50 mil no mês',
+      valor: dividendos,
+      detalhe: '10% retidos (Lei 15.270/2025)',
+    });
+  return {
+    mes,
+    receita,
+    proLabore,
+    linhas,
+    total: semDividendos + dividendos,
+    ...(simples ? { simples } : {}),
+    ...(aviso ? { aviso } : {}),
+  };
+}
+
 // ─── Simulador PF x PJ ───────────────────────────────────────────────────────────────────────
 
-export type InssPf = 'normal' | 'simplificado' | 'nenhum';
+export type InssPf = PlanoInss;
 
 export type EntradaSimulador = {
   /** Receita média por mês. */
@@ -348,14 +549,19 @@ export type EntradaSimulador = {
   inssPf: InssPf;
   /** Contador por mês como PJ (como PF, quase sempre não precisa). */
   contadorPj: number;
-  /** `AAAA-MM` para a tabela do IR. */
+  /** `AAAA-MM` para as tabelas (IR, INSS e, desde 2027, CBS e IBS). */
   mes: string;
+  /** ISS fixo da autônoma por ano (cada prefeitura tem o seu). */
+  issPfAnual?: number;
+  /** ISS do Lucro Presumido (0,02 a 0,05). */
+  issAliquota?: number;
+  dependentes?: number;
 };
 
 export type LinhaSimulador = { rotulo: string; valor: number };
 
 export type Cenario = {
-  id: 'pf' | 'anexo3' | 'anexo5';
+  id: 'pf' | 'anexo3' | 'anexo5' | 'presumido';
   nome: string;
   linhas: LinhaSimulador[];
   total: number;
@@ -365,69 +571,46 @@ export type Cenario = {
   aviso?: string;
 };
 
-const inssDoAutonomo = (receita: number, inss: InssPf) =>
-  inss === 'normal'
-    ? Math.round(Math.min(receita, INSS_2026.teto) * INSS_2026.autonomo)
-    : inss === 'simplificado'
-      ? Math.round(INSS_2026.salarioMinimo * INSS_2026.simplificado)
-      : 0;
-
-/** INSS e IR do pró-labore (a sócia é tratada como assalariada). */
-function encargosDoProLabore(proLabore: number, mes: string) {
-  const inss = Math.round(Math.min(proLabore, INSS_2026.teto) * INSS_2026.proLabore);
-  const deducao = Math.max(inss, DESCONTO_SIMPLIFICADO_MENSAL);
-  const ir = impostoMensal(Math.max(0, proLabore - deducao), mes, proLabore).imposto;
-  return { inss, ir };
-}
-
-function cenarioPj(id: 'anexo3' | 'anexo5', e: EntradaSimulador, proLabore: number): Cenario {
-  const anexo = id === 'anexo3' ? SIMPLES_ANEXO_III : SIMPLES_ANEXO_V;
-  const efetiva = aliquotaEfetivaSimples(e.receita * 12, anexo);
-  const das = efetiva === null ? 0 : Math.round(e.receita * efetiva);
-  const { inss, ir } = encargosDoProLabore(proLabore, e.mes);
-  const linhas = [
-    {
-      rotulo: `DAS do Simples (${efetiva === null ? '–' : `${(efetiva * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`})`,
-      valor: das,
-    },
-    { rotulo: `INSS do pró-labore de ${reaisSimples(proLabore)}`, valor: inss },
-    { rotulo: 'IR do pró-labore', valor: ir },
-    { rotulo: 'Contador', valor: e.contadorPj },
-  ];
-  const total = linhas.reduce((t, l) => t + l.valor, 0);
-  return {
-    id,
-    nome:
-      id === 'anexo3'
-        ? 'Empresa no Simples, Anexo III (Fator R de 28%)'
-        : 'Empresa no Simples, Anexo V',
-    linhas,
-    total,
-    liquido: e.receita - total,
-    ...(efetiva === null ? { aviso: 'Receita acima do limite do Simples Nacional.' } : {}),
-  };
-}
-
 const reaisSimples = (c: number) =>
   (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+/** O Carnê-Leão de um mês "médio", com as mesmas regras da prévia. */
+function carneLeaoDoMesMedio(
+  receita: number,
+  livroCaixa: number,
+  previdencia: number,
+  dependentes: number,
+  mes: string,
+): number {
+  const legais = Math.min(
+    receita,
+    Math.min(livroCaixa, receita) + previdencia + dependentes * DEDUCAO_DEPENDENTE_MENSAL,
+  );
+  const deducao = Math.max(legais, Math.min(DESCONTO_SIMPLIFICADO_MENSAL, receita));
+  return impostoMensal(receita - deducao, mes, receita).imposto;
+}
+
 /**
- * Quanto sai por mês em impostos em cada jeito de trabalhar. Como PF: Carnê-Leão (com o
- * livro-caixa) e o INSS escolhido. Como empresa: o DAS do Simples, o INSS e o IR do pró-labore e o
- * contador. No Anexo III o pró-labore é 28% da receita (o Fator R), nunca abaixo do salário mínimo;
- * no Anexo V, um salário mínimo. Psicóloga não pode ser MEI.
+ * Quanto sai por mês em impostos em cada jeito de trabalhar. Como PF: Carnê-Leão (com livro-caixa,
+ * INSS e dependentes), o INSS escolhido, o ISS fixo da prefeitura e, desde 2027, CBS e IBS. Como
+ * empresa: Simples no Anexo III (pró-labore de 28% da receita, o Fator R, nunca abaixo do salário
+ * mínimo) ou no Anexo V (um salário mínimo), e Lucro Presumido (um salário mínimo). Psicóloga não
+ * pode ser MEI.
  */
 export function simularPfPj(e: EntradaSimulador): Cenario[] {
-  const inssPf = inssDoAutonomo(e.receita, e.inssPf);
-  // INSS pago é dedução (previdência oficial) junto com o livro-caixa; vale o maior contra o
-  // desconto simplificado.
-  const deducao = Math.min(e.receita, Math.max(e.despesas + inssPf, DESCONTO_SIMPLIFICADO_MENSAL));
-  const ir = impostoMensal(e.receita - deducao, e.mes, e.receita).imposto;
-  const linhasPf = [
+  const ano = Number(e.mes.slice(0, 4));
+  const dependentes = e.dependentes ?? 0;
+  const inssPf = inssAutonoma(e.receita, e.inssPf, ano);
+  const ir = carneLeaoDoMesMedio(e.receita, e.despesas, inssPf, dependentes, e.mes);
+  const iss = Math.round((e.issPfAnual ?? 0) / 12);
+  const ref = cbsIbsDoMes(e.receita, e.mes);
+  const linhasPf: LinhaSimulador[] = [
     { rotulo: 'Carnê-Leão (DARF 0190)', valor: ir },
     { rotulo: 'INSS de autônoma', valor: inssPf },
   ];
-  const totalPf = ir + inssPf;
+  if (iss) linhasPf.push({ rotulo: 'ISS fixo da prefeitura (1/12)', valor: iss });
+  if (ref.cobrado) linhasPf.push({ rotulo: 'CBS e IBS (reforma)', valor: ref.cbs + ref.ibs });
+  const totalPf = linhasPf.reduce((t, l) => t + l.valor, 0);
   const pf: Cenario = {
     id: 'pf',
     nome: 'Pessoa física (Carnê-Leão)',
@@ -435,9 +618,31 @@ export function simularPfPj(e: EntradaSimulador): Cenario[] {
     total: totalPf,
     liquido: e.receita - totalPf,
   };
-  const minimo = INSS_2026.salarioMinimo;
+  const minimo = valoresInss(ano).salarioMinimo;
+  const base = { issAliquota: e.issAliquota ?? 0.05, contador: e.contadorPj, dependentes };
+  const pj = (
+    id: Cenario['id'],
+    nome: string,
+    regime: 'simples' | 'presumido',
+    proLabore: number,
+  ): Cenario => {
+    const x = impostosDaEmpresa(regime, e.mes, e.receita, e.receita * 12, { ...base, proLabore });
+    return {
+      id,
+      nome,
+      linhas: x.linhas.map((l) => ({ rotulo: l.rotulo, valor: l.valor })),
+      total: x.total,
+      liquido: e.receita - x.total,
+      ...(x.aviso ? { aviso: x.aviso } : {}),
+    };
+  };
   const proLaboreIII = Math.max(minimo, Math.ceil(e.receita * FATOR_R_MINIMO));
-  return [pf, cenarioPj('anexo3', e, proLaboreIII), cenarioPj('anexo5', e, minimo)];
+  return [
+    pf,
+    pj('anexo3', 'Empresa no Simples, Anexo III (Fator R de 28%)', 'simples', proLaboreIII),
+    pj('anexo5', 'Empresa no Simples, Anexo V', 'simples', minimo),
+    pj('presumido', 'Empresa no Lucro Presumido', 'presumido', minimo),
+  ];
 }
 
 /** Média por mês dos últimos 12 meses fechados antes de `mesAtual` (para o simulador começar). */

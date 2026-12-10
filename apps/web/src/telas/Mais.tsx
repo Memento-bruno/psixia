@@ -12,6 +12,7 @@ import {
   Database,
   FileText,
   KeyRound,
+  Landmark,
   LifeBuoy,
   LogOut,
   type LucideIcon,
@@ -88,6 +89,9 @@ export function TelaMais() {
             titulo="Tipos de paciente e convênios"
           >
             Particular, convênio, plataforma: mensalidade e desconto de cada um
+          </ItemConfig>
+          <ItemConfig to="/configuracoes/impostos" icone={Landmark} titulo="Impostos">
+            Pessoa física (Carnê-Leão) ou empresa (Simples, Lucro Presumido): o jeito de calcular
           </ItemConfig>
         </Grupo>
         <Grupo titulo="Documentos">

@@ -1,18 +1,40 @@
-// Tabelas de impostos da psicóloga autônoma (grupo B, pedido do Bruno, 06/11/2026). Tudo em
-// centavos. Este é o ÚNICO lugar com números da Receita: quando a tabela mudar, acrescente uma
-// vigência nova em TABELAS_IRPF (a mais recente por último) e atualize os testes em
+// Tabelas de impostos da psicóloga, como pessoa física (Carnê-Leão) ou com CNPJ (Simples Nacional
+// ou Lucro Presumido). Tudo em centavos. Este é o ÚNICO lugar com números da Receita: quando uma
+// tabela mudar, acrescente uma vigência nova (a mais recente por último) e atualize os testes em
 // tests/impostos.test.ts. As telas sempre mostram o resultado como estimativa.
 //
-// Fontes (conferidas em 06/11/2026):
-// - Tabela progressiva mensal do IRPF a partir de maio de 2025 (Lei 15.191/2025), que segue em 2026.
-// - Redução mensal de 2026 (Lei 15.270/2025): até R$ 5.000,00 de rendimento tributável no mês, a
-//   redução é de até R$ 312,89 (zera o imposto de quem usa o desconto simplificado de R$ 607,20);
-//   de R$ 5.000,01 a R$ 7.350,00, é R$ 978,62 − 0,133145 × rendimento; acima disso, nenhuma. Vale
-//   também no Carnê-Leão.
+// Fontes (revistas em 10/12/2026, pedido do Bruno):
+// - Tabela progressiva mensal do IRPF desde maio de 2025 (Lei 15.191/2025). Segue igual em 2026 e,
+//   até agora, em 2027: a tabela só muda por lei ou MP (os PL 5.397/2026 e 2.924/2026, que corrigem
+//   a tabela, ainda não foram votados).
+// - Redução mensal desde janeiro de 2026 (Lei 15.270/2025, art. 3º-A da Lei 9.250/1995): até
+//   R$ 5.000,00 de rendimento tributável no mês, até R$ 312,89 (o imposto zera); de R$ 5.000,01 a
+//   R$ 7.350,00, R$ 978,62 − 0,133145 × rendimento; acima disso, nenhuma. Limitada ao imposto da
+//   tabela. Vale também no Carnê-Leão, sem prazo para acabar.
+// - Desconto simplificado mensal: R$ 607,20 (25% da faixa isenta). Substitui TODAS as deduções do
+//   mês (livro-caixa, previdência oficial, dependentes). Dependente: R$ 189,59 por mês.
 // - DARF do Carnê-Leão: código 0190, vence no último dia útil do mês seguinte ao recebimento; abaixo
 //   de R$ 10,00 não se paga, soma com o mês seguinte.
-// - Simples Nacional, Anexos III e V (LC 123/2006, redação da LC 155/2016), Fator R de 28%.
-// - INSS 2026: teto R$ 8.475,55; salário mínimo R$ 1.621,00.
+// - INSS 2026: salário mínimo R$ 1.621,00 (Decreto 12.797/2025); teto R$ 8.475,55 (Portaria
+//   Interministerial MPS/MF 13/2026). Os de 2027 saem no fim de dezembro e em janeiro (o PLOA 2027
+//   prevê salário mínimo de R$ 1.741,00); até lá, o Psixia usa os de 2026 e avisa.
+// - Simples Nacional, Anexos III e V (LC 123/2006, redação da LC 155/2016). Psicologia é Anexo V,
+//   ou Anexo III com o Fator R (folha de 12 meses ÷ receita de 12 meses) de 28% ou mais. Psicóloga
+//   não pode ser MEI. O DAS já inclui o ISS, o INSS patronal (CPP) e, desde 2027, a CBS.
+// - Lucro Presumido: presunção de 32% sobre serviços; IRPJ 15% + adicional de 10% sobre o lucro
+//   presumido acima de R$ 20.000,00 por mês (R$ 60.000,00 por trimestre); CSLL 9%; PIS 0,65% e
+//   Cofins 3% até dezembro de 2026. LC 224/2025: a presunção sobe 10% (32% → 35,2%) na parte da
+//   receita acima de R$ 5 milhões por ano (IRPJ desde janeiro de 2026, CSLL desde abril de 2026).
+//   INSS patronal de 20% sobre o pró-labore fora do DAS.
+// - Reforma tributária (EC 132/2023, LC 214/2025): 2026 é ano de teste (CBS 0,9% e IBS 0,1% só
+//   destacados, nada a pagar). Em 2027 a CBS substitui PIS e Cofins: o Senado fixou em 09/12/2026 a
+//   alíquota de referência de 10,5%, que em 2027 e 2028 é reduzida em 0,1 ponto (10,4%), e o IBS
+//   de teste é 0,1%. Serviços de saúde, entre eles a psicologia, têm redução de 60% (LC 214/2025,
+//   art. 130 e Anexo III). Quem atende como pessoa física, de forma profissional, também passa a
+//   ser contribuinte; o nanoempreendedor (até R$ 40.500,00 por ano) só vale para atividades
+//   permitidas ao MEI, o que não inclui a psicologia.
+// - Dividendos (Lei 15.270/2025): 10% retidos sobre o que uma empresa paga à mesma pessoa acima de
+//   R$ 50.000,00 no mês.
 
 export type FaixaIrpf = {
   /** Até quanto vai a faixa (centavos); `null` = sem limite. */
@@ -141,22 +163,88 @@ export function impostoMensal(
   };
 }
 
+/** Dedução mensal por dependente no Carnê-Leão e na fonte. */
+export const DEDUCAO_DEPENDENTE_MENSAL = 18_959;
+
 /** Abaixo disso o DARF não é pago: o valor soma com o do mês seguinte. */
 export const DARF_MINIMO = 1_000;
 export const CODIGO_DARF_CARNE_LEAO = '0190';
 
-// ─── INSS (2026) ─────────────────────────────────────────────────────────────────────────────
+// ─── INSS ────────────────────────────────────────────────────────────────────────────────────
+
+export type ValoresInss = {
+  ano: number;
+  salarioMinimo: number;
+  teto: number;
+  fonte: string;
+};
+
+/** Salário mínimo e teto do INSS de cada ano (o mais novo por último). */
+export const VALORES_INSS: readonly ValoresInss[] = [
+  {
+    ano: 2026,
+    salarioMinimo: 162_100,
+    teto: 847_555,
+    fonte:
+      'Salário mínimo de 2026 (Decreto 12.797/2025) e teto do INSS de 2026 (Portaria Interministerial MPS/MF 13/2026).',
+  },
+];
+
+/** Os valores do ano; `provisorio` = o ano ainda não tem os oficiais e usa os do último publicado. */
+export function valoresInss(ano: number): ValoresInss & { provisorio: boolean } {
+  let v = VALORES_INSS[0] as ValoresInss;
+  for (const x of VALORES_INSS) if (x.ano <= ano) v = x;
+  return { ...v, provisorio: v.ano < ano };
+}
 
 export const INSS_2026 = {
   teto: 847_555,
   salarioMinimo: 162_100,
-  /** Contribuinte individual (autônoma), plano normal: 20% do que recebeu, até o teto. */
+  /** Contribuinte individual (autônoma), plano normal: 20% do que recebeu, do mínimo ao teto. */
   autonomo: 0.2,
   /** Plano simplificado: 11% do salário mínimo (não conta para aposentadoria por tempo). */
   simplificado: 0.11,
   /** Sócia com pró-labore: 11% retidos, até o teto. */
   proLabore: 0.11,
+  /** A empresa fora do Simples (Lucro Presumido) paga 20% sobre o pró-labore. */
+  patronal: 0.2,
 } as const;
+
+export type PlanoInss = 'normal' | 'simplificado' | 'nenhum';
+
+/**
+ * O INSS da autônoma no mês. No plano normal, 20% do que recebeu, nunca sobre menos que um salário
+ * mínimo nem mais que o teto. No mês sem receita, nada (a contribuinte individual só contribui
+ * quando trabalha).
+ */
+export function inssAutonoma(receitaCentavos: number, plano: PlanoInss, ano: number): number {
+  if (plano === 'nenhum' || receitaCentavos <= 0) return 0;
+  const v = valoresInss(ano);
+  if (plano === 'simplificado') return Math.round(v.salarioMinimo * INSS_2026.simplificado);
+  const base = Math.min(Math.max(receitaCentavos, v.salarioMinimo), v.teto);
+  return Math.round(base * INSS_2026.autonomo);
+}
+
+/** INSS e IR retidos do pró-labore da sócia (tratada como assalariada). */
+export function encargosDoProLabore(
+  proLaboreCentavos: number,
+  mes: string,
+  dependentes = 0,
+): { inss: number; ir: number } {
+  if (proLaboreCentavos <= 0) return { inss: 0, ir: 0 };
+  const v = valoresInss(Number(mes.slice(0, 4)));
+  const inss = Math.round(Math.min(proLaboreCentavos, v.teto) * INSS_2026.proLabore);
+  const deducao = Math.max(
+    inss + dependentes * DEDUCAO_DEPENDENTE_MENSAL,
+    DESCONTO_SIMPLIFICADO_MENSAL,
+  );
+  const ir = impostoMensal(
+    Math.max(0, proLaboreCentavos - deducao),
+    mes,
+    proLaboreCentavos,
+  ).imposto;
+  return { inss, ir };
+}
 
 /** Desconto simplificado mensal (25% da faixa isenta), usado no IR do pró-labore. */
 export const DESCONTO_SIMPLIFICADO_MENSAL = 60_720;
@@ -187,6 +275,46 @@ export const SIMPLES_ANEXO_V: readonly FaixaSimples[] = [
 /** Com folha (pró-labore) de pelo menos 28% da receita, a psicóloga fica no Anexo III. */
 export const FATOR_R_MINIMO = 0.28;
 
+/** Folha dos últimos 12 meses ÷ receita dos últimos 12 meses. */
+export const fatorR = (folha12Centavos: number, rbt12Centavos: number): number =>
+  rbt12Centavos > 0 ? folha12Centavos / rbt12Centavos : 0;
+
+export type ApuracaoSimples = {
+  anexo: 'III' | 'V';
+  fatorR: number;
+  /** Receita dos 12 meses usada (na falta de histórico, a do mês × 12). */
+  rbt12: number;
+  /** `null` = acima do limite do Simples (R$ 4,8 milhões). */
+  aliquota: number | null;
+  das: number;
+};
+
+/**
+ * O DAS do mês da psicóloga no Simples: o anexo sai do Fator R, a alíquota efetiva da receita dos
+ * 12 meses anteriores (no começo da empresa, sem 12 meses de história, a receita do mês × 12, como
+ * manda a LC 123/2006, art. 18, § 2º, para o primeiro mês).
+ */
+export function dasDoMes(
+  receitaMesCentavos: number,
+  rbt12Centavos: number,
+  folha12Centavos: number,
+): ApuracaoSimples {
+  const rbt12 = rbt12Centavos > 0 ? rbt12Centavos : receitaMesCentavos * 12;
+  const r = fatorR(folha12Centavos, rbt12);
+  const anexo = r >= FATOR_R_MINIMO ? 'III' : 'V';
+  const aliquota = aliquotaEfetivaSimples(
+    rbt12,
+    anexo === 'III' ? SIMPLES_ANEXO_III : SIMPLES_ANEXO_V,
+  );
+  return {
+    anexo,
+    fatorR: r,
+    rbt12,
+    aliquota,
+    das: aliquota === null ? 0 : Math.round(receitaMesCentavos * aliquota),
+  };
+}
+
 /** Alíquota efetiva do Simples para a receita dos últimos 12 meses; `null` acima do limite. */
 export function aliquotaEfetivaSimples(
   rbt12Centavos: number,
@@ -197,3 +325,119 @@ export function aliquotaEfetivaSimples(
   if (!f) return null;
   return (rbt12Centavos * f.aliquota - f.deduzir) / rbt12Centavos;
 }
+
+// ─── Lucro Presumido ─────────────────────────────────────────────────────────────────────────
+
+export const LUCRO_PRESUMIDO = {
+  /** Presunção do lucro para serviços (IRPJ e CSLL). */
+  presuncao: 0.32,
+  irpj: 0.15,
+  /** Adicional do IRPJ sobre o lucro presumido acima de R$ 20.000,00 por mês. */
+  adicional: 0.1,
+  limiteAdicionalMes: 2_000_000,
+  csll: 0.09,
+  pis: 0.0065,
+  cofins: 0.03,
+  /** LC 224/2025: +10% na presunção sobre a receita acima de R$ 5 milhões por ano. */
+  majoracao: 0.1,
+  limiteMajoracaoAno: 500_000_000,
+  /** Primeiro mês da majoração: IRPJ e CSLL (noventena). */
+  majoracaoIrpjDesde: '2026-01',
+  majoracaoCsllDesde: '2026-04',
+} as const;
+
+export type ApuracaoPresumido = {
+  /** PIS e Cofins (até 2026). */
+  pisCofins: number;
+  irpj: number;
+  csll: number;
+};
+
+/**
+ * IRPJ, CSLL, PIS e Cofins do mês no Lucro Presumido. IRPJ e CSLL são trimestrais: aqui, a parte
+ * do mês (o trimestre dividido por três), para comparar e reservar todo mês.
+ */
+export function presumidoDoMes(receitaMesCentavos: number, mes: string): ApuracaoPresumido {
+  const L = LUCRO_PRESUMIDO;
+  const r = Math.max(0, receitaMesCentavos);
+  const acima = Math.max(0, r - L.limiteMajoracaoAno / 12);
+  const extra = L.presuncao * L.majoracao * acima;
+  const baseIrpj = r * L.presuncao + (mes >= L.majoracaoIrpjDesde ? extra : 0);
+  const baseCsll = r * L.presuncao + (mes >= L.majoracaoCsllDesde ? extra : 0);
+  const irpj = baseIrpj * L.irpj + Math.max(0, baseIrpj - L.limiteAdicionalMes) * L.adicional;
+  return {
+    pisCofins: cbsIbsDoMes(r, mes).cobrado ? 0 : Math.round(r * (L.pis + L.cofins)),
+    irpj: Math.round(irpj),
+    csll: Math.round(baseCsll * L.csll),
+  };
+}
+
+// ─── Reforma tributária (CBS e IBS) ──────────────────────────────────────────────────────────
+
+export type VigenciaReforma = {
+  /** `AAAA-MM`. */
+  desde: string;
+  cbs: number;
+  ibs: number;
+  /** `false` = só destacado na nota (teste), nada a pagar. */
+  cobrado: boolean;
+  fonte: string;
+};
+
+export const VIGENCIAS_REFORMA: readonly VigenciaReforma[] = [
+  {
+    desde: '2026-01',
+    cbs: 0.009,
+    ibs: 0.001,
+    cobrado: false,
+    fonte: '2026 é ano de teste: CBS de 0,9% e IBS de 0,1% só aparecem na nota, sem pagar.',
+  },
+  {
+    desde: '2027-01',
+    cbs: 0.104,
+    ibs: 0.001,
+    cobrado: true,
+    fonte:
+      'CBS de 10,5% (alíquota de referência de 2027 fixada pelo Senado em 09/12/2026) menos 0,1 ponto em 2027, e IBS de teste de 0,1%, com a redução de 60% dos serviços de saúde (LC 214/2025, art. 130).',
+  },
+];
+
+/** Redução das alíquotas para serviços de saúde, entre eles a psicologia. */
+export const REDUCAO_SAUDE = 0.6;
+
+export function vigenciaReforma(mes: string): VigenciaReforma | null {
+  let v: VigenciaReforma | null = null;
+  for (const x of VIGENCIAS_REFORMA) if (x.desde <= mes) v = x;
+  return v;
+}
+
+/**
+ * CBS e IBS do mês de quem está no regime regular (pessoa física ou Lucro Presumido), já com a
+ * redução de 60% da saúde e sem créditos (a psicóloga quase não compra com imposto destacado). No
+ * Simples, a CBS vai dentro do DAS.
+ */
+export function cbsIbsDoMes(
+  receitaMesCentavos: number,
+  mes: string,
+): { cbs: number; ibs: number; aliquota: number; cobrado: boolean } {
+  const v = vigenciaReforma(mes);
+  if (!v?.cobrado) return { cbs: 0, ibs: 0, aliquota: 0, cobrado: false };
+  const fator = 1 - REDUCAO_SAUDE;
+  const r = Math.max(0, receitaMesCentavos);
+  return {
+    cbs: Math.round(r * v.cbs * fator),
+    ibs: Math.round(r * v.ibs * fator),
+    aliquota: (v.cbs + v.ibs) * fator,
+    cobrado: true,
+  };
+}
+
+// ─── Dividendos ──────────────────────────────────────────────────────────────────────────────
+
+export const RETENCAO_DIVIDENDOS = { limiteMes: 5_000_000, aliquota: 0.1 } as const;
+
+/** IR retido sobre os lucros pagos no mês pela mesma empresa (Lei 15.270/2025), desde 2026. */
+export const irSobreDividendos = (lucroCentavos: number, mes: string): number =>
+  mes >= '2026-01' && lucroCentavos > RETENCAO_DIVIDENDOS.limiteMes
+    ? Math.round(lucroCentavos * RETENCAO_DIVIDENDOS.aliquota)
+    : 0;

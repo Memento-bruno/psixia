@@ -111,13 +111,18 @@ test('Carnê-Leão, obrigações, sala, simulador, formação e pacote do contad
   );
   await semRolarDeLado(page);
 
-  // Simulador PF x PJ: três cenários, estimativa.
+  // Simulador PF x PJ: quatro cenários, estimativa; em 2027, a CBS.
   await page.getByRole('tab', { name: 'PF ou PJ' }).click();
   await page.getByLabel('Recebido por mês (R$)').fill('10.000,00');
   const cenarios = page.getByRole('list', { name: 'Cenários' });
-  await expect(cenarios.getByRole('listitem')).toHaveCount(3);
+  await expect(cenarios.getByRole('listitem')).toHaveCount(4);
   await expect(cenarios).toContainText('Anexo III');
   await expect(cenarios).toContainText('Anexo V');
+  await expect(cenarios).toContainText('Lucro Presumido');
+  await page.getByLabel('Regras de').selectOption({ index: 1 });
+  await expect(
+    cenarios.getByRole('listitem', { name: 'Pessoa física (Carnê-Leão)' }),
+  ).toContainText('CBS e IBS');
   await semRolarDeLado(page);
 
   // Formação: o gasto da supervisão vira despesa.
@@ -161,4 +166,47 @@ test('vencimentos aparecem na Agenda (visão do mês)', async ({ page }) => {
   await expect(faixa).toContainText('DARF do Carnê-Leão');
   await faixa.getByRole('link').first().click();
   await expect(page.getByRole('heading', { name: 'Despesas e impostos', level: 1 })).toBeVisible();
+});
+
+test('Configurações › Impostos: com CNPJ no Simples, a aba vira "Impostos" e os vencimentos mudam', async ({
+  page,
+}) => {
+  await usarExemplo(page);
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Impostos/ }).click();
+  await expect(page.getByRole('heading', { name: 'Impostos', level: 1 })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Pessoa física/ })).toBeChecked();
+  // Pessoa física: dependentes e ISS fixo.
+  const det = page.getByRole('form', { name: 'Detalhes do cálculo' });
+  await det.getByLabel('Dependentes no IR').fill('1');
+  await det.getByLabel('ISS fixo por ano (R$)').fill('600,00');
+  await det.getByRole('button', { name: 'Salvar' }).click();
+  await expect(det.getByRole('status')).toHaveText('Salvo.');
+  await semRolarDeLado(page);
+
+  await abrirDespesas(page);
+  await page.getByRole('tab', { name: 'Carnê-Leão' }).click();
+  await expect(page.getByRole('region', { name: 'Outros tributos do mês' })).toContainText(
+    'R$ 50,00',
+  );
+
+  // Simples Nacional.
+  await nav(page).getByRole('link', { name: 'Configurações' }).click();
+  await page.getByRole('link', { name: /Impostos/ }).click();
+  await page.getByRole('radio', { name: /Simples Nacional/ }).check();
+  await expect(page.getByRole('radio', { name: /Simples Nacional/ })).toBeChecked();
+  await det.getByLabel('Pró-labore por mês (R$)').fill('3.000,00');
+  await det.getByRole('button', { name: 'Salvar' }).click();
+  await expect(det.getByRole('status')).toHaveText('Salvo.');
+
+  await abrirDespesas(page);
+  await page.getByRole('tab', { name: 'Impostos' }).click();
+  await expect(page.getByRole('group', { name: 'Resumo da empresa' })).toContainText('Anexo');
+  await expect(page.getByText(/DAS do Simples, Anexo/).first()).toBeVisible();
+  await semRolarDeLado(page);
+  await page.getByRole('tab', { name: 'Obrigações' }).click();
+  await expect(page.getByRole('list', { name: 'Vencimentos' })).toContainText('DAS do Simples');
+  await expect(page.getByRole('list', { name: 'Vencimentos' })).not.toContainText(
+    'DARF do Carnê-Leão',
+  );
 });

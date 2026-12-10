@@ -76,9 +76,13 @@ export function TelaDespesas({ aba = 'livro' }: { aba?: AbaDespesas | undefined 
       <CabecalhoInterno
         voltar={{ rotulo: 'Financeiro', link: { to: '/financeiro' } }}
         titulo="Despesas e impostos"
-        info="Para quem atende como pessoa física: o livro-caixa, a prévia do Carnê-Leão, os vencimentos e o pacote para o contador. Tudo fica no seu aparelho, cifrado. Os impostos são estimativas: confira com seu contador."
+        info={
+          (fiscal.config?.regime ?? 'pf') === 'pf'
+            ? 'Para quem atende como pessoa física: o livro-caixa, a prévia do Carnê-Leão, os vencimentos e o pacote para o contador. Tudo fica no seu aparelho, cifrado. Os impostos são estimativas: confira com seu contador.'
+            : 'Para quem atende com CNPJ: as despesas, a prévia dos impostos da empresa, os vencimentos e o pacote para o contador. Tudo fica no seu aparelho, cifrado. Os impostos são estimativas: confira com seu contador.'
+        }
       >
-        <Abas valor={aba} aoMudar={mudar} />
+        <Abas valor={aba} aoMudar={mudar} pf={(fiscal.config?.regime ?? 'pf') === 'pf'} />
       </CabecalhoInterno>
       <div
         role="tabpanel"
@@ -104,7 +108,16 @@ export function TelaDespesas({ aba = 'livro' }: { aba?: AbaDespesas | undefined 
   );
 }
 
-function Abas({ valor, aoMudar }: { valor: AbaDespesas; aoMudar: (v: AbaDespesas) => void }) {
+function Abas({
+  valor,
+  aoMudar,
+  pf,
+}: {
+  valor: AbaDespesas;
+  aoMudar: (v: AbaDespesas) => void;
+  /** Com CNPJ, a aba do Carnê-Leão vira "Impostos" (os da empresa). */
+  pf: boolean;
+}) {
   function teclas(e: React.KeyboardEvent, i: number) {
     const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!passo) return;
@@ -136,7 +149,7 @@ function Abas({ valor, aoMudar }: { valor: AbaDespesas; aoMudar: (v: AbaDespesas
             }`}
           >
             <o.icone size={15} aria-hidden />
-            {o.rotulo}
+            {o.valor === 'carne' && !pf ? 'Impostos' : o.rotulo}
           </button>
         );
       })}
@@ -159,10 +172,7 @@ export function Caixa({
   children: ReactNode;
 }) {
   return (
-    <section
-      aria-label={titulo}
-      className={SECAO}
-    >
+    <section aria-label={titulo} className={SECAO}>
       <header className="flex flex-wrap items-center gap-2">
         <span
           aria-hidden

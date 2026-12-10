@@ -8,8 +8,11 @@ import {
   custoSalaNoMes,
   type Despesa,
   dedutivelPorMes,
+  impostosDaEmpresa,
   mediaUltimos12,
   mesmoDiaEm,
+  previdenciaPorMes,
+  receita12Meses,
   receitasPorMes,
   recorrentesPendentes,
   simularPfPj,
@@ -202,6 +205,97 @@ describe('prévia do Carnê-Leão', () => {
   });
 });
 
+describe('Carnê-Leão: INSS e dependentes (revisão de 10/12/2026)', () => {
+  it('INSS pago e dependentes somam com o livro-caixa; não passam de mês', () => {
+    const receitas = new Map([
+      ['2026-03', 1_000_000],
+      ['2026-04', 50_000],
+      ['2026-05', 1_000_000],
+    ]);
+    const caixa = new Map([['2026-03', 200_000]]);
+    const previdencia = new Map([
+      ['2026-03', 100_000],
+      ['2026-04', 100_000],
+    ]);
+    const [, , mar, abr, mai] = carneLeaoDoAno('2026', receitas, caixa, {
+      previdencia,
+      dependentes: 1,
+    });
+    // 10.000 − 2.000 − 1.000 − 189,59 = 6.810,41 → × 27,5% − 908,73 = 964,13 (sem redução).
+    expect(mar).toMatchObject({
+      livroCaixaUsado: 200_000,
+      previdencia: 100_000,
+      dependentes: 18_959,
+    });
+    expect(mar?.base).toBe(681_041);
+    expect(mar?.darf).toBe(96_413);
+    // Abril: o INSS de R$ 1.000 passa da receita de R$ 500, mas não sobra para maio.
+    expect(abr?.base).toBe(0);
+    expect(abr?.saldoSeguinte).toBe(0);
+    expect(mai?.saldoAnterior).toBe(0);
+    // Maio: só o dependente (189,59), menos que o desconto simplificado.
+    expect(mai?.deducao).toBe(DESCONTO_SIMPLIFICADO_MENSAL);
+  });
+
+  it('o INSS lançado sai do livro-caixa e vira previdência', () => {
+    const ds = [
+      despesa({ data: '2026-03-10', valor_centavos: 100_000, categoria: 'luz' }),
+      despesa({ data: '2026-03-15', valor_centavos: 50_000, categoria: 'inss' }),
+    ];
+    expect(dedutivelPorMes(ds).get('2026-03')).toBe(100_000);
+    expect(previdenciaPorMes(ds).get('2026-03')).toBe(50_000);
+  });
+});
+
+describe('impostos da empresa (CNPJ)', () => {
+  const base = { proLabore: null, issAliquota: 0.05, contador: 0, dependentes: 0 };
+
+  it('Simples: Fator R pelo pró-labore, DAS, INSS e IR do pró-labore', () => {
+    const iii = impostosDaEmpresa('simples', '2026-06', 1_000_000, 12_000_000, {
+      ...base,
+      proLabore: 300_000,
+    });
+    expect(iii.simples).toMatchObject({ anexo: 'III', das: 60_000 });
+    // INSS 11% de 3.000 = 330; IR: 3.000 − 607,20 = 2.392,80, isento.
+    expect(iii.total).toBe(60_000 + 33_000);
+    const v = impostosDaEmpresa('simples', '2026-06', 1_000_000, 12_000_000, base);
+    expect(v.simples?.anexo).toBe('V');
+    expect(v.proLabore).toBe(162_100);
+  });
+
+  it('Lucro Presumido: PIS/Cofins em 2026, CBS e IBS em 2027', () => {
+    const p26 = impostosDaEmpresa('presumido', '2026-06', 1_000_000, 0, base);
+    const rot26 = p26.linhas.map((l) => l.rotulo);
+    expect(rot26).toContain('PIS e Cofins');
+    expect(p26.linhas.find((l) => l.rotulo === 'ISS da prefeitura')?.valor).toBe(50_000);
+    expect(p26.linhas.find((l) => l.rotulo.startsWith('INSS da empresa'))?.valor).toBe(32_420);
+    const p27 = impostosDaEmpresa('presumido', '2027-06', 1_000_000, 0, base);
+    expect(p27.linhas.map((l) => l.rotulo)).toContain('CBS e IBS (reforma)');
+    expect(p27.linhas.find((l) => l.rotulo === 'CBS e IBS (reforma)')?.valor).toBe(42_000);
+  });
+
+  it('lucro acima de R$ 50 mil no mês: 10% de IR retido', () => {
+    const r = impostosDaEmpresa('simples', '2026-06', 10_000_000, 120_000_000, base);
+    expect(r.linhas.at(-1)?.rotulo).toContain('R$ 50 mil');
+  });
+
+  it('receita de 12 meses: soma, ou média × 12 no começo', () => {
+    const cheia = new Map(
+      Array.from({ length: 14 }, (_, i) => {
+        const d = new Date(Date.UTC(2025, i, 1));
+        return [d.toISOString().slice(0, 7), 100_000] as const;
+      }),
+    );
+    expect(receita12Meses(cheia, '2026-03')).toBe(1_200_000);
+    const nova = new Map([
+      ['2026-01', 100_000],
+      ['2026-02', 300_000],
+    ]);
+    expect(receita12Meses(nova, '2026-03')).toBe(2_400_000);
+    expect(receita12Meses(new Map(), '2026-03')).toBe(0);
+  });
+});
+
 describe('sala sublocada', () => {
   const ps = [
     paciente([
@@ -237,6 +331,30 @@ describe('sala sublocada', () => {
 });
 
 describe('simulador PF x PJ', () => {
+  it('quatro cenários; em 2027, CBS e IBS para a pessoa física e o Presumido', () => {
+    const c26 = simularPfPj({
+      receita: 1_000_000,
+      despesas: 0,
+      inssPf: 'normal',
+      contadorPj: 0,
+      mes: '2026-06',
+      issPfAnual: 120_000,
+    });
+    expect(c26.map((c) => c.id)).toEqual(['pf', 'anexo3', 'anexo5', 'presumido']);
+    expect(c26[0]?.linhas.find((l) => l.rotulo.startsWith('ISS'))?.valor).toBe(10_000);
+    expect(c26[0]?.linhas.some((l) => l.rotulo.startsWith('CBS'))).toBe(false);
+    const c27 = simularPfPj({
+      receita: 1_000_000,
+      despesas: 0,
+      inssPf: 'normal',
+      contadorPj: 0,
+      mes: '2027-01',
+    });
+    expect(c27[0]?.linhas.find((l) => l.rotulo.startsWith('CBS'))?.valor).toBe(42_000);
+    // No Simples, a CBS vai dentro do DAS: o DAS não muda.
+    expect(c27[1]?.linhas[0]?.valor).toBe(c26[1]?.linhas[0]?.valor);
+  });
+
   it('três cenários; no Anexo III o pró-labore é 28% da receita', () => {
     const [pf, iii, v] = simularPfPj({
       receita: 1_000_000,

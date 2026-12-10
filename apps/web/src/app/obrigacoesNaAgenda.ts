@@ -16,5 +16,10 @@ export async function eventosDasObrigacoes(hoje: string): Promise<EventoDesejado
     return [];
   }
   if (!config.copiarAgenda || !config.lembretes) return [];
-  return eventosDeLembretes(somarDias(hoje, -DIAS_ANTES), somarDias(hoje, DIAS_DEPOIS), config.crp);
+  return eventosDeLembretes(
+    somarDias(hoje, -DIAS_ANTES),
+    somarDias(hoje, DIAS_DEPOIS),
+    config.crp,
+    config.regime,
+  );
 }

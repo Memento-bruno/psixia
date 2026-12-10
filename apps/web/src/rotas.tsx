@@ -48,6 +48,7 @@ import { TelaSessao } from './telas/FormSessao';
 import { TelaEditarFormulario, TelaFormularios } from './telas/Formularios';
 import { TelaHorarios } from './telas/HorarioAtendimento';
 import { TelaIdentidade } from './telas/Identidade';
+import { TelaImpostos } from './telas/Impostos';
 import { TelaKitWhatsApp } from './telas/KitWhatsApp';
 import { TelaLgpd } from './telas/Lgpd';
 import { AvisoLicenca, TelaLicenca, useLicencaNoApp } from './telas/Licenca';
@@ -563,6 +564,11 @@ const rotas = [
     getParentRoute: () => raiz,
     path: '/configuracoes/convenios',
     component: TelaConvenios,
+  }),
+  createRoute({
+    getParentRoute: () => raiz,
+    path: '/configuracoes/impostos',
+    component: TelaImpostos,
   }),
   createRoute({
     getParentRoute: () => raiz,
