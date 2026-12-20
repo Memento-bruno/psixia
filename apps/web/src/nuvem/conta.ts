@@ -67,8 +67,12 @@ export const GOOGLE_VERIFICADO = false;
 /** O que dizer antes de um login do Google que ainda mostra a tela de app não verificado. */
 export const AVISO_GOOGLE_NAO_VERIFICADO =
   'O Google ainda está verificando o Psixia e pode mostrar a tela “O Google não verificou este app”. É esperado: toque em “Avançado” e depois no link “Acessar … (não seguro)”.';
-const AGENDA_GOOGLE =
-  'https://www.googleapis.com/auth/calendar.app.created https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events';
+// Cada permissão do Google num texto inteiro (20/12): a revisão do Google procura os escopos no
+// código pelo endereço completo e, com os três juntos numa linha só, achou apenas o gmail.send.
+const AGENDA_CRIADA = 'https://www.googleapis.com/auth/calendar.app.created';
+const AGENDA_LER = 'https://www.googleapis.com/auth/calendar.readonly';
+const AGENDA_EDITAR = 'https://www.googleapis.com/auth/calendar.events';
+const AGENDA_GOOGLE = [AGENDA_CRIADA, AGENDA_LER, AGENDA_EDITAR].join(' ');
 const ESCOPOS: Record<Finalidade, Record<Provedor, string>> = {
   nuvem: {
     google: 'https://www.googleapis.com/auth/drive.appdata',
@@ -102,7 +106,7 @@ export const escoposDoLogin = (finalidade: Finalidade, provedor: Provedor) =>
  * agenda antes não tem, e quem desmarcar a caixa continua com a agenda funcionando; só o cancelar
  * de um evento do Google pede para entrar de novo.
  */
-export const EDITAR_EVENTOS = 'https://www.googleapis.com/auth/calendar.events';
+export const EDITAR_EVENTOS = AGENDA_EDITAR;
 const OPCIONAIS = ['offline_access', EDITAR_EVENTOS];
 const MS = 'https://login.microsoftonline.com/common/oauth2/v2.0';
 const PONTE = '/api/google';
