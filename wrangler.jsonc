@@ -52,7 +52,7 @@
     "MP_TESTE": "1",
     "ADMIN_CAMINHO": "painel_adm",
     "CF_CONTA_ID": "9bf1dddaf8b66d48b637ad60a13b2e36",
-    "MICROSOFT_PONTE": "0"
+    "MICROSOFT_PONTE": "1"
   },
   // Limite de pedidos a /api/ por endereço (01/11), grátis no plano gratuito. O workers.dev não tem
   // as regras de limite do painel (elas valem só para domínio próprio); este limite fica no Worker.
