@@ -23,7 +23,7 @@
     </header>
     <main>
       <h1>Política de privacidade</h1>
-      <p>Versão de 18 de novembro de 2026.</p>
+      <p>Versão de 20 de dezembro de 2026.</p>
 
       <div class="resumo">
         <h2>Em resumo</h2>
@@ -241,6 +241,28 @@
         por até 10 minutos, para uma leitura só, e não vale nada sem uma chave que nunca sai do seu
         aparelho.
       </p>
+      <p id="google-compartilhamento">
+        <strong>Com quem os dados do Google são compartilhados.</strong> Com ninguém. Os dados que o
+        Psixia recebe das APIs do Google (o conteúdo da pasta do app no Drive, os compromissos da sua
+        agenda e o e-mail que você envia pelo Gmail) vão direto entre o seu aparelho e o Google. Nós
+        não recebemos, não guardamos, não vendemos e não transferimos esses dados a ninguém: nem a
+        anunciantes, nem a corretores de dados, nem a serviços de inteligência artificial de
+        terceiros, e eles não são usados para treinar modelos de IA. As únicas exceções são as que
+        você mesma comanda: o evento que você pede para criar na sua agenda e o e-mail que você
+        manda, que vão para os destinatários que você escolher. Também podemos divulgar dados se uma
+        lei ou ordem judicial exigir, o que, na prática, se limita ao que temos (o seu e-mail e a
+        sua licença), porque não temos os dados do Google.
+      </p>
+      <p id="google-protecao">
+        <strong>Como os dados do Google são protegidos.</strong> Toda comunicação com o Google e
+        com o nosso serviço de apoio ao login usa HTTPS (TLS). Os dados guardados na pasta do app
+        no Drive são cifrados no seu aparelho antes de sair (XChaCha20-Poly1305, com chave de 256
+        bits), e só os seus aparelhos têm a chave. As autorizações (tokens) do Google ficam só nos
+        seus aparelhos, no banco cifrado do app; o serviço de apoio ao login só repassa a troca ao
+        Google e não grava tokens nem dados. O app pede o mínimo de permissões, cada uma só quando
+        você liga o recurso que precisa dela, e se tranca sozinho depois de 10 minutos parado.
+        Nenhuma pessoa da nossa equipe tem acesso aos dados do Google dos usuários.
+      </p>
       <p>
         O uso e a transferência, para qualquer outro app, de informações recebidas das APIs do
         Google seguem a
@@ -253,6 +275,47 @@
         Para retirar as permissões, saia do Psixia em todos os aparelhos e remova o acesso do app
         nas configurações de segurança da sua conta Google ou Microsoft.
       </p>
+
+      <section id="google-user-data" lang="en">
+        <h3>Google user data (summary in English)</h3>
+        <p>
+          <strong>Data accessed:</strong> the Psixia app folder in Google Drive
+          (<code>drive.appdata</code>); the "Psixia" calendar the app creates and the user's other
+          calendar events, read-only, to show them in the app's schedule
+          (<code>calendar.app.created</code>, <code>calendar.readonly</code>); editing events, to
+          cancel an appointment when the user asks (<code>calendar.events</code>); sending e-mail
+          that the user writes to patients the user chooses (<code>gmail.send</code>; the app never
+          reads the mailbox). Each sensitive scope is requested only when the user turns on the
+          matching feature.
+        </p>
+        <p>
+          <strong>Data sharing, transfer and disclosure:</strong> Psixia does not share, transfer,
+          sell or disclose Google user data to any third party. Google user data travels only
+          between the user's device and Google; our servers never receive or store it. It is not
+          shared with advertisers, data brokers or third-party AI services, and it is not used to
+          train AI/ML models. The only outbound data are the calendar events and e-mails that the
+          user explicitly creates or sends, to the recipients the user chooses.
+        </p>
+        <p>
+          <strong>Data protection:</strong> all traffic uses HTTPS/TLS. Data stored in the Drive app
+          folder is end-to-end encrypted on the user's device (XChaCha20-Poly1305, 256-bit key)
+          before upload. OAuth tokens are kept only on the user's devices, inside the app's
+          encrypted database; our sign-in helper service only relays the token exchange to Google
+          and stores no tokens or data. The app requests the minimum scopes, locks itself after 10
+          minutes of inactivity, and no Psixia staff can access users' Google data.
+        </p>
+        <p>
+          <strong>Retention and deletion:</strong> Google user data stays in the user's own Google
+          account and devices. Signing out of Psixia ("Sair e limpar") deletes it from the device,
+          and the user can revoke access at any time at myaccount.google.com/permissions.
+        </p>
+        <p>
+          Psixia's use and transfer to any other app of information received from Google APIs will
+          adhere to the
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API
+          Services User Data Policy</a>, including the Limited Use requirements.
+        </p>
+      </section>
 
       <h2>7. O que roda só no seu aparelho</h2>
       <ul>
