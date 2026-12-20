@@ -8,6 +8,7 @@ import { ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { APP_NOVO, DOMINIO, noEnderecoAntigo, situacaoDaMudanca } from '../app/endereco';
 import { useSincronia } from '../app/sincronia';
+import { pedir } from '../banco/cliente';
 
 const CAIXA =
   'mx-4 mb-3 flex flex-col gap-2 rounded-2xl border border-primaria bg-superficie-elevada p-4 text-sm lg:mx-6';
@@ -77,10 +78,27 @@ function Aviso({ novo }: { novo: string }) {
 /** Na tela de entrada (antes de abrir o app): avisa e leva quem é novo direto ao endereço novo. */
 export function AvisoMudouNaEntrada() {
   if (!noEnderecoAntigo() || !APP_NOVO) return null;
+  return <AvisoNaEntrada novo={APP_NOVO} />;
+}
+
+/**
+ * Sair do workers.dev (20/12): quem abre o endereço antigo sem nenhum dado do Psixia neste
+ * navegador (link velho, ícone instalado antes da mudança, aparelho limpo) vai direto para o
+ * endereço novo, sem precisar tocar em nada: não há nada aqui para perder. Quem tem dados aqui
+ * continua vendo o aviso e só muda depois de tudo salvo na nuvem (o banco é preso ao endereço).
+ */
+function AvisoNaEntrada({ novo }: { novo: string }) {
+  useEffect(() => {
+    void pedir('modoDeEntrada', {})
+      .then((m) => {
+        if (m === null) location.replace(novo + location.search);
+      })
+      .catch(() => undefined);
+  }, [novo]);
   return (
     <p className="m-0 rounded-ui bg-info-fundo px-3 py-2 text-sm text-texto">
       O Psixia mudou para{' '}
-      <a href={APP_NOVO} className="font-medium text-primaria underline">
+      <a href={novo} className="font-medium text-primaria underline">
         {DOMINIO}
       </a>
       . Se você já usava o Psixia aqui, entre primeiro: o app confere se tudo está salvo na nuvem e
