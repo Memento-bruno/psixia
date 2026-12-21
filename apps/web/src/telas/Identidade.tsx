@@ -47,8 +47,8 @@ async function corDoLogo(logo: Imagem): Promise<string | null> {
 /** Um pedacinho do app pintado com a paleta, para ver antes como fica no claro e no escuro. */
 function Amostra({ paleta, tema }: { paleta: PaletaClinica; tema: 'claro' | 'escuro' }) {
   const t = paleta[tema];
-  const fundo = tema === 'claro' ? '#fdefd6' : '#00213a';
-  const superficie = tema === 'claro' ? '#eedbb8' : '#06324f';
+  const fundo = tema === 'claro' ? '#ffffff' : '#00213a';
+  const superficie = tema === 'claro' ? '#e6eef3' : '#06324f';
   const texto = tema === 'claro' ? '#0b0b0b' : '#fdefd6';
   const suave = tema === 'claro' ? '#33434d' : '#cdbfa6';
   return (

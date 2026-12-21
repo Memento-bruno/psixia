@@ -13,21 +13,22 @@
    * Paleta do Bruno (21/12/2026): Raven Black #0B0B0B (primária), Powder Blue #B9E2F5
    * (secundária), Pale Pine #FDEFD6 (terciária, no lugar do branco), Soft Blue #B6DFED (leve),
    * Midnight Navy #002941 (pesada), Poppy Red #E41C24 (destaques). Substitui o azul #2549b8.
-   * Cartões em Pale Pine sobre um areia um tom abaixo; tinta e botão principal em Raven Black.
+   * Bruno 21/12 03:02Z: no claro o creme saiu; cartões brancos (o branco entrou na paleta) sobre
+   * um azul quase branco tirado do Soft Blue. Tinta e botão principal em Raven Black.
    */
-  --fundo: #f4e3c3;
+  --fundo: #f1f6f9;
   /* Campos, trilhos e realces: um tom abaixo do fundo, para aparecerem nele e nos cartões. */
-  --superficie: #eedbb8;
-  --superficie-elevada: #fdefd6;
-  --segmento: #fdefd6;
-  --borda: #e2cda6;
-  --borda-suave: #f1e0c0;
+  --superficie: #e6eef3;
+  --superficie-elevada: #ffffff;
+  --segmento: #ffffff;
+  --borda: #dce5eb;
+  --borda-suave: #edf2f5;
   --texto: #0b0b0b;
   --texto-suave: #33434d;
   --texto-fraco: #4e5a63;
   --primaria: #0b0b0b;
   --primaria-forte: #002941;
-  --sobre-primaria: #fdefd6;
+  --sobre-primaria: #ffffff;
   --foco: #002941;
   /*
    * Bruno 21/12: azuis marcam o que é bom, vermelho marca o que é ruim (faltas, dívidas, quedas,
@@ -55,7 +56,7 @@
   --status-ativo: #002941;
   --status-inativo: #8a8f94;
   --status-alta: #002941;
-  --sombra: 0 1px 2px rgb(60 40 10 / 0.1);
+  --sombra: 0 1px 2px rgb(0 41 65 / 0.08);
 }
 
 @media (prefers-color-scheme: dark) {

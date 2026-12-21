@@ -141,7 +141,7 @@ const icones: Plugin = {
       start_url: './',
       scope: './',
       display: 'standalone',
-      background_color: '#fdefd6',
+      background_color: '#ffffff',
       theme_color: '#0b0b0b',
       icons: [
         { src: 'icones/icone-192.png', sizes: '192x192', type: 'image/png' },

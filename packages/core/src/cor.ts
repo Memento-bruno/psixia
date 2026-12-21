@@ -38,7 +38,7 @@ const PALETA_PADRAO: PaletaClinica = {
   claro: {
     primaria: '#0b0b0b',
     primariaForte: '#002941',
-    sobrePrimaria: '#fdefd6',
+    sobrePrimaria: '#ffffff',
     foco: '#002941',
   },
   escuro: {
@@ -52,7 +52,7 @@ const PALETA_PADRAO: PaletaClinica = {
 };
 
 /** Fundos em que a cor primária aparece como texto (tokens.css: fundo, campos, cartões). */
-const FUNDOS_CLARO = ['#fdefd6', '#f4e3c3', '#eedbb8'];
+const FUNDOS_CLARO = ['#ffffff', '#f1f6f9', '#e6eef3'];
 const FUNDOS_ESCURO = ['#0b0b0b', '#00213a', '#06324f'];
 const CONTRASTE = 4.5;
 
