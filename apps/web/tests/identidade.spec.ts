@@ -10,7 +10,7 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   page,
 }) => {
   await usarExemplo(page);
-  await expect.poll(() => primaria(page)).toBe('#2549b8');
+  await expect.poll(() => primaria(page)).toBe('#0b0b0b');
   await nav(page).getByRole('link', { name: 'Configurações' }).click();
   await page.getByRole('link', { name: /Identidade da clínica/ }).click();
 
@@ -41,7 +41,7 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
   await desbloquear(page, 'Identidade da clínica');
   await expect.poll(() => primaria(page)).toBe('#6d28d9');
   await page.getByRole('button', { name: 'Voltar à cor do Psixia' }).click();
-  await expect.poll(() => primaria(page)).toBe('#2549b8');
+  await expect.poll(() => primaria(page)).toBe('#0b0b0b');
 });
 
 test('logo da clínica: aparece no alto à esquerda e o do Psixia vai para a direita', async ({

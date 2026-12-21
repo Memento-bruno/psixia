@@ -185,11 +185,11 @@ export function PacotesPaciente({
                   aria-label={`${saldo.usadas} de ${total} sessões usadas`}
                 >
                   <span
-                    className="bg-primaria"
+                    className="bg-grafico"
                     style={{ width: `${(100 * saldo.usadas) / total}%` }}
                   />
                   <span
-                    className="bg-primaria/35"
+                    className="bg-grafico/35"
                     style={{ width: `${(100 * saldo.agendadas) / total}%` }}
                   />
                 </div>

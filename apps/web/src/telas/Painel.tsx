@@ -709,8 +709,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
               />
               <Legenda
                 itens={[
-                  { nome: 'Pago', marca: marcaBarra('var(--primaria)') },
-                  { nome: 'Faturado', marca: marcaBarra('var(--primaria)', 0.35) },
+                  { nome: 'Pago', marca: marcaBarra('var(--grafico)') },
+                  { nome: 'Faturado', marca: marcaBarra('var(--grafico-suave)') },
                   ...(filtro.comparar
                     ? [
                         {
@@ -760,7 +760,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 rotuloComparado={String(Number(filtro.ano) - 1)}
                 {...escolherNoGrafico}
               />
-              {legendaPrevisao(marcaLinha('var(--primaria)'), 'Realizado', true)}
+              {legendaPrevisao(marcaLinha('var(--grafico)'), 'Realizado', true)}
             </>
           ) : (
             semAno
@@ -791,7 +791,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                 rotuloComparado={String(Number(filtro.ano) - 1)}
                 {...escolherNoGrafico}
               />
-              {legendaPrevisao(marcaLinha('var(--primaria)'), 'Realizada', true)}
+              {legendaPrevisao(marcaLinha('var(--grafico)'), 'Realizada', true)}
             </>
           ) : (
             semAno

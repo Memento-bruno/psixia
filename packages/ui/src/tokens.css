@@ -9,92 +9,130 @@
 
 :root {
   color-scheme: light;
-  /* Redesign (2026-10-23): fundo cinza-claro e cartões brancos por cima. */
-  --fundo: #f3f5f9;
+  /*
+   * Paleta do Bruno (21/12/2026): Raven Black #0B0B0B (primária), Powder Blue #B9E2F5
+   * (secundária), Pale Pine #FDEFD6 (terciária, no lugar do branco), Soft Blue #B6DFED (leve),
+   * Midnight Navy #002941 (pesada), Poppy Red #E41C24 (destaques). Substitui o azul #2549b8.
+   * Cartões em Pale Pine sobre um areia um tom abaixo; tinta e botão principal em Raven Black.
+   */
+  --fundo: #f4e3c3;
   /* Campos, trilhos e realces: um tom abaixo do fundo, para aparecerem nele e nos cartões. */
-  --superficie: #e9edf4;
-  --superficie-elevada: #ffffff;
-  --segmento: #ffffff;
-  --borda: #e5e7eb;
-  --borda-suave: #f0f1f3;
-  --texto: #111827;
-  --texto-suave: #4b5563;
-  --texto-fraco: #6b7280;
-  --primaria: #2549b8;
-  --primaria-forte: #1a3587;
-  --sobre-primaria: #ffffff;
-  --foco: #2549b8;
-  --perigo: #b42318;
-  --perigo-fundo: #fde8e6;
-  --aviso: #7a4b00;
-  --aviso-fundo: #fdf0d5;
-  --info: #1d4ed8;
-  --info-fundo: #e0e9ff;
-  --sucesso: #15803d;
-  --sucesso-fundo: #dcfce7;
-  --status-ativo: #15803d;
-  --status-inativo: #9ca3af;
-  --status-alta: #2563eb;
-  --sombra: 0 1px 2px rgb(0 0 0 / 0.08);
+  --superficie: #eedbb8;
+  --superficie-elevada: #fdefd6;
+  --segmento: #fdefd6;
+  --borda: #e2cda6;
+  --borda-suave: #f1e0c0;
+  --texto: #0b0b0b;
+  --texto-suave: #33434d;
+  --texto-fraco: #4e5a63;
+  --primaria: #0b0b0b;
+  --primaria-forte: #002941;
+  --sobre-primaria: #fdefd6;
+  --foco: #002941;
+  /*
+   * Bruno 21/12: azuis marcam o que é bom, vermelho marca o que é ruim (faltas, dívidas, quedas,
+   * erros). --positivo e --negativo pintam marcas de gráfico, pontos e barras (Poppy Red puro);
+   * --sucesso e --perigo são as versões para texto, com contraste AA de 4,5:1.
+   */
+  --positivo: #002941;
+  /* Séries de gráfico (dinheiro, sessões, presença): azuis, porque são o lado bom. */
+  --grafico: #002941;
+  --grafico-forte: #0b0b0b;
+  --grafico-suave: #b6dfed;
+  --grafico-apagado: #6e9bb3;
+  --negativo: #e41c24;
+  --perigo: #be1219;
+  --perigo-fundo: #f8d3cf;
+  --aviso: #6e4300;
+  --aviso-fundo: #f5d98f;
+  --info: #002941;
+  --info-fundo: #b6dfed;
+  /* Secundária (Powder Blue): botão suave, pílula da seção aberta no celular, avatar. */
+  --secundaria: #b9e2f5;
+  --sobre-secundaria: #0b0b0b;
+  --sucesso: #002941;
+  --sucesso-fundo: #b9e2f5;
+  --status-ativo: #002941;
+  --status-inativo: #8a8f94;
+  --status-alta: #002941;
+  --sombra: 0 1px 2px rgb(60 40 10 / 0.1);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema="claro"]) {
     color-scheme: dark;
-    --fundo: #0f1115;
-    --superficie: #1a1d24;
-    --superficie-elevada: #15181e;
-    --segmento: #2b303b;
-    --borda: #262a33;
-    --borda-suave: #1c1f26;
-    --texto: #e7e9ee;
-    --texto-suave: #9aa1ad;
-    --texto-fraco: #8a919c;
-    --primaria: #8eaaff;
-    --primaria-forte: #b5c7ff;
-    --sobre-primaria: #0b1530;
-    --foco: #8eaaff;
-    --perigo: #ff8a7a;
-    --perigo-fundo: #44201c;
+    /* Escuro: fundo Raven Black, cartões Midnight Navy, tinta Pale Pine, ação Powder Blue. */
+    --fundo: #0b0b0b;
+    --superficie: #06324f;
+    --superficie-elevada: #00213a;
+    --segmento: #0c3f60;
+    --borda: #123a55;
+    --borda-suave: #0a2a40;
+    --texto: #fdefd6;
+    --texto-suave: #cdbfa6;
+    --texto-fraco: #a79b86;
+    --primaria: #b9e2f5;
+    --primaria-forte: #ddf1fa;
+    --sobre-primaria: #0b0b0b;
+    --foco: #b9e2f5;
+    --positivo: #b9e2f5;
+    --grafico: #b9e2f5;
+    --grafico-forte: #fdefd6;
+    --grafico-suave: #24506d;
+    --grafico-apagado: #6f93ab;
+    --negativo: #e41c24;
+    --perigo: #ff6b6b;
+    --perigo-fundo: #3d1614;
     --aviso: #f5cf7a;
     --aviso-fundo: #3a2e12;
-    --info: #a9c1ff;
-    --info-fundo: #1c2a4d;
-    --sucesso: #4ade80;
-    --sucesso-fundo: #12301e;
-    --status-ativo: #4ade80;
-    --status-inativo: #6b7280;
-    --status-alta: #7aa2ff;
+    --info: #b9e2f5;
+    --info-fundo: #0c3f60;
+    --secundaria: #0c3f60;
+    --sobre-secundaria: #b9e2f5;
+    --sucesso: #b9e2f5;
+    --sucesso-fundo: #0c3f60;
+    --status-ativo: #b9e2f5;
+    --status-inativo: #6b7680;
+    --status-alta: #b6dfed;
     --sombra: none;
   }
 }
 
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  --fundo: #0f1115;
-  --superficie: #1a1d24;
-  --superficie-elevada: #15181e;
-  --segmento: #2b303b;
-  --borda: #262a33;
-  --borda-suave: #1c1f26;
-  --texto: #e7e9ee;
-  --texto-suave: #9aa1ad;
-  --texto-fraco: #8a919c;
-  --primaria: #8eaaff;
-  --primaria-forte: #b5c7ff;
-  --sobre-primaria: #0b1530;
-  --foco: #8eaaff;
-  --perigo: #ff8a7a;
-  --perigo-fundo: #44201c;
+  /* Escuro: fundo Raven Black, cartões Midnight Navy, tinta Pale Pine, ação Powder Blue. */
+  --fundo: #0b0b0b;
+  --superficie: #06324f;
+  --superficie-elevada: #00213a;
+  --segmento: #0c3f60;
+  --borda: #123a55;
+  --borda-suave: #0a2a40;
+  --texto: #fdefd6;
+  --texto-suave: #cdbfa6;
+  --texto-fraco: #a79b86;
+  --primaria: #b9e2f5;
+  --primaria-forte: #ddf1fa;
+  --sobre-primaria: #0b0b0b;
+  --foco: #b9e2f5;
+  --positivo: #b9e2f5;
+  --grafico: #b9e2f5;
+  --grafico-forte: #fdefd6;
+  --grafico-suave: #24506d;
+  --grafico-apagado: #6f93ab;
+  --negativo: #e41c24;
+  --perigo: #ff6b6b;
+  --perigo-fundo: #3d1614;
   --aviso: #f5cf7a;
   --aviso-fundo: #3a2e12;
-  --info: #a9c1ff;
-  --info-fundo: #1c2a4d;
-  --sucesso: #4ade80;
-  --sucesso-fundo: #12301e;
-  --status-ativo: #4ade80;
-  --status-inativo: #6b7280;
-  --status-alta: #7aa2ff;
+  --info: #b9e2f5;
+  --info-fundo: #0c3f60;
+  --secundaria: #0c3f60;
+  --sobre-secundaria: #b9e2f5;
+  --sucesso: #b9e2f5;
+  --sucesso-fundo: #0c3f60;
+  --status-ativo: #b9e2f5;
+  --status-inativo: #6b7680;
+  --status-alta: #b6dfed;
   --sombra: none;
 }
 
@@ -113,6 +151,11 @@
   --color-primaria: var(--primaria);
   --color-primaria-forte: var(--primaria-forte);
   --color-sobre-primaria: var(--sobre-primaria);
+  --color-positivo: var(--positivo);
+  --color-grafico: var(--grafico);
+  --color-negativo: var(--negativo);
+  --color-secundaria: var(--secundaria);
+  --color-sobre-secundaria: var(--sobre-secundaria);
   --color-perigo: var(--perigo);
   --color-perigo-fundo: var(--perigo-fundo);
   --color-aviso: var(--aviso);

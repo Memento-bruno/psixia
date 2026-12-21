@@ -6,11 +6,11 @@ import type { ButtonHTMLAttributes } from 'react';
  * Em links (<Link>, <a>, <label>) use `estiloBotao(...)` direto no className.
  *
  * Variantes:
- * - primaria: a ação principal da tela (uma por área). Azul cheio.
+ * - primaria: a ação principal da tela (uma por área). Raven Black cheio (Powder Blue no escuro).
  * - secundaria: as demais ações. Branco com contorno, fica bem no fundo cinza e nos cartões.
- * - suave: ação de destaque leve (Entrar na chamada, Exportar). Azul clarinho.
+ * - suave: ação de destaque leve (Entrar na chamada, Exportar). Powder Blue com tinta Raven Black.
  * - fantasma: ação discreta, sem fundo (Cancelar, Fechar, ícones de linha).
- * - link: texto azul, sem fundo (Ver tudo, Voltar).
+ * - link: texto na cor primária, sem fundo (Ver tudo, Voltar).
  * - sucesso / perigo: confirmar presença, cobrar, excluir.
  * - apagar: ícone discreto de lixeira em linhas de lista; fica vermelho ao passar o mouse.
  * - pontilhado: contorno tracejado, sem fundo; atalhos do menu do alto (31/10), quase sempre
@@ -37,7 +37,7 @@ const VARIANTES: Record<VarianteBotao, string> = {
   secundaria:
     'border border-borda bg-superficie-elevada text-texto font-medium shadow-ui hover:border-primaria hover:text-primaria disabled:hover:border-borda disabled:hover:text-texto',
   suave:
-    'bg-info-fundo text-primaria font-semibold hover:bg-[color-mix(in_oklab,var(--info-fundo),var(--primaria)_14%)]',
+    'bg-secundaria text-sobre-secundaria font-semibold hover:bg-[color-mix(in_oklab,var(--secundaria),var(--sobre-secundaria)_14%)]',
   fantasma: 'bg-transparent text-texto-suave font-medium hover:bg-superficie hover:text-texto',
   link: 'bg-transparent text-primaria font-semibold hover:bg-superficie',
   sucesso:

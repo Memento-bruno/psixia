@@ -461,8 +461,8 @@ export function TelaFinanceiro() {
               />
               <Legenda
                 itens={[
-                  { nome: 'Pago', marca: marcaBarra('var(--primaria)') },
-                  { nome: 'Faturado', marca: marcaBarra('var(--primaria)', 0.35) },
+                  { nome: 'Pago', marca: marcaBarra('var(--grafico)') },
+                  { nome: 'Faturado', marca: marcaBarra('var(--grafico-suave)') },
                   {
                     nome: `Faturado em ${Number(ano) - 1}`,
                     marca: marcaLinha('var(--texto-fraco)', '1 4'),
@@ -507,7 +507,7 @@ export function TelaFinanceiro() {
             />
             <Legenda
               itens={[
-                { nome: ano, marca: marcaLinha('var(--primaria)') },
+                { nome: ano, marca: marcaLinha('var(--grafico)') },
                 { nome: String(Number(ano) - 1), marca: marcaLinha('var(--texto-fraco)', '1 4') },
               ]}
             />
@@ -540,7 +540,7 @@ export function TelaFinanceiro() {
                 <ColunasPares
                   rotulo={`Faltas em ${ano}`}
                   nomes={['Cobradas', 'Não cobradas']}
-                  cores={['var(--primaria)', '#dc2626']}
+                  cores={['var(--grafico)', 'var(--negativo)']}
                   formatar={reaisCurtos}
                   pontos={faltas.map((f, i) => ({
                     curto: (MESES[i] ?? '').slice(0, 3),
@@ -645,12 +645,12 @@ export function TelaFinanceiro() {
                             width: `${(f.centavos / maiorFaixa) * 100}%`,
                             // Quanto mais antigo, mais quente: o que mais corre risco de não entrar.
                             background: [
-                              '#3b82f6',
-                              '#6366f1',
-                              '#d97706',
-                              '#ea580c',
-                              '#dc2626',
-                              '#6b7280',
+                              'var(--positivo)',
+                              'color-mix(in oklab, var(--positivo) 55%, var(--negativo))',
+                              'color-mix(in oklab, var(--positivo) 30%, var(--negativo))',
+                              'color-mix(in oklab, var(--positivo) 12%, var(--negativo))',
+                              'var(--negativo)',
+                              'var(--status-inativo)',
                             ][i],
                           } as CSSProperties
                         }

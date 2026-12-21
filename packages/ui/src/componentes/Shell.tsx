@@ -75,7 +75,7 @@ export function Shell({
               title="Lista de pacientes (Ctrl+K)"
               className={`flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed transition-colors ${
                 gaveta.aberta
-                  ? 'border-primaria bg-info-fundo text-primaria'
+                  ? 'border-primaria bg-secundaria text-sobre-secundaria'
                   : 'border-texto-fraco text-texto-suave hover:border-primaria hover:text-primaria'
               }`}
             >
@@ -223,7 +223,8 @@ function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
  * A barra de baixo do celular: as mesmas seções do computador, com os mesmos nomes. Cada item tem
  * pelo menos 56 px de altura (alvo de toque acima dos 44 px recomendados). Os itens dividem a
  * largura, mas nenhum fica menor que o próprio nome: "Configurações" leva um pouco mais de espaço
- * e nada é cortado nem rola para o lado. A seção aberta ganha uma pílula azul atrás do ícone.
+ * e nada é cortado nem rola para o lado. A seção aberta ganha uma pílula Powder Blue atrás do
+ * ícone.
  */
 function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
   return (
@@ -237,7 +238,7 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
             <span
               aria-hidden
               className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                it.ativo ? 'bg-info-fundo text-primaria' : 'text-texto-suave'
+                it.ativo ? 'bg-secundaria text-sobre-secundaria' : 'text-texto-suave'
               }`}
             >
               <it.icone size={20} strokeWidth={it.ativo ? 2.4 : 2} />

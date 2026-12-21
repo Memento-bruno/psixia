@@ -142,7 +142,7 @@ export function GraficoLinha({
           <polyline
             points={pontos.map((p, i) => `${x(i)},${y(p.valor)}`).join(' ')}
             fill="none"
-            stroke="var(--primaria)"
+            stroke="var(--grafico)"
             strokeWidth={2}
             strokeLinejoin="round"
           />
@@ -150,7 +150,7 @@ export function GraficoLinha({
         {pontos.map((p, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: posição fixa na linha
           <g key={i}>
-            <circle cx={x(i)} cy={y(p.valor)} r={3.5} fill="var(--primaria)" />
+            <circle cx={x(i)} cy={y(p.valor)} r={3.5} fill="var(--grafico)" />
             {(rotular(i) || i === pontos.length - 1) && (
               <text
                 x={x(i)}

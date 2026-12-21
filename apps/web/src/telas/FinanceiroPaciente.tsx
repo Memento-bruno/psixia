@@ -262,8 +262,8 @@ export function FinanceiroPaciente({
           </h3>
           <Legenda
             itens={[
-              { nome: 'Pago', marca: marcaBarra('var(--primaria)') },
-              { nome: 'Faturado', marca: marcaBarra('var(--primaria)', 0.35) },
+              { nome: 'Pago', marca: marcaBarra('var(--grafico)') },
+              { nome: 'Faturado', marca: marcaBarra('var(--grafico-suave)') },
             ]}
           />
         </div>

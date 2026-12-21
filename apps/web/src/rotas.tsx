@@ -201,7 +201,7 @@ function Perfil({ caminho }: { caminho: string }) {
       className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline max-md:size-11 ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
         ativo
           ? 'bg-primaria text-sobre-primaria ring-primaria'
-          : 'bg-info-fundo text-primaria ring-borda hover:ring-primaria'
+          : 'bg-secundaria text-sobre-secundaria ring-borda hover:ring-primaria'
       }`}
     >
       {foto ? (

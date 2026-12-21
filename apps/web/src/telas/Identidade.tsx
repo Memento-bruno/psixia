@@ -19,7 +19,8 @@ import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { EscolherImagem } from './Profissional';
 
 const SUGESTOES: { nome: string; cor: string }[] = [
-  { nome: 'Azul do Psixia', cor: COR_PADRAO },
+  { nome: 'Cores do Psixia', cor: COR_PADRAO },
+  { nome: 'Midnight Navy', cor: '#002941' },
   { nome: 'Azul-petróleo', cor: '#0e6b7c' },
   { nome: 'Verde-água', cor: '#0f766e' },
   { nome: 'Verde', cor: '#2e7d32' },
@@ -46,10 +47,10 @@ async function corDoLogo(logo: Imagem): Promise<string | null> {
 /** Um pedacinho do app pintado com a paleta, para ver antes como fica no claro e no escuro. */
 function Amostra({ paleta, tema }: { paleta: PaletaClinica; tema: 'claro' | 'escuro' }) {
   const t = paleta[tema];
-  const fundo = tema === 'claro' ? '#ffffff' : '#0f1115';
-  const superficie = tema === 'claro' ? '#f3f4f6' : '#1a1d24';
-  const texto = tema === 'claro' ? '#111827' : '#e7e9ee';
-  const suave = tema === 'claro' ? '#4b5563' : '#9aa1ad';
+  const fundo = tema === 'claro' ? '#fdefd6' : '#00213a';
+  const superficie = tema === 'claro' ? '#eedbb8' : '#06324f';
+  const texto = tema === 'claro' ? '#0b0b0b' : '#fdefd6';
+  const suave = tema === 'claro' ? '#33434d' : '#cdbfa6';
   return (
     <div
       className="flex min-w-0 flex-1 flex-col gap-2 rounded-ui border border-borda p-3"
