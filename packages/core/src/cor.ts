@@ -53,7 +53,7 @@ const PALETA_PADRAO: PaletaClinica = {
 
 /** Fundos em que a cor primária aparece como texto (tokens.css: fundo, campos, cartões). */
 const FUNDOS_CLARO = ['#ffffff', '#f1f6f9', '#e6eef3'];
-const FUNDOS_ESCURO = ['#0b0b0b', '#00213a', '#06324f'];
+const FUNDOS_ESCURO = ['#0b0b0b', '#121a21', '#1a2630'];
 const CONTRASTE = 4.5;
 
 export function lerHex(hex: string): Rgb | null {

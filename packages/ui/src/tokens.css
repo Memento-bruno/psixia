@@ -62,38 +62,39 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-tema="claro"]) {
     color-scheme: dark;
-    /* Escuro: fundo Raven Black, cartões Midnight Navy, tinta Pale Pine, ação Powder Blue. */
+    /* Escuro v2 (Bruno 21/12 03:04Z não gostou do navy cheio): fundo Raven Black, cartões grafite
+     com um fio de Midnight Navy, texto branco frio, ação e gráficos em Powder Blue. */
     --fundo: #0b0b0b;
-    --superficie: #06324f;
-    --superficie-elevada: #00213a;
-    --segmento: #0c3f60;
-    --borda: #123a55;
-    --borda-suave: #0a2a40;
-    --texto: #fdefd6;
-    --texto-suave: #cdbfa6;
-    --texto-fraco: #a79b86;
+    --superficie: #1a2630;
+    --superficie-elevada: #121a21;
+    --segmento: #24323d;
+    --borda: #22303a;
+    --borda-suave: #172028;
+    --texto: #f3f6f8;
+    --texto-suave: #b4c0c8;
+    --texto-fraco: #8c99a3;
     --primaria: #b9e2f5;
     --primaria-forte: #ddf1fa;
     --sobre-primaria: #0b0b0b;
     --foco: #b9e2f5;
     --positivo: #b9e2f5;
     --grafico: #b9e2f5;
-    --grafico-forte: #fdefd6;
-    --grafico-suave: #24506d;
-    --grafico-apagado: #6f93ab;
+    --grafico-forte: #f3f6f8;
+    --grafico-suave: #2d4a5c;
+    --grafico-apagado: #6d8a9c;
     --negativo: #e41c24;
     --perigo: #ff6b6b;
-    --perigo-fundo: #3d1614;
+    --perigo-fundo: #3a1517;
     --aviso: #f5cf7a;
     --aviso-fundo: #3a2e12;
     --info: #b9e2f5;
-    --info-fundo: #0c3f60;
-    --secundaria: #0c3f60;
+    --info-fundo: #163447;
+    --secundaria: #163447;
     --sobre-secundaria: #b9e2f5;
     --sucesso: #b9e2f5;
-    --sucesso-fundo: #0c3f60;
+    --sucesso-fundo: #0e2a3b;
     --status-ativo: #b9e2f5;
-    --status-inativo: #6b7680;
+    --status-inativo: #6b7781;
     --status-alta: #b6dfed;
     --sombra: none;
   }
@@ -101,38 +102,39 @@
 
 :root[data-tema="escuro"] {
   color-scheme: dark;
-  /* Escuro: fundo Raven Black, cartões Midnight Navy, tinta Pale Pine, ação Powder Blue. */
+  /* Escuro v2 (Bruno 21/12 03:04Z não gostou do navy cheio): fundo Raven Black, cartões grafite
+     com um fio de Midnight Navy, texto branco frio, ação e gráficos em Powder Blue. */
   --fundo: #0b0b0b;
-  --superficie: #06324f;
-  --superficie-elevada: #00213a;
-  --segmento: #0c3f60;
-  --borda: #123a55;
-  --borda-suave: #0a2a40;
-  --texto: #fdefd6;
-  --texto-suave: #cdbfa6;
-  --texto-fraco: #a79b86;
+  --superficie: #1a2630;
+  --superficie-elevada: #121a21;
+  --segmento: #24323d;
+  --borda: #22303a;
+  --borda-suave: #172028;
+  --texto: #f3f6f8;
+  --texto-suave: #b4c0c8;
+  --texto-fraco: #8c99a3;
   --primaria: #b9e2f5;
   --primaria-forte: #ddf1fa;
   --sobre-primaria: #0b0b0b;
   --foco: #b9e2f5;
   --positivo: #b9e2f5;
   --grafico: #b9e2f5;
-  --grafico-forte: #fdefd6;
-  --grafico-suave: #24506d;
-  --grafico-apagado: #6f93ab;
+  --grafico-forte: #f3f6f8;
+  --grafico-suave: #2d4a5c;
+  --grafico-apagado: #6d8a9c;
   --negativo: #e41c24;
   --perigo: #ff6b6b;
-  --perigo-fundo: #3d1614;
+  --perigo-fundo: #3a1517;
   --aviso: #f5cf7a;
   --aviso-fundo: #3a2e12;
   --info: #b9e2f5;
-  --info-fundo: #0c3f60;
-  --secundaria: #0c3f60;
+  --info-fundo: #163447;
+  --secundaria: #163447;
   --sobre-secundaria: #b9e2f5;
   --sucesso: #b9e2f5;
-  --sucesso-fundo: #0c3f60;
+  --sucesso-fundo: #0e2a3b;
   --status-ativo: #b9e2f5;
-  --status-inativo: #6b7680;
+  --status-inativo: #6b7781;
   --status-alta: #b6dfed;
   --sombra: none;
 }
