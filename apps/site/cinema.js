@@ -75,11 +75,11 @@ document.addEventListener('DOMContentLoaded', () => {
           const jaEstava = primeiro && item.isIntersecting;
           primeiro = false;
           if (jaEstava || !item.isIntersecting) return;
-          setTimeout(abrir, 500);
+          setTimeout(abrir, 700);
           olho.disconnect();
         },
         // Uma faixa no meio da tela: vale para o cofre baixo do computador e para o alto do celular.
-        { rootMargin: '-45% 0px -45% 0px' },
+        { rootMargin: '-40% 0px -40% 0px' },
       );
       olho.observe(cofre);
     }
