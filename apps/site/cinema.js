@@ -13,6 +13,20 @@ document.addEventListener('DOMContentLoaded', () => {
   addEventListener('scroll', soltar, { passive: true });
   soltar();
 
+  // Telas que aparecem em dois lugares: a montagem do site põe cada uma dentro da página uma vez
+  // só (data-tela) e deixa a repetição como arquivo. Se a rede barrar o arquivo, vale a cópia de
+  // dentro da página.
+  for (const img of document.querySelectorAll('img[src*="/telas/"]')) {
+    const nome = img.getAttribute('src').match(/\/telas\/([\w-]+)\.webp$/)?.[1];
+    const copia = nome && document.querySelector(`img[data-tela="${nome}"]`);
+    if (!copia) continue;
+    const trocar = () => {
+      img.src = copia.src;
+    };
+    if (img.complete && !img.naturalWidth) trocar();
+    else img.addEventListener('error', trocar, { once: true });
+  }
+
   // As seções entram quando chegam à tela.
   const revelar = [...document.querySelectorAll('[data-rv]')];
   if (temObservador) {
@@ -47,7 +61,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const cofre = document.querySelector('.cofre');
   const porta = cofre?.querySelector('.cofre-porta');
   if (cofre && porta) {
-    const inicio = performance.now();
     const abrir = () => cofre.classList.add('aberto');
     porta.addEventListener('click', abrir);
     porta.addEventListener('keydown', (e) => {
@@ -59,19 +72,19 @@ document.addEventListener('DOMContentLoaded', () => {
       .querySelector('.fechar')
       ?.addEventListener('click', () => cofre.classList.remove('aberto'));
     if (temObservador) {
-      // Se já estava na tela ao carregar, espera o toque; rolando até ele, abre sozinho.
-      let jaViu = false;
+      // O primeiro aviso do observador diz como a página abriu. Se o cofre já estava na tela,
+      // espera o toque (ou a pessoa sair e voltar); rolando até ele, abre sozinho.
+      let primeiro = true;
       const olho = new IntersectionObserver(
         ([item]) => {
-          if (!item.isIntersecting) return;
-          if (performance.now() - inicio < 1200 && !jaViu) {
-            jaViu = true;
-            return;
-          }
+          const jaEstava = primeiro && item.isIntersecting;
+          primeiro = false;
+          if (jaEstava || !item.isIntersecting) return;
           setTimeout(abrir, 500);
           olho.disconnect();
         },
-        { threshold: 0.5 },
+        // Uma faixa no meio da tela: vale para o cofre baixo do computador e para o alto do celular.
+        { rootMargin: '-45% 0px -45% 0px' },
       );
       olho.observe(cofre);
     }

@@ -25,15 +25,21 @@ test('a página inicial abre com as telas, as funções ao rolar e os botões de
     'href',
     './app/?conta=microsoft',
   );
-  // Descendo até o Financeiro, a tela parada ao lado troca para a do Financeiro.
+  // Página "Cinema" (22/12): cada capítulo do passeio traz a própria tela. Descendo até o
+  // Financeiro, a tela dele aparece ao lado do texto, já carregada.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page
     .getByRole('heading', { name: 'Financeiro completo do consultório' })
     .evaluate((h) => h.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(page.locator('#historia-imagem')).toHaveAttribute(
-    'src',
-    './telas/pc-financeiro.webp',
-  );
+  const telaFinanceiro = page.getByRole('img', { name: 'Tela Financeiro', exact: true });
+  await expect(telaFinanceiro).toBeVisible();
+  await expect
+    .poll(() => telaFinanceiro.evaluate((i) => (i as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+  // O cofre abre sozinho quando a pessoa rola até ele.
+  const cofre = page.locator('.cofre');
+  await cofre.evaluate((c) => c.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await expect(cofre).toHaveClass(/aberto/, { timeout: 10_000 });
   await page.setViewportSize({ width: 412, height: 839 });
   // Cada imagem da página carrega (nada bloqueado pelo isolamento do site). As de baixo são
   // preguiçosas (loading="lazy"): cada uma é trazida para a vista antes de conferir.
