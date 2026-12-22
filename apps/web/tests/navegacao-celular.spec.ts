@@ -42,10 +42,13 @@ test('no celular, a barra de baixo mostra todas as seções inteiras', async ({ 
   const caixa = await menu.boundingBox();
   expect(caixa).not.toBeNull();
   if (!caixa) return;
-  // Presa embaixo da tela.
-  expect(Math.round(caixa.y + caixa.height)).toBe(altura);
-  expect(caixa.x).toBe(0);
-  expect(caixa.width).toBe(largura);
+  // Flutua embaixo da tela, a 8 px das bordas (layout novo, 21/12), sem passar da largura.
+  const pe = Math.round(caixa.y + caixa.height);
+  expect(pe).toBeLessThanOrEqual(altura);
+  expect(pe).toBeGreaterThanOrEqual(altura - 16);
+  expect(caixa.x).toBeGreaterThanOrEqual(0);
+  expect(caixa.x).toBeLessThanOrEqual(16);
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
   for (const secao of SECOES) {
     const item = menu.getByRole('link', { name: secao, exact: true });
     const c = await item.boundingBox();

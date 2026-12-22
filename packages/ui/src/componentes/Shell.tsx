@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
-import { PanelLeft } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { Search } from 'lucide-react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SeloPsixia } from './LogoPsixia';
 
 export type ItemNavegacao = {
@@ -19,10 +19,10 @@ export type Gaveta = {
 };
 
 /**
- * Estrutura das telas (redesign, 2026-10-23). No computador: as seções numa barra no alto e, à
- * esquerda, a gaveta de pacientes que abre e fecha (fixa ao lado do conteúdo a partir de 1024 px,
- * por cima dele em telas menores). No celular (06/11, item 4 da análise de usabilidade): as mesmas
- * seções numa barra fixa embaixo, ao alcance do polegar, com os mesmos nomes do computador.
+ * Estrutura das telas. Layout novo (aprovado pelo Bruno em 21/12/2026): no computador, a barra
+ * do alto fica sobre o fundo da tela, com as seções numa pílula em que a marca preta desliza até
+ * a seção aberta, a busca de pacientes (abre a gaveta, Ctrl+K), os atalhos e o avatar. No celular,
+ * as mesmas seções numa barra flutuante embaixo, ao alcance do polegar.
  */
 export function Shell({
   itens,
@@ -55,14 +55,20 @@ export function Shell({
        * tela. Se deixar, o navegador afasta o zoom e a barra fixa de baixo para de receber o
        * toque. O teste toque-celular.spec.ts acusa o que passar da borda.
        */}
-      {/*
-       * Menu do alto em abas (pedido do Bruno, 31/10, a partir de uma referência): faixa branca,
-       * abas em pílula cinza e a aba ativa "encaixada" no fundo da tela, como uma pasta de arquivo.
-       * Todas as seções ficam sempre à vista; se a janela for estreita demais, só a fileira de abas
-       * rola para o lado (a página nunca).
-       */}
-      <header className="faixa-alto sticky top-0 z-30 hidden h-16 shrink-0 items-stretch gap-3 bg-superficie-elevada px-3 md:flex lg:px-5">
+      <header className="barra-alto sticky top-0 z-30 hidden h-[72px] shrink-0 items-center gap-3 px-4 md:flex lg:px-6">
         <div className="flex shrink-0 items-center gap-2.5">
+          {marca ? (
+            <span className="flex shrink-0 items-center">{marca}</span>
+          ) : (
+            <span className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight">
+              <SeloPsixia />
+              {/* Entre 768 e 1279 px o menu ocupa o meio: fica só o selo. */}
+              <span className="hidden xl:inline">Psixia</span>
+            </span>
+          )}
+        </div>
+        <MenuDoAlto itens={itens} />
+        <div className="flex shrink-0 items-center justify-end gap-2">
           {gaveta && (
             <button
               type="button"
@@ -73,27 +79,19 @@ export function Shell({
                 gaveta.aberta ? 'Fechar a lista de pacientes' : 'Abrir a lista de pacientes'
               }
               title="Lista de pacientes (Ctrl+K)"
-              className={`flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed transition-colors ${
+              className={`flex h-[42px] shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3 text-[13.5px] transition-[color,background-color,border-color,transform] duration-200 ease-curva active:scale-[.97] min-[1500px]:w-[230px] min-[1500px]:px-3.5 ${
                 gaveta.aberta
                   ? 'border-primaria bg-secundaria text-sobre-secundaria'
-                  : 'border-texto-fraco text-texto-suave hover:border-primaria hover:text-primaria'
+                  : 'border-borda bg-superficie-elevada text-texto-fraco hover:border-primaria hover:text-texto'
               }`}
             >
-              <PanelLeft size={17} aria-hidden />
+              <Search size={16} aria-hidden className="shrink-0" />
+              <span className="hidden min-[1500px]:inline">Buscar paciente</span>
+              <kbd className="ml-auto hidden rounded-md bg-superficie px-1.5 py-0.5 font-sans text-[11px] font-semibold text-texto-suave min-[1500px]:inline">
+                Ctrl K
+              </kbd>
             </button>
           )}
-          {marca ? (
-            <span className="flex shrink-0 items-center">{marca}</span>
-          ) : (
-            <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-              <SeloPsixia />
-              {/* Entre 768 e 1279 px as abas ocupam o meio: fica só o selo. */}
-              <span className="hidden xl:inline">Psixia</span>
-            </span>
-          )}
-        </div>
-        <AbasDoAlto itens={itens} />
-        <div className="flex shrink-0 items-center justify-end gap-2">
           {atalhos}
           {marca && (
             <span className="ml-1 flex shrink-0 items-center" title="Psixia">
@@ -108,8 +106,8 @@ export function Shell({
        * (06/11, item 4 da análise de usabilidade, aprovado pelo Bruno "com os menus que existem,
        * sem mudar nome"). Polegar alcança sem esticar a mão, e não há mais abas rolando de lado.
        */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 border-b border-borda bg-superficie-elevada px-3 md:hidden">
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-bold tracking-tight">
+      <header className="barra-alto sticky top-0 z-30 flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold tracking-tight">
           {marca ?? (
             <>
               <SeloPsixia />
@@ -134,18 +132,18 @@ export function Shell({
               aria-label="Fechar a lista de pacientes"
               tabIndex={-1}
               onClick={gaveta.alternar}
-              className="fixed inset-0 z-30 hidden bg-black/30 md:block lg:hidden"
+              className="anim-veu fixed inset-0 z-30 hidden bg-black/30 md:block lg:hidden"
             />
             <aside
               id="gaveta-pacientes"
               aria-label="Lista de pacientes"
-              className="fixed top-0 bottom-0 left-0 z-40 hidden w-[300px] border-r border-borda bg-superficie-elevada md:block lg:sticky lg:top-16 lg:z-auto lg:h-[calc(100dvh-4rem)] xl:w-[320px]"
+              className="anim-gaveta fixed top-0 bottom-0 left-0 z-40 hidden w-[300px] border-r border-borda bg-superficie-elevada md:block lg:sticky lg:top-[72px] lg:z-auto lg:mb-4 lg:ml-6 lg:h-[calc(100dvh-88px)] lg:overflow-hidden lg:rounded-2xl lg:border lg:shadow-ui xl:w-[320px]"
             >
               {gaveta.conteudo}
             </aside>
           </>
         )}
-        {/* Embaixo, no celular, sobra o espaço da barra fixa para nada ficar escondido atrás dela. */}
+        {/* Embaixo, no celular, sobra o espaço da barra flutuante para nada ficar escondido atrás dela. */}
         <main className="min-w-0 flex-1 pb-[calc(var(--barra-baixo)+24px)] md:pb-0">
           {/*
            * Meio-termo pedido pelo Bruno (20/11): nem a coluna estreita de antes, nem de borda a
@@ -168,85 +166,122 @@ export function Shell({
 }
 
 /**
- * As abas do alto. Inativas: pílulas cinza. Ativa: mais alta, da cor do fundo da tela e presa à
- * borda de baixo, com as duas "curvinhas" (.aba-pe, em tokens.css) que a emendam no conteúdo.
+ * Onde está o item ativo dentro do menu, para a marca deslizar até ele. Mede de novo quando a
+ * janela ou as fontes mudam de tamanho. Na primeira medida a marca aparece no lugar, sem deslizar.
  */
-function AbasDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
+function useMarcaAtiva(ativo: number) {
   const ref = useRef<HTMLElement>(null);
+  const [caixa, setCaixa] = useState<{ x: number; l: number; animar: boolean }>();
+  useLayoutEffect(() => {
+    const nav = ref.current;
+    if (!nav) return;
+    const medir = (animar: boolean) => {
+      const el = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!el) return setCaixa(undefined);
+      setCaixa((antes) => ({
+        x: el.offsetLeft,
+        l: el.offsetWidth,
+        animar: animar && antes !== undefined,
+      }));
+    };
+    // Mede de novo quando o item ativo muda (deslizando) e quando a janela muda (sem deslizar).
+    medir(ativo >= 0);
+    const ro = new ResizeObserver(() => medir(false));
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [ativo]);
+  return { ref, caixa };
+}
+
+/**
+ * As seções no alto: uma pílula branca com os nomes; a marca preta desliza até a seção aberta
+ * (a "pílula que desliza" das microinterações). Todas as seções ficam sempre à vista; se a janela
+ * for estreita demais, só a fileira rola para o lado (a página nunca).
+ */
+function MenuDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
   const ativo = itens.findIndex((it) => it.ativo);
-  // Em janela estreita a fileira rola: a aba da página aberta é trazida para a vista.
+  const { ref, caixa } = useMarcaAtiva(ativo);
+  // Em janela estreita a fileira rola: a seção da página aberta é trazida para a vista.
   useEffect(() => {
     if (ativo < 0) return;
     ref.current
       ?.querySelector('[aria-current="page"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [ativo]);
+  }, [ativo, ref]);
   return (
-    <nav
-      ref={ref}
-      aria-label="Principal"
-      className="abas-alto flex min-w-0 flex-1 items-start justify-center-safe gap-1 overflow-x-auto px-3 pt-3"
-    >
-      {itens.map((it) =>
-        it.link(
-          <>
-            {it.ativo ? (
-              <>
-                <span aria-hidden className="aba-pe aba-pe-esq" />
-                <span aria-hidden className="aba-pe aba-pe-dir" />
-              </>
-            ) : (
-              // A pílula da aba inativa é desenhada por baixo: a caixa do link tem sempre o mesmo
-              // tamanho, ativa ou não, e o menu não "rebola" ao trocar de página (30/10).
-              <span
-                aria-hidden
-                className="absolute inset-x-0 top-0 h-10 rounded-full bg-fundo transition-colors group-hover:bg-superficie"
-              />
-            )}
+    <div className="flex min-w-0 flex-1 justify-center-safe px-1">
+      <nav
+        ref={ref}
+        aria-label="Principal"
+        className="abas-alto relative flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full border border-borda bg-superficie-elevada p-1 shadow-ui"
+      >
+        {caixa && (
+          <span
+            aria-hidden
+            className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-full bg-primaria ${
+              caixa.animar ? 'transition-[transform,width] duration-[450ms] ease-curva' : ''
+            }`}
+            style={{ width: caixa.l, transform: `translateX(${caixa.x}px)` }}
+          />
+        )}
+        {itens.map((it) =>
+          it.link(
             <span className="relative flex items-center gap-1.5">
               <it.icone size={16} aria-hidden className="hidden 2xl:block" />
               <RotuloFixo rotulo={it.rotulo} />
-            </span>
-          </>,
-          `group relative flex h-[52px] shrink-0 items-center px-3 pb-3 text-sm no-underline lg:gap-1.5 lg:px-5 ${
-            it.ativo
-              ? 'rounded-t-[22px] bg-fundo font-semibold text-texto'
-              : 'font-medium text-texto-suave hover:text-texto'
-          }`,
-        ),
-      )}
-    </nav>
+            </span>,
+            `relative flex h-[34px] shrink-0 items-center rounded-full px-3 text-sm no-underline transition-colors duration-300 lg:px-3.5 ${
+              it.ativo
+                ? 'font-semibold text-sobre-primaria'
+                : 'font-medium text-texto-suave hover:text-texto'
+            }`,
+          ),
+        )}
+      </nav>
+    </div>
   );
 }
 
 /**
- * A barra de baixo do celular: as mesmas seções do computador, com os mesmos nomes. Cada item tem
- * pelo menos 56 px de altura (alvo de toque acima dos 44 px recomendados). Os itens dividem a
- * largura, mas nenhum fica menor que o próprio nome: "Configurações" leva um pouco mais de espaço
- * e nada é cortado nem rola para o lado. A seção aberta ganha uma pílula Powder Blue atrás do
- * ícone.
+ * A barra de baixo do celular: as mesmas seções do computador, com os mesmos nomes, numa barra
+ * escura que flutua sobre a tela (layout novo, 21/12). Cada item tem 52 px de altura (alvo de
+ * toque acima dos 44 px recomendados). Os itens dividem a largura, mas nenhum fica menor que o
+ * próprio nome: "Configurações" leva um pouco mais de espaço e nada é cortado nem rola para o
+ * lado. A seção aberta vira uma pílula clara, e a marca desliza de uma para a outra.
  */
 function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
+  const ativo = itens.findIndex((it) => it.ativo);
+  const { ref, caixa } = useMarcaAtiva(ativo);
   return (
     <nav
+      ref={ref}
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-30 flex border-t border-borda bg-superficie-elevada px-1 pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="barra-baixo fixed inset-x-2 bottom-[calc(8px+env(safe-area-inset-bottom))] z-30 flex rounded-[28px] p-1 md:hidden"
     >
+      {caixa && (
+        <span
+          aria-hidden
+          className={`pointer-events-none absolute top-1 bottom-1 left-0 rounded-3xl bg-fundo ${
+            caixa.animar ? 'transition-[transform,width] duration-[450ms] ease-curva' : ''
+          }`}
+          style={{ width: caixa.l, transform: `translateX(${caixa.x}px)` }}
+        />
+      )}
       {itens.map((it) =>
         it.link(
           <>
-            <span
+            <it.icone
+              size={19}
+              strokeWidth={it.ativo ? 2.3 : 1.9}
               aria-hidden
-              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                it.ativo ? 'bg-secundaria text-sobre-secundaria' : 'text-texto-suave'
-              }`}
-            >
-              <it.icone size={20} strokeWidth={it.ativo ? 2.4 : 2} />
+              className="relative"
+            />
+            <span className="relative">
+              <RotuloFixo rotulo={it.rotulo} />
             </span>
-            <RotuloFixo rotulo={it.rotulo} />
           </>,
-          `flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] leading-tight tracking-tight whitespace-nowrap no-underline max-[430px]:text-[10px] ${
-            it.ativo ? 'font-semibold text-primaria' : 'font-medium text-texto-suave'
+          `relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-3xl px-1 text-[10.5px] leading-tight tracking-tight whitespace-nowrap no-underline transition-colors duration-300 max-[430px]:text-[10px] max-[380px]:px-0.5 max-[380px]:text-[9.5px] ${
+            it.ativo ? 'font-semibold text-texto' : 'barra-baixo-item font-medium'
           }`,
         ),
       )}
@@ -285,7 +320,7 @@ export function Cabecalho({
       {/* Sem espaço para título e ações na mesma linha (celular), as ações descem: a página
           nunca fica mais larga que a tela (06/11). */}
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <h1 className="m-0 text-[26px] font-bold tracking-tight">{titulo}</h1>
+        <h1 className="titulo-tela m-0">{titulo}</h1>
         {acao}
       </div>
       {children}

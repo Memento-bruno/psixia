@@ -75,10 +75,10 @@ export function CabecalhoInterno({
   children?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-3 border-b border-borda px-4 pt-3 pb-3 lg:px-6">
+    <header className="flex flex-col gap-3 px-4 pt-2 pb-1 lg:px-6">
       <Link
         {...voltar.link}
-        className="-ml-1 inline-flex h-8 w-fit items-center gap-0.5 rounded-ui pr-2 max-md:h-11 text-sm text-primaria no-underline hover:bg-superficie"
+        className="-ml-1.5 inline-flex h-8 w-fit items-center gap-0.5 rounded-full pr-3 pl-1 text-sm text-texto-suave no-underline transition-[color,background-color,transform] duration-200 ease-curva hover:bg-superficie hover:text-texto active:scale-[.96] max-md:h-11"
       >
         <ChevronLeft size={18} aria-hidden />
         {voltar.rotulo}
@@ -86,7 +86,7 @@ export function CabecalhoInterno({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-1.5">
-            <h1 className="m-0 text-[22px] font-bold tracking-tight">{titulo}</h1>
+            <h1 className="titulo-tela titulo-interno m-0">{titulo}</h1>
             {info && <Info rotulo={`Sobre: ${titulo}`}>{info}</Info>}
           </div>
           {subtitulo && <p className="m-0 text-xs text-texto-suave tabular-nums">{subtitulo}</p>}

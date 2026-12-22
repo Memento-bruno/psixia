@@ -6,6 +6,7 @@
  * Tema: <html data-tema="claro|escuro">; sem o atributo, segue o aparelho.
  */
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter-tight";
 
 :root {
   color-scheme: light;
@@ -56,7 +57,9 @@
   --status-ativo: #002941;
   --status-inativo: #8a8f94;
   --status-alta: #002941;
-  --sombra: 0 1px 2px rgb(0 41 65 / 0.08);
+  --sombra: 0 1px 2px rgb(0 41 65 / 0.05), 0 18px 40px -22px rgb(0 41 65 / 0.18);
+  /* Sombra de quem flutua (menus, janelas, barra do celular). */
+  --sombra-alta: 0 2px 4px rgb(0 41 65 / 0.06), 0 28px 60px -24px rgb(0 41 65 / 0.35);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -97,6 +100,7 @@
     --status-inativo: #6b7781;
     --status-alta: #b6dfed;
     --sombra: none;
+    --sombra-alta: 0 28px 60px -24px rgb(0 0 0 / 0.85);
   }
 }
 
@@ -137,11 +141,14 @@
   --status-inativo: #6b7781;
   --status-alta: #b6dfed;
   --sombra: none;
+  --sombra-alta: 0 28px 60px -24px rgb(0 0 0 / 0.85);
 }
 
 /* Liga os tokens às classes do Tailwind v4: bg-fundo, text-texto-suave, border-borda… */
 @theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
+  /* Títulos e números grandes (layout novo, 22/12): Inter Tight em peso leve. */
+  --font-titulo: "Inter Tight Variable", "Inter Variable", system-ui, sans-serif;
   --color-fundo: var(--fundo);
   --color-superficie: var(--superficie);
   --color-superficie-elevada: var(--superficie-elevada);
@@ -170,8 +177,16 @@
   --color-status-ativo: var(--status-ativo);
   --color-status-inativo: var(--status-inativo);
   --color-status-alta: var(--status-alta);
-  --radius-ui: 8px;
+  /*
+   * Layout novo (aprovado pelo Bruno em 21/12): campos com canto de 14 px, cartões de 22 px
+   * (rounded-2xl é o cartão do app inteiro) e botões em pílula (Botao.tsx).
+   */
+  --radius-ui: 14px;
+  --radius-2xl: 22px;
   --shadow-ui: var(--sombra);
+  --shadow-alta: var(--sombra-alta);
+  /* Curva de saída forte: parte rápido e pousa macio. É a de todas as animações do app. */
+  --ease-curva: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -197,7 +212,7 @@ html {
 }
 @media (max-width: 767px) {
   :root {
-    --barra-baixo: calc(57px + env(safe-area-inset-bottom));
+    --barra-baixo: calc(76px + env(safe-area-inset-bottom));
   }
   html {
     scroll-padding-top: 4.5rem;
@@ -225,38 +240,51 @@ body {
 }
 
 /*
- * Menu do alto em abas (31/10). A fileira rola para o lado só se a janela for estreita demais,
- * sem barra de rolagem à mostra. As "curvinhas" ao pé da aba ativa são um quarto de círculo
- * vazado na cor do fundo da tela: emendam a aba no conteúdo, como uma pasta de arquivo.
+ * Barra do alto (layout novo, 21/12): fica sobre o fundo da tela, sem faixa branca. Ao rolar, o
+ * conteúdo passa por baixo dela com um desfoque leve, e ela continua legível.
  */
-/*
- * Embaixo da faixa do alto, uma tira cinza da cor do fundo que desce junto com ela: ao rolar a
- * página, o conteúdo passa por baixo e a aba ativa continua emendada no cinza (Bruno, 31/10:
- * "a bordinha cinza some quando vou descendo").
- */
-.faixa-alto {
-  box-shadow: 0 12px 0 0 var(--fundo);
+.barra-alto {
+  background: color-mix(in srgb, var(--fundo) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
 }
+/* A fileira de seções rola para o lado só se a janela for estreita demais, sem barra à mostra. */
 .abas-alto {
   scrollbar-width: none;
 }
 .abas-alto::-webkit-scrollbar {
   display: none;
 }
-.aba-pe {
-  position: absolute;
-  bottom: 0;
-  width: 12px;
-  height: 12px;
-  pointer-events: none;
+/* Barra flutuante do celular: escura no claro, clara no escuro (a cor da tinta), com sombra alta. */
+.barra-baixo {
+  background: color-mix(in srgb, var(--texto) 94%, transparent);
+  box-shadow: var(--sombra-alta);
 }
-.aba-pe-esq {
-  left: -12px;
-  background: radial-gradient(circle at 0 0, transparent 11.5px, var(--fundo) 12px);
+.barra-baixo-item {
+  color: color-mix(in srgb, var(--fundo) 68%, transparent);
 }
-.aba-pe-dir {
-  right: -12px;
-  background: radial-gradient(circle at 100% 0, transparent 11.5px, var(--fundo) 12px);
+/* Título das telas: Inter Tight em peso leve, grande (o "título-frase" do layout novo). */
+.titulo-tela {
+  font-family: var(--font-titulo);
+  font-size: clamp(28px, 3.2vw, 40px);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+/* Avatar de quem usa, no alto: degradê dos dois azuis claros da paleta com tinta navy. */
+.avatar-perfil {
+  background: linear-gradient(140deg, #b9e2f5, #b6dfed);
+  color: #002941;
+}
+
+/* Números de destaque: Inter Tight em peso leve, com os algarismos alinhados. */
+.numero-leve {
+  font-family: var(--font-titulo);
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
 
 /*

@@ -82,8 +82,8 @@ const NAVEGACAO = [
   { para: '/painel', rotulo: 'Início', icone: House },
   { para: '/agenda', rotulo: 'Agenda', icone: CalendarDays },
   { para: '/pacientes', rotulo: 'Pacientes', icone: Users },
-  { para: '/campanhas', rotulo: 'Campanhas', icone: Megaphone },
   { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
+  { para: '/campanhas', rotulo: 'Campanhas', icone: Megaphone },
   { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
 ] as const;
 /** Página pública de suporte e feedback (abre noutra aba, para o app continuar como está). */
@@ -198,10 +198,10 @@ function Perfil({ caminho }: { caminho: string }) {
       to="/configuracoes/profissional"
       aria-label={nome ? `Seus dados profissionais (${nome})` : 'Seus dados profissionais'}
       title={nome || 'Seus dados profissionais'}
-      className={`flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-bold no-underline max-md:size-11 ring-2 ring-offset-2 ring-offset-superficie-elevada transition-colors md:size-10 ${
+      className={`avatar-perfil flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-[13px] font-semibold no-underline transition-[box-shadow,transform] duration-200 ease-curva active:scale-[.94] max-md:size-11 md:size-[42px] ${
         ativo
-          ? 'bg-primaria text-sobre-primaria ring-primaria'
-          : 'bg-secundaria text-sobre-secundaria ring-borda hover:ring-primaria'
+          ? 'ring-2 ring-primaria ring-offset-2 ring-offset-fundo'
+          : 'hover:ring-2 hover:ring-borda'
       }`}
     >
       {foto ? (
@@ -231,7 +231,7 @@ function AppAberto() {
               <img
                 src={logo}
                 alt="Logo da clínica"
-                className="h-9 max-w-32 rounded-ui bg-white object-contain px-1"
+                className="h-10 max-w-32 rounded-xl bg-white object-contain px-1"
               />
             ),
           }

@@ -12,7 +12,7 @@
 @keyframes psx-entrar {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(12px);
   }
 }
 @keyframes psx-crescer-y {
@@ -67,36 +67,76 @@
   }
 }
 
+/* Janela (dialog) e menus: crescem um pouco a partir do meio; o véu atrás clareia. */
+@keyframes psx-janela {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+/* Gaveta de pacientes: entra da esquerda. */
+@keyframes psx-gaveta {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+/* Confirmação: o item que acabou de mudar dá um pulso curto. */
+@keyframes psx-pulso {
+  40% {
+    transform: scale(1.06);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  /*
+   * Layout novo (21/12): todas as animações do app usam a mesma curva de saída forte
+   * (--ease-curva: parte rápido e pousa macio). A tela entra subindo; os cartões, em sequência.
+   */
   .anim-tela {
-    animation: psx-entrar 0.28s ease-out backwards;
+    animation: psx-entrar 0.45s var(--ease-curva) backwards;
   }
   /* Os cartões da tela entram um pouco depois do outro. */
   .anim-tela .rounded-2xl {
-    animation: psx-entrar 0.35s ease-out backwards;
+    animation: psx-entrar 0.55s var(--ease-curva) backwards;
   }
   .anim-tela .rounded-2xl:nth-child(2) {
-    animation-delay: 40ms;
+    animation-delay: 50ms;
   }
   .anim-tela .rounded-2xl:nth-child(3) {
-    animation-delay: 80ms;
+    animation-delay: 100ms;
   }
   .anim-tela .rounded-2xl:nth-child(4) {
-    animation-delay: 120ms;
+    animation-delay: 150ms;
   }
   .anim-tela .rounded-2xl:nth-child(n + 5) {
-    animation-delay: 160ms;
+    animation-delay: 200ms;
+  }
+  dialog[open] {
+    animation: psx-janela 0.4s var(--ease-curva) backwards;
+  }
+  dialog[open]::backdrop {
+    animation: psx-surgir 0.3s ease-out backwards;
+  }
+  .anim-gaveta {
+    animation: psx-gaveta 0.4s var(--ease-curva) backwards;
+  }
+  .anim-veu {
+    animation: psx-surgir 0.3s ease-out backwards;
+  }
+  .anim-pulso {
+    animation: psx-pulso 0.5s var(--ease-curva);
   }
   .anim-barra {
     transform-box: fill-box;
     transform-origin: 50% 100%;
-    animation: psx-crescer-y 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation: psx-crescer-y 0.8s var(--ease-curva) backwards;
     animation-delay: calc(var(--i, 0) * 25ms);
   }
   .anim-barra-deitada {
     transform-box: fill-box;
     transform-origin: 0 50%;
-    animation: psx-crescer-x 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation: psx-crescer-x 0.8s var(--ease-curva) backwards;
     animation-delay: calc(var(--i, 0) * 40ms);
   }
   /* A linha precisa de pathLength="1" no <path>. Traça da esquerda para a direita, no sentido
@@ -183,4 +223,27 @@
     animation: none;
     transition: none;
   }
+}
+
+/* Título das telas internas: o mesmo desenho do título principal, um degrau menor. */
+.titulo-interno {
+  font-size: clamp(24px, 2.6vw, 32px);
+}
+/* Véu das janelas: mais fundo e com um desfoque leve, para a janela "flutuar". */
+dialog::backdrop {
+  background: rgb(11 11 11 / 0.45);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+/*
+ * Campos: a borda e o anel de foco mudam com suavidade. Linhas e cartões clicáveis respondem ao
+ * ponteiro sem "pular".
+ */
+input,
+select,
+textarea {
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
