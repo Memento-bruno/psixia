@@ -240,7 +240,17 @@ export function TelaAgenda() {
               <ChevronRight size={18} aria-hidden />
             </button>
           </div>
-          <div className="w-full sm:w-60">
+          {/* No celular o ⓘ fica na linha do "Hoje" (sozinho numa linha, parecia perdido); no
+              computador, depois das visões. */}
+          <span className="sm:order-2">
+            <Info rotulo="Como ler a agenda">
+              {visao === 'semana' &&
+                'O + num horário que ainda vem (no celular, o + do dia) agenda uma sessão; num que já passou, registra a sessão. Para mudar de horário, arraste a sessão a marcar ou o compromisso (no toque, segure um instante antes de arrastar). '}
+              Cores: branco a marcar, azul veio, vermelho faltou, cinza falta justificada. Listrado:
+              ocupado na sua agenda do Google ou do Outlook.
+            </Info>
+          </span>
+          <div className="w-full sm:order-1 sm:w-60">
             <Segmentado<Visao>
               rotulo="Visão da agenda"
               valor={visao}
@@ -252,13 +262,7 @@ export function TelaAgenda() {
               ]}
             />
           </div>
-          <Info rotulo="Como ler a agenda">
-            {visao === 'semana' &&
-              'O + num horário que ainda vem (no celular, o + do dia) agenda uma sessão; num que já passou, registra a sessão. Para mudar de horário, arraste a sessão a marcar ou o compromisso (no toque, segure um instante antes de arrastar). '}
-            Cores: branco a marcar, azul veio, vermelho faltou, cinza falta justificada. Listrado:
-            ocupado na sua agenda do Google ou do Outlook.
-          </Info>
-          <div className="flex flex-wrap justify-end gap-2 sm:ml-auto">
+          <div className="flex flex-wrap justify-end gap-2 sm:order-3 sm:ml-auto">
             <LinkPedidos />
             <BotaoAgendaPublica />
             <BotaoAgendaPublica incorporar />

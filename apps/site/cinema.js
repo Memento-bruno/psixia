@@ -63,11 +63,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (cofre && porta) {
     const abrir = () => cofre.classList.add('aberto');
     porta.addEventListener('click', abrir);
-    porta.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      abrir();
-    });
     cofre
       .querySelector('.fechar')
       ?.addEventListener('click', () => cofre.classList.remove('aberto'));

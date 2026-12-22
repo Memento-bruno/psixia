@@ -20,8 +20,7 @@
   font-style: normal;
   font-display: swap;
   font-weight: 100 900;
-  src: url("./fonte/inter-latin-ext-wght-normal.woff2")
-    format("woff2-variations");
+  src: url("./fonte/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
   unicode-range:
     U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
     U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB,
@@ -35,50 +34,49 @@
 
 :root {
   color-scheme: light;
-  --fundo: #F1F6F9;
+  --fundo: #f1f6f9;
   --cartao: #ffffff;
-  --superficie: #E6EEF3;
-  --borda: #DDE6EC;
-  --texto: #0B0B0B;
+  --superficie: #e6eef3;
+  --borda: #dde6ec;
+  --texto: #0b0b0b;
   --texto-suave: #4b5563;
   --texto-fraco: #6b7280;
-  --primaria: #0B0B0B;
+  --primaria: #0b0b0b;
   --primaria-forte: #002941;
   --sobre-primaria: #ffffff;
-  --primaria-clara: #E3F3FA;
+  --primaria-clara: #e3f3fa;
   --sucesso: #002941;
-  --sucesso-fundo: #E3F3FA;
-  --perigo: #BE1219;
-  --perigo-fundo: #FCE4E5;
-  --escuro: #0B0B0B;
+  --sucesso-fundo: #e3f3fa;
+  --perigo: #be1219;
+  --perigo-fundo: #fce4e5;
+  --escuro: #0b0b0b;
   --vidro: rgb(255 255 255 / 0.62);
   --vidro-borda: rgb(255 255 255 / 0.8);
-  --sombra:
-    0 1px 2px rgb(11 22 30 / 0.05), 0 24px 48px -24px rgb(11 22 30 / 0.22);
+  --sombra: 0 1px 2px rgb(11 22 30 / 0.05), 0 24px 48px -24px rgb(11 22 30 / 0.22);
   --sombra-forte: 0 40px 100px -40px rgb(0 41 65 / 0.5);
 }
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --fundo: #0B0B0B;
-    --cartao: #121A21;
-    --superficie: #1A2630;
-    --borda: #24323D;
-    --texto: #F3F6F8;
+    --fundo: #0b0b0b;
+    --cartao: #121a21;
+    --superficie: #1a2630;
+    --borda: #24323d;
+    --texto: #f3f6f8;
     --texto-suave: #9aa1ad;
     --texto-fraco: #8a919c;
-    --primaria: #B9E2F5;
-    --primaria-forte: #D6EFFA;
-    --sobre-primaria: #0B0B0B;
-    --primaria-clara: #12303F;
-    --sucesso: #B9E2F5;
-    --sucesso-fundo: #12303F;
-    --perigo: #FF6B6B;
-    --perigo-fundo: #3A1416;
+    --primaria: #b9e2f5;
+    --primaria-forte: #d6effa;
+    --sobre-primaria: #0b0b0b;
+    --primaria-clara: #12303f;
+    --sucesso: #b9e2f5;
+    --sucesso-fundo: #12303f;
+    --perigo: #ff6b6b;
+    --perigo-fundo: #3a1416;
     --escuro: #070707;
     --vidro: rgb(18 26 33 / 0.55);
     --vidro-borda: rgb(255 255 255 / 0.1);
-    --sombra: 0 0 0 1px #24323D;
+    --sombra: 0 0 0 1px #24323d;
     --sombra-forte: 0 40px 100px -40px rgb(0 0 0 / 0.9);
   }
 }
@@ -99,12 +97,7 @@ body {
   margin: 0;
   background: var(--fundo);
   color: var(--texto);
-  font-family:
-    "Inter Variable",
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font-family: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.6;
   overflow-x: hidden;
 }
@@ -231,7 +224,7 @@ svg {
 }
 .pilula-branca {
   background: #fff;
-  color: #0B0B0B;
+  color: #0b0b0b;
 }
 .pilula-vidro {
   background: rgb(255 255 255 / 0.1);
@@ -433,12 +426,7 @@ svg {
   display: inline-block;
 }
 .tom {
-  background: linear-gradient(
-    100deg,
-    var(--primaria) 10%,
-    #6FA8C2 55%,
-    #B6DFED 95%
-  );
+  background: linear-gradient(100deg, var(--primaria) 10%, #6fa8c2 55%, #b6dfed 95%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -505,23 +493,19 @@ svg {
   inset: 0;
   border-radius: 42% 58% 62% 38% / 45% 40% 60% 55%;
   background:
-    radial-gradient(
-      circle at 32% 28%,
-      rgb(255 255 255 / 0.95) 0,
-      rgb(255 255 255 / 0) 18%
-    ),
+    radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.95) 0, rgb(255 255 255 / 0) 18%),
     radial-gradient(circle at 72% 78%, rgb(111 168 194 / 0.55), transparent 45%),
     radial-gradient(circle at 20% 80%, rgb(182 223 237 / 0.6), transparent 45%),
     conic-gradient(
       from var(--giro) at 50% 50%,
-      #0B0B0B,
+      #0b0b0b,
       #5b8cff,
       #a5d8ff,
-      #B6DFED,
-      #6FA8C2,
+      #b6dfed,
+      #6fa8c2,
       #002941,
-      #B6DFED,
-      #0B0B0B
+      #b6dfed,
+      #0b0b0b
     );
   box-shadow:
     inset -28px -40px 80px rgb(0 30 48 / 0.45),
@@ -547,11 +531,7 @@ svg {
   width: 34%;
   height: 22%;
   border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgb(255 255 255 / 0.9),
-    transparent
-  );
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), transparent);
   filter: blur(6px);
   transform: rotate(-24deg);
 }
@@ -598,14 +578,14 @@ svg {
 /* Abertura escura e imersiva (fundo do segundo exemplo do Bruno): luzes que passeiam, fios de luz
    e um grão leve, como uma foto à noite. Os tokens viram os do tema escuro só aqui dentro. */
 .palco-cartao {
-  --texto: #F3F8FB;
+  --texto: #f3f8fb;
   --texto-suave: rgb(232 236 246 / 0.78);
   --texto-fraco: rgb(232 236 246 / 0.6);
-  --cartao: #07141C;
+  --cartao: #07141c;
   --superficie: rgb(255 255 255 / 0.08);
   --borda: rgb(255 255 255 / 0.14);
-  --primaria: #B9E2F5;
-  --sucesso: #B9E2F5;
+  --primaria: #b9e2f5;
+  --sucesso: #b9e2f5;
   --sucesso-fundo: rgb(185 226 245 / 0.14);
   --vidro: rgb(255 255 255 / 0.08);
   --vidro-borda: rgb(255 255 255 / 0.16);
@@ -618,10 +598,10 @@ svg {
   isolation: isolate;
 }
 .palco-cartao .pilula-seta {
-  background: #0B0B0B;
+  background: #0b0b0b;
 }
 .palco-cartao .tom {
-  background: linear-gradient(100deg, #B9E2F5 5%, #B6DFED 50%, #7dd3fc 95%);
+  background: linear-gradient(100deg, #b9e2f5 5%, #b6dfed 50%, #7dd3fc 95%);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -653,7 +633,7 @@ svg {
   max-height: 620px;
   right: -8%;
   top: 8%;
-  background: radial-gradient(closest-side, #1E4E6B, transparent);
+  background: radial-gradient(closest-side, #1e4e6b, transparent);
 }
 .luz-2 {
   width: 30vw;
@@ -662,7 +642,7 @@ svg {
   max-height: 420px;
   left: 30%;
   bottom: -10%;
-  background: radial-gradient(closest-side, #1E4E6B, transparent);
+  background: radial-gradient(closest-side, #1e4e6b, transparent);
   opacity: 0.4;
 }
 .luz-3 {
@@ -682,7 +662,7 @@ svg {
   max-height: 200px;
   right: 30%;
   top: -4%;
-  background: radial-gradient(closest-side, #B6DFED, transparent);
+  background: radial-gradient(closest-side, #b6dfed, transparent);
   opacity: 0.35;
 }
 .fios {
@@ -789,7 +769,7 @@ svg {
 .cartao-cor {
   background:
     radial-gradient(circle at 85% 0%, rgb(255 255 255 / 0.28), transparent 45%),
-    linear-gradient(160deg, #1E4E6B, #1E4E6B 70%, #6FA8C2);
+    linear-gradient(160deg, #1e4e6b, #1e4e6b 70%, #6fa8c2);
   color: #fff;
   box-shadow:
     0 30px 60px -24px rgb(30 78 107 / 0.7),
@@ -842,18 +822,14 @@ svg {
   width: 12px;
   height: 12px;
   fill: none;
-  stroke: #B9E2F5;
+  stroke: #b9e2f5;
   stroke-width: 2.6;
 }
 .vidro {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background: linear-gradient(
-    160deg,
-    rgb(255 255 255 / 0.14),
-    rgb(255 255 255 / 0.05)
-  );
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05));
   border: 1px solid var(--vidro-borda);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -880,7 +856,7 @@ svg {
   padding: 3px 8px;
   border-radius: 999px;
   background: rgb(111 168 194 / 0.16);
-  color: #B9E2F5;
+  color: #b9e2f5;
   font-size: 0.72rem;
   font-weight: 600;
 }
@@ -935,11 +911,11 @@ svg {
   stroke-linecap: round;
 }
 .linha-prev {
-  stroke: #B9E2F5;
+  stroke: #b9e2f5;
   stroke-dasharray: 4 4;
 }
 .ponto-fim {
-  fill: #B9E2F5;
+  fill: #b9e2f5;
   stroke: none;
 }
 .ponto-fim-halo {
@@ -967,7 +943,7 @@ svg {
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: linear-gradient(#D6EFFA, #6FA8C2);
+  background: linear-gradient(#d6effa, #6fa8c2);
 }
 .vidro-legenda .cor-prev {
   background: none;
@@ -1128,7 +1104,7 @@ h3 {
   z-index: 1;
 }
 .painel-escuro .sobretitulo {
-  color: #B9E2F5;
+  color: #b9e2f5;
 }
 .painel-escuro .lead {
   color: rgb(255 255 255 / 0.72);
@@ -1177,7 +1153,7 @@ h3 {
   display: flex;
   gap: 8px;
   margin-bottom: 8px;
-  color: #B9E2F5;
+  color: #b9e2f5;
 }
 .fluxo-icones svg {
   width: 30px;
@@ -1215,7 +1191,7 @@ h3 {
   padding: 6px 14px;
   border-radius: 999px;
   background: #fff;
-  color: #0B0B0B;
+  color: #0b0b0b;
   font-size: 0.8rem;
   font-weight: 500;
 }
@@ -1252,11 +1228,7 @@ h3 {
   -webkit-backdrop-filter: blur(16px);
 }
 .vidro-escuro-destaque {
-  background: linear-gradient(
-    160deg,
-    rgb(30 78 107 / 0.35),
-    rgb(0 41 65 / 0.25)
-  );
+  background: linear-gradient(160deg, rgb(30 78 107 / 0.35), rgb(0 41 65 / 0.25));
   border-color: rgb(185 226 245 / 0.4);
 }
 .vidro-escuro h3 {
@@ -1268,7 +1240,7 @@ h3 {
 .vidro-escuro h3 svg {
   width: 22px;
   height: 22px;
-  color: #B9E2F5;
+  color: #b9e2f5;
 }
 .vidro-escuro p {
   color: rgb(255 255 255 / 0.7);
@@ -1322,7 +1294,7 @@ h3 {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #B9E2F5;
+  background: #b9e2f5;
 }
 .vidro-escuro .lista-check li::before {
   background-color: rgb(185 226 245 / 0.15);
@@ -1561,7 +1533,7 @@ h3 {
   letter-spacing: -0.05em;
   line-height: 1;
   margin-bottom: 28px;
-  background: linear-gradient(100deg, var(--primaria), #6FA8C2);
+  background: linear-gradient(100deg, var(--primaria), #6fa8c2);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1648,11 +1620,7 @@ details p {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(
-      ellipse at 50% 45%,
-      rgb(5 9 12 / 0.62),
-      rgb(5 9 12 / 0.3) 70%
-    ),
+    radial-gradient(ellipse at 50% 45%, rgb(5 9 12 / 0.62), rgb(5 9 12 / 0.3) 70%),
     linear-gradient(180deg, rgb(5 9 12 / 0.1), rgb(5 9 12 / 0.45));
 }
 .chamada {
@@ -1671,11 +1639,7 @@ details p {
   padding: 40px 24px;
   border-radius: 32px;
   background:
-    radial-gradient(
-      90% 120% at 100% 0%,
-      rgb(111 168 194 / 0.5),
-      transparent 60%
-    ),
+    radial-gradient(90% 120% at 100% 0%, rgb(111 168 194 / 0.5), transparent 60%),
     linear-gradient(150deg, #13204d, #0b0f1c);
   color: #fff;
   text-decoration: none;
@@ -1690,7 +1654,7 @@ details p {
   transform: translateY(-4px);
 }
 .convite-manifesto .sobretitulo {
-  color: #B9E2F5;
+  color: #b9e2f5;
 }
 .convite-manifesto-titulo {
   position: relative;
@@ -1723,11 +1687,7 @@ details p {
   width: 60%;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    rgb(182 223 237 / 0.35),
-    transparent
-  );
+  background: radial-gradient(closest-side, rgb(182 223 237 / 0.35), transparent);
 }
 
 /* Rodapé */
@@ -1791,19 +1751,8 @@ details p {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(
-      90deg,
-      rgb(5 9 12 / 0.82) 0%,
-      rgb(5 9 12 / 0.58) 45%,
-      rgb(5 9 12 / 0.4) 100%
-    ),
-    linear-gradient(
-      180deg,
-      rgb(5 9 12 / 0.6),
-      transparent 30%,
-      transparent 70%,
-      rgb(5 9 12 / 0.8)
-    );
+    linear-gradient(90deg, rgb(5 9 12 / 0.82) 0%, rgb(5 9 12 / 0.58) 45%, rgb(5 9 12 / 0.4) 100%),
+    linear-gradient(180deg, rgb(5 9 12 / 0.6), transparent 30%, transparent 70%, rgb(5 9 12 / 0.8));
 }
 
 /* Funções em sequência: a tela fica parada à esquerda e troca conforme cada texto passa. */
@@ -2037,7 +1986,7 @@ details p {
   position: relative;
   display: block;
   width: 100%;
-  background: #0B1822;
+  background: #0b1822;
   box-shadow: var(--sombra-forte);
 }
 .ap-tela {
@@ -2059,7 +2008,7 @@ details p {
   display: block;
   width: 18%;
   height: 26px;
-  background: linear-gradient(#1b2547, #0B1822);
+  background: linear-gradient(#1b2547, #0b1822);
   clip-path: polygon(20% 0, 80% 0, 100% 100%, 0 100%);
 }
 .ap-pe::after {
@@ -2067,7 +2016,7 @@ details p {
   display: block;
 }
 .ap-computador .ap-pe {
-  border-bottom: 6px solid #0B1822;
+  border-bottom: 6px solid #0b1822;
   border-radius: 0 0 4px 4px;
   width: 30%;
 }
@@ -2085,7 +2034,7 @@ details p {
   width: 100%;
   height: 12px;
   border-radius: 2px 2px 12px 12px;
-  background: linear-gradient(#2a3560, #0B1822);
+  background: linear-gradient(#2a3560, #0b1822);
   box-shadow: var(--sombra);
 }
 .ap-tablet .ap-corpo {
@@ -2160,7 +2109,7 @@ details p {
   flex: 1;
   height: calc(40% + var(--i) * 12%);
   border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(#7c9bff, #0B0B0B);
+  background: linear-gradient(#7c9bff, #0b0b0b);
   transform-origin: bottom;
 }
 .ap-linhas {
@@ -2202,7 +2151,7 @@ details p {
   gap: 5px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #0B0B0B;
+  background: #0b0b0b;
   color: #fff;
   font-size: 0.72rem;
   white-space: nowrap;
@@ -2213,7 +2162,7 @@ details p {
   width: 12px;
   height: 12px;
   fill: none;
-  stroke: #B9E2F5;
+  stroke: #b9e2f5;
   stroke-width: 2.6;
 }
 .ap-celular .ap-sync {
@@ -2295,11 +2244,7 @@ details p {
 .cofre-dentro {
   padding: 20px;
   border-radius: 28px;
-  background: linear-gradient(
-    160deg,
-    rgb(255 255 255 / 0.06),
-    rgb(255 255 255 / 0.02)
-  );
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.02));
   border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow:
     inset 0 0 0 6px rgb(0 0 0 / 0.25),
@@ -2324,12 +2269,8 @@ details p {
     place-items: center;
     border-radius: 28px;
     background:
-      radial-gradient(
-        120% 90% at 30% 20%,
-        rgb(255 255 255 / 0.1),
-        transparent 55%
-      ),
-      linear-gradient(150deg, #2c3a66, #18203d 60%, #0B1822);
+      radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / 0.1), transparent 55%),
+      linear-gradient(150deg, #2c3a66, #18203d 60%, #0b1822);
     border: 1px solid rgb(185 226 245 / 0.3);
     box-shadow:
       0 30px 60px -30px rgb(0 0 0 / 0.9),
@@ -2368,11 +2309,7 @@ details p {
   max-height: 80%;
   border-radius: 24px;
   border: 2px solid rgb(185 226 245 / 0.22);
-  background: linear-gradient(
-    150deg,
-    rgb(255 255 255 / 0.06),
-    rgb(0 0 0 / 0.2)
-  );
+  background: linear-gradient(150deg, rgb(255 255 255 / 0.06), rgb(0 0 0 / 0.2));
   box-shadow:
     inset 0 2px 0 rgb(255 255 255 / 0.08),
     0 12px 30px -16px rgb(0 0 0 / 0.8);
@@ -2382,7 +2319,7 @@ details p {
   width: clamp(110px, 30%, 170px);
   aspect-ratio: 1;
   border-radius: 50%;
-  border: 8px solid #B9E2F5;
+  border: 8px solid #b9e2f5;
   box-shadow:
     0 0 0 6px rgb(185 226 245 / 0.12),
     0 0 40px rgb(111 168 194 / 0.45);
@@ -2396,7 +2333,7 @@ details p {
   height: 128%;
   margin-left: -4px;
   border-radius: 4px;
-  background: #B9E2F5;
+  background: #b9e2f5;
 }
 .cofre-roda i:nth-child(2) {
   transform: rotate(60deg);
@@ -2408,8 +2345,8 @@ details p {
   position: absolute;
   inset: 32%;
   border-radius: 50%;
-  background: linear-gradient(150deg, #5b7cfa, #0B0B0B);
-  border: 3px solid #B9E2F5;
+  background: linear-gradient(150deg, #5b7cfa, #0b0b0b);
+  border: 3px solid #b9e2f5;
 }
 .cofre-trincos {
   position: absolute;
@@ -2424,7 +2361,7 @@ details p {
   width: 34px;
   height: 12px;
   border-radius: 6px 0 0 6px;
-  background: linear-gradient(#D6EFFA, #6FA8C2);
+  background: linear-gradient(#d6effa, #6fa8c2);
   transition: transform 0.6s ease 0.5s;
 }
 .cofre-dobradica {
@@ -2442,7 +2379,7 @@ details p {
   width: 10px;
   height: 52px;
   border-radius: 5px;
-  background: linear-gradient(90deg, #6FA8C2, #D6EFFA);
+  background: linear-gradient(90deg, #6fa8c2, #d6effa);
 }
 
 /* O conteúdo do cofre */
@@ -2489,7 +2426,7 @@ details p {
 .cifra-embaralhado {
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   font-size: 0.98rem;
-  color: #B9E2F5;
+  color: #b9e2f5;
   word-break: break-all;
 }
 .cifra-meio {
@@ -2549,7 +2486,7 @@ details p {
   height: 32px;
   border-radius: 50%;
   background: rgb(111 168 194 / 0.22);
-  color: #B9E2F5;
+  color: #b9e2f5;
   font-weight: 600;
   margin-bottom: 4px;
 }
@@ -2565,11 +2502,7 @@ details p {
   margin-top: 28px;
   padding: 18px 22px;
   border-radius: 18px;
-  background: linear-gradient(
-    160deg,
-    rgb(30 78 107 / 0.35),
-    rgb(0 41 65 / 0.25)
-  );
+  background: linear-gradient(160deg, rgb(30 78 107 / 0.35), rgb(0 41 65 / 0.25));
   border: 1px solid rgb(185 226 245 / 0.3);
   color: #fff;
   line-height: 1.55;
@@ -2580,7 +2513,7 @@ details p {
   height: 22px;
   margin-top: 2px;
   fill: none;
-  stroke: #B9E2F5;
+  stroke: #b9e2f5;
   stroke-width: 1.8;
 }
 

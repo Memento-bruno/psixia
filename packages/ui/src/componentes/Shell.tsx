@@ -178,9 +178,13 @@ function useMarcaAtiva(ativo: number) {
     const medir = (animar: boolean) => {
       const el = nav.querySelector<HTMLElement>('[aria-current="page"]');
       if (!el) return setCaixa(undefined);
+      // Em celular estreito o nome da seção aberta é mais largo que o lugar dela na barra
+      // (data-rotulo): a marca cresce para caber o nome, sem mexer nos vizinhos.
+      const nome = el.querySelector<HTMLElement>('[data-rotulo]');
+      const l = Math.max(el.offsetWidth, nome ? nome.offsetWidth + 8 : 0);
       setCaixa((antes) => ({
-        x: el.offsetLeft,
-        l: el.offsetWidth,
+        x: el.offsetLeft - (l - el.offsetWidth) / 2,
+        l,
         animar: animar && antes !== undefined,
       }));
     };
@@ -246,8 +250,13 @@ function MenuDoAlto({ itens }: { itens: readonly ItemNavegacao[] }) {
  * A barra de baixo do celular: as mesmas seções do computador, com os mesmos nomes, numa barra
  * escura que flutua sobre a tela (layout novo, 21/12). Cada item tem 52 px de altura (alvo de
  * toque acima dos 44 px recomendados). Os itens dividem a largura, mas nenhum fica menor que o
- * próprio nome: "Configurações" leva um pouco mais de espaço e nada é cortado nem rola para o
- * lado. A seção aberta vira uma pílula clara, e a marca desliza de uma para a outra.
+ * próprio nome nem que 44 px: "Configurações" leva um pouco mais de espaço e nada é cortado nem
+ * rola para o lado. A seção aberta vira uma pílula clara, e a marca desliza de uma para a outra.
+ *
+ * Celular estreito (até 380 px, 22/12): os sete nomes não cabem lado a lado em tamanho legível
+ * (encostavam uns nos outros, como na barra antiga). Ali os lugares são iguais, as seções
+ * fechadas mostram só o ícone e a aberta mostra o nome, que pode passar do próprio lugar. Os
+ * nomes continuam valendo para o leitor de tela, e nenhum item muda de posição ao trocar de tela.
  */
 function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
   const ativo = itens.findIndex((it) => it.ativo);
@@ -256,7 +265,7 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
     <nav
       ref={ref}
       aria-label="Principal"
-      className="barra-baixo fixed inset-x-2 bottom-[calc(8px+env(safe-area-inset-bottom))] z-30 flex rounded-[28px] p-1 md:hidden"
+      className="barra-baixo fixed inset-x-2 bottom-[calc(8px+env(safe-area-inset-bottom))] z-30 flex rounded-[28px] p-1 max-[380px]:inset-x-1.5 md:hidden"
     >
       {caixa && (
         <span
@@ -267,8 +276,6 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
           style={{ width: caixa.l, transform: `translateX(${caixa.x}px)` }}
         />
       )}
-      {/* flex-auto: o item cresce a partir do tamanho do nome; em 360 px, "Configurações" não
-          encosta nos vizinhos. */}
       {itens.map((it) =>
         it.link(
           <>
@@ -276,13 +283,13 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
               size={19}
               strokeWidth={it.ativo ? 2.3 : 1.9}
               aria-hidden
-              className="relative"
+              className="relative max-[380px]:size-[17px]"
             />
-            <span className="relative">
+            <span data-rotulo className={`relative ${it.ativo ? '' : 'max-[380px]:sr-only'}`}>
               <RotuloFixo rotulo={it.rotulo} />
             </span>
           </>,
-          `relative flex min-h-[52px] flex-auto flex-col items-center justify-center gap-0.5 rounded-3xl px-1 text-[10.5px] leading-tight tracking-tight whitespace-nowrap no-underline transition-colors duration-300 max-[430px]:text-[10px] max-[380px]:px-0.5 max-[380px]:text-[9.5px] ${
+          `relative flex min-h-[52px] min-w-11 flex-auto flex-col items-center justify-center gap-0.5 rounded-3xl px-1 text-[10.5px] leading-tight tracking-tight whitespace-nowrap no-underline transition-colors duration-300 max-[430px]:text-[10px] max-[380px]:min-w-0 max-[380px]:flex-1 max-[380px]:px-0 max-[380px]:text-[9.5px] ${
             it.ativo ? 'font-semibold text-texto' : 'barra-baixo-item font-medium'
           }`,
         ),

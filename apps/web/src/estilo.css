@@ -558,7 +558,8 @@ a.bloco-do-dia:active {
 .chip-noite {
   display: inline-flex;
   width: 100%;
-  min-height: 40px;
+  /* 44 px: o mínimo para o dedo (a classe vence o min-height geral dos botões no celular). */
+  min-height: 44px;
   align-items: center;
   justify-content: space-between;
   gap: 10px;

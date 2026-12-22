@@ -19,7 +19,7 @@ test('cor da clínica: vale no app, volta depois de bloquear e sai no recibo de 
     'aria-checked',
     'true',
   );
-  await expect.poll(() => primaria(page)).toBe('#2e7d32');
+  await expect.poll(() => primaria(page)).toBe('#2b7a2f');
 
   // Amarelo claro não dá leitura no branco: o app avisa e usa um tom mais escuro.
   await page.getByLabel('Outra cor').fill('#f5d000');

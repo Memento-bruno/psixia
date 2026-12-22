@@ -18,17 +18,20 @@ import { recibo } from '../documentos/textos';
 import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { EscolherImagem } from './Profissional';
 
+// Cada sugestão já passa na conta de contraste sobre os fundos da paleta nova (22/12): Verde,
+// Lilás e Terracota ficaram um tom mais escuros, para o app não avisar "clara demais" numa cor
+// que ele mesmo sugeriu.
 const SUGESTOES: { nome: string; cor: string }[] = [
   { nome: 'Cores do Psixia', cor: COR_PADRAO },
   { nome: 'Midnight Navy', cor: '#002941' },
   { nome: 'Azul-petróleo', cor: '#0e6b7c' },
   { nome: 'Verde-água', cor: '#0f766e' },
-  { nome: 'Verde', cor: '#2e7d32' },
+  { nome: 'Verde', cor: '#2b7a2f' },
   { nome: 'Roxo', cor: '#6d28d9' },
-  { nome: 'Lilás', cor: '#9d5bd2' },
+  { nome: 'Lilás', cor: '#8e4bc1' },
   { nome: 'Rosa', cor: '#be185d' },
   { nome: 'Vinho', cor: '#8f1d3a' },
-  { nome: 'Terracota', cor: '#c2410c' },
+  { nome: 'Terracota', cor: '#bf400c' },
   { nome: 'Grafite', cor: '#374151' },
 ];
 

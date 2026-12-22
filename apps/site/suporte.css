@@ -37,7 +37,7 @@
   margin: 0 auto;
 }
 .su-nav a {
-  color: #D6EFFA;
+  color: #d6effa;
   text-decoration: none;
   font-size: 0.92rem;
   padding: 8px 14px;
@@ -73,14 +73,14 @@
   font-size: 0.85rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #D6EFFA;
+  color: #d6effa;
 }
 .su-rotulo::before {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #B9E2F5;
+  background: #b9e2f5;
   box-shadow: 0 0 0 4px rgb(142 170 255 / 0.2);
 }
 .su-abertura h1 {
@@ -91,7 +91,7 @@
   line-height: 1;
 }
 .su-tom {
-  color: #B9E2F5;
+  color: #b9e2f5;
 }
 .su-lead {
   margin-top: 20px;
