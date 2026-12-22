@@ -106,7 +106,8 @@ test('layouts', async ({ page }, info) => {
     // vez dela, a janela cresce até caber tudo, espera as animações e fotografa a janela.
     const janela = page.viewportSize();
     const altura = await page.evaluate(() => document.documentElement.scrollHeight);
-    if (janela && altura > janela.height) {
+    // JANELA=1: só a janela (as telas da página inicial têm tamanho fixo).
+    if (!process.env.JANELA && janela && altura > janela.height) {
       await page.setViewportSize({ width: janela.width, height: altura });
       await page.waitForTimeout(1500);
     }

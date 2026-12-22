@@ -47,5 +47,24 @@ export default defineConfig({
         hasTouch: true,
       },
     },
+    // As telas da página inicial (apps/site/telas): com JANELA=1, só a janela, no tamanho de lá.
+    {
+      name: 'site-pc',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 1,
+      },
+    },
+    {
+      name: 'site-celular',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 360, height: 732 },
+        deviceScaleFactor: 1.5,
+        isMobile: true,
+        hasTouch: true,
+      },
+    },
   ],
 });

@@ -267,6 +267,8 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
           style={{ width: caixa.l, transform: `translateX(${caixa.x}px)` }}
         />
       )}
+      {/* flex-auto: o item cresce a partir do tamanho do nome; em 360 px, "Configurações" não
+          encosta nos vizinhos. */}
       {itens.map((it) =>
         it.link(
           <>
@@ -280,7 +282,7 @@ function BarraDeBaixo({ itens }: { itens: readonly ItemNavegacao[] }) {
               <RotuloFixo rotulo={it.rotulo} />
             </span>
           </>,
-          `relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 rounded-3xl px-1 text-[10.5px] leading-tight tracking-tight whitespace-nowrap no-underline transition-colors duration-300 max-[430px]:text-[10px] max-[380px]:px-0.5 max-[380px]:text-[9.5px] ${
+          `relative flex min-h-[52px] flex-auto flex-col items-center justify-center gap-0.5 rounded-3xl px-1 text-[10.5px] leading-tight tracking-tight whitespace-nowrap no-underline transition-colors duration-300 max-[430px]:text-[10px] max-[380px]:px-0.5 max-[380px]:text-[9.5px] ${
             it.ativo ? 'font-semibold text-texto' : 'barra-baixo-item font-medium'
           }`,
         ),
