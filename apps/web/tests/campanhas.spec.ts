@@ -271,7 +271,7 @@ test('campanha nova com o público escolhido: filtros, contagem e paciente escol
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
-  await page.getByRole('button', { name: 'Nova campanha' }).click();
+  await page.getByRole('button', { name: 'Criar campanha' }).click();
   const editor = page.getByRole('form', { name: 'Nova campanha' });
   await editor.getByLabel('Nome da campanha').fill('Convite para o grupo');
   await expect(editor.getByLabel('Para quem')).toHaveValue('personalizado');
@@ -471,7 +471,7 @@ test('celular: Campanhas não desliza para o lado e as explicações ficam no �
     });
   await page.getByRole('heading', { name: 'Campanhas', level: 1 }).tap();
   expect(await deslizam(), 'na lista').toEqual([]);
-  await page.getByRole('button', { name: 'Nova campanha' }).click();
+  await page.getByRole('button', { name: 'Criar campanha' }).click();
   await page.getByLabel('E-mail com visual').check();
   expect(await deslizam(), 'na campanha nova').toEqual([]);
   await page.getByRole('button', { name: 'Cancelar' }).click();

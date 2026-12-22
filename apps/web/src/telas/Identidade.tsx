@@ -18,16 +18,20 @@ import { recibo } from '../documentos/textos';
 import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { EscolherImagem } from './Profissional';
 
+// Cada sugestão já passa na conta de contraste sobre os fundos da paleta nova (22/12): Verde,
+// Lilás e Terracota ficaram um tom mais escuros, para o app não avisar "clara demais" numa cor
+// que ele mesmo sugeriu.
 const SUGESTOES: { nome: string; cor: string }[] = [
-  { nome: 'Azul do Psixia', cor: COR_PADRAO },
+  { nome: 'Cores do Psixia', cor: COR_PADRAO },
+  { nome: 'Midnight Navy', cor: '#002941' },
   { nome: 'Azul-petróleo', cor: '#0e6b7c' },
   { nome: 'Verde-água', cor: '#0f766e' },
-  { nome: 'Verde', cor: '#2e7d32' },
+  { nome: 'Verde', cor: '#2b7a2f' },
   { nome: 'Roxo', cor: '#6d28d9' },
-  { nome: 'Lilás', cor: '#9d5bd2' },
+  { nome: 'Lilás', cor: '#8e4bc1' },
   { nome: 'Rosa', cor: '#be185d' },
   { nome: 'Vinho', cor: '#8f1d3a' },
-  { nome: 'Terracota', cor: '#c2410c' },
+  { nome: 'Terracota', cor: '#bf400c' },
   { nome: 'Grafite', cor: '#374151' },
 ];
 
@@ -46,10 +50,10 @@ async function corDoLogo(logo: Imagem): Promise<string | null> {
 /** Um pedacinho do app pintado com a paleta, para ver antes como fica no claro e no escuro. */
 function Amostra({ paleta, tema }: { paleta: PaletaClinica; tema: 'claro' | 'escuro' }) {
   const t = paleta[tema];
-  const fundo = tema === 'claro' ? '#ffffff' : '#0f1115';
-  const superficie = tema === 'claro' ? '#f3f4f6' : '#1a1d24';
-  const texto = tema === 'claro' ? '#111827' : '#e7e9ee';
-  const suave = tema === 'claro' ? '#4b5563' : '#9aa1ad';
+  const fundo = tema === 'claro' ? '#ffffff' : '#121a21';
+  const superficie = tema === 'claro' ? '#e6eef3' : '#1a2630';
+  const texto = tema === 'claro' ? '#0b0b0b' : '#f3f6f8';
+  const suave = tema === 'claro' ? '#33434d' : '#b4c0c8';
   return (
     <div
       className="flex min-w-0 flex-1 flex-col gap-2 rounded-ui border border-borda p-3"

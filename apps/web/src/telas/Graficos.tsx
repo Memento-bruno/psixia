@@ -113,7 +113,7 @@ export function Colunas({
                   d={`M${x0},${BASE} V${BASE - h + r} Q${x0},${BASE - h} ${x0 + r},${BASE - h} H${x0 + barra - r} Q${x0 + barra},${BASE - h} ${x0 + barra},${BASE - h + r} V${BASE} Z`}
                   className="anim-barra"
                   style={{ '--i': i } as CSSProperties}
-                  fill="var(--primaria)"
+                  fill="var(--grafico)"
                   opacity={
                     foco === undefined || foco === i
                       ? destaque || !algumDestaque
@@ -185,7 +185,7 @@ export function NuvemPalavras({
                 '--i': i,
                 fontSize: `${0.8 + t * 1.1}rem`,
                 fontWeight: t > 0.6 ? 700 : t > 0.25 ? 600 : 400,
-                color: t > 0.4 ? 'var(--primaria)' : 'var(--texto-suave)',
+                color: t > 0.4 ? 'var(--grafico)' : 'var(--texto-suave)',
               } as CSSProperties
             }
           >

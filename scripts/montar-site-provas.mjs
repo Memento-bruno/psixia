@@ -55,13 +55,19 @@ for (const p of PROVAS)
 cpSync("apps/site", "site", { recursive: true });
 // As imagens da página inicial vão DENTRO do HTML (data:), para não dependerem de outro pedido:
 // redes de empresa que bloqueiam os arquivos de imagem, mas deixam a página abrir, continuam mostrando tudo.
+// Cada imagem entra uma vez só (22/12): a página "Cinema" mostra algumas telas em dois lugares, e
+// repetir os dados dentro do HTML deixava a página 350 kB mais pesada. A repetição segue como
+// arquivo, e o cinema.js usa a cópia de dentro (data-tela) se o arquivo não chegar.
 {
   const html = readFileSync("site/index.html", "utf8");
+  const vistas = new Set();
   const dentro = html.replace(
     /(?<!id="historia-imagem" )(src|poster)="\.\/telas\/([\w-]+)\.webp"/g,
-    (_, atributo, nome) => {
+    (igual, atributo, nome) => {
+      if (vistas.has(nome)) return igual;
+      vistas.add(nome);
       const dados = readFileSync(`site/telas/${nome}.webp`).toString("base64");
-      return `${atributo}="data:image/webp;base64,${dados}"`;
+      return `${atributo}="data:image/webp;base64,${dados}" data-tela="${nome}"`;
     },
   );
   writeFileSync("site/index.html", dentro);

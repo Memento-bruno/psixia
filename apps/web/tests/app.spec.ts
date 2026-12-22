@@ -109,7 +109,8 @@ test('tema escuro fica guardado', async ({ page }) => {
   const fundo = await page.evaluate(
     () => getComputedStyle(document.documentElement).backgroundColor,
   );
-  expect(fundo).toBe('rgb(15, 17, 21)');
+  // Paleta nova (21/12): o fundo do tema escuro é o Raven Black.
+  expect(fundo).toBe('rgb(11, 11, 11)');
 });
 
 test('financeiro usa a mesma conta da lista', async ({ page }) => {

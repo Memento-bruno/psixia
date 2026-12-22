@@ -1044,7 +1044,7 @@ export function GraficoHumor({ dias }: { dias: DiaDiario[] }) {
           <polyline
             points={pontos.map((p, i) => `${x(i)},${y(p.humor)}`).join(' ')}
             fill="none"
-            stroke="var(--primaria)"
+            stroke="var(--grafico)"
             strokeWidth={2}
             strokeLinejoin="round"
           />
@@ -1055,7 +1055,7 @@ export function GraficoHumor({ dias }: { dias: DiaDiario[] }) {
               cx={x(i)}
               cy={y(p.humor)}
               r={4}
-              fill="var(--primaria)"
+              fill="var(--grafico)"
               stroke="var(--superficie-elevada)"
               strokeWidth={2}
             />

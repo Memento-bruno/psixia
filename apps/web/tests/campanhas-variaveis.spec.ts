@@ -7,7 +7,7 @@ test('botão de variáveis: lista as possíveis e insere no cursor', async ({ pa
   await usarExemplo(page);
   await nav(page).getByRole('link', { name: 'Campanhas' }).click();
 
-  await page.getByRole('button', { name: 'Nova campanha' }).click();
+  await page.getByRole('button', { name: 'Criar campanha' }).click();
   const editor = page.getByRole('form', { name: 'Nova campanha' });
   const mensagem = editor.getByLabel('Mensagem');
   await mensagem.fill('Oi, ! Abraço.');

@@ -35,11 +35,14 @@ export function AntesDaSessao({
   ficha: daTela,
   className = '',
   titulo = 'Antes da sessão',
+  empilhado = false,
 }: {
   pacienteId: string;
   ficha?: FichaPaciente;
   className?: string;
   titulo?: string;
+  /** Na ficha, o cartão é estreito: as três partes ficam uma embaixo da outra. */
+  empilhado?: boolean;
 }) {
   const [carregada, setCarregada] = useState<FichaPaciente | null>();
   const [metas, setMetas] = useState<Meta[]>();
@@ -102,7 +105,7 @@ export function AntesDaSessao({
           </Info>
         </h2>
       </header>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className={`grid gap-3 ${empilhado ? '' : 'md:grid-cols-3'}`}>
         <div className="flex min-w-0 flex-col gap-1.5">
           <h3 className="m-0 flex items-center gap-1.5 text-xs font-semibold text-texto-suave">
             <AlertCircle size={13} aria-hidden />

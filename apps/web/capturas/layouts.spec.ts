@@ -12,7 +12,7 @@ async function ir(page: Page, url: string) {
   await page.waitForTimeout(1800);
 }
 
-const TELAS: [string, string][] = [
+const TELAS: [nome: string, url: string, clique?: string][] = [
   ['painel', '/painel'],
   ['agenda', '/agenda'],
   ['agenda-pedidos', '/agenda/pedidos'],
@@ -21,6 +21,16 @@ const TELAS: [string, string][] = [
   ['pacientes-espera', '/pacientes/espera'],
   ['pacientes-supervisao', '/pacientes/supervisao'],
   ['ficha', '/pacientes/11'],
+  ['ficha-sessoes', '/pacientes/11?secao=sessoes'],
+  ['ficha-plano', '/pacientes/11?secao=plano'],
+  ['ficha-financeiro', '/pacientes/11?secao=financeiro'],
+  ['ficha-anamnese', '/pacientes/11?secao=anamnese'],
+  ['ficha-historico', '/pacientes/11?secao=historico'],
+  ['ficha-questionarios', '/pacientes/11?secao=questionarios'],
+  ['ficha-documentos', '/pacientes/11?secao=documentos'],
+  ['ficha-casa', '/pacientes/11?secao=casa'],
+  ['ficha-prontuario', '/pacientes/11?secao=prontuario'],
+  ['ficha-cadastro', '/pacientes/11?secao=cadastro'],
   ['ficha-editar', '/pacientes/11/editar'],
   ['sessao-nova', '/pacientes/11/sessoes/nova'],
   ['financeiro', '/financeiro'],
@@ -28,6 +38,9 @@ const TELAS: [string, string][] = [
   ['financeiro-recibos', '/financeiro/recibos'],
   ['financeiro-mes', '/financeiro/2026-10'],
   ['campanhas', '/campanhas'],
+  // Com um terceiro item, a captura clica antes no botão com esse nome (o começo dele).
+  ['campanhas-aberta', '/campanhas', 'Recuperar'],
+  ['campanhas-criar', '/campanhas', 'Criar campanha'],
   ['campanhas-whatsapp', '/campanhas/whatsapp-business'],
   ['campanhas-google', '/campanhas/perfil-google'],
   ['configuracoes', '/configuracoes'],
@@ -58,6 +71,8 @@ const TELAS: [string, string][] = [
 test('layouts', async ({ page }, info) => {
   test.setTimeout(900_000);
   const qual = info.project.name;
+  // HORA=2026-12-21T14:40:00-03:00 fixa o relógio (o Início mostra o dia pela hora).
+  if (process.env.HORA) await page.clock.setFixedTime(new Date(process.env.HORA));
   await entrarNoApp(page);
   await ir(page, '/configuracoes/banco');
   await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
@@ -73,12 +88,33 @@ test('layouts', async ({ page }, info) => {
     .nth(2)
     .getAttribute('href');
   const id = /pacientes\/([^/?#]+)/.exec(href ?? '')?.[1] ?? '11';
-  for (const [nome, url0] of TELAS) {
+  for (const [nome, url0, clique] of TELAS) {
     if (so && !so.includes(nome)) continue;
     const url = url0.replace('/11', `/${id}`);
+    // A ficha só lê ?secao ao abrir: sai dela antes, para a aba pedida valer.
+    if (url.includes('?secao=')) await ir(page, '/pacientes');
     await ir(page, url);
+    if (clique) {
+      await page
+        .getByRole('button', { name: new RegExp(`^${clique}`) })
+        .first()
+        .click();
+      await page.waitForTimeout(600);
+    }
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/${nome}.png`, fullPage: true });
+    // A foto da página inteira reinicia as animações de entrada (o Chromium refaz a tela): em
+    // vez dela, a janela cresce até caber tudo, espera as animações e fotografa a janela.
+    const janela = page.viewportSize();
+    const altura = await page.evaluate(() => document.documentElement.scrollHeight);
+    // JANELA=1: só a janela (as telas da página inicial têm tamanho fixo).
+    if (!process.env.JANELA && janela && altura > janela.height) {
+      await page.setViewportSize({ width: janela.width, height: altura });
+      await page.waitForTimeout(1500);
+    }
+    await page.screenshot({
+      path: `${SAIDA}/${qual}${process.env.ESCURO ? '-escuro' : ''}/${nome}.png`,
+    });
+    if (janela) await page.setViewportSize(janela);
     // Largura útil: quanto do <main> o conteúdo ocupa.
     const medida = await page.evaluate(() => {
       const main = document.querySelector('main');
@@ -88,6 +124,20 @@ test('layouts', async ({ page }, info) => {
       return { h1x: h1 ? Math.round(h1.x) : null, larg, vw: innerWidth };
     });
     console.log(qual, nome, JSON.stringify(medida));
+    if (process.env.DUMP) {
+      console.log(
+        await page.evaluate(
+          (sel) =>
+            [...document.querySelectorAll(sel)]
+              .map((e) => {
+                const r = e.getBoundingClientRect();
+                return `${e.className.toString().slice(0, 60)} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} op=${getComputedStyle(e).opacity}`;
+              })
+              .join('\n'),
+          process.env.DUMP,
+        ),
+      );
+    }
   }
   if (!so || so.includes('sessao')) {
     await ir(page, `/pacientes/${id}`);
@@ -99,7 +149,10 @@ test('layouts', async ({ page }, info) => {
     const sessao = /sessoes\/([^/?#]+)/.exec(links[0] ?? '')?.[1];
     if (sessao) {
       await ir(page, `/pacientes/${id}/sessoes/${sessao}`);
-      await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/sessao.png`, fullPage: true });
+      await page.screenshot({
+        path: `${SAIDA}/${qual}${process.env.ESCURO ? '-escuro' : ''}/sessao.png`,
+        fullPage: true,
+      });
     }
   }
 });

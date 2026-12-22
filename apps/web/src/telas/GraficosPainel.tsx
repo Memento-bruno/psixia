@@ -1,5 +1,5 @@
 // Gráficos do painel novo (redesign, 2026-10-23), em SVG puro como os da Fase 5: nada a baixar,
-// funciona sem internet, segue a cor da clínica (var(--primaria)) e o modo escuro.
+// funciona sem internet, usa os azuis da paleta (var(--grafico)) e o modo escuro.
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import type { CelulaHorario, Cenarios } from '../app/analises';
 import { DIAS_SEMANA } from '../app/analises';
@@ -17,9 +17,9 @@ const DURACAO_LINHA = 1;
 
 /** As três linhas da previsão: além da cor, o traço diferencia (quem não distingue cores lê igual). */
 export const CENARIOS = [
-  { chave: 'melhor', nome: 'Melhor cenário', cor: '#0f766e', traco: undefined },
-  { chave: 'medio', nome: 'Cenário médio', cor: 'var(--primaria-forte)', traco: '6 4' },
-  { chave: 'pior', nome: 'Pior cenário', cor: '#c2410c', traco: '2 4' },
+  { chave: 'melhor', nome: 'Melhor cenário', cor: 'var(--positivo)', traco: undefined },
+  { chave: 'medio', nome: 'Cenário médio', cor: 'var(--texto-fraco)', traco: '6 4' },
+  { chave: 'pior', nome: 'Pior cenário', cor: 'var(--negativo)', traco: '2 4' },
 ] as const;
 
 /**
@@ -251,7 +251,7 @@ export function GraficoMensal({
               width={largura}
               height={BASE - TOPO + 6}
               rx={6}
-              fill="var(--primaria)"
+              fill="var(--grafico)"
               opacity={0.07}
             />
           ) : null,
@@ -318,19 +318,18 @@ export function GraficoMensal({
             if (q.valor === null || q.valor <= 0) return null;
             const topo = y(q.valor);
             const pago = q.pago ?? null;
+            // Mês fora de foco: azul mais claro, sem transparência (o azul sobre o areia virava cinza).
+            const fora = foco !== undefined && foco !== i;
             return (
-              <g
-                key={q.longo}
-                opacity={(foco === undefined || foco === i ? 1 : 0.45) * (apagado(i) ? 0.4 : 1)}
-              >
+              <g key={q.longo} opacity={apagado(i) ? 0.4 : 1}>
                 <rect
                   x={x(i) - barra / 2}
                   y={topo}
                   width={barra}
                   height={Math.max(BASE - topo, 2)}
                   rx={5}
-                  fill="var(--primaria)"
-                  opacity={q.parcial ? 0.25 : 0.35}
+                  fill="var(--grafico-suave)"
+                  opacity={(q.parcial ? 0.6 : 1) * (fora ? 0.55 : 1)}
                   className="anim-barra"
                   style={{ '--i': i } as CSSProperties}
                 />
@@ -341,7 +340,7 @@ export function GraficoMensal({
                     width={barra}
                     height={Math.max(BASE - y(pago), 2)}
                     rx={5}
-                    fill="var(--primaria)"
+                    fill={fora ? 'var(--grafico-apagado)' : 'var(--grafico)'}
                     opacity={q.parcial ? 0.6 : 1}
                     className="anim-barra"
                     style={{ '--i': i } as CSSProperties}
@@ -366,7 +365,7 @@ export function GraficoMensal({
                 {pts.length > 1 && (
                   <path
                     d={`${caminho(pts)} L${x(pts.at(-1)?.i ?? 0)},${BASE} L${x(pts[0]?.i ?? 0)},${BASE} Z`}
-                    fill="var(--primaria)"
+                    fill="var(--grafico)"
                     opacity={0.08}
                     // A área vem junto com o traço, da esquerda para a direita.
                     className="anim-varrer"
@@ -376,7 +375,7 @@ export function GraficoMensal({
                   d={caminho(pts)}
                   pathLength={1}
                   fill="none"
-                  stroke="var(--primaria)"
+                  stroke="var(--grafico)"
                   strokeWidth={2.5}
                   strokeLinejoin="round"
                   className="anim-linha"
@@ -387,7 +386,7 @@ export function GraficoMensal({
                     cx={x(q.i)}
                     cy={y(q.v)}
                     r={foco === q.i ? 5 : 3.5}
-                    fill="var(--primaria)"
+                    fill="var(--grafico)"
                     opacity={apagado(q.i) ? 0.4 : 1}
                     className="anim-ponto"
                     style={{ '--t': posicaoNaLinha(q.i, pts) } as CSSProperties}
@@ -437,7 +436,7 @@ export function GraficoMensal({
         {comPrevisao && (
           // A previsão continua de onde o realizado parou: só começa quando ele termina.
           <g className="anim-varrer" style={{ '--atraso': `${DURACAO_LINHA}s` } as CSSProperties}>
-            <path d={faixa()} fill="var(--primaria)" opacity={0.08} />
+            <path d={faixa()} fill="var(--grafico)" opacity={0.08} />
             {CENARIOS.map((c) => {
               const pts = linhaCenario(c.chave);
               return (
@@ -481,7 +480,7 @@ export function GraficoMensal({
                   largura={largura}
                   texto={rotulo(q.v)}
                   abaixo={y(q.v) < TOPO + 14}
-                  cor="var(--primaria-forte)"
+                  cor="var(--grafico-forte)"
                 />
               ))}
           </g>
@@ -622,7 +621,7 @@ export function BarrasDeitadas({
           <span className="truncate text-texto-suave">{i.nome}</span>
           <span className="h-2.5 rounded-full bg-superficie">
             <span
-              className="anim-barra-deitada block h-2.5 rounded-full bg-primaria"
+              className="anim-barra-deitada block h-2.5 rounded-full bg-grafico"
               style={{ width: `${(i.valor / max) * 100}%`, '--i': n } as CSSProperties}
             />
           </span>
@@ -642,9 +641,12 @@ export function ColunasPares({
   rotulo,
   aoEscolher,
   formatar = String,
-  cores = ['var(--primaria)', '#e8875a'],
+  cores = ['var(--grafico)', 'color-mix(in oklab, var(--grafico) 40%, var(--fundo))'],
+  apagarOutros = true,
 }: {
   pontos: readonly { curto: string; longo: string; a: number; b: number; marcado?: boolean }[];
+  /** Com um mês marcado, os outros ficam apagados (filtro do painel). No Financeiro, não. */
+  apagarOutros?: boolean;
   nomes: [string, string];
   rotulo: string;
   /** Tocar num mês escolhe esse mês no filtro. */
@@ -654,7 +656,7 @@ export function ColunasPares({
   cores?: [string, string];
 }) {
   const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
-  const algumMarcado = pontos.some((p) => p.marcado);
+  const algumMarcado = apagarOutros && pontos.some((p) => p.marcado);
   const animar = useAnimarAoVer<HTMLDivElement>();
   return (
     <div ref={animar} className="flex flex-col gap-2">
@@ -783,7 +785,7 @@ export function MapaDeCalor({ celulas }: { celulas: readonly CelulaHorario[] }) 
                       style={
                         {
                           background: c
-                            ? `color-mix(in oklab, var(--primaria) ${Math.round(12 + t * 88)}%, transparent)`
+                            ? `color-mix(in oklab, var(--grafico) ${Math.round(12 + t * 88)}%, transparent)`
                             : 'var(--superficie)',
                           // Esquenta da esquerda para a direita, linha por linha; as mais cheias
                           // (t perto de 1) levam mais tempo para chegar ao tom forte.
@@ -852,9 +854,9 @@ export function NuvemBonita({
   if (palavras.length === 0)
     return <p className="m-0 text-sm text-texto-suave">Sem evoluções escritas neste período.</p>;
   const tons = [
-    'var(--primaria)',
-    '#0f766e',
-    'color-mix(in oklab, var(--primaria) 70%, var(--texto-fraco))',
+    'var(--grafico)',
+    'var(--grafico-forte)',
+    'color-mix(in oklab, var(--grafico) 70%, var(--texto-fraco))',
   ];
   const { caixa } = nuvem;
   return (
@@ -884,7 +886,7 @@ export function NuvemBonita({
           className="flex h-80 items-center justify-center rounded-2xl p-3"
           style={{
             background:
-              'radial-gradient(ellipse at center, color-mix(in oklab, var(--primaria) 7%, transparent) 0%, transparent 70%)',
+              'radial-gradient(ellipse at center, color-mix(in oklab, var(--grafico) 7%, transparent) 0%, transparent 70%)',
           }}
         >
           <svg
@@ -902,7 +904,7 @@ export function NuvemBonita({
                 fontWeight={pesoDaFonte(p.peso)}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill={p.peso > 0.7 ? 'var(--primaria-forte)' : tons[i % 3]}
+                fill={p.peso > 0.7 ? 'var(--grafico-forte)' : tons[i % 3]}
                 opacity={0.6 + p.peso * 0.4}
                 // Do centro para fora: a mais citada aparece primeiro.
                 className="anim-palavra"

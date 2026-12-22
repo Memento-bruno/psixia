@@ -655,13 +655,13 @@ function Evolucao({ aplicacoes }: { aplicacoes: Aplicacao[] }) {
         <polyline
           points={pontos.map((p, i) => `${x(i)},${y(p.pontuacao)}`).join(' ')}
           fill="none"
-          stroke="var(--primaria)"
+          stroke="var(--grafico)"
           strokeWidth={2}
           strokeLinejoin="round"
         />
         {pontos.map((p, i) => (
           <g key={p.id}>
-            <circle cx={x(i)} cy={y(p.pontuacao)} r={3.5} fill="var(--primaria)" />
+            <circle cx={x(i)} cy={y(p.pontuacao)} r={3.5} fill="var(--grafico)" />
             <text
               x={x(i)}
               y={y(p.pontuacao) - 7}

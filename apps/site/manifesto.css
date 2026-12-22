@@ -106,7 +106,7 @@
   height: 300px;
   right: 30%;
   top: -120px;
-  background: #7c5cff;
+  background: #6fa8c2;
   opacity: 0.35;
 }
 .mf-abertura {
@@ -126,14 +126,14 @@
   font-size: 0.85rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #c9d6ff;
+  color: #d6effa;
 }
 .mf-rotulo::before {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #8eaaff;
+  background: #b9e2f5;
   box-shadow: 0 0 0 4px rgb(142 170 255 / 0.2);
 }
 .mf-titulo {
@@ -181,7 +181,7 @@
   }
 }
 .mf-tom {
-  background: linear-gradient(100deg, #8eaaff 0%, #c4b5fd 45%, #7dd3fc 100%);
+  background: linear-gradient(100deg, #b9e2f5 0%, #b6dfed 45%, #7dd3fc 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -243,7 +243,7 @@
   flex: none;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #7dd3fc, #c4b5fd);
+  background: linear-gradient(135deg, #7dd3fc, #b6dfed);
   color: #0b0f1c;
 }
 .mf-legenda-icone svg {
@@ -344,7 +344,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 5px;
-  background: linear-gradient(#2549b8, #7c5cff, #38bdf8);
+  background: linear-gradient(#0b0b0b, #6fa8c2, #b6dfed);
 }
 .mf-aspas {
   width: 40px;
@@ -436,8 +436,8 @@
 }
 .mf-compromisso-destaque {
   background:
-    radial-gradient(120% 80% at 100% 0%, rgb(124 92 255 / 0.55), transparent 60%),
-    linear-gradient(160deg, #2549b8, #1a3587);
+    radial-gradient(120% 80% at 100% 0%, rgb(111 168 194 / 0.55), transparent 60%),
+    linear-gradient(160deg, #0b0b0b, #002941);
   color: #fff;
 }
 .mf-compromisso-destaque p {
@@ -519,9 +519,9 @@
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    rgb(125 211 252 / 0.45),
-    rgb(124 92 255 / 0.3) 45%,
-    rgb(37 73 184 / 0.15) 70%,
+    rgb(182 223 237 / 0.45),
+    rgb(111 168 194 / 0.3) 45%,
+    rgb(0 41 65 / 0.15) 70%,
     transparent
   );
 }
@@ -582,7 +582,7 @@
     bottom: auto;
     width: auto;
     height: 2px;
-    background: linear-gradient(90deg, rgb(255 255 255 / 0.4), rgb(125 211 252 / 0.6));
+    background: linear-gradient(90deg, rgb(255 255 255 / 0.4), rgb(182 223 237 / 0.6));
   }
 }
 .mf-marco {
@@ -605,8 +605,8 @@
   }
 }
 .mf-passo-agora .mf-marco {
-  border-color: #8eaaff;
-  background: #8eaaff;
+  border-color: #b9e2f5;
+  background: #b9e2f5;
   box-shadow: 0 0 0 6px rgb(142 170 255 / 0.2);
 }
 .mf-passo-futuro .mf-marco {
@@ -615,9 +615,9 @@
   left: -6px;
   top: -6px;
   border: none;
-  background: linear-gradient(135deg, #7dd3fc, #c4b5fd);
+  background: linear-gradient(135deg, #7dd3fc, #b6dfed);
   color: #0b0f1c;
-  box-shadow: 0 0 40px rgb(125 211 252 / 0.6);
+  box-shadow: 0 0 40px rgb(182 223 237 / 0.6);
 }
 @media (min-width: 820px) {
   .mf-passo-futuro .mf-marco {
@@ -643,7 +643,7 @@
   font-size: 0.78rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #a9c1ff;
+  color: #b9e2f5;
 }
 .mf-trilha strong {
   color: #fff;
@@ -667,7 +667,7 @@
 .mf-selo-grande {
   width: 72px;
   height: 72px;
-  box-shadow: 0 20px 50px -18px rgb(37 73 184 / 0.7);
+  box-shadow: 0 20px 50px -18px rgb(0 41 65 / 0.7);
 }
 .mf-selo-grande svg {
   width: 26px;

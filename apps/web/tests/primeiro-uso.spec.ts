@@ -33,7 +33,10 @@ test('tutorial: escolha no começo; "Pular o tutorial" fecha para sempre', async
   await expect(escolha.getByRole('button', { name: /Tutorial rápido/ })).toBeVisible();
   await escolha.getByRole('button', { name: /Pular o tutorial/ }).click();
   await expect(escolha).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem('psixia.tutorial.v2'))).toBe('visto');
+  // A marca é gravada quando a janela avisa que fechou, um instante depois de sumir da tela.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('psixia.tutorial.v2')))
+    .toBe('visto');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Vamos começar' })).toBeVisible({
     timeout: 20_000,

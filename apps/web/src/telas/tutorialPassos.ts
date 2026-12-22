@@ -328,7 +328,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Campanhas',
     titulo: 'Campanhas: mensagens para os pacientes',
     texto:
-      'Escolha a campanha, como mandar (WhatsApp ou e-mail), a mensagem e quem recebe. Cada paciente recebe uma mensagem só dele, e nada sai sem você confirmar. Algumas ideias:',
+      'Escolha para quem mandar, o que dizer e como mandar (WhatsApp ou e-mail). Cada paciente recebe uma mensagem só dele, e nada sai sem você confirmar. Algumas ideias:',
     lista: [
       'Lembrete da sessão de amanhã',
       'Feliz aniversário',
@@ -347,9 +347,9 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Campanhas',
     titulo: 'Crie a sua campanha',
     texto:
-      'Em "Nova campanha" você escreve a sua, com variáveis como o nome do paciente e a próxima sessão. O Kit WhatsApp Business e o Perfil no Google trazem textos prontos para divulgar o consultório.',
+      'Em "Criar campanha" você escreve a sua, com variáveis como o nome do paciente e a próxima sessão. O Kit WhatsApp Business e o Perfil no Google trazem textos prontos para divulgar o consultório.',
     rota: '/campanhas',
-    alvo: comTexto('button', 'Nova campanha'),
+    alvo: comTexto('button', 'Criar campanha'),
     inventados: true,
     modos: COMPLETO,
   },

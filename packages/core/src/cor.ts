@@ -26,12 +26,34 @@ export type PaletaClinica = {
   ajustada: boolean;
 };
 
-/** A cor de sempre do Psixia (estilo Clínico). Sem cor da clínica, nada muda. */
-export const COR_PADRAO = '#2549b8';
+/**
+ * A cor de sempre do Psixia: Raven Black (paleta do Bruno, 21/12/2026). Sem cor da clínica, nada
+ * muda. No escuro ela vira Powder Blue (tokens.css), por isso tem paleta própria em `paletaClinica`.
+ */
+export const COR_PADRAO = '#0b0b0b';
 
-/** Fundos em que a cor primária aparece como texto (tokens.css). */
-const FUNDOS_CLARO = ['#ffffff', '#f3f4f6'];
-const FUNDOS_ESCURO = ['#0f1115', '#1a1d24', '#15181e'];
+/** As cores de sempre, iguais às de tokens.css. Documentos saem em Midnight Navy. */
+const PALETA_PADRAO: PaletaClinica = {
+  base: COR_PADRAO,
+  claro: {
+    primaria: '#0b0b0b',
+    primariaForte: '#002941',
+    sobrePrimaria: '#ffffff',
+    foco: '#002941',
+  },
+  escuro: {
+    primaria: '#b9e2f5',
+    primariaForte: '#ddf1fa',
+    sobrePrimaria: '#0b0b0b',
+    foco: '#b9e2f5',
+  },
+  documento: '#002941',
+  ajustada: false,
+};
+
+/** Fundos em que a cor primária aparece como texto (tokens.css: fundo, campos, cartões). */
+const FUNDOS_CLARO = ['#ffffff', '#f1f6f9', '#e6eef3'];
+const FUNDOS_ESCURO = ['#0b0b0b', '#121a21', '#1a2630'];
 const CONTRASTE = 4.5;
 
 export function lerHex(hex: string): Rgb | null {
@@ -134,6 +156,7 @@ export function paletaClinica(hex: string): PaletaClinica | null {
   const rgb = lerHex(hex);
   if (!rgb) return null;
   const base = paraHex(rgb);
+  if (base === COR_PADRAO) return PALETA_PADRAO;
   const ok = paraOklch(rgb);
   // Cinzas não têm tom: o ajuste só mexe na claridade, então tudo continua cinza.
   const cor = ok.c < 0.02 ? { ...ok, c: 0 } : ok;

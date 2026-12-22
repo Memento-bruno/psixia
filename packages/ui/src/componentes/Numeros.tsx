@@ -16,7 +16,7 @@ export function FaixaDeNumeros({ itens }: { itens: readonly Numero[] }) {
         >
           <dt className="text-xs text-texto-suave">{n.rotulo}</dt>
           <dd
-            className={`m-0 text-lg font-bold tabular-nums ${n.tom === 'perigo' ? 'text-perigo' : ''}`}
+            className={`numero-leve m-0 text-[26px] tabular-nums ${n.tom === 'perigo' ? 'text-perigo' : ''}`}
           >
             {n.valor}
           </dd>

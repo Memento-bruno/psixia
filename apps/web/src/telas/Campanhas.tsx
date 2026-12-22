@@ -7,7 +7,6 @@
 import { COR_PADRAO, dataBr, hojeLocal } from '@psixia/core';
 import {
   Botao,
-  Cabecalho,
   CampoArea,
   CampoEscolha,
   CampoTexto,
@@ -26,6 +25,7 @@ import {
   MapPin,
   Megaphone,
   MessageCircle,
+  Pencil,
   Plus,
   Send,
   ShieldCheck,
@@ -34,6 +34,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  type CSSProperties,
   type FormEvent,
   type ReactNode,
   useCallback,
@@ -109,6 +110,27 @@ const NOVA: Campanha = {
   filtro: FILTRO_VAZIO,
   categoria: 'relacionamento',
 };
+
+/**
+ * Os grupos em palavras de gente, na ordem em que aparecem na pergunta "para quem?" (layout novo,
+ * 22/12). "Escolher as pessoas" (personalizado) vem por último, separado.
+ */
+const QUEM: Record<Publico, string> = {
+  sessao_amanha: 'Quem tem sessão amanhã',
+  se_afastando: 'Quem está se afastando',
+  faltou_sem_remarcar: 'Quem faltou e não remarcou',
+  sem_proxima: 'Quem está sem sessão marcada',
+  nao_voltou_inicio: 'Quem não voltou depois do início',
+  tempo_medio: 'Quem está perto do tempo médio',
+  inativos: 'Quem parou de vir',
+  inativos_antigos: 'Quem parou há mais tempo',
+  aniversariantes: 'Aniversariantes da semana',
+  aniversario_inativos: 'Aniversariantes que pararam de vir',
+  aniversario_terapia: 'Quem faz aniversário de terapia',
+  ativos: 'Todos os ativos',
+  personalizado: 'Escolher as pessoas',
+};
+const GRUPOS = (Object.keys(QUEM) as Publico[]).filter((g) => g !== 'personalizado');
 
 /** O cartão de categoria aberto, neste aparelho (`FECHADAS`: ela fechou todos). */
 const CHAVE_ABERTA = 'psixia.campanhas.categoriaAberta';
@@ -219,8 +241,41 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
     [estado, campanhas, pacientes, hoje, pix],
   );
 
+  // Layout novo (22/12): a tela começa pela pergunta "para quem?", com quantas pessoas cada
+  // grupo tem hoje. Tocar num grupo já abre a campanha nova com ele escolhido.
+  const quantos = useMemo(
+    () =>
+      estado
+        ? new Map(
+            GRUPOS.map((g) => [
+              g,
+              listaDaCampanha({ ...NOVA, publico: g }, pacientes, estado, hoje, pix).contatar
+                .length,
+            ]),
+          )
+        : new Map<Publico, number>(),
+    [estado, pacientes, hoje, pix],
+  );
+
   if (!estado) return null;
   const lista = atual ? listas.get(atual.id) : undefined;
+  const criando = !!editando && !editando.id;
+
+  /** Começa uma campanha nova para um grupo, com o texto sugerido dele (quando existe). */
+  function criar(publico: Publico) {
+    const sugerida = CAMPANHAS_PADRAO.find((c) => c.publico === publico);
+    setEmMassa(null);
+    setEditando(
+      publico === 'personalizado'
+        ? { ...NOVA }
+        : {
+            ...NOVA,
+            publico,
+            nome: QUEM[publico],
+            ...(sugerida ? { assunto: sugerida.assunto, texto: sugerida.texto } : {}),
+          },
+    );
+  }
 
   /** O editor da campanha: em cima para uma campanha nova; no passo 3 para a que está aberta. */
   const editor = (campanha: Campanha) => (
@@ -244,70 +299,179 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
     />
   );
 
-  return (
+  const comoMandar = atual && lista && (
     <>
-      <Cabecalho
-        titulo="Campanhas"
-        acao={
-          <div className="flex flex-wrap gap-2">
-            {/* Grupo F (06/11): os textos prontos para o WhatsApp Business. */}
-            <Link to="/campanhas/whatsapp-business" className={estiloBotao({})}>
-              <MessageCircle size={16} aria-hidden />
-              Kit WhatsApp Business
-            </Link>
-            {/* Perfil no Google (briefing 2, 06/11): os textos para o Perfil da Empresa. */}
-            <Link to="/campanhas/perfil-google" className={estiloBotao({})}>
-              <MapPin size={16} aria-hidden />
-              Perfil no Google
-            </Link>
-            <Botao onClick={() => setOrganizando((x) => !x)}>
-              <FolderTree size={16} aria-hidden />
-              Categorias
+      {lista.contatar.length === 0 && !emMassa && (
+        <p className="m-0 text-sm text-texto-suave">
+          Ninguém para contatar agora; veja o motivo no passo 1.
+        </p>
+      )}
+      {!emMassa && lista.contatar.length > 0 && !/DD\/MM/.test(atual.texto) && (
+        <div className="flex flex-wrap gap-2">
+          <Botao
+            variante="primaria"
+            onClick={() => setEmMassa({ tipo: 'whatsapp' })}
+            disabled={!lista.contatar.some((a) => a.celular)}
+          >
+            <ListOrdered size={16} aria-hidden />
+            WhatsApp em sequência, grátis ({lista.contatar.filter((a) => a.celular).length})
+          </Botao>
+          <Botao
+            onClick={() => setEmMassa({ tipo: 'email' })}
+            disabled={!lista.contatar.some((a) => a.email)}
+          >
+            <Send size={16} aria-hidden />
+            E-mail para todos ({lista.contatar.filter((a) => a.email).length})
+          </Botao>
+          {estado.whatsappApi && (
+            <Botao
+              onClick={() => setEmMassa({ tipo: 'whatsappApi' })}
+              disabled={!atual.modeloMeta || !lista.contatar.some((a) => a.celular)}
+              title={
+                atual.modeloMeta
+                  ? undefined
+                  : 'Escreva o nome do modelo aprovado na Meta em Editar mensagem'
+              }
+            >
+              <Zap size={16} aria-hidden />
+              WhatsApp automático ({lista.contatar.filter((a) => a.celular).length})
             </Botao>
-            <Botao variante="primaria" onClick={() => setEditando({ ...NOVA })}>
-              <Plus size={16} aria-hidden />
-              Nova campanha
-            </Botao>
-          </div>
-        }
-      />
-      <div className="flex flex-col gap-4 px-4 pt-4 pb-8 lg:px-6">
-        {/* As explicações ficam no ⓘ (pedido do Bruno, 31/10); a garantia principal continua à vista. */}
-        <p className="m-0 flex items-center gap-2 text-sm text-texto">
-          <ShieldCheck size={18} aria-hidden className="shrink-0 text-primaria" />
-          <span>Nada é enviado sem você confirmar.</span>
-          <Info rotulo="Sobre as campanhas">
-            Lembretes de sessão e mensagens para quem está se afastando ou parou de vir. Cada
-            paciente recebe uma mensagem só dele, com o nome dele: ninguém vê o contato de outro
-            paciente. Pacientes de alta não entram, e quem pedir para não receber fica de fora.
+          )}
+        </div>
+      )}
+      {!emMassa && estado.whatsappApi && !atual.modeloMeta && lista.contatar.length > 0 && (
+        <p className="m-0 flex items-center gap-1.5 text-xs text-texto-suave">
+          WhatsApp automático: falta o modelo da Meta.
+          <Info rotulo="Sobre o modelo da Meta">
+            Cadastre o texto como modelo na Meta e escreva o nome dele em Editar mensagem.
           </Info>
         </p>
-        {contaMeta ? (
-          <PainelWhatsAppApi
-            config={estado.whatsappApi ?? null}
-            aoMudar={recarregar}
-            aoFechar={() => setContaMeta(false)}
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-texto-suave">WhatsApp:</span>
-            {estado.whatsappApi ? (
-              <Etiqueta tom="sucesso">automático ligado (API da Meta)</Etiqueta>
-            ) : (
-              <Etiqueta tom="neutro">fila grátis, um toque por paciente</Etiqueta>
-            )}
-            <Botao variante="fantasma" className="h-8 px-2.5" onClick={() => setContaMeta(true)}>
-              <Zap size={15} aria-hidden />
-              {estado.whatsappApi
-                ? 'Configurar envio automático'
-                : 'Ligar envio automático (pago à Meta)'}
-            </Botao>
-          </div>
+      )}
+      {emMassa?.tipo === 'whatsappApi' && estado.whatsappApi && atual.modeloMeta && (
+        <EnvioWhatsAppApi
+          key={atual.id}
+          alvos={lista.contatar.filter((a) => a.celular)}
+          campanha={{ ...atual, modeloMeta: atual.modeloMeta }}
+          config={estado.whatsappApi}
+          profissional={profissional}
+          aoRegistrar={recarregar}
+          aoFechar={() => setEmMassa(null)}
+        />
+      )}
+      {emMassa?.tipo === 'email' && (
+        <EnvioEmail
+          key={`${atual.id}:${emMassa.so ?? ''}`}
+          alvos={
+            emMassa.so
+              ? [...lista.contatar, ...lista.contatados].filter((a) => a.id === emMassa.so)
+              : lista.contatar.filter((a) => a.email)
+          }
+          campanha={atual}
+          marca={marca}
+          aoRegistrar={recarregar}
+          aoFechar={() => setEmMassa(null)}
+        />
+      )}
+      {emMassa?.tipo === 'whatsapp' && (
+        <FilaWhatsApp
+          key={atual.id}
+          alvos={lista.contatar.filter((a) => a.celular)}
+          campanha={atual}
+          profissional={profissional}
+          aoRegistrar={recarregar}
+          aoFechar={() => setEmMassa(null)}
+        />
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <header className="flex flex-wrap items-end gap-x-6 gap-y-3 px-4 pt-3 pb-4 lg:px-6">
+        <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+          <h1 className="titulo-tela m-0">Campanhas</h1>
+          {/* As explicações ficam no ⓘ (pedido do Bruno, 31/10); a garantia principal continua à vista. */}
+          <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-texto-suave">
+            <span>Mande a mesma mensagem para um grupo de pacientes.</span>
+            <span className="inline-flex items-center gap-1.5 text-texto">
+              <ShieldCheck size={16} aria-hidden className="shrink-0 text-primaria" />
+              <span>Nada é enviado sem você confirmar.</span>
+              <Info rotulo="Sobre as campanhas">
+                Lembretes de sessão e mensagens para quem está se afastando ou parou de vir. Cada
+                paciente recebe uma mensagem só dele, com o nome dele: ninguém vê o contato de outro
+                paciente. Pacientes de alta não entram, e quem pedir para não receber fica de fora.
+              </Info>
+            </span>
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {/* Grupo F (06/11): os textos prontos para o WhatsApp Business. */}
+          <Link to="/campanhas/whatsapp-business" className={estiloBotao({})}>
+            <MessageCircle size={16} aria-hidden />
+            Kit WhatsApp Business
+          </Link>
+          {/* Perfil no Google (briefing 2, 06/11): os textos para o Perfil da Empresa. */}
+          <Link to="/campanhas/perfil-google" className={estiloBotao({})}>
+            <MapPin size={16} aria-hidden />
+            Perfil no Google
+          </Link>
+          <Botao onClick={() => setOrganizando((x) => !x)}>
+            <FolderTree size={16} aria-hidden />
+            Categorias
+          </Botao>
+          <Botao variante="primaria" onClick={() => criar('personalizado')}>
+            <Plus size={16} aria-hidden />
+            Criar campanha
+          </Botao>
+        </div>
+      </header>
+      <div className="flex flex-col gap-5 px-4 pb-8 lg:px-6">
+        {/* Criando: a tela fica só com a campanha nova, um caminho só (Bruno, 21/12). */}
+        {criando && editando && editor(editando)}
+
+        {!criando && (
+          <section
+            aria-label="Criar campanha"
+            className="cartao-noite tema-noite anim-abrir flex flex-col gap-3 rounded-[26px] p-5 md:p-6"
+          >
+            <span className="rotulo-miudo">Nova campanha</span>
+            <h2 className="titulo-tela titulo-secao m-0">
+              Para quem você quer mandar uma mensagem?
+            </h2>
+            <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+              {GRUPOS.map((g, i) => {
+                const n = quantos.get(g) ?? 0;
+                return (
+                  <li key={g} className="max-md:w-full">
+                    <button
+                      type="button"
+                      onClick={() => criar(g)}
+                      title={PUBLICOS[g].descricao}
+                      className={`chip-noite anim-surgir ${n === 0 ? 'vazio' : ''}`}
+                      style={{ '--i': i } as CSSProperties}
+                    >
+                      <span className="min-w-0">{QUEM[g]}</span>
+                      <span className="chip-noite-n" title={`${n} para contatar hoje`}>
+                        {n}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              <li className="max-md:w-full">
+                <button
+                  type="button"
+                  onClick={() => criar('personalizado')}
+                  className="chip-noite tracejado"
+                >
+                  Escolher as pessoas
+                </button>
+              </li>
+            </ul>
+          </section>
         )}
 
-        {editando && !editando.id && editor(editando)}
-
-        {organizando && (
+        {organizando && !criando && (
           <OrganizarCategorias
             categorias={estado.categorias}
             campanhas={campanhas}
@@ -319,312 +483,323 @@ export function TelaCampanhas({ cobrar }: { cobrar?: string | undefined } = {}) 
           />
         )}
 
-        <Passo numero={1} titulo="Qual campanha você quer fazer?" />
-        <ul
-          aria-label="Categorias"
-          className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-3 xl:grid-cols-5"
-        >
-          {grupos.map(({ categoria, campanhas: daCategoria }) => {
-            const ativa = categoria.id === grupoAberto?.categoria.id;
-            const contatar = daCategoria.reduce(
-              (t, c) => t + (listas.get(c.id)?.contatar.length ?? 0),
-              0,
-            );
-            return (
-              <li key={categoria.id || 'sem'}>
-                <button
-                  type="button"
-                  aria-expanded={ativa}
-                  aria-controls="campanhas-da-categoria"
-                  onClick={() => abrir(ativa ? null : categoria.id)}
-                  className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
-                    ativa
-                      ? 'border-primaria bg-info-fundo shadow-[inset_0_0_0_1px_var(--color-primaria)]'
-                      : 'border-borda bg-superficie-elevada hover:bg-superficie'
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold break-words">{categoria.nome}</span>
-                    <ChevronDown
-                      size={16}
-                      aria-hidden
-                      className={`shrink-0 text-texto-suave transition-transform ${ativa ? 'rotate-180' : ''}`}
-                    />
-                  </span>
-                  <span className="text-xs text-texto-suave tabular-nums">
-                    {daCategoria.length} {daCategoria.length === 1 ? 'campanha' : 'campanhas'}
-                    {contatar > 0 && ` · ${contatar} para contatar`}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {!criando && (
+          <section aria-label="Suas campanhas" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <h2 className="m-0 font-titulo text-lg font-medium tracking-tight max-md:w-full">
+                Suas campanhas
+              </h2>
+              <ul
+                aria-label="Categorias"
+                className="m-0 flex min-w-0 flex-1 list-none flex-wrap gap-1.5 p-0"
+              >
+                {grupos.map(({ categoria, campanhas: daCategoria }) => {
+                  const ativa = categoria.id === grupoAberto?.categoria.id;
+                  const contatar = daCategoria.reduce(
+                    (t, c) => t + (listas.get(c.id)?.contatar.length ?? 0),
+                    0,
+                  );
+                  return (
+                    <li key={categoria.id || 'sem'}>
+                      <button
+                        type="button"
+                        aria-expanded={ativa}
+                        aria-controls="campanhas-da-categoria"
+                        onClick={() => abrir(ativa ? null : categoria.id)}
+                        className={`flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-[background-color,border-color,color,transform] duration-200 ease-curva active:scale-[.96] ${
+                          ativa
+                            ? 'border-primaria bg-primaria text-sobre-primaria'
+                            : 'border-borda bg-superficie-elevada text-texto-suave hover:text-texto'
+                        }`}
+                      >
+                        <span className="break-words">{categoria.nome}</span>
+                        <span className="sr-only">
+                          {' '}
+                          {daCategoria.length} {daCategoria.length === 1 ? 'campanha' : 'campanhas'}
+                          {contatar > 0 && ` · ${contatar} para contatar`}
+                        </span>
+                        {contatar > 0 && (
+                          <span
+                            aria-hidden
+                            className={`rounded-full px-1.5 text-[11px] leading-[18px] font-semibold tabular-nums ${
+                              ativa ? 'bg-white/20' : 'bg-info-fundo text-primaria'
+                            }`}
+                          >
+                            {contatar}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
 
-        {grupoAberto && (
-          <ul
-            id="campanhas-da-categoria"
-            aria-label={`Campanhas: ${grupoAberto.categoria.nome}`}
-            className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 xl:grid-cols-4"
-          >
-            {grupoAberto.campanhas.map((c) => {
-              const l = listas.get(c.id);
-              const r = resultado(c.id, estado.contatos, pacientes, c.publico);
-              const ativa = c.id === atual?.id;
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    aria-pressed={ativa}
-                    onClick={() => {
-                      setEscolhida(c.id);
-                      setEmMassa(null);
-                    }}
-                    className={`flex h-full w-full flex-col gap-1 rounded-2xl border p-3 text-left transition-colors ${
-                      ativa
-                        ? 'border-primaria bg-superficie-elevada shadow-[inset_0_0_0_1px_var(--color-primaria)]'
-                        : 'border-borda bg-superficie-elevada hover:bg-superficie'
-                    }`}
-                  >
-                    {/* Deixa claro que é uma campanha (mensagem para um grupo de pacientes), não
-                        uma sessão: "Lembrete da sessão de amanhã" parecia sessão (Bruno, 02/11). */}
-                    <span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-primaria uppercase">
-                      <Megaphone size={13} aria-hidden className="shrink-0" />
-                      Campanha
-                    </span>
-                    <span className="text-sm font-semibold">{c.nome}</span>
-                    <span className="text-xs text-texto-suave">
-                      Quem recebe: {PUBLICOS[c.publico].nome}
-                    </span>
-                    <span className="text-xs text-texto-suave tabular-nums">
-                      {l?.contatar.length ?? 0}{' '}
-                      {(l?.contatar.length ?? 0) === 1 ? 'paciente' : 'pacientes'} para contatar
-                      {r.contatados > 0 &&
-                        ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+            {grupoAberto && (
+              <ul
+                key={grupoAberto.categoria.id}
+                id="campanhas-da-categoria"
+                aria-label={`Campanhas: ${grupoAberto.categoria.nome}`}
+                className="anim-abrir m-0 flex list-none flex-col overflow-hidden rounded-2xl border border-borda bg-superficie-elevada p-0 shadow-ui"
+              >
+                {grupoAberto.campanhas.map((c) => {
+                  const l = listas.get(c.id);
+                  const r = resultado(c.id, estado.contatos, pacientes, c.publico);
+                  const ativa = c.id === atual?.id;
+                  const n = l?.contatar.length ?? 0;
+                  return (
+                    <li key={c.id} className="border-t border-borda-suave first:border-t-0">
+                      <button
+                        type="button"
+                        aria-pressed={ativa}
+                        onClick={() => {
+                          setEscolhida(c.id);
+                          setEmMassa(null);
+                        }}
+                        className={`group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-200 md:gap-4 ${
+                          ativa ? 'bg-info-fundo' : 'hover:bg-superficie'
+                        }`}
+                      >
+                        <span className="flex w-12 shrink-0 flex-col items-center">
+                          <span
+                            className={`numero-leve text-[26px] ${n === 0 ? 'text-texto-fraco' : ''}`}
+                          >
+                            {n}
+                          </span>
+                          <span className="rotulo-miudo text-[9px] text-texto-fraco">
+                            {n === 1 ? 'pessoa' : 'pessoas'}
+                          </span>
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          {/* Deixa claro que é uma campanha (mensagem para um grupo de pacientes),
+                              não uma sessão: "Lembrete da sessão de amanhã" parecia sessão
+                              (Bruno, 02/11). */}
+                          <span className="text-sm font-semibold">
+                            <span className="sr-only">Campanha: </span>
+                            {c.nome}
+                          </span>
+                          <span className="text-xs text-texto-suave">
+                            Quem recebe: {PUBLICOS[c.publico].nome}
+                            <span className="sr-only">
+                              {' '}
+                              · {n} {n === 1 ? 'paciente' : 'pacientes'} para contatar
+                            </span>
+                            {r.contatados > 0 &&
+                              ` · ${r.contatados} contatados, ${r.voltaram} ${r.voltaram === 1 ? 'voltou' : 'voltaram'}`}
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden
+                          className={`flex h-9 shrink-0 items-center gap-1 rounded-full px-4 text-sm font-semibold transition-[background-color,color,transform] duration-200 ease-curva group-active:scale-[.96] ${
+                            ativa
+                              ? 'border border-primaria text-primaria'
+                              : 'bg-primaria text-sobre-primaria'
+                          }`}
+                        >
+                          {ativa ? 'Aberta' : 'Mandar'}
+                          <ChevronDown
+                            size={15}
+                            className={`transition-transform duration-300 ease-curva ${ativa ? 'rotate-180' : ''}`}
+                          />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
         )}
 
-        {atual && lista && (
+        {!criando && atual && lista && (
           <section
+            key={atual.id}
             aria-label={atual.nome}
-            className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie-elevada p-4"
+            className="anim-abrir flex flex-col gap-5 rounded-2xl border border-texto/60 bg-superficie-elevada p-4 shadow-ui md:p-5"
           >
-            <header className="flex flex-wrap items-start gap-2">
+            <header className="flex flex-wrap items-start gap-3">
               <span
                 aria-hidden
-                className="flex size-8 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+                className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-info-fundo text-primaria"
               >
-                <Megaphone size={16} />
+                <Megaphone size={18} />
               </span>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[11px] font-semibold tracking-wide text-primaria uppercase">
-                  Campanha
-                </span>
-                <h2 className="m-0 flex items-center gap-1.5 text-base font-semibold">
+                <span className="rotulo-miudo text-texto-fraco">Campanha</span>
+                <h2 className="m-0 flex items-center gap-1.5 font-titulo text-xl font-medium tracking-tight">
                   <span className="min-w-0 break-words">{atual.nome}</span>
                   <Info rotulo="Para quem é esta campanha">
                     {PUBLICOS[atual.publico].descricao}
                   </Info>
                 </h2>
+                <Resultado campanha={atual} estado={estado} />
+                {atual.publico === 'tempo_medio' && <TempoMedio />}
               </div>
             </header>
-            <Resultado campanha={atual} estado={estado} />
-            {atual.publico === 'tempo_medio' && <TempoMedio />}
-            <Passo numero={2} titulo="Como você quer mandar?" />
-            {lista.contatar.length === 0 && !emMassa && (
-              <p className="m-0 text-sm text-texto-suave">
-                Ninguém para contatar agora; veja o motivo no passo 4.
-              </p>
-            )}
-            {!emMassa && lista.contatar.length > 0 && !/DD\/MM/.test(atual.texto) && (
-              <div className="flex flex-wrap gap-2">
-                <Botao
-                  onClick={() => setEmMassa({ tipo: 'email' })}
-                  disabled={!lista.contatar.some((a) => a.email)}
-                >
-                  <Send size={16} aria-hidden />
-                  E-mail para todos ({lista.contatar.filter((a) => a.email).length})
-                </Botao>
-                <Botao
-                  onClick={() => setEmMassa({ tipo: 'whatsapp' })}
-                  disabled={!lista.contatar.some((a) => a.celular)}
-                >
-                  <ListOrdered size={16} aria-hidden />
-                  WhatsApp em sequência, grátis ({lista.contatar.filter((a) => a.celular).length})
-                </Botao>
-                {estado.whatsappApi && (
-                  <Botao
-                    onClick={() => setEmMassa({ tipo: 'whatsappApi' })}
-                    disabled={!atual.modeloMeta || !lista.contatar.some((a) => a.celular)}
-                    title={
-                      atual.modeloMeta
-                        ? undefined
-                        : 'Escreva o nome do modelo aprovado na Meta em Editar mensagem'
-                    }
+
+            {/* Um caminho só (Bruno, 21/12): para quem, o que dizer, como mandar. No computador,
+                quem recebe fica de um lado e a mensagem com o envio do outro, tudo à vista. */}
+            <div className="grid grid-cols-1 gap-x-8 gap-y-5 lg:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-3">
+                <Passo numero={1} titulo="Quem vai receber" />
+                <Grupo titulo="Para contatar" itens={lista.contatar} vazio={vazioDe(atual.publico)}>
+                  {(a) => (
+                    <LinhaAlvo
+                      key={a.id}
+                      alvo={a}
+                      campanha={atual}
+                      profissional={profissional}
+                      aoMudar={recarregar}
+                      aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
+                    />
+                  )}
+                </Grupo>
+                {lista.contatados.length > 0 && (
+                  <Grupo
+                    titulo="Já contatados"
+                    ajuda={`Voltam para a lista ${PUBLICOS[atual.publico].pausa} dias depois do contato, para não insistir.`}
+                    itens={lista.contatados}
                   >
-                    <Zap size={16} aria-hidden />
-                    WhatsApp automático ({lista.contatar.filter((a) => a.celular).length})
-                  </Botao>
+                    {(a) => (
+                      <LinhaAlvo
+                        key={a.id}
+                        alvo={a}
+                        campanha={atual}
+                        profissional={profissional}
+                        aoMudar={recarregar}
+                        aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
+                      />
+                    )}
+                  </Grupo>
+                )}
+                {lista.naoQuerem.length > 0 && (
+                  <Grupo titulo="Pediram para não receber" itens={lista.naoQuerem}>
+                    {(a) => (
+                      <li
+                        key={a.id}
+                        className="flex items-center gap-2 border-t border-borda-suave py-2.5"
+                      >
+                        <NomeAlvo alvo={a} />
+                        <Botao
+                          onClick={() =>
+                            void pedir('definirNaoContatar', { pacienteId: a.id, dia: null }).then(
+                              recarregar,
+                            )
+                          }
+                        >
+                          Incluir de novo
+                        </Botao>
+                      </li>
+                    )}
+                  </Grupo>
                 )}
               </div>
-            )}
-            {!emMassa && estado.whatsappApi && !atual.modeloMeta && lista.contatar.length > 0 && (
-              <p className="m-0 flex items-center gap-1.5 text-xs text-texto-suave">
-                WhatsApp automático: falta o modelo da Meta.
-                <Info rotulo="Sobre o modelo da Meta">
-                  Cadastre o texto como modelo na Meta e escreva o nome dele em Editar mensagem.
-                </Info>
-              </p>
-            )}
-            {emMassa?.tipo === 'whatsappApi' && estado.whatsappApi && atual.modeloMeta && (
-              <EnvioWhatsAppApi
-                key={atual.id}
-                alvos={lista.contatar.filter((a) => a.celular)}
-                campanha={{ ...atual, modeloMeta: atual.modeloMeta }}
-                config={estado.whatsappApi}
-                profissional={profissional}
-                aoRegistrar={recarregar}
-                aoFechar={() => setEmMassa(null)}
-              />
-            )}
-            {emMassa?.tipo === 'email' && (
-              <EnvioEmail
-                key={`${atual.id}:${emMassa.so ?? ''}`}
-                alvos={
-                  emMassa.so
-                    ? [...lista.contatar, ...lista.contatados].filter((a) => a.id === emMassa.so)
-                    : lista.contatar.filter((a) => a.email)
-                }
-                campanha={atual}
-                marca={marca}
-                aoRegistrar={recarregar}
-                aoFechar={() => setEmMassa(null)}
-              />
-            )}
-            {emMassa?.tipo === 'whatsapp' && (
-              <FilaWhatsApp
-                key={atual.id}
-                alvos={lista.contatar.filter((a) => a.celular)}
-                campanha={atual}
-                profissional={profissional}
-                aoRegistrar={recarregar}
-                aoFechar={() => setEmMassa(null)}
-              />
-            )}
 
-            <Passo numero={3} titulo="Qual mensagem você quer enviar?" />
-            {editando?.id === atual.id ? (
-              editor(editando)
-            ) : (
-              <>
-                {atual.visual && (
-                  <p className="m-0 flex items-center gap-1.5">
-                    <Etiqueta tom="info">E-mail com visual</Etiqueta>
-                    <Info rotulo="Sobre o visual do e-mail">
-                      O e-mail sai com imagens, botões e cores; o WhatsApp leva o texto abaixo.
-                    </Info>
-                  </p>
-                )}
-                <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-                  {preencher(
-                    atual.texto,
-                    lista.contatar[0]?.nome ?? 'Maria',
-                    profissional,
-                    lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
-                    lista.contatar[0]?.vars ?? EXEMPLO_SESSAO,
+              <div className="flex min-w-0 flex-col gap-5">
+                <div className="flex flex-col gap-3">
+                  <Passo numero={2} titulo="O que você quer dizer" />
+                  {editando?.id === atual.id ? (
+                    editor(editando)
+                  ) : (
+                    <>
+                      {atual.visual && (
+                        <p className="m-0 flex items-center gap-1.5">
+                          <Etiqueta tom="info">E-mail com visual</Etiqueta>
+                          <Info rotulo="Sobre o visual do e-mail">
+                            O e-mail sai com imagens, botões e cores; o WhatsApp leva o texto
+                            abaixo.
+                          </Info>
+                        </p>
+                      )}
+                      <div className="previa-mensagem">
+                        <span className="rotulo-miudo text-texto-fraco">
+                          Assim {primeiroNome(lista.contatar[0]?.nome ?? 'Maria')} vai receber
+                        </span>
+                        <blockquote className="balao-mensagem">
+                          {preencher(
+                            atual.texto,
+                            lista.contatar[0]?.nome ?? 'Maria',
+                            profissional,
+                            lista.contatar[0]?.sessao ?? SESSAO_EXEMPLO,
+                            lista.contatar[0]?.vars ?? EXEMPLO_SESSAO,
+                          )}
+                        </blockquote>
+                      </div>
+                      <AvisoSemNome texto={atual.texto} profissional={profissional} />
+                      {/DD\/MM/.test(atual.texto) && (
+                        <p
+                          role="alert"
+                          className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso"
+                        >
+                          Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
+                        </p>
+                      )}
+                      <Botao className="self-start" onClick={() => setEditando(atual)}>
+                        <Pencil size={15} aria-hidden />
+                        Editar mensagem
+                      </Botao>
+                    </>
                   )}
-                </blockquote>
-                <AvisoSemNome texto={atual.texto} profissional={profissional} />
-                {/DD\/MM/.test(atual.texto) && (
-                  <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
-                    Antes de enviar, toque em Editar mensagem e troque DD/MM pelas datas.
-                  </p>
-                )}
-                <Botao className="self-start" onClick={() => setEditando(atual)}>
-                  Editar mensagem
-                </Botao>
-              </>
-            )}
-            <Passo numero={4} titulo="Quem vai receber" />
-            <Grupo titulo="Para contatar" itens={lista.contatar} vazio={vazioDe(atual.publico)}>
-              {(a) => (
-                <LinhaAlvo
-                  key={a.id}
-                  alvo={a}
-                  campanha={atual}
-                  profissional={profissional}
-                  aoMudar={recarregar}
-                  aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
-                />
-              )}
-            </Grupo>
-            {lista.contatados.length > 0 && (
-              <Grupo
-                titulo="Já contatados"
-                ajuda={`Voltam para a lista ${PUBLICOS[atual.publico].pausa} dias depois do contato, para não insistir.`}
-                itens={lista.contatados}
-              >
-                {(a) => (
-                  <LinhaAlvo
-                    key={a.id}
-                    alvo={a}
-                    campanha={atual}
-                    profissional={profissional}
-                    aoMudar={recarregar}
-                    aoEmailVisual={() => setEmMassa({ tipo: 'email', so: a.id })}
-                  />
-                )}
-              </Grupo>
-            )}
-            {lista.naoQuerem.length > 0 && (
-              <Grupo titulo="Pediram para não receber" itens={lista.naoQuerem}>
-                {(a) => (
-                  <li
-                    key={a.id}
-                    className="flex items-center gap-2 border-t border-borda-suave py-2.5"
-                  >
-                    <NomeAlvo alvo={a} />
-                    <Botao
-                      onClick={() =>
-                        void pedir('definirNaoContatar', { pacienteId: a.id, dia: null }).then(
-                          recarregar,
-                        )
-                      }
-                    >
-                      Incluir de novo
-                    </Botao>
-                  </li>
-                )}
-              </Grupo>
-            )}
+                </div>
+                <div className="flex flex-col gap-3">
+                  <Passo numero={3} titulo="Como você quer mandar" />
+                  {comoMandar}
+                </div>
+              </div>
+            </div>
           </section>
         )}
-        {CAMPANHAS_PADRAO.some((p) => !campanhas.some((c) => c.id === p.id)) && (
-          <Botao
-            variante="fantasma"
-            className="self-start"
-            onClick={() => void pedir('restaurarSugeridas', {}).then(recarregar)}
-          >
-            Trazer de volta as campanhas sugeridas apagadas
-          </Botao>
+
+        {!criando && (
+          <div className="flex flex-col gap-3">
+            {contaMeta ? (
+              <PainelWhatsAppApi
+                config={estado.whatsappApi ?? null}
+                aoMudar={recarregar}
+                aoFechar={() => setContaMeta(false)}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-texto-suave">WhatsApp:</span>
+                {estado.whatsappApi ? (
+                  <Etiqueta tom="sucesso">automático ligado (API da Meta)</Etiqueta>
+                ) : (
+                  <Etiqueta tom="neutro">fila grátis, um toque por paciente</Etiqueta>
+                )}
+                <Botao
+                  variante="fantasma"
+                  className="h-8 px-2.5"
+                  onClick={() => setContaMeta(true)}
+                >
+                  <Zap size={15} aria-hidden />
+                  {estado.whatsappApi
+                    ? 'Configurar envio automático'
+                    : 'Ligar envio automático (pago à Meta)'}
+                </Botao>
+              </div>
+            )}
+            {CAMPANHAS_PADRAO.some((p) => !campanhas.some((c) => c.id === p.id)) && (
+              <Botao
+                variante="fantasma"
+                className="self-start"
+                onClick={() => void pedir('restaurarSugeridas', {}).then(recarregar)}
+              >
+                Trazer de volta as campanhas sugeridas apagadas
+              </Botao>
+            )}
+          </div>
         )}
       </div>
     </>
   );
 }
 
-/** O passo da história (pedido do Bruno, 31/10): campanha → como mandar → mensagem → quem. */
 function Passo({ numero, titulo }: { numero: number; titulo: string }) {
   return (
-    <h2 className="m-0 flex items-center gap-2 text-sm font-semibold">
+    <h2 className="m-0 flex items-center gap-2.5 font-titulo text-[17px] font-medium tracking-tight">
       <span
         aria-hidden
-        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primaria text-xs text-white"
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primaria font-sans text-xs font-semibold text-sobre-primaria"
       >
         {numero}
       </span>
@@ -714,7 +889,11 @@ function Grupo({
       {itens.length === 0 ? (
         <p className="m-0 py-2 text-sm text-texto-suave">{vazio}</p>
       ) : (
-        <ul aria-label={titulo} className="m-0 flex list-none flex-col p-0">
+        // No computador a lista rola por dentro: a mensagem e o envio, ao lado, ficam à vista.
+        <ul
+          aria-label={titulo}
+          className="m-0 flex list-none flex-col p-0 lg:max-h-[27rem] lg:overflow-y-auto lg:pr-2"
+        >
           {itens.map(children)}
         </ul>
       )}
@@ -911,136 +1090,162 @@ function EditorCampanha({
     <form
       onSubmit={(e) => void salvar(e)}
       aria-label={campanha.id ? 'Editar campanha' : 'Nova campanha'}
-      className="flex flex-col gap-3 rounded-2xl border border-primaria bg-superficie-elevada p-4"
+      className={`anim-abrir flex flex-col gap-5 rounded-2xl border bg-superficie-elevada p-4 shadow-ui md:p-5 ${
+        campanha.id ? 'border-borda' : 'border-texto/60'
+      }`}
     >
-      <h2 className="m-0 text-base font-semibold">
-        {campanha.id ? 'Editar campanha' : 'Nova campanha'}
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <CampoTexto
-          rotulo="Nome da campanha"
-          value={c.nome}
-          onChange={(e) => muda('nome', e.target.value)}
-          {...(erros.nome ? { erro: erros.nome } : {})}
-        />
-        <CampoEscolha
-          rotulo="Para quem"
-          value={c.publico}
-          onChange={(e) => {
-            const publico = e.target.value as Publico;
-            setC((x) =>
-              publico === 'personalizado'
-                ? { ...x, publico, filtro: x.filtro ?? FILTRO_VAZIO }
-                : { ...x, publico },
-            );
-          }}
-          opcoes={Object.entries(PUBLICOS).map(([valor, p]) => ({ valor, rotulo: p.nome }))}
-          ajuda={PUBLICOS[c.publico].descricao}
-        />
+      <div className="flex flex-col gap-0.5">
+        <span className="rotulo-miudo text-texto-fraco">
+          {campanha.id ? 'Mudar as palavras' : 'Três passos'}
+        </span>
+        <h2 className="m-0 font-titulo text-xl font-medium tracking-tight">
+          {campanha.id ? 'Editar campanha' : 'Nova campanha'}
+        </h2>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <CampoEscolha
-          rotulo="Categoria"
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-          opcoes={[
-            ...categorias.map((x) => ({ valor: x.id, rotulo: x.nome })),
-            ...(categorias.some((x) => x.id === categoria) || categoria === NOVA_CATEGORIA
-              ? []
-              : [{ valor: categoria, rotulo: 'Sem categoria' }]),
-            { valor: NOVA_CATEGORIA, rotulo: 'Nova categoria…' },
-          ]}
-        />
-        {categoria === NOVA_CATEGORIA && (
-          <CampoTexto
-            rotulo="Nome da categoria nova"
-            value={novaCategoria}
-            onChange={(e) => setNovaCategoria(e.target.value)}
-            {...(erros.categoria ? { erro: erros.categoria } : {})}
+
+      {/* 1. Para quem: o grupo e, quando ela escolhe as pessoas, o filtro com a contagem. */}
+      <div className="flex flex-col gap-3">
+        <Passo numero={1} titulo="Para quem" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CampoEscolha
+            rotulo="Para quem"
+            value={c.publico}
+            onChange={(e) => {
+              const publico = e.target.value as Publico;
+              setC((x) =>
+                publico === 'personalizado'
+                  ? { ...x, publico, filtro: x.filtro ?? FILTRO_VAZIO }
+                  : { ...x, publico },
+              );
+            }}
+            opcoes={Object.entries(PUBLICOS).map(([valor, p]) => ({ valor, rotulo: p.nome }))}
+            ajuda={PUBLICOS[c.publico].descricao}
           />
+        </div>
+        {c.publico === 'personalizado' && (
+          <PublicoCampanha filtro={c.filtro ?? FILTRO_VAZIO} aoMudar={(f) => muda('filtro', f)} />
+        )}
+        {erros.filtro && (
+          <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+            {erros.filtro}
+          </p>
         )}
       </div>
-      {c.publico === 'personalizado' && (
-        <PublicoCampanha filtro={c.filtro ?? FILTRO_VAZIO} aoMudar={(f) => muda('filtro', f)} />
-      )}
-      {erros.filtro && (
-        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
-          {erros.filtro}
-        </p>
-      )}
-      <CampoTexto
-        rotulo="Assunto do e-mail"
-        value={c.assunto}
-        onChange={(e) => muda('assunto', e.target.value)}
-      />
-      <CampoArea
-        ref={mensagem}
-        rotulo="Mensagem"
-        value={c.texto}
-        onChange={(e) => muda('texto', e.target.value)}
-        ajuda={`{nome} vira o primeiro nome do paciente e {profissional}, o seu nome.${c.publico === 'sessao_amanha' ? ' {data} e {horario} vêm da sessão de amanhã; {link}, o link da chamada (some na sessão presencial).' : ''} Não escreva nada clínico: outra pessoa pode ver a mensagem.`}
-        rows={6}
-        {...(erros.texto ? { erro: erros.texto } : {})}
-      />
-      <BotaoVariaveis
-        campo={mensagem}
-        valor={c.texto}
-        aoMudar={(t) => muda('texto', t)}
-        lembrete={c.publico === 'sessao_amanha'}
-      />
-      {alerta && (
-        <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
-          {alerta}
-        </p>
-      )}
-      <div className="flex flex-col gap-1">
-        <span className="text-xs font-semibold text-texto-suave">Como fica</span>
-        <blockquote className="m-0 rounded-ui border-l-4 border-primaria bg-superficie px-3 py-2 text-sm whitespace-pre-line">
-          {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO, EXEMPLO_SESSAO)}
-        </blockquote>
-        <AvisoSemNome texto={c.texto} profissional={profissional} />
-      </div>
-      {metaLigada && (
-        <CampoModeloMeta
-          texto={c.texto}
-          utilidade={c.publico === 'sessao_amanha'}
-          modelo={c.modeloMeta}
-          aoMudar={(m) => muda('modeloMeta', m)}
-          {...(erros.modeloMeta ? { erro: erros.modeloMeta } : {})}
-        />
-      )}
-      <div className="flex items-center gap-1.5">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={!!c.visual}
-            onChange={(e) => {
-              const { visual: _, ...sem } = c;
-              setC(e.target.checked ? { ...sem, visual: visualInicial(c.texto) } : sem);
-            }}
-            className="size-4 accent-[var(--primaria)]"
+
+      {/* 2. O que dizer: o texto de um lado e, do outro, como a pessoa vai receber. */}
+      <div className="flex flex-col gap-3">
+        <Passo numero={2} titulo="O que dizer" />
+        <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-3">
+            <CampoTexto
+              rotulo="Assunto do e-mail"
+              value={c.assunto}
+              onChange={(e) => muda('assunto', e.target.value)}
+            />
+            <CampoArea
+              ref={mensagem}
+              rotulo="Mensagem"
+              value={c.texto}
+              onChange={(e) => muda('texto', e.target.value)}
+              ajuda={`{nome} vira o primeiro nome do paciente e {profissional}, o seu nome.${c.publico === 'sessao_amanha' ? ' {data} e {horario} vêm da sessão de amanhã; {link}, o link da chamada (some na sessão presencial).' : ''} Não escreva nada clínico: outra pessoa pode ver a mensagem.`}
+              rows={6}
+              {...(erros.texto ? { erro: erros.texto } : {})}
+            />
+            <BotaoVariaveis
+              campo={mensagem}
+              valor={c.texto}
+              aoMudar={(t) => muda('texto', t)}
+              lembrete={c.publico === 'sessao_amanha'}
+            />
+            {alerta && (
+              <p role="alert" className="m-0 rounded-ui bg-aviso-fundo p-2 text-sm text-aviso">
+                {alerta}
+              </p>
+            )}
+          </div>
+          <div className="previa-mensagem lg:sticky lg:top-20">
+            <span className="rotulo-miudo text-texto-fraco">Como fica</span>
+            <blockquote className="balao-mensagem">
+              {preencher(c.texto, exemplo, profissional, SESSAO_EXEMPLO, EXEMPLO_SESSAO)}
+            </blockquote>
+            <AvisoSemNome texto={c.texto} profissional={profissional} />
+          </div>
+        </div>
+        {metaLigada && (
+          <CampoModeloMeta
+            texto={c.texto}
+            utilidade={c.publico === 'sessao_amanha'}
+            modelo={c.modeloMeta}
+            aoMudar={(m) => muda('modeloMeta', m)}
+            {...(erros.modeloMeta ? { erro: erros.modeloMeta } : {})}
           />
-          <span className="font-medium">E-mail com visual</span>
-        </label>
-        <Info rotulo="Sobre o visual do e-mail">
-          Título, imagens com link, botões, cores e o logo da clínica. Sai pela sua conta Google ou
-          Outlook; o WhatsApp continua com o texto acima.
-        </Info>
+        )}
+        <div className="flex items-center gap-1.5">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!c.visual}
+              onChange={(e) => {
+                const { visual: _, ...sem } = c;
+                setC(e.target.checked ? { ...sem, visual: visualInicial(c.texto) } : sem);
+              }}
+              className="size-4 accent-[var(--primaria)]"
+            />
+            <span className="font-medium">E-mail com visual</span>
+          </label>
+          <Info rotulo="Sobre o visual do e-mail">
+            Título, imagens com link, botões, cores e o logo da clínica. Sai pela sua conta Google
+            ou Outlook; o WhatsApp continua com o texto acima.
+          </Info>
+        </div>
+        {c.visual && (
+          <EditorVisual
+            visual={c.visual}
+            aoMudar={(v: EmailVisual) => muda('visual', v)}
+            marca={marca}
+            exemplo={exemplo}
+            lembrete={c.publico === 'sessao_amanha'}
+          />
+        )}
+        {erros.visual && (
+          <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
+            {erros.visual}
+          </p>
+        )}
       </div>
-      {c.visual && (
-        <EditorVisual
-          visual={c.visual}
-          aoMudar={(v: EmailVisual) => muda('visual', v)}
-          marca={marca}
-          exemplo={exemplo}
-          lembrete={c.publico === 'sessao_amanha'}
-        />
-      )}
-      {erros.visual && (
-        <p role="alert" className="m-0 rounded-ui bg-perigo-fundo p-2 text-sm text-perigo">
-          {erros.visual}
-        </p>
-      )}
+
+      {/* 3. Guardar: o nome e a categoria com que ela aparece em "Suas campanhas". */}
+      <div className="flex flex-col gap-3">
+        <Passo numero={3} titulo="Guardar para usar de novo" />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <CampoTexto
+            rotulo="Nome da campanha"
+            value={c.nome}
+            onChange={(e) => muda('nome', e.target.value)}
+            {...(erros.nome ? { erro: erros.nome } : {})}
+          />
+          <CampoEscolha
+            rotulo="Categoria"
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value)}
+            opcoes={[
+              ...categorias.map((x) => ({ valor: x.id, rotulo: x.nome })),
+              ...(categorias.some((x) => x.id === categoria) || categoria === NOVA_CATEGORIA
+                ? []
+                : [{ valor: categoria, rotulo: 'Sem categoria' }]),
+              { valor: NOVA_CATEGORIA, rotulo: 'Nova categoria…' },
+            ]}
+          />
+          {categoria === NOVA_CATEGORIA && (
+            <CampoTexto
+              rotulo="Nome da categoria nova"
+              value={novaCategoria}
+              onChange={(e) => setNovaCategoria(e.target.value)}
+              {...(erros.categoria ? { erro: erros.categoria } : {})}
+            />
+          )}
+        </div>
+      </div>
       <div className="flex flex-wrap justify-end gap-2">
         {padrao && (
           <Botao
