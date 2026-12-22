@@ -376,7 +376,10 @@ export function TelaMais() {
         </Botao>
       </header>
       <div className="flex flex-col gap-6 px-4 pb-8 lg:px-6">
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div
+          data-tutorial="config-topo"
+          className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
+        >
           {/* Quem está usando, num cartão escuro (como o da ficha do paciente). */}
           <section
             aria-label="Seu perfil"

@@ -6,6 +6,7 @@
 import { Botao, estiloBotao } from '@psixia/ui';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import {
+  ArrowRight,
   ChevronDown,
   ChevronUp,
   Compass,
@@ -264,22 +265,41 @@ function Escolha({ aoEscolher }: { aoEscolher: (m: ModoTutorial | null) => void 
     Icone: LucideIcon,
     titulo: string,
     texto: string,
+    ordem: number,
     destaque = false,
   ) => (
+    // Layout novo (22/12): a opção recomendada é um cartão de noite azul, como os blocos de destaque
+    // do app; as outras, cartões claros. O dourado fica só para a borda que mostra onde clicar.
     <button
       type="button"
       onClick={() => escolher(m)}
-      className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors hover:border-primaria ${
-        destaque ? 'border-[#d4a017] bg-[#d4a017]/10' : 'border-borda bg-superficie'
+      style={{ '--i': ordem } as CSSProperties}
+      className={`tutorial-opcao flex w-full cursor-pointer items-center gap-3.5 rounded-[20px] p-3.5 text-left ${
+        destaque
+          ? 'cartao-noite tema-noite'
+          : 'border border-borda bg-superficie-elevada hover:border-primaria'
       }`}
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-info-fundo text-primaria">
-        <Icone size={18} aria-hidden />
+      <span
+        className={`flex size-11 shrink-0 items-center justify-center rounded-full ${
+          destaque ? 'avatar-perfil' : 'bg-info-fundo text-primaria'
+        }`}
+      >
+        <Icone size={20} aria-hidden />
       </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-[15px] font-semibold text-texto">{titulo}</span>
-        <span className="text-sm text-texto-suave">{texto}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className={`text-[15px] font-semibold ${destaque ? 'text-white' : 'text-texto'}`}>
+          {titulo}
+        </span>
+        <span className={`text-sm ${destaque ? 'text-white/70' : 'text-texto-suave'}`}>
+          {texto}
+        </span>
       </span>
+      <ArrowRight
+        size={18}
+        aria-hidden
+        className={`tutorial-opcao-seta shrink-0 ${destaque ? 'text-white/80' : 'text-texto-fraco'}`}
+      />
     </button>
   );
   return (
@@ -287,11 +307,12 @@ function Escolha({ aoEscolher }: { aoEscolher: (m: ModoTutorial | null) => void 
       ref={dialogo}
       aria-label="Conheça o Psixia"
       onClose={() => aoEscolher(escolhido.current)}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-2xl border border-borda bg-superficie-elevada p-0 text-texto shadow-ui backdrop:bg-black/40"
+      className="m-auto w-[min(31rem,calc(100vw-1.5rem))] rounded-[26px] border border-borda bg-superficie-elevada p-0 text-texto shadow-ui"
     >
-      <div className="flex flex-col gap-4 p-5">
-        <div className="flex flex-col gap-1">
-          <h2 className="m-0 text-lg font-bold tracking-tight">Boas-vindas ao Psixia</h2>
+      <div className="flex flex-col gap-5 p-5 md:p-6">
+        <div className="flex flex-col gap-2">
+          <span className="rotulo-miudo text-texto-fraco">Tutorial</span>
+          <h2 className="titulo-tela titulo-secao m-0">Boas-vindas ao Psixia</h2>
           <p className="m-0 text-[15px] leading-relaxed text-texto-suave">
             Quer que a gente mostre onde fica cada coisa? O tutorial usa pacientes inventados: nada
             muda nos seus dados, a não ser o que você mesmo salvar.
@@ -303,6 +324,7 @@ function Escolha({ aoEscolher }: { aoEscolher: (m: ModoTutorial | null) => void 
             Mapa,
             'Tutorial completo (uns 8 minutos)',
             'Passa por tudo com calma: seus dados, Início, Agenda, cadastro de paciente, a ficha inteira, Campanhas, Financeiro e Configurações.',
+            0,
             true,
           )}
           {opcao(
@@ -310,12 +332,14 @@ function Escolha({ aoEscolher }: { aoEscolher: (m: ModoTutorial | null) => void 
             Compass,
             'Tutorial rápido (uns 2 minutos)',
             'Uma parada em cada tela, só o principal.',
+            1,
           )}
           {opcao(
             null,
             Rocket,
             'Pular o tutorial',
             'Dá para fazer depois em Configurações › Ajuda e suporte.',
+            2,
           )}
         </div>
       </div>
@@ -330,6 +354,8 @@ interface Retangulo {
   left: number;
   width: number;
   height: number;
+  /** O raio dos cantos do destaque: acompanha o do alvo (cartões de 22 a 26 px, botões em pílula). */
+  raio: number;
 }
 
 const iguais = (a: Retangulo | null, b: Retangulo | null) =>
@@ -339,7 +365,30 @@ const iguais = (a: Retangulo | null, b: Retangulo | null) =>
     Math.abs(a.top - b.top) < 0.5 &&
     Math.abs(a.left - b.left) < 0.5 &&
     Math.abs(a.width - b.width) < 0.5 &&
-    Math.abs(a.height - b.height) < 0.5);
+    Math.abs(a.height - b.height) < 0.5 &&
+    a.raio === b.raio);
+
+/** A folga da borda dourada em volta do alvo. */
+const FOLGA = 6;
+/** A largura do cartão do passo no computador. */
+const LARGURA_CARTAO = 420;
+/** A altura do cartão do passo (medida por ele mesmo): a rolagem até o alvo deixa lugar para ele. */
+let alturaDoCartao = 300;
+
+/** A caixa do alvo na tela; com `ate`, a caixa que cobre os dois blocos. */
+function medir(el: Element, ate: Element | null): Retangulo | null {
+  const a = el.getBoundingClientRect();
+  if (a.width <= 0) return null;
+  const b = ate?.getBoundingClientRect();
+  const junto = b && b.width > 0;
+  const top = junto ? Math.min(a.top, b.top) : a.top;
+  const left = junto ? Math.min(a.left, b.left) : a.left;
+  const width = (junto ? Math.max(a.right, b.right) : a.right) - left;
+  const height = (junto ? Math.max(a.bottom, b.bottom) : a.bottom) - top;
+  const canto = junto ? 16 : Number.parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+  const raio = Math.round(Math.min(Math.max(canto, 8) + FOLGA, (height + 2 * FOLGA) / 2));
+  return { top, left, width, height, raio };
+}
 
 /** Acha o alvo do passo (esperando a tela carregar) e acompanha a posição dele na tela. */
 function useAlvo(passo: PassoTutorial, ativo: boolean): Retangulo | null {
@@ -353,24 +402,39 @@ function useAlvo(passo: PassoTutorial, ativo: boolean): Retangulo | null {
     let rolou = false;
     let tentativas = 0;
     let ultimo: Retangulo | null = null;
+    let ate: Element | null = null;
     const seguir = () => {
       if (!el.current?.isConnected) {
         // A tela pode estar chegando: tenta abrir a aba, achar o alvo, de novo a cada quadro.
         if (tentativas++ % 6 === 0) passo.antes?.();
         el.current = passo.alvo?.() ?? null;
+        ate = null;
         if (el.current && !rolou) {
           rolou = true;
           passo.antes?.();
-          const r = el.current.getBoundingClientRect();
+          // O espaço livre é o da tela menos a barra do alto e, no celular, o cartão do tutorial
+          // (a folga de rolagem do html, que o cartão ajusta): o alvo vai para o meio desse espaço.
+          const folgas = getComputedStyle(document.documentElement);
+          const livre =
+            window.innerHeight -
+            (Number.parseFloat(folgas.scrollPaddingTop) || 0) -
+            (Number.parseFloat(folgas.scrollPaddingBottom) || 0);
+          const r = medir(el.current, passo.ate?.() ?? null);
+          // No computador o cartão fica abaixo (ou acima) do alvo. Se com o alvo no meio da tela ele
+          // não coubesse, o alvo vai para o alto e o cartão fica embaixo dele, sem cobri-lo.
+          const semLugar =
+            !!r &&
+            window.innerWidth >= 768 &&
+            r.width > window.innerWidth - 2 * (LARGURA_CARTAO + 28) &&
+            (livre - r.height) / 2 < alturaDoCartao + 28;
           el.current.scrollIntoView({
-            block: r.height > window.innerHeight * 0.6 ? 'start' : 'center',
+            block: r && (r.height > livre * 0.85 || semLugar) ? 'start' : 'center',
             behavior: 'smooth',
           });
         }
       }
-      const r = el.current?.getBoundingClientRect();
-      const novo =
-        r && r.width > 0 ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
+      if (el.current && !ate?.isConnected) ate = passo.ate?.() ?? null;
+      const novo = el.current ? medir(el.current, ate) : null;
       if (!iguais(novo, ultimo)) {
         ultimo = novo;
         setRect(novo);
@@ -434,6 +498,17 @@ function Tour({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: um passo novo abre o cartão de novo
   useEffect(() => setRecolhido(false), [indice]);
+  // Durante o tour, quem rola até um alvo para um pouco abaixo da barra do alto: a borda dourada
+  // (6 px de folga, mais o brilho) fica inteira à vista, sem entrar por baixo do menu.
+  useEffect(() => {
+    const raiz = document.documentElement;
+    const antes = raiz.style.scrollPaddingTop;
+    const base = Number.parseFloat(getComputedStyle(raiz).scrollPaddingTop) || 64;
+    raiz.style.scrollPaddingTop = `${base + 14}px`;
+    return () => {
+      raiz.style.scrollPaddingTop = antes;
+    };
+  }, []);
   useEffect(() => {
     const seguir = () => avancar();
     window.addEventListener('psixia:tutorial-clicou', seguir);
@@ -457,11 +532,11 @@ function Tour({
 
   if (recolhido)
     return createPortal(
-      <div className="fixed right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[70] md:bottom-4">
+      <div className="fixed right-3 bottom-[calc(var(--barra-baixo)+4px)] z-[70] md:bottom-4">
         <button
           type="button"
           onClick={() => setRecolhido(false)}
-          className="flex items-center gap-2 rounded-full border-2 border-[#d4a017] bg-superficie-elevada px-4 py-2 text-sm font-semibold text-texto shadow-ui"
+          className="tutorial-cartao flex min-h-11 items-center gap-2 rounded-full border-2 border-[#d4a017] bg-superficie-elevada px-4 py-2 text-sm font-semibold text-texto"
         >
           <ChevronUp size={16} aria-hidden />
           Tutorial: {passo.titulo}
@@ -472,7 +547,9 @@ function Tour({
 
   const corpo = confirmandoSaida ? (
     <div className="flex flex-col gap-2">
-      <h2 className="m-0 text-lg font-bold tracking-tight">Sair do tutorial?</h2>
+      <h2 className="m-0 font-titulo text-[19px] leading-tight font-semibold tracking-tight">
+        Sair do tutorial?
+      </h2>
       <p className="m-0 text-[15px] leading-relaxed">
         Os pacientes inventados somem e você volta aos seus dados. Dá para refazer o tutorial em
         Configurações › Ajuda e suporte.
@@ -480,11 +557,10 @@ function Tour({
       {guardar}
     </div>
   ) : (
-    <div className="flex flex-col gap-2" aria-live="polite">
-      <p className="m-0 text-xs font-semibold tracking-wide text-texto-suave uppercase">
-        {passo.secao} · parte {nSecao} de {secoes.length}
-      </p>
-      <h2 className="m-0 text-lg font-bold tracking-tight">{passo.titulo}</h2>
+    <div key={indice} className="anim-aba flex flex-col gap-2" aria-live="polite">
+      <h2 className="m-0 font-titulo text-[19px] leading-tight font-semibold tracking-tight">
+        {passo.titulo}
+      </h2>
       {preparando ? (
         <p role="status" className="m-0 text-[15px]">
           Preparando o consultório de exemplo…
@@ -516,11 +592,17 @@ function Tour({
     </div>
   ) : (
     <div className="flex flex-col gap-3">
-      <div className="h-1 overflow-hidden rounded-full bg-borda" aria-hidden>
-        <div
-          className="h-full rounded-full bg-[#d4a017] transition-all"
-          style={{ width: `${((indice + 1) / passos.length) * 100}%` }}
-        />
+      <div className="flex items-center gap-2.5">
+        <div className="h-1 flex-1 overflow-hidden rounded-full bg-borda" aria-hidden>
+          <div
+            className="h-full rounded-full bg-[#d4a017] transition-[width] duration-500 ease-[var(--ease-curva)]"
+            style={{ width: `${((indice + 1) / passos.length) * 100}%` }}
+          />
+        </div>
+        <span className="text-xs text-texto-fraco tabular-nums">
+          <span className="sr-only">Passo </span>
+          {indice + 1} de {passos.length}
+        </span>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
@@ -531,7 +613,7 @@ function Tour({
           )}
           {!ultimo && (
             <Botao variante="fantasma" onClick={pularSecao} disabled={preparando}>
-              <SkipForward size={16} aria-hidden />
+              <SkipForward size={16} aria-hidden className="max-[380px]:hidden" />
               Pular seção
             </Botao>
           )}
@@ -547,25 +629,31 @@ function Tour({
     <>
       {/* A borda dourada (e o escuro em volta) não pega o clique: a tela continua usável. */}
       {rect && !confirmandoSaida ? (
+        // A chave por passo faz a borda "focar" de novo em cada alvo; a posição acompanha o alvo
+        // quadro a quadro, sem transição, para não ficar para trás enquanto a tela rola.
         <div
+          key={indice}
           aria-hidden
-          className="tutorial-destaque pointer-events-none fixed z-[65] rounded-xl"
+          className="tutorial-destaque pointer-events-none fixed z-[65]"
           style={{
-            top: rect.top - 6,
-            left: rect.left - 6,
-            width: rect.width + 12,
-            height: rect.height + 12,
+            top: rect.top - FOLGA,
+            left: rect.left - FOLGA,
+            width: rect.width + 2 * FOLGA,
+            height: rect.height + 2 * FOLGA,
+            borderRadius: rect.raio,
           }}
         />
       ) : (
-        <div aria-hidden className="pointer-events-none fixed inset-0 z-[65] bg-black/40" />
+        <div aria-hidden className="tutorial-veu pointer-events-none fixed inset-0 z-[65]" />
       )}
       <Cartao
         rect={confirmandoSaida ? null : rect}
         cabecalho={
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-texto-suave tabular-nums">
-              Passo {indice + 1} de {passos.length}
+          // Uma linha só: a seção à esquerda e os botões à direita; o número do passo fica ao lado da
+          // barra de progresso (o cartão fica mais baixo e cabe embaixo do destaque em notebook).
+          <div className="flex items-center gap-2">
+            <span className="rotulo-miudo min-w-0 flex-1 truncate text-texto-suave">
+              {passo.secao} · parte {nSecao} de {secoes.length}
             </span>
             <div className="flex gap-1">
               <button
@@ -611,6 +699,7 @@ function Cartao({
   const [altura, setAltura] = useState(240);
   useLayoutEffect(() => {
     const h = ref.current?.offsetHeight;
+    if (h) alturaDoCartao = h;
     if (h && Math.abs(h - altura) > 1) setAltura(h);
   });
   const larguraTela = window.innerWidth;
@@ -618,24 +707,33 @@ function Cartao({
   const celular = larguraTela < 768;
   // No celular o cartão fica por cima do fim da página: um espaço a mais embaixo deixa rolar até
   // o botão de salvar aparecer acima dele.
+  // A folga de rolagem do html cresce junto: quem rola até um alvo (o próprio tutorial, o foco do
+  // teclado) para no espaço que sobra acima do cartão, e não atrás dele.
   useEffect(() => {
     if (!celular) return;
+    const raiz = document.documentElement;
     const antes = document.body.style.paddingBottom;
+    const folgaAntes = raiz.style.scrollPaddingBottom;
     document.body.style.paddingBottom = `${altura + 24}px`;
+    raiz.style.scrollPaddingBottom = `calc(var(--barra-baixo) + ${altura + 16}px)`;
     return () => {
       document.body.style.paddingBottom = antes;
+      raiz.style.scrollPaddingBottom = folgaAntes;
     };
   }, [celular, altura]);
-  const largura = Math.min(400, larguraTela - 24);
+  const largura = Math.min(LARGURA_CARTAO, larguraTela - 24);
   let estilo: CSSProperties;
+  let lado = 'meio';
   if (celular) {
     // Em cima quando o destaque está na metade de baixo (a barra do menu, por exemplo).
     // Destaque alto (um formulário): o cartão fica embaixo, para não cobrir os primeiros campos.
     const emBaixo =
       rect && rect.height < alturaTela * 0.5 && rect.top + rect.height / 2 > alturaTela / 2;
+    lado = emBaixo ? 'cima' : 'baixo';
+    // Embaixo, o cartão fica logo acima da barra flutuante do menu, com um respiro.
     estilo = emBaixo
       ? { top: 'calc(8px + env(safe-area-inset-top))', left: 12, right: 12 }
-      : { bottom: 'calc(4.25rem + env(safe-area-inset-bottom))', left: 12, right: 12 };
+      : { bottom: 'calc(var(--barra-baixo) + 4px)', left: 12, right: 12 };
   } else if (!rect) {
     estilo = { top: Math.max(12, (alturaTela - altura) / 2), left: (larguraTela - largura) / 2 };
   } else {
@@ -663,12 +761,15 @@ function Cartao({
       role="dialog"
       aria-modal="false"
       aria-label="Tutorial"
-      className="fixed z-[70] flex max-h-[70dvh] flex-col gap-3 overflow-y-auto rounded-2xl border-2 border-[#d4a017] bg-superficie-elevada p-4 text-texto shadow-ui md:w-[400px]"
+      // No celular o cartão troca de lado (em cima ou embaixo) conforme o alvo: a chave refaz a entrada.
+      key={lado}
+      // Texto comprido em tela baixa: só o miolo rola; os botões ficam sempre à vista.
+      className="tutorial-cartao fixed z-[70] flex max-h-[70dvh] flex-col gap-3 overflow-hidden rounded-[22px] border-2 border-[#d4a017] bg-superficie-elevada p-4 text-texto md:max-h-[calc(100dvh-24px)] md:p-5"
       style={celular ? estilo : { ...estilo, width: largura }}
     >
-      {cabecalho}
-      {corpo}
-      {rodape}
+      {cabecalho && <div className="shrink-0">{cabecalho}</div>}
+      <div className="min-h-0 flex-1 overflow-y-auto">{corpo}</div>
+      <div className="shrink-0">{rodape}</div>
     </div>,
     document.body,
   );

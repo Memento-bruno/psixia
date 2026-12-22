@@ -1609,6 +1609,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
           <div className="grid grid-flow-row-dense grid-cols-2 items-stretch gap-3 @2xl:grid-cols-4 @6xl:grid-cols-6 [&>*]:min-w-0">
             {!pid && (
               <div
+                data-tutorial="hoje"
                 className={`col-span-full grid content-start gap-3 @2xl:grid-cols-2 ${
                   diaAoLado
                     ? '@6xl:col-span-2 @6xl:col-start-5 @6xl:row-span-2 @6xl:row-start-1 @6xl:flex @6xl:flex-col'
