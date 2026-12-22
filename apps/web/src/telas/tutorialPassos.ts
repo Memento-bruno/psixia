@@ -2,6 +2,9 @@
 // profissional (de verdade), Início, Agenda, cadastro de paciente, ficha completa, Campanhas (com
 // ideias), Financeiro, Configurações por cima e o aviso de feedback. Do Início em diante a tela mostra
 // um consultório inventado (banco/worker.ts, entrarTutorial).
+// Refeito para o layout novo (22/12/2026): dentro de cada tela os passos andam de cima para baixo, e
+// os destaques apontam para os blocos novos (o dia no alto do Início, o cartão da ficha, "Para quem
+// você quer mandar uma mensagem?" nas Campanhas, o perfil nas Configurações).
 
 export type ModoTutorial = 'curto' | 'completo';
 
@@ -23,6 +26,8 @@ export interface PassoTutorial {
   rota?: string | ((c: ContextoTutorial) => string | null);
   /** O que fica com a borda dourada (onde clicar ou o que olhar). */
   alvo?: () => Element | null;
+  /** O destaque vai do alvo até este outro elemento (dois blocos vizinhos numa borda só). */
+  ate?: () => Element | null;
   /** Feito ao começar o passo (abrir uma aba da ficha, por exemplo). */
   antes?: () => void;
   /** Clicar no que está em destaque leva ao próximo passo. */
@@ -68,6 +73,17 @@ const AMBOS = ['curto', 'completo'] as const;
 const COMPLETO = ['completo'] as const;
 const CURTO = ['curto'] as const;
 
+/** Ideias de campanha (pedido do Bruno, 09/12). */
+const IDEIAS = [
+  'Lembrete da sessão de amanhã',
+  'Feliz aniversário',
+  'Reaproximar quem parou de vir há alguns meses',
+  'Lembrete gentil de pagamento para quem está devendo',
+  'Aviso de férias, feriado ou mudança de horário',
+  'Datas como Setembro Amarelo e Janeiro Branco',
+  'Divulgar horários livres para quem está na lista de espera',
+];
+
 /** Uma aba da ficha no tutorial completo. */
 function passoAba(valor: string, titulo: string, texto: string): PassoTutorial {
   return {
@@ -96,16 +112,37 @@ export const PASSOS: readonly PassoTutorial[] = [
     modos: AMBOS,
   },
 
-  // ─── 2. Início (dashboard) ───
+  // ─── 2. Início (o dia em cima, o painel embaixo) ───
   {
     secao: 'Início',
     titulo: 'O Início: o resumo do consultório',
     texto:
-      'Daqui em diante o tutorial usa um consultório inventado, com pacientes fictícios, para você ver tudo cheio. Nada disso entra nos seus dados. Em cima ficam os números principais: pacientes, sessões, quanto entrou e a presença.',
+      'Daqui em diante o consultório é inventado, com pacientes fictícios: nada disso entra nos seus dados. O Início abre com o seu dia: as sessões de hoje, quanto já entrou e quanto está previsto. Abaixo vêm os números e os gráficos do consultório.',
+    rota: '/painel',
+    alvo: css('[data-tutorial="dia"]'),
+    ate: secaoCom('Sessões de hoje'),
+    inventados: true,
+    modos: AMBOS,
+  },
+  {
+    secao: 'Início',
+    titulo: 'Os números do consultório',
+    texto:
+      'Quanto entrou, quanto falta receber, as sessões, o valor médio, a presença e os pacientes ativos, sempre comparados com o período anterior. A setinha de cada cartão baixa os dados dele.',
     rota: '/painel',
     alvo: css('[aria-label="Números principais"]'),
     inventados: true,
-    modos: AMBOS,
+    modos: COMPLETO,
+  },
+  {
+    secao: 'Início',
+    titulo: 'Monte o seu painel',
+    texto:
+      'Escolha o ano e o mês nos filtros e compare com outro período. O + põe ou tira cartões e gráficos, e o botão ao lado arruma a ordem e o tamanho deles. Cada um deixa o Início do seu jeito.',
+    rota: '/painel',
+    alvo: css('[aria-label="Filtro do painel"]'),
+    inventados: true,
+    modos: COMPLETO,
   },
   {
     secao: 'Início',
@@ -119,21 +156,21 @@ export const PASSOS: readonly PassoTutorial[] = [
   },
   {
     secao: 'Início',
-    titulo: 'Quem precisa de atenção',
+    titulo: 'A próxima sessão e o que pede atenção',
     texto:
-      'Os cartões avisam quem faz aniversário, quem está devendo e quem corre risco de abandonar a terapia (faltas seguidas, intervalos crescendo). Clicar num nome abre a ficha.',
+      'A próxima sessão fica sempre à vista, com o atalho para abrir a sessão e, quando é online, o botão de entrar na chamada. Junto dela, o que pede atenção hoje: presença a marcar, faltas a cobrar, aniversários e impostos perto de vencer.',
     rota: '/painel',
-    alvo: secaoCom('Risco de abandono'),
+    alvo: css('[data-tutorial="hoje"]'),
     inventados: true,
     modos: COMPLETO,
   },
   {
     secao: 'Início',
-    titulo: 'Monte o seu painel',
+    titulo: 'Quem precisa de atenção',
     texto:
-      'Escolha o mês ou o ano nos filtros, compare períodos e use o + para pôr ou tirar cartões. Cada um arruma o Início do seu jeito.',
+      'Mais abaixo, os cartões mostram quem faz aniversário, quem está devendo e quem corre risco de abandonar a terapia (faltas seguidas, intervalos crescendo). Clicar num nome abre a ficha.',
     rota: '/painel',
-    alvo: css('[aria-label="Adicionar ao painel"]'),
+    alvo: secaoCom('Risco de abandono'),
     inventados: true,
     modos: COMPLETO,
   },
@@ -153,7 +190,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Agenda',
     titulo: 'A Agenda',
     texto:
-      'Aqui ficam as sessões do dia, da semana ou do mês. Azul é sessão a marcar, verde o paciente veio, vermelho faltou e cinza falta justificada. Ela fica neste item do menu.',
+      'Aqui ficam as sessões do dia, da semana ou do mês. Branco é sessão a marcar, azul o paciente veio, vermelho faltou e cinza falta justificada. Ela fica neste item do menu.',
     rota: '/agenda',
     alvo: menu('/agenda'),
     inventados: true,
@@ -163,7 +200,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Agenda',
     titulo: 'Dia, semana ou mês',
     texto:
-      'Troque a visão aqui e ande com as setas. Azul é sessão a marcar, verde o paciente veio, vermelho faltou e cinza falta justificada. No computador dá para arrastar uma sessão para outro horário.',
+      'Troque a visão aqui e ande com as setas. Branco é sessão a marcar, azul o paciente veio, vermelho faltou e cinza falta justificada. No computador dá para arrastar uma sessão para outro horário.',
     rota: '/agenda',
     alvo: css('[aria-label="Visão da agenda"]'),
     inventados: true,
@@ -173,9 +210,10 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Agenda',
     titulo: 'Marcar uma sessão',
     texto:
-      '"Nova sessão" registra uma sessão; "Agendar nova sessão" reserva um horário futuro. Na grade, o + de um horário faz o mesmo já com o dia e a hora escolhidos. No dia, marque se o paciente veio ou faltou com um clique.',
+      '"Nova sessão" registra uma sessão que aconteceu; "Agendar" reserva um horário futuro. Na grade, o + de um horário faz o mesmo já com o dia e a hora escolhidos. No dia, marque se o paciente veio ou faltou com um clique.',
     rota: '/agenda',
-    alvo: comTexto('button', 'Nova sessão'),
+    alvo: css('[data-tutorial="agenda-agendar"]'),
+    ate: css('[data-tutorial="agenda-nova"]'),
     inventados: true,
     modos: COMPLETO,
   },
@@ -205,7 +243,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Cadastrar paciente',
     titulo: 'A lista de pacientes',
     texto:
-      'Todos os pacientes, em cartões ou em lista, separados em ativos, inativos e de alta. A busca acha pelo nome, CPF ou telefone. Para cadastrar, clique em "Novo".',
+      'Em cima, os números do dia. Abaixo, todos os pacientes, em cartões ou em lista, separados em ativos, inativos e de alta. A busca acha pelo nome, pelo CPF ou pelo código. Para cadastrar, clique em "Novo".',
     rota: '/pacientes',
     alvo: css('[data-tutorial="novo-paciente"]'),
     clicarParaSeguir: true,
@@ -216,7 +254,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Pacientes',
     titulo: 'Os pacientes',
     texto:
-      'Todos os pacientes, em cartões ou em lista, separados em ativos, inativos e de alta. A busca acha pelo nome, CPF ou telefone. O botão "Novo" cadastra um paciente: só nome, CPF, e-mail e celular são obrigatórios.',
+      'Todos os pacientes, em cartões ou em lista, separados em ativos, inativos e de alta. A busca acha pelo nome, pelo CPF ou pelo código. O botão "Novo" cadastra um paciente: só nome, CPF, e-mail e celular são obrigatórios.',
     rota: '/pacientes',
     alvo: css('[data-tutorial="novo-paciente"]'),
     inventados: true,
@@ -239,9 +277,9 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Ficha do paciente',
     titulo: 'A ficha do paciente',
     texto:
-      'Esta é a ficha de um paciente inventado, com bastante história. Em cima: código, idade, contato, situação e os avisos (aniversário, valor a receber). O lápis edita o cadastro.',
+      'Esta é a ficha de um paciente inventado, com bastante história. No cartão de cima ficam o nome, o código, a idade, os avisos (valor a receber, aniversário), os botões de WhatsApp e de cobrança e os contatos. O lápis edita o cadastro.',
     rota: fichaExemplo,
-    alvo: css('[aria-label="Dados principais"]'),
+    alvo: css('[data-tutorial="ficha-cabecalho"]'),
     antes: abrirAba('atendimento'),
     inventados: true,
     modos: COMPLETO,
@@ -260,7 +298,7 @@ export const PASSOS: readonly PassoTutorial[] = [
   passoAba(
     'atendimento',
     'Atendimento',
-    'O lugar da sessão de hoje: o último registro, o plano terapêutico, como o paciente vem evoluindo e a linha do tempo. Daqui você abre o registro da sessão, com evolução, cronômetro e transcrição feita no próprio aparelho.',
+    'O lugar da sessão de hoje. Em cima, o que ver antes de atender: as pendências, o último registro, o plano e o risco de abandono. Abaixo, a nova sessão, com evolução, cronômetro e transcrição feita no próprio aparelho, e depois como o paciente vem evoluindo e a linha do tempo.',
   ),
   passoAba(
     'sessoes',
@@ -329,25 +367,38 @@ export const PASSOS: readonly PassoTutorial[] = [
     titulo: 'Campanhas: mensagens para os pacientes',
     texto:
       'Escolha para quem mandar, o que dizer e como mandar (WhatsApp ou e-mail). Cada paciente recebe uma mensagem só dele, e nada sai sem você confirmar. Algumas ideias:',
-    lista: [
-      'Lembrete da sessão de amanhã',
-      'Feliz aniversário',
-      'Reaproximar quem parou de vir há alguns meses',
-      'Lembrete gentil de pagamento para quem está devendo',
-      'Aviso de férias, feriado ou mudança de horário',
-      'Datas como Setembro Amarelo e Janeiro Branco',
-      'Divulgar horários livres para quem está na lista de espera',
-    ],
+    lista: IDEIAS,
+    rota: '/campanhas',
+    alvo: css('section[aria-label="Criar campanha"]'),
+    inventados: true,
+    modos: CURTO,
+  },
+  {
+    secao: 'Campanhas',
+    titulo: 'Campanhas: mensagens para os pacientes',
+    texto:
+      'Comece por quem recebe: o número de cada grupo diz quantas pessoas há nele hoje. Depois escolha o que dizer e como mandar (WhatsApp ou e-mail). Cada paciente recebe uma mensagem só dele, e nada sai sem você confirmar.',
+    rota: '/campanhas',
+    alvo: css('section[aria-label="Criar campanha"]'),
+    inventados: true,
+    modos: COMPLETO,
+  },
+  {
+    secao: 'Campanhas',
+    titulo: 'Suas campanhas',
+    texto:
+      'As campanhas prontas ficam aqui, por categoria, com o número de pessoas para contatar hoje. Abra uma para ver quem recebe e a mensagem. Algumas ideias do que mandar:',
+    lista: IDEIAS,
     rota: '/campanhas',
     alvo: css('ul[aria-label="Categorias"]'),
     inventados: true,
-    modos: AMBOS,
+    modos: COMPLETO,
   },
   {
     secao: 'Campanhas',
     titulo: 'Crie a sua campanha',
     texto:
-      'Em "Criar campanha" você escreve a sua, com variáveis como o nome do paciente e a próxima sessão. O Kit WhatsApp Business e o Perfil no Google trazem textos prontos para divulgar o consultório.',
+      'O botão "Criar campanha" abre o mesmo caminho, um passo de cada vez: para quem, o que dizer e como mandar, com variáveis como o nome do paciente e a próxima sessão. O Kit WhatsApp Business e o Perfil no Google trazem textos prontos para divulgar o consultório.',
     rota: '/campanhas',
     alvo: comTexto('button', 'Criar campanha'),
     inventados: true,
@@ -369,7 +420,7 @@ export const PASSOS: readonly PassoTutorial[] = [
     secao: 'Financeiro',
     titulo: 'O Financeiro',
     texto:
-      'Quanto entrou no ano, o que está a receber, o ticket médio e as faltas. Use o filtro de ano para ver anos anteriores.',
+      'Quanto foi faturado e recebido no ano, o que falta receber, a inadimplência, o valor médio da sessão e o previsto até o fim do ano. Use o filtro de ano para ver anos anteriores.',
     rota: '/financeiro',
     alvo: css('[aria-label="Números do financeiro"]'),
     inventados: true,
@@ -377,9 +428,19 @@ export const PASSOS: readonly PassoTutorial[] = [
   },
   {
     secao: 'Financeiro',
+    titulo: 'Despesas e impostos',
+    texto:
+      'O livro-caixa, a prévia do Carnê-Leão, os vencimentos e o pacote para o contador. Os recibos do Receita Saúde ficam no botão "Receita Saúde", em cima.',
+    rota: '/financeiro',
+    alvo: comTexto('a', 'Despesas e impostos'),
+    inventados: true,
+    modos: COMPLETO,
+  },
+  {
+    secao: 'Financeiro',
     titulo: 'Receita mês a mês',
     texto:
-      'Cada barra é um mês. Abaixo vêm o acumulado do ano, as faltas, os dias da semana que mais rendem e o que vem de cada tipo de paciente e convênio.',
+      'Cada barra é um mês, com o valor em cima. Em volta vêm o acumulado do ano, as faltas, os dias da semana que mais rendem e o que vem de cada tipo de paciente e convênio.',
     rota: '/financeiro',
     alvo: secaoCom('Receita mês a mês'),
     inventados: true,
@@ -405,27 +466,37 @@ export const PASSOS: readonly PassoTutorial[] = [
     inventados: true,
     modos: COMPLETO,
   },
-  {
-    secao: 'Financeiro',
-    titulo: 'Despesas e impostos',
-    texto:
-      'O livro-caixa, a prévia do Carnê-Leão, os vencimentos e o pacote para o contador. Os recibos do Receita Saúde ficam no botão de recibos, em cima.',
-    rota: '/financeiro',
-    alvo: comTexto('a', 'Despesas e impostos'),
-    inventados: true,
-    modos: COMPLETO,
-  },
 
   // ─── 8. Configurações (por cima) ───
   {
     secao: 'Configurações',
     titulo: 'As Configurações',
     texto:
-      'Em "Meus dados": seus dados profissionais, o logo e as cores da clínica, a ligação com o Google Agenda ou o Outlook, os horários de atendimento e os convênios.',
+      'Em cima ficam o seu perfil e o que ainda falta para deixar o app pronto. Abaixo, tudo em grupos: seus dados, documentos, cópia de segurança e conta. A busca acha qualquer configuração pelo nome.',
+    rota: '/configuracoes',
+    alvo: css('[data-tutorial="config-topo"]'),
+    inventados: true,
+    modos: CURTO,
+  },
+  {
+    secao: 'Configurações',
+    titulo: 'As Configurações',
+    texto:
+      'Em cima ficam o seu perfil e a lista do que ainda falta para deixar o app pronto, com um botão para resolver cada item. A busca logo abaixo acha qualquer configuração pelo nome.',
+    rota: '/configuracoes',
+    alvo: css('[data-tutorial="config-topo"]'),
+    inventados: true,
+    modos: COMPLETO,
+  },
+  {
+    secao: 'Configurações',
+    titulo: 'Meus dados',
+    texto:
+      'Seus dados profissionais, o logo e as cores da clínica, a ligação com o Google Agenda ou o Outlook, os horários de atendimento, os convênios e os impostos.',
     rota: '/configuracoes',
     alvo: secaoCom('Meus dados'),
     inventados: true,
-    modos: AMBOS,
+    modos: COMPLETO,
   },
   {
     secao: 'Configurações',

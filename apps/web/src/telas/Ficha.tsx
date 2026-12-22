@@ -288,7 +288,10 @@ function CabecalhoFicha({
   return (
     // Layout novo (21/12): o cabeçalho é um cartão de noite azul nos dois temas; dentro dele os
     // botões e as etiquetas usam as cores do tema escuro (.tema-noite).
-    <header className="cartao-noite tema-noite flex flex-col gap-4 rounded-[26px] p-4 md:p-6">
+    <header
+      data-tutorial="ficha-cabecalho"
+      className="cartao-noite tema-noite flex flex-col gap-4 rounded-[26px] p-4 md:p-6"
+    >
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
           <span

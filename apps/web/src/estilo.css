@@ -202,25 +202,62 @@
   box-shadow:
     0 0 0 4px rgb(212 160 23 / 0.35),
     0 0 22px 4px rgb(212 160 23 / 0.55),
-    0 0 0 200vmax rgb(15 23 42 / 0.38);
-  transition:
-    top 0.2s ease,
-    left 0.2s ease,
-    width 0.2s ease,
-    height 0.2s ease;
-  animation: psx-tutorial-pulso 1.6s ease-in-out infinite;
+    0 0 0 200vmax rgb(11 11 11 / 0.42);
+  animation:
+    psx-tutorial-foco 0.5s var(--ease-curva) backwards,
+    psx-tutorial-pulso 1.6s ease-in-out 0.5s infinite;
+}
+/* Cada passo: a borda chega de fora e "fecha" no alvo, como um foco. */
+@keyframes psx-tutorial-foco {
+  from {
+    transform: scale(1.06);
+  }
 }
 @keyframes psx-tutorial-pulso {
   50% {
     box-shadow:
       0 0 0 7px rgb(212 160 23 / 0.2),
       0 0 30px 8px rgb(212 160 23 / 0.7),
-      0 0 0 200vmax rgb(15 23 42 / 0.38);
+      0 0 0 200vmax rgb(11 11 11 / 0.42);
+  }
+}
+/* Sem alvo (a tela ainda chegando): só o véu, na mesma cor do escuro em volta do destaque. */
+.tutorial-veu {
+  background: rgb(11 11 11 / 0.42);
+}
+.tutorial-cartao {
+  box-shadow: var(--sombra-alta);
+}
+/* A janela de boas-vindas: as três opções entram em sequência e a seta anda com o ponteiro. */
+.tutorial-opcao {
+  transition:
+    transform 0.25s var(--ease-curva),
+    border-color 0.25s;
+}
+.tutorial-opcao:active {
+  transform: scale(0.98);
+}
+.tutorial-opcao-seta {
+  transition: transform 0.35s var(--ease-curva);
+}
+.tutorial-opcao:hover .tutorial-opcao-seta {
+  transform: translateX(4px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tutorial-opcao {
+    animation: psx-entrar 0.5s var(--ease-curva) backwards;
+    animation-delay: calc(120ms + var(--i, 0) * 70ms);
+  }
+  .tutorial-cartao {
+    animation: psx-aba 0.38s var(--ease-curva) backwards;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .tutorial-destaque {
     animation: none;
+  }
+  .tutorial-opcao,
+  .tutorial-opcao-seta {
     transition: none;
   }
 }

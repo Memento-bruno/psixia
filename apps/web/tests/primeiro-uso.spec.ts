@@ -52,7 +52,8 @@ test('tutorial completo: dados de verdade, consultório inventado, paciente guar
   await entrarNoApp(page);
   const foto = async (nome: string) => {
     if (!FOTOS) return;
-    await page.waitForTimeout(700);
+    // A rolagem suave até o alvo leva cerca de um segundo.
+    await page.waitForTimeout(1500);
     await page.screenshot({ path: `${FOTOS}/${info.project.name}/${nome}.png` });
   };
   await foto('00-escolha');
@@ -75,6 +76,8 @@ test('tutorial completo: dados de verdade, consultório inventado, paciente guar
   await expect(page.getByRole('group', { name: 'Números principais' })).toBeVisible({
     timeout: 30_000,
   });
+  // Layout novo: o primeiro destaque é o dia (a data com o resumo e as sessões de hoje).
+  await expect(page.getByRole('region', { name: 'Sessões de hoje' })).toBeInViewport();
   await foto('02-inicio');
   let n = 3;
   // Avança pelos passos até o cadastro, clicando no destaque quando ele pede.

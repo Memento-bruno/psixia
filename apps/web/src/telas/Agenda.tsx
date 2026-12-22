@@ -266,12 +266,20 @@ export function TelaAgenda() {
             <LinkPedidos />
             <BotaoAgendaPublica />
             <BotaoAgendaPublica incorporar />
-            <Botao onClick={() => setAgendar({ data: dia })} aria-label="Agendar nova sessão">
+            <Botao
+              onClick={() => setAgendar({ data: dia })}
+              aria-label="Agendar nova sessão"
+              data-tutorial="agenda-agendar"
+            >
               <CalendarClock size={16} aria-hidden />
               <span className="sm:hidden">Agendar</span>
               <span className="hidden sm:inline">Agendar nova sessão</span>
             </Botao>
-            <Botao variante="primaria" onClick={() => setEscolher({ data: dia })}>
+            <Botao
+              variante="primaria"
+              onClick={() => setEscolher({ data: dia })}
+              data-tutorial="agenda-nova"
+            >
               <Plus size={16} strokeWidth={2.4} aria-hidden />
               Nova sessão
             </Botao>

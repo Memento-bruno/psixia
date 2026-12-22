@@ -123,7 +123,10 @@ export function LinhaDoDia({ titulo }: { titulo: string }) {
     };
   }, [pacientes, hoje]);
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-4 pt-3 pb-3 lg:px-6">
+    <header
+      data-tutorial="dia"
+      className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-4 pt-3 pb-3 lg:px-6"
+    >
       <h1 className="titulo-tela m-0 flex flex-wrap items-baseline gap-x-3">
         <span className="sr-only">{titulo}. </span>
         <span className="text-[clamp(22px,2.4vw,30px)]">
@@ -437,18 +440,19 @@ export function ProximaSessao() {
         <span className="avatar-perfil flex size-12 shrink-0 items-center justify-center rounded-full text-sm font-bold">
           {iniciais(c.paciente.nome)}
         </span>
-        <div className="flex min-w-0 flex-col">
+        {/* A hora e o nome são um link só para a ficha: um alvo de toque de 44 px ou mais. */}
+        <Link
+          to="/pacientes/$id"
+          params={{ id: c.paciente.id }}
+          className="group flex min-h-11 min-w-0 flex-col justify-center text-inherit no-underline"
+        >
           <span className="numero-leve text-[30px] leading-none tabular-nums">
             {hhmm(s.inicio)}
           </span>
-          <Link
-            to="/pacientes/$id"
-            params={{ id: c.paciente.id }}
-            className="truncate text-[15px] font-semibold text-inherit no-underline hover:underline"
-          >
+          <span className="truncate text-[15px] font-semibold group-hover:underline">
             {c.paciente.nome}
-          </Link>
-        </div>
+          </span>
+        </Link>
       </div>
       <p className="m-0 text-[13px] opacity-75 tabular-nums">
         <span role="status">{quando}</span>
