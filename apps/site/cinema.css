@@ -159,7 +159,7 @@ details[open] summary .i {
 }
 @media (prefers-reduced-motion: reduce) {
   /* O cofre fica de fora: ele só abre por toque ou ao chegar nele, e sem a transição a porta
-     sumia de uma vez. Para quem pediu menos movimento a porta só esmaece (ver o bloco do cofre). */
+     sumia de uma vez. A porta gira na dobradiça para todo mundo (pedido do Bruno). */
   *:not(.cofre, .cofre *) {
     animation: none !important;
     transition: none !important;
@@ -1235,25 +1235,6 @@ footer small {
   .js .cofre.aberto .cofre-dentro {
     opacity: 1;
     transition: opacity 1s ease 3.2s;
-  }
-}
-/* Pedido de menos movimento: a porta não gira em 3D, só esmaece, devagar e em ordem. */
-@media (prefers-reduced-motion: reduce) {
-  .js .cofre.aberto .cofre-porta {
-    transform: none;
-    transition:
-      opacity 1.2s ease 0.8s,
-      visibility 0s linear 2s;
-  }
-  .js .cofre.aberto .cofre-roda {
-    transform: none;
-    transition: none;
-  }
-  .js .cofre.aberto .cofre-dentro {
-    transition: opacity 1.2s ease 1.2s;
-  }
-  .abrir {
-    animation: none;
   }
 }
 /* No celular o cofre fica mais alto que a tela: a roda vai para o alto da porta, onde a pessoa
