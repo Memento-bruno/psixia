@@ -104,7 +104,10 @@
   }
 }
 
-:root[data-tema="escuro"] {
+/* .tema-noite: um trecho que usa as cores do tema escuro mesmo no claro (o cartão de noite azul
+   da ficha e da próxima sessão), para botões e etiquetas de dentro lerem bem. */
+:root[data-tema="escuro"],
+.tema-noite {
   color-scheme: dark;
   /* Escuro v2 (Bruno 21/12 03:04Z não gostou do navy cheio): fundo Raven Black, cartões grafite
      com um fio de Midnight Navy, texto branco frio, ação e gráficos em Powder Blue. */

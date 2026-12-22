@@ -4,6 +4,7 @@
 import { formatarReais, hojeLocal, idade } from '@psixia/core';
 import { Etiqueta } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
+import { CalendarDays } from 'lucide-react';
 import { memo, useMemo } from 'react';
 import { riscoDeAbandono } from '../app/analises';
 import { MESES } from '../app/painel';
@@ -40,7 +41,7 @@ export function CartoesPacientes({ linhas }: { linhas: readonly LinhaPaciente[] 
   return (
     <ul
       aria-label="Lista de pacientes"
-      className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16.5rem,1fr))] gap-3 px-4 pt-1 pb-8 lg:px-6"
+      className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3 px-4 pt-1 pb-8 lg:px-6"
     >
       {linhas.map((p) => (
         <CartaoPaciente key={p.id} p={p} hoje={hoje} risco={emRisco.has(p.id)} />
@@ -77,30 +78,79 @@ const CartaoPaciente = memo(function CartaoPaciente({
   const desde = primeira
     ? `desde ${MESES[Number(primeira.slice(5, 7)) - 1]?.slice(0, 3)}/${primeira.slice(0, 4)}`
     : 'sem sessões ainda';
+  // A próxima sessão marcada (de hoje em diante, ainda sem presença), para o cartão dizer quando.
+  let proxima: { data: string; hora: string | null } | undefined;
+  for (const s of p.sessoes)
+    if (s.data && s.data >= hoje && s.presenca === null) {
+      const chave = `${s.data} ${s.hora_inicio ?? ''}`;
+      if (!proxima || chave < `${proxima.data} ${proxima.hora ?? ''}`)
+        proxima = { data: s.data, hora: s.hora_inicio };
+    }
+  const quando = proxima
+    ? `${proxima.data === hoje ? 'hoje' : `${proxima.data.slice(8, 10)}/${proxima.data.slice(5, 7)}`}${proxima.hora ? ` ${proxima.hora}` : ''}`
+    : null;
+  const presenca = marcadas ? Math.round((presentes / marcadas) * 100) : null;
   return (
     // content-visibility: com 750 pacientes, o navegador só desenha os cartões que estão na tela.
-    <li className="[contain-intrinsic-size:auto_168px] [content-visibility:auto]">
+    <li className="[contain-intrinsic-size:auto_232px] [content-visibility:auto]">
       <Link
         to="/pacientes/$id"
         params={{ id: p.id }}
-        className="flex h-full flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 text-texto no-underline transition-shadow hover:border-primaria/40 hover:shadow-ui"
+        className={`cartao-paciente flex h-full flex-col gap-3 rounded-2xl border bg-superficie-elevada p-4 text-texto no-underline shadow-ui ${
+          risco ? 'border-negativo/40' : 'border-borda'
+        } ${p.status === 'ativo' ? '' : 'opacity-80'}`}
       >
         <div className="flex items-center gap-3">
           <span
             aria-hidden
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-info-fundo text-[15px] font-semibold text-primaria"
+            className={`flex size-12 shrink-0 items-center justify-center rounded-full text-[15px] font-semibold ${
+              p.status === 'ativo' ? 'avatar-perfil' : 'bg-superficie text-texto-suave'
+            }`}
           >
             {iniciais(p.nome)}
           </span>
-          <div className="flex min-w-0 flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-[15px] font-semibold">{p.nome}</span>
             <span className="truncate text-xs text-texto-suave">
               {anos !== null ? `${anos} anos · ` : ''}
               {desde}
             </span>
           </div>
+          <span className="shrink-0 self-start text-[11px] text-texto-fraco tabular-nums">
+            {p.codigo}
+          </span>
         </div>
-        <div className="flex min-h-5 flex-wrap gap-1">
+        <dl className="m-0 grid grid-cols-3 rounded-[14px] bg-superficie py-2.5 text-center">
+          <div>
+            <dd className="numero-leve m-0 text-xl font-normal tabular-nums">{feitas}</dd>
+            <dt className="rotulo-miudo text-[10px] text-texto-fraco">sessões</dt>
+          </div>
+          <div className="border-x border-borda">
+            <dd
+              className={`numero-leve m-0 text-xl font-normal tabular-nums ${presenca !== null && presenca < 80 ? 'text-perigo' : ''}`}
+            >
+              {presenca !== null ? `${presenca}%` : '–'}
+            </dd>
+            <dt className="rotulo-miudo text-[10px] text-texto-fraco">presença</dt>
+          </div>
+          <div>
+            <dd className="numero-leve m-0 text-xl font-normal tabular-nums">
+              {ultima ? `${ultima.slice(8, 10)}/${ultima.slice(5, 7)}` : '–'}
+            </dd>
+            <dt className="rotulo-miudo text-[10px] text-texto-fraco">última</dt>
+          </div>
+        </dl>
+        <p className="m-0 flex items-center gap-2 text-[13px] text-texto-suave tabular-nums">
+          <CalendarDays size={15} aria-hidden className="shrink-0 text-texto-fraco" />
+          {quando ? (
+            <span>
+              Próxima: <b className="font-semibold text-texto">{quando}</b>
+            </span>
+          ) : (
+            <span className="text-texto-fraco">Sem próxima sessão marcada</span>
+          )}
+        </p>
+        <div className="mt-auto flex min-h-5 flex-wrap gap-1">
           <Etiqueta tom={STATUS[p.status].tom}>{STATUS[p.status].texto}</Etiqueta>
           {p.aReceber > 0 && (
             <Etiqueta tom="perigo" titulo="Valor a receber">
@@ -109,7 +159,7 @@ const CartaoPaciente = memo(function CartaoPaciente({
           )}
           {p.aniversario && <Etiqueta tom="aviso">Aniversário hoje</Etiqueta>}
           {risco && (
-            <Etiqueta tom="aviso" titulo="Sinais de que pode parar: veja no Início">
+            <Etiqueta tom="perigo" titulo="Sinais de que pode parar: veja no Início">
               Risco de abandono
             </Etiqueta>
           )}
@@ -120,24 +170,6 @@ const CartaoPaciente = memo(function CartaoPaciente({
             </Etiqueta>
           ))}
         </div>
-        <dl className="m-0 mt-auto grid grid-cols-3 gap-2 border-t border-borda-suave pt-3">
-          <div>
-            <dt className="text-xs text-texto-suave">sessões</dt>
-            <dd className="m-0 font-bold tabular-nums">{feitas}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-texto-suave">presença</dt>
-            <dd className="m-0 font-bold tabular-nums">
-              {marcadas ? `${Math.round((presentes / marcadas) * 100)}%` : '–'}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-texto-suave">última</dt>
-            <dd className="m-0 font-bold tabular-nums">
-              {ultima ? `${ultima.slice(8, 10)}/${ultima.slice(5, 7)}` : '–'}
-            </dd>
-          </div>
-        </dl>
       </Link>
     </li>
   );

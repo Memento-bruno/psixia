@@ -7,7 +7,7 @@
 // linha da tabela mês a mês.
 // 02/11 (pedido do Bruno): tocar num mês da tabela abre o detalhe dele (telas/FinanceiroMes.tsx).
 import { formatarReais, hojeLocal, situacaoFinanceira } from '@psixia/core';
-import { Cabecalho, estiloBotao } from '@psixia/ui';
+import { estiloBotao } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertTriangle, ChevronRight, FileSpreadsheet, Receipt, ReceiptText } from 'lucide-react';
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react';
@@ -366,70 +366,82 @@ export function TelaFinanceiro() {
 
   return (
     <>
-      <Cabecalho
-        titulo="Financeiro"
-        acao={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {/* Grupo fiscal (06/11): recibos do Receita Saúde e dados da NFS-e do mês. */}
-            <Link
-              to="/financeiro/recibos"
-              search={{}}
-              className={estiloBotao({ variante: 'suave' })}
-              title="Arquivo do Receita Saúde e dados da NFS-e"
-            >
-              <ReceiptText size={16} aria-hidden />
-              Receita Saúde
-            </Link>
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-texto-suave">Ano</span>
-              <select
-                value={ano}
-                onChange={(e) => setAno(e.target.value)}
-                className="h-10 rounded-ui border border-borda bg-superficie-elevada px-2 text-sm"
-              >
-                {anos.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        }
-      />
+      {/* Layout novo (22/12): o título diz o período e com o que compara; os atalhos ficam ao lado. */}
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-3 pb-3 lg:px-6">
+        <h1 className="titulo-tela titulo-interno m-0 min-w-0 flex-1 basis-72">
+          Financeiro{' '}
+          <span className="text-texto-fraco">
+            · {ano === anoAtual ? `${ano} até hoje` : ano}
+            {comp ? `, comparando com ${comp.rotulo}` : ''}
+          </span>
+        </h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Ano"
+            value={ano}
+            onChange={(e) => setAno(e.target.value)}
+            className="h-[42px] rounded-full border border-borda bg-superficie-elevada px-3 text-sm font-medium"
+          >
+            {anos.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+          {/* Grupo fiscal (06/11): recibos do Receita Saúde e dados da NFS-e do mês. */}
+          <Link
+            to="/financeiro/recibos"
+            search={{}}
+            className={estiloBotao({ variante: 'secundaria' })}
+            title="Arquivo do Receita Saúde e dados da NFS-e"
+          >
+            <ReceiptText size={16} aria-hidden />
+            Receita Saúde
+          </Link>
+        </div>
+      </header>
       <div className="@container flex flex-col gap-3 px-4 pb-6 lg:px-6">
-        {aMarcar > 0 && (
-          <p className="m-0 flex items-center gap-2 rounded-2xl border border-aviso/30 bg-aviso-fundo px-3 py-2 text-xs text-aviso">
-            <AlertTriangle size={14} aria-hidden className="shrink-0" />
-            <span>
-              {aMarcar} {aMarcar === 1 ? 'sessão' : 'sessões'} de {ano} sem presença marcada não{' '}
-              {aMarcar === 1 ? 'entra' : 'entram'} nas contas.{' '}
-              <Link to="/agenda" className="font-semibold text-aviso">
+        <div className="grid grid-cols-1 gap-3 @4xl:grid-flow-col @4xl:auto-cols-fr">
+          {aMarcar > 0 && (
+            <p className="anim-abrir m-0 flex items-center gap-2.5 rounded-2xl border border-aviso/30 bg-aviso-fundo px-4 py-2.5 text-[13px] text-aviso">
+              <AlertTriangle size={15} aria-hidden className="shrink-0" />
+              <span className="min-w-0 flex-1">
+                {aMarcar} {aMarcar === 1 ? 'sessão' : 'sessões'} de {ano} sem presença marcada não{' '}
+                {aMarcar === 1 ? 'entra' : 'entram'} nas contas.
+              </span>
+              <Link
+                to="/agenda"
+                className="alvo-toque shrink-0 rounded-full border border-aviso/40 px-3 py-1 text-xs font-semibold text-aviso no-underline transition-[background-color,transform] duration-200 ease-curva hover:bg-aviso/10 active:scale-[.96]"
+              >
                 Marcar na Agenda
               </Link>
-            </span>
-          </p>
-        )}
+            </p>
+          )}
 
-        {/* Despesas e impostos (grupo B, 06/11/2026): livro-caixa, Carnê-Leão e o pacote do contador. */}
-        <Link
-          to="/financeiro/despesas"
-          className="flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 text-texto no-underline transition-colors hover:border-primaria"
-        >
-          <span
-            aria-hidden
-            className="flex size-8 shrink-0 items-center justify-center rounded-ui bg-info-fundo text-primaria"
+          {/* Despesas e impostos (grupo B, 06/11/2026): livro-caixa, Carnê-Leão e o pacote do contador. */}
+          <Link
+            to="/financeiro/despesas"
+            className="group flex items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-2.5 text-texto no-underline shadow-ui transition-[border-color,transform] duration-200 ease-curva hover:border-primaria active:scale-[.99]"
           >
-            <Receipt size={16} />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold">Despesas e impostos</span>
-            <span className="text-xs text-texto-suave">
-              Livro-caixa, prévia do Carnê-Leão, vencimentos e pacote do contador
+            <span
+              aria-hidden
+              className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-info-fundo text-primaria"
+            >
+              <Receipt size={16} />
             </span>
-          </span>
-          <ChevronRight size={18} aria-hidden className="shrink-0 text-texto-fraco" />
-        </Link>
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+              <span className="text-sm font-semibold">Despesas e impostos</span>
+              <span className="text-xs text-texto-suave">
+                Livro-caixa, prévia do Carnê-Leão, vencimentos e pacote do contador
+              </span>
+            </span>
+            <ChevronRight
+              size={18}
+              aria-hidden
+              className="shrink-0 text-texto-fraco transition-transform duration-200 ease-curva group-hover:translate-x-0.5"
+            />
+          </Link>
+        </div>
 
         {/* No computador, os números numa linha só; no celular, duas colunas (nada desliza para o lado). */}
         {/* biome-ignore lint/a11y/useSemanticElements: grupo visual dos números, não um formulário */}
@@ -541,6 +553,7 @@ export function TelaFinanceiro() {
                   rotulo={`Faltas em ${ano}`}
                   nomes={['Cobradas', 'Não cobradas']}
                   cores={['var(--grafico)', 'var(--negativo)']}
+                  apagarOutros={false}
                   formatar={reaisCurtos}
                   pontos={faltas.map((f, i) => ({
                     curto: (MESES[i] ?? '').slice(0, 3),

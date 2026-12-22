@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: 'capturas',
   testMatch: 'layouts.spec.ts',
+  // Pasta própria: as capturas podem rodar junto com os testes sem apagar os arquivos deles.
+  outputDir: 'test-results-capturas',
   timeout: 60_000,
   reporter: [['list']],
   use: {
@@ -14,7 +16,7 @@ export default defineConfig({
   },
   webServer: {
     command:
-      'PSIXIA_TESTE=1 node_modules/.bin/vite build && node_modules/.bin/vite preview --port 4178 --strictPort',
+      'PSIXIA_TESTE=1 node_modules/.bin/vite build --outDir dist-capturas && node_modules/.bin/vite preview --outDir dist-capturas --port 4178 --strictPort',
     url: 'http://localhost:4178',
     reuseExistingServer: true,
   },

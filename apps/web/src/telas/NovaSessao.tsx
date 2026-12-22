@@ -117,7 +117,7 @@ export function NovaSessaoNaFicha({
   return (
     <section
       aria-label="Nova sessão"
-      className="flex min-w-0 flex-col gap-4 rounded-2xl border-2 border-primaria bg-superficie-elevada p-4 md:p-5 lg:col-span-2"
+      className="flex min-w-0 flex-col gap-4 rounded-2xl border border-texto/60 bg-superficie-elevada p-4 shadow-ui md:col-span-2 md:p-5 lg:col-span-6 xl:col-span-8"
     >
       <header className="flex min-h-9 flex-wrap items-center gap-2">
         <h2 className="m-0 flex-1 text-base font-bold">Nova sessão</h2>

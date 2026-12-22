@@ -7,6 +7,7 @@ import { Cake, CalendarCheck, ChevronDown, TriangleAlert, Wallet } from 'lucide-
 import { type ReactNode, useMemo, useState } from 'react';
 import { riscoDeAbandono } from '../app/analises';
 import { useSessao } from '../app/sessao';
+import { ValorLeve } from './Blocos';
 import type { LinhaPaciente } from './Pacientes';
 
 type Tom = 'normal' | 'perigo' | 'aviso';
@@ -35,27 +36,36 @@ function Card({
   detalhe: string;
   tom?: Tom;
 }) {
+  // Layout novo (21/12): o ícone num quadrado à esquerda, o número grande e leve, e uma frase.
   return (
     <>
-      <span
+      {/* <i>, não <span>: o teste dos cards lê o número como o segundo <span> do card. */}
+      <i
         aria-hidden
-        className={`flex size-9 items-center justify-center rounded-full ${COR_ICONE[tom]}`}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-[14px] not-italic max-[479px]:hidden ${COR_ICONE[tom]}`}
       >
         {icone}
+      </i>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span
+          className={`numero-leve truncate text-[clamp(24px,2.4vw,32px)] tabular-nums ${COR_VALOR[tom]}`}
+        >
+          {typeof valor === 'string' || typeof valor === 'number' ? (
+            <ValorLeve valor={valor} />
+          ) : (
+            valor
+          )}
+        </span>
+        <span className="text-[13px] leading-snug text-texto-suave">
+          <span>{rotulo}</span> · <b className="font-semibold text-texto">{detalhe}</b>
+        </span>
       </span>
-      <span
-        className={`max-w-full truncate text-2xl leading-tight font-bold tracking-tight tabular-nums sm:text-3xl ${COR_VALOR[tom]}`}
-      >
-        {valor}
-      </span>
-      <span className="text-sm font-medium text-texto">{rotulo}</span>
-      <span className="max-w-full truncate text-xs text-texto-suave">{detalhe}</span>
     </>
   );
 }
 
 const CAIXA =
-  'flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border border-borda bg-superficie-elevada px-3 py-4 text-center';
+  'flex min-w-0 items-center gap-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3.5 text-left shadow-ui';
 
 const NOME_NIVEL = { alto: 'Alto', medio: 'Médio' } as const;
 
@@ -89,10 +99,18 @@ export function NumerosPacientes({ linhas }: { linhas: readonly LinhaPaciente[] 
     [pacientes, hoje],
   );
   const emJogo = riscos.reduce((t, r) => t + r.mensalCentavos, 0);
+  const altos = riscos.filter((r) => r.nivel === 'alto').length;
+  const medios = riscos.length - altos;
+  const resumoRisco = [
+    altos ? `${altos} ${altos === 1 ? 'alto' : 'altos'}` : null,
+    medios ? `${medios} ${medios === 1 ? 'médio' : 'médios'}` : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
   return (
-    <section aria-label="Resumo dos pacientes" className="px-4 pt-3 pb-1 lg:px-6">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Resumo dos pacientes" className="px-4 pt-2 pb-1 lg:px-6">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className={CAIXA}>
           <Card
             icone={<CalendarCheck size={18} />}
@@ -136,7 +154,7 @@ export function NumerosPacientes({ linhas }: { linhas: readonly LinhaPaciente[] 
           aria-controls="lista-risco-evadir"
           disabled={riscos.length === 0}
           onClick={() => setAbertoRisco((a) => !a)}
-          className={`${CAIXA} relative cursor-pointer transition-shadow enabled:hover:border-primaria/40 enabled:hover:shadow-ui disabled:cursor-default ${
+          className={`${CAIXA} relative cursor-pointer transition-[border-color,box-shadow,transform] duration-200 ease-curva enabled:hover:border-primaria/40 enabled:active:scale-[.98] disabled:cursor-default ${
             abertoRisco ? 'border-primaria/60' : ''
           }`}
         >
@@ -144,18 +162,14 @@ export function NumerosPacientes({ linhas }: { linhas: readonly LinhaPaciente[] 
             icone={<TriangleAlert size={18} />}
             rotulo="Risco de evadir"
             valor={riscos.length}
-            detalhe={
-              riscos.length
-                ? `${formatarReais(emJogo).replace(',00', '')}/mês em jogo`
-                : 'nenhum sinal agora'
-            }
+            detalhe={riscos.length ? resumoRisco : 'nenhum sinal agora'}
             tom={riscos.length ? 'perigo' : 'normal'}
           />
           {riscos.length > 0 && (
             <ChevronDown
               size={16}
               aria-hidden
-              className={`absolute top-3 right-3 text-texto-fraco transition-transform ${abertoRisco ? 'rotate-180' : ''}`}
+              className={`ml-auto shrink-0 text-texto-fraco transition-transform duration-300 ease-curva ${abertoRisco ? 'rotate-180' : ''}`}
             />
           )}
         </button>
@@ -163,9 +177,14 @@ export function NumerosPacientes({ linhas }: { linhas: readonly LinhaPaciente[] 
       {abertoRisco && riscos.length > 0 && (
         <div
           id="lista-risco-evadir"
-          className="mt-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3"
+          className="anim-abrir mt-3 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3 shadow-ui"
         >
-          <p className="m-0 pb-2 text-sm font-semibold">Pacientes com risco de evadir</p>
+          <p className="m-0 flex flex-wrap items-baseline justify-between gap-x-3 pb-2 text-sm font-semibold">
+            Pacientes com risco de evadir
+            <span className="text-xs font-normal text-texto-suave tabular-nums">
+              {formatarReais(emJogo).replace(',00', '')}/mês em jogo
+            </span>
+          </p>
           <ul aria-label="Pacientes com risco de evadir" className="m-0 list-none p-0">
             {riscos.map((r) => (
               <li key={r.id} className="border-b border-borda-suave last:border-0">

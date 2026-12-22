@@ -126,7 +126,7 @@ export function CorpoTela({
 
 /** O cartão de cada assunto da tela (o mesmo de Banco de dados, Prontuário e LGPD, Ficha). */
 export const SECAO =
-  'flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5';
+  'flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui md:p-5';
 
 /** Lista de itens (modelos, formulários, contatos) dentro de um cartão, com divisórias. */
 export const LISTA_CARTAO =

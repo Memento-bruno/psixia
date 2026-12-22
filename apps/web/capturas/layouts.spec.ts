@@ -12,7 +12,7 @@ async function ir(page: Page, url: string) {
   await page.waitForTimeout(1800);
 }
 
-const TELAS: [string, string][] = [
+const TELAS: [nome: string, url: string, clique?: string][] = [
   ['painel', '/painel'],
   ['agenda', '/agenda'],
   ['agenda-pedidos', '/agenda/pedidos'],
@@ -21,6 +21,16 @@ const TELAS: [string, string][] = [
   ['pacientes-espera', '/pacientes/espera'],
   ['pacientes-supervisao', '/pacientes/supervisao'],
   ['ficha', '/pacientes/11'],
+  ['ficha-sessoes', '/pacientes/11?secao=sessoes'],
+  ['ficha-plano', '/pacientes/11?secao=plano'],
+  ['ficha-financeiro', '/pacientes/11?secao=financeiro'],
+  ['ficha-anamnese', '/pacientes/11?secao=anamnese'],
+  ['ficha-historico', '/pacientes/11?secao=historico'],
+  ['ficha-questionarios', '/pacientes/11?secao=questionarios'],
+  ['ficha-documentos', '/pacientes/11?secao=documentos'],
+  ['ficha-casa', '/pacientes/11?secao=casa'],
+  ['ficha-prontuario', '/pacientes/11?secao=prontuario'],
+  ['ficha-cadastro', '/pacientes/11?secao=cadastro'],
   ['ficha-editar', '/pacientes/11/editar'],
   ['sessao-nova', '/pacientes/11/sessoes/nova'],
   ['financeiro', '/financeiro'],
@@ -28,6 +38,9 @@ const TELAS: [string, string][] = [
   ['financeiro-recibos', '/financeiro/recibos'],
   ['financeiro-mes', '/financeiro/2026-10'],
   ['campanhas', '/campanhas'],
+  // Com um terceiro item, a captura clica antes no botão com esse nome (o começo dele).
+  ['campanhas-aberta', '/campanhas', 'Recuperar'],
+  ['campanhas-criar', '/campanhas', 'Criar campanha'],
   ['campanhas-whatsapp', '/campanhas/whatsapp-business'],
   ['campanhas-google', '/campanhas/perfil-google'],
   ['configuracoes', '/configuracoes'],
@@ -75,10 +88,19 @@ test('layouts', async ({ page }, info) => {
     .nth(2)
     .getAttribute('href');
   const id = /pacientes\/([^/?#]+)/.exec(href ?? '')?.[1] ?? '11';
-  for (const [nome, url0] of TELAS) {
+  for (const [nome, url0, clique] of TELAS) {
     if (so && !so.includes(nome)) continue;
     const url = url0.replace('/11', `/${id}`);
+    // A ficha só lê ?secao ao abrir: sai dela antes, para a aba pedida valer.
+    if (url.includes('?secao=')) await ir(page, '/pacientes');
     await ir(page, url);
+    if (clique) {
+      await page
+        .getByRole('button', { name: new RegExp(`^${clique}`) })
+        .first()
+        .click();
+      await page.waitForTimeout(600);
+    }
     await page.evaluate(() => window.scrollTo(0, 0));
     // A foto da página inteira reinicia as animações de entrada (o Chromium refaz a tela): em
     // vez dela, a janela cresce até caber tudo, espera as animações e fotografa a janela.

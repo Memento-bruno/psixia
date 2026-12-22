@@ -80,10 +80,9 @@ export function ValorLeve({ valor }: { valor: string | number }) {
   if (!m || (!m[2] && !m[4])) return <>{texto}</>;
   return (
     <>
-      {m[2] && (
-        <small className="mr-1 align-[0.5em] text-[0.42em] font-medium opacity-60">R$</small>
-      )}
       {m[1]}
+      {/* O espaço fica no texto ("R$ 450,00"): quem lê a tela e os testes acham o valor inteiro. */}
+      {m[2] && <small className="align-[0.5em] text-[0.42em] font-medium opacity-60">R$ </small>}
       {m[3]}
       {(m[4] || m[5]) && (
         <small className="text-[0.5em] font-normal opacity-50">

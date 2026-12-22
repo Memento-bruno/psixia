@@ -489,3 +489,203 @@ a.bloco-do-dia:active {
     animation: none;
   }
 }
+
+/* Agenda (layout novo, 21/12): a grade e, ao lado, o que resolver (presença, horários livres). */
+.agenda-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.agenda-corpo > aside:empty {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .agenda-corpo:has(> aside > *) {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+  }
+}
+.bloco-agenda {
+  transition:
+    transform 0.25s var(--ease-curva),
+    box-shadow 0.25s var(--ease-curva),
+    opacity 0.2s;
+}
+.bloco-agenda:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--sombra);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bloco-agenda {
+    animation: psx-bloco 0.5s var(--ease-curva) backwards;
+  }
+}
+
+/* Pacientes (layout novo): o cartão sobe um pouco sob o ponteiro e afunda ao toque. */
+.cartao-paciente {
+  transition:
+    transform 0.3s var(--ease-curva),
+    box-shadow 0.3s var(--ease-curva),
+    border-color 0.3s var(--ease-curva);
+}
+@media (hover: hover) {
+  .cartao-paciente:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--sombra-alta);
+  }
+}
+.cartao-paciente:active {
+  transform: scale(0.985);
+}
+/* O que abre no lugar (a lista de risco, um painel): desce e aparece. */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-abrir {
+    animation: psx-abrir 0.4s var(--ease-curva) backwards;
+    transform-origin: top;
+  }
+}
+@keyframes psx-abrir {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scaleY(0.97);
+  }
+}
+
+/*
+ * Campanhas (layout novo, 22/12): os grupos da pergunta "para quem?" em pílulas sobre o cartão
+ * escuro, e a mensagem como ela chega, num balão de conversa.
+ */
+.chip-noite {
+  display: inline-flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.06);
+  padding: 6px 8px 6px 16px;
+  color: #f3f6f8;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.25s var(--ease-curva);
+}
+.chip-noite:hover {
+  border-color: rgb(185 226 245 / 0.55);
+  background: rgb(185 226 245 / 0.14);
+  transform: translateY(-1px);
+}
+.chip-noite:active {
+  transform: scale(0.97);
+}
+.chip-noite:focus-visible {
+  outline: 2px solid #b9e2f5;
+  outline-offset: 2px;
+}
+.chip-noite.vazio {
+  color: rgb(243 246 248 / 0.62);
+}
+.chip-noite.tracejado {
+  justify-content: center;
+  border-style: dashed;
+  background: transparent;
+  padding-inline: 16px;
+}
+.chip-noite-n {
+  min-width: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #b9e2f5;
+  padding: 3px 8px;
+  color: #002941;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.chip-noite.vazio .chip-noite-n {
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(243 246 248 / 0.7);
+}
+.previa-mensagem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--info-fundo) 42%, var(--superficie-elevada));
+  padding: 14px;
+}
+.balao-mensagem {
+  position: relative;
+  margin: 0;
+  max-width: 34rem;
+  align-self: flex-start;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--superficie-elevada);
+  padding: 10px 14px;
+  box-shadow: var(--sombra);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* Configurações (layout novo, 22/12): cartões que respondem ao ponteiro e a barra do "pronto". */
+.cartao-config {
+  transition:
+    border-color 0.2s ease,
+    transform 0.3s var(--ease-curva),
+    box-shadow 0.3s var(--ease-curva);
+}
+@media (hover: hover) {
+  .cartao-config:hover {
+    border-color: var(--primaria);
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-alta);
+  }
+}
+.cartao-config:active {
+  transform: scale(0.985);
+}
+.pilula-noite {
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.07);
+  padding: 3px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f3f6f8;
+}
+.barra-pronto {
+  width: var(--ate, 0%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .barra-pronto {
+    animation: psx-encher 0.9s var(--ease-curva) backwards;
+  }
+}
+@keyframes psx-encher {
+  from {
+    width: 0;
+  }
+}
+
+/* A troca de aba da ficha: o conteúdo novo sobe um pouco e clareia. */
+@media (prefers-reduced-motion: no-preference) {
+  .anim-aba {
+    animation: psx-aba 0.38s var(--ease-curva) backwards;
+  }
+}
+@keyframes psx-aba {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}

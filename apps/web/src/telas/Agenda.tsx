@@ -3,8 +3,8 @@
 // receber"). Semana: a grade de horários, com as sessões que se sobrepõem lado a lado; tocar num
 // horário vazio marca uma sessão ali. Mês: quantas sessões em cada dia. As contas ficam em
 // app/agenda.ts.
-import { dataBr, hojeLocal, linkHttps, type Presenca } from '@psixia/core';
-import { Botao, Cabecalho, estiloBotao, Info, Segmentado } from '@psixia/ui';
+import { dataBr, formatarReais, hojeLocal, linkHttps, type Presenca } from '@psixia/core';
+import { Botao, estiloBotao, Info, Segmentado } from '@psixia/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
   CalendarClock,
@@ -30,6 +30,7 @@ import {
   type Compromisso,
   compromissos,
   DURACAO_PADRAO,
+  diaDaSemana,
   diasDaSemana,
   externosDoDia,
   faixaDeHoras,
@@ -92,11 +93,13 @@ const MAX_PENDENTES = 30;
 /** Altura de uma hora na grade da semana, em pixels. */
 const HORA_PX = 52;
 
+// Layout novo (21/12): cada sessão é um cartão de borda inteira. Azul veio, vermelho faltou,
+// cinza falta justificada; a marcar fica branco com a borda escura.
 const COR: Record<Presenca | 'marcar', string> = {
-  presente: 'border-l-sucesso bg-sucesso-fundo text-texto',
-  falta: 'border-l-perigo bg-perigo-fundo text-texto',
-  falta_justificada: 'border-l-texto-fraco bg-superficie text-texto-suave',
-  marcar: 'border-l-primaria bg-info-fundo text-texto',
+  presente: 'border-primaria/15 bg-info-fundo text-texto',
+  falta: 'border-negativo/35 bg-perigo-fundo text-texto',
+  falta_justificada: 'border-borda bg-superficie text-texto-suave',
+  marcar: 'border-texto/30 bg-superficie-elevada text-texto',
 };
 const cor = (c: Compromisso) => COR[c.presenca ?? 'marcar'];
 /** Círculo com as iniciais e etiqueta da situação, na lista do dia. */
@@ -160,12 +163,102 @@ export function TelaAgenda() {
           })()
         : DIA_LONGO.format(data(dia));
 
+  // O resumo do que está à vista (layout novo, 21/12): sessões, o previsto e o que falta marcar.
+  const resumo = useMemo(() => {
+    const dias = visao === 'semana' ? diasDaSemana(dia) : null;
+    const de = visao === 'mes' ? `${dia.slice(0, 7)}-01` : (dias?.[0] ?? dia);
+    const ate = visao === 'mes' ? `${dia.slice(0, 7)}-31` : (dias?.at(-1) ?? dia);
+    const cs = compromissos(pacientes, de, ate);
+    return {
+      sessoes: cs.length,
+      previsto: cs
+        .filter((c) => c.presenca !== 'falta_justificada')
+        .reduce((t, c) => t + (c.valor_centavos ?? 0), 0),
+      faltas: cs.filter((c) => c.presenca === 'falta').length,
+      aMarcar: cs.filter((c) => c.presenca === null && !!c.data && c.data < hoje).length,
+    };
+  }, [pacientes, visao, dia, hoje]);
+
   return (
     <>
-      <Cabecalho
-        titulo="Agenda"
-        acao={
-          <div className="flex justify-end gap-2">
+      <header className="flex flex-col gap-3 px-4 pt-3 pb-3 lg:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
+          <h1 className="titulo-tela m-0" aria-live="polite">
+            <span className="sr-only">Agenda: </span>
+            <span className="inline-block text-[clamp(22px,2.4vw,30px)] first-letter:uppercase">
+              {titulo}
+            </span>
+          </h1>
+          <dl className="resumo-do-dia m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums">
+            <div>
+              <dt>{visao === 'dia' ? 'Dia' : visao === 'semana' ? 'Semana' : 'Mês'}</dt>
+              <dd>{resumo.sessoes === 1 ? '1 sessão' : `${resumo.sessoes} sessões`}</dd>
+            </div>
+            <div>
+              <dt>Previsto</dt>
+              <dd>{formatarReais(resumo.previsto)}</dd>
+            </div>
+            {resumo.faltas > 0 && (
+              <div>
+                <dt>Faltas</dt>
+                <dd className="text-perigo">{resumo.faltas}</dd>
+              </div>
+            )}
+            {resumo.aMarcar > 0 && (
+              <div>
+                <dt>A marcar</dt>
+                <dd>{resumo.aMarcar}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {/* Anterior | Hoje | Próximo num bloco só, como nos calendários de mesa. */}
+          <div className="inline-flex h-[42px] items-stretch overflow-hidden rounded-full border border-borda bg-superficie-elevada">
+            <button
+              type="button"
+              onClick={() => setDia(andar(dia, visao, -1))}
+              aria-label="Anterior"
+              className="flex w-10 items-center justify-center text-texto-suave transition-colors duration-200 ease-curva hover:bg-superficie hover:text-texto"
+            >
+              <ChevronLeft size={18} aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDia(hoje)}
+              disabled={dia === hoje}
+              className="border-x border-borda px-3.5 text-sm font-semibold text-texto transition-colors duration-200 ease-curva hover:bg-superficie disabled:cursor-default disabled:text-texto-suave disabled:hover:bg-transparent"
+            >
+              Hoje
+            </button>
+            <button
+              type="button"
+              onClick={() => setDia(andar(dia, visao, 1))}
+              aria-label="Próximo"
+              className="flex w-10 items-center justify-center text-texto-suave transition-colors duration-200 ease-curva hover:bg-superficie hover:text-texto"
+            >
+              <ChevronRight size={18} aria-hidden />
+            </button>
+          </div>
+          <div className="w-full sm:w-60">
+            <Segmentado<Visao>
+              rotulo="Visão da agenda"
+              valor={visao}
+              aoMudar={(v) => setVisao(v)}
+              opcoes={[
+                { valor: 'dia', rotulo: 'Dia' },
+                { valor: 'semana', rotulo: 'Semana' },
+                { valor: 'mes', rotulo: 'Mês' },
+              ]}
+            />
+          </div>
+          <Info rotulo="Como ler a agenda">
+            {visao === 'semana' &&
+              'O + num horário que ainda vem (no celular, o + do dia) agenda uma sessão; num que já passou, registra a sessão. Para mudar de horário, arraste a sessão a marcar ou o compromisso (no toque, segure um instante antes de arrastar). '}
+            Cores: branco a marcar, azul veio, vermelho faltou, cinza falta justificada. Listrado:
+            ocupado na sua agenda do Google ou do Outlook.
+          </Info>
+          <div className="flex flex-wrap justify-end gap-2 sm:ml-auto">
             <LinkPedidos />
             <BotaoAgendaPublica />
             <BotaoAgendaPublica incorporar />
@@ -179,93 +272,47 @@ export function TelaAgenda() {
               Nova sessão
             </Botao>
           </div>
-        }
-      >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {/* Anterior | Hoje | Próximo num bloco só, como nos calendários de mesa. */}
-          <div className="inline-flex h-9 items-stretch overflow-hidden rounded-ui border border-borda bg-superficie-elevada shadow-ui">
-            <button
-              type="button"
-              onClick={() => setDia(andar(dia, visao, -1))}
-              aria-label="Anterior"
-              className="flex w-9 items-center justify-center text-texto-suave transition-colors hover:bg-superficie hover:text-primaria"
-            >
-              <ChevronLeft size={18} aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDia(hoje)}
-              disabled={dia === hoje}
-              className="border-x border-borda px-3.5 text-sm font-semibold text-texto transition-colors hover:bg-superficie hover:text-primaria disabled:cursor-default disabled:text-texto-suave disabled:hover:bg-transparent"
-            >
-              Hoje
-            </button>
-            <button
-              type="button"
-              onClick={() => setDia(andar(dia, visao, 1))}
-              aria-label="Próximo"
-              className="flex w-9 items-center justify-center text-texto-suave transition-colors hover:bg-superficie hover:text-primaria"
-            >
-              <ChevronRight size={18} aria-hidden />
-            </button>
-          </div>
-          <p
-            aria-live="polite"
-            className="m-0 min-w-0 flex-1 text-base leading-tight font-bold tracking-tight first-letter:uppercase sm:truncate sm:text-lg"
-          >
-            {titulo}
-          </p>
-          <LigacaoAgenda />
-          <Info rotulo="Como ler a agenda">
-            {visao === 'semana' &&
-              'O + num horário que ainda vem (no celular, o + do dia) agenda uma sessão; num que já passou, registra a sessão. Para mudar de horário, arraste a sessão a marcar ou o compromisso (no toque, segure um instante antes de arrastar). '}
-            Cores: azul a marcar, verde veio, vermelho faltou, cinza falta justificada. Listrado:
-            ocupado na sua agenda do Google ou do Outlook.
-          </Info>
-          <div className="w-full sm:w-64">
-            <Segmentado<Visao>
-              rotulo="Visão da agenda"
-              valor={visao}
-              aoMudar={(v) => setVisao(v)}
-              opcoes={[
-                { valor: 'dia', rotulo: 'Dia' },
-                { valor: 'semana', rotulo: 'Semana' },
-                { valor: 'mes', rotulo: 'Mês' },
-              ]}
-            />
-          </div>
         </div>
-      </Cabecalho>
+      </header>
       {/* Impostos e CRP que vencem nos dias à vista (grupo B, 06/11/2026). */}
       <LembretesAgenda dia={dia} visao={visao} />
-      {visao === 'dia' && <VisaoDia dia={dia} hoje={hoje} />}
-      {visao === 'semana' && (
-        <VisaoSemana
-          dia={dia}
-          hoje={hoje}
-          aoEscolherHorario={(d, hora) => {
-            // O + num horário que ainda vem agenda a sessão; no que já passou, registra (pedido do
-            // Bruno, 02/11). No celular o + é do dia inteiro: de hoje em diante, agenda.
-            const agora = new Date();
-            const passou = hora
-              ? d < hoje ||
-                (d === hoje && minutos(hora) + 60 <= agora.getHours() * 60 + agora.getMinutes())
-              : d < hoje;
-            if (passou) setEscolher({ data: d, ...(hora ? { hora } : {}) });
-            else setAgendar({ data: d, ...(hora ? { hora } : {}) });
-          }}
-        />
-      )}
-      {visao === 'mes' && (
-        <VisaoMes
-          dia={dia}
-          hoje={hoje}
-          aoAbrirDia={(d) => {
-            setDia(d);
-            setVisao('dia', false);
-          }}
-        />
-      )}
+      <div className="agenda-corpo px-4 pb-6 lg:px-6">
+        <div className="min-w-0">
+          {visao === 'dia' && <VisaoDia dia={dia} hoje={hoje} />}
+          {visao === 'semana' && (
+            <VisaoSemana
+              dia={dia}
+              hoje={hoje}
+              aoEscolherHorario={(d, hora) => {
+                // O + num horário que ainda vem agenda a sessão; no que já passou, registra (pedido do
+                // Bruno, 02/11). No celular o + é do dia inteiro: de hoje em diante, agenda.
+                const agora = new Date();
+                const passou = hora
+                  ? d < hoje ||
+                    (d === hoje && minutos(hora) + 60 <= agora.getHours() * 60 + agora.getMinutes())
+                  : d < hoje;
+                if (passou) setEscolher({ data: d, ...(hora ? { hora } : {}) });
+                else setAgendar({ data: d, ...(hora ? { hora } : {}) });
+              }}
+            />
+          )}
+          {visao === 'mes' && (
+            <VisaoMes
+              dia={dia}
+              hoje={hoje}
+              aoAbrirDia={(d) => {
+                setDia(d);
+                setVisao('dia', false);
+              }}
+            />
+          )}
+        </div>
+        <aside className="flex min-w-0 flex-col gap-3">
+          <PresencaAMarcar hoje={hoje} />
+          {visao !== 'mes' && <LivresNoLado dias={visao === 'dia' ? [dia] : diasDaSemana(dia)} />}
+          <LigacaoAgenda />
+        </aside>
+      </div>
       {escolher && (
         <EscolherPaciente
           data={escolher.data}
@@ -322,16 +369,8 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
   // Grupo F (06/11): horários livres e a lista de espera.
   const [livre, setLivre] = useState<{ data: string; hora: string } | null>(null);
   const espera = useListaEspera();
-  const pendentes = useMemo(() => {
-    const r: Compromisso[] = [];
-    for (const p of pacientes)
-      for (const s of p.sessoes)
-        if (s.presenca === null && s.data !== null && s.data < hoje) r.push({ ...s, paciente: p });
-    return r.sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
-  }, [pacientes, hoje]);
-
   return (
-    <div className="flex flex-col gap-3 px-4 pb-6 lg:px-6">
+    <div className="flex flex-col gap-3">
       <section className="rounded-2xl border border-borda bg-superficie-elevada">
         {linhas.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
@@ -366,71 +405,133 @@ function VisaoDia({ dia, hoje }: { dia: string; hoje: string }) {
           </ol>
         )}
       </section>
-      <HorariosLivres
-        dia={dia}
-        hoje={hoje}
-        externos={externosBrutos}
-        aoEscolher={(hora) => setLivre({ data: dia, hora })}
-      />
       {livre && (
         <HorarioLivre data={livre.data} hora={livre.hora} aoFechar={() => setLivre(null)} />
-      )}
-      {pendentes.length > 0 && (
-        <section
-          aria-label="Presença a marcar"
-          className="rounded-2xl border border-borda bg-superficie-elevada"
-        >
-          <div className="flex items-center gap-1.5 px-4 pt-4 pb-2">
-            <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
-              Presença a marcar
-              <span className="rounded-full bg-aviso-fundo px-2 py-px text-xs font-bold text-aviso tabular-nums">
-                {pendentes.length}
-              </span>
-            </h2>
-            <Info rotulo="Sobre a presença a marcar">
-              Enquanto não marcar, a sessão não conta como recebida nem como a receber.
-            </Info>
-          </div>
-          <ol className="m-0 list-none p-0">
-            {pendentes.slice(0, MAX_PENDENTES).map((s) => (
-              <LinhaSessao key={s.id} sessao={s} mostrarData />
-            ))}
-          </ol>
-        </section>
       )}
     </div>
   );
 }
 
+/** As sessões que já passaram sem presença marcada, com Veio e Faltou num toque (coluna ao lado). */
+function PresencaAMarcar({ hoje }: { hoje: string }) {
+  const { pacientes, recarregar } = useSessao();
+  const [gravando, setGravando] = useState<string | null>(null);
+  const [todas, setTodas] = useState(false);
+  const pendentes = useMemo(() => {
+    const r: Compromisso[] = [];
+    for (const p of pacientes)
+      for (const s of p.sessoes)
+        if (s.presenca === null && s.data !== null && s.data < hoje) r.push({ ...s, paciente: p });
+    return r.sort((a, b) => (b.data ?? '').localeCompare(a.data ?? ''));
+  }, [pacientes, hoje]);
+  if (pendentes.length === 0) return null;
+  async function marcar(id: string, presenca: Presenca) {
+    setGravando(id);
+    try {
+      await pedir('marcarPresenca', { ids: [id], presenca });
+      await recarregar();
+    } finally {
+      setGravando(null);
+    }
+  }
+  const visiveis = pendentes.slice(0, todas ? MAX_PENDENTES : 5);
+  return (
+    <section
+      aria-label="Presença a marcar"
+      className="rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui"
+    >
+      <div className="flex items-center gap-1.5 pb-1">
+        <h2 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
+          Presença a marcar
+          <span className="rounded-full bg-perigo-fundo px-2 py-px text-xs font-bold text-perigo tabular-nums">
+            {pendentes.length}
+          </span>
+        </h2>
+        <Info rotulo="Sobre a presença a marcar">
+          Enquanto não marcar, a sessão não conta como recebida nem como a receber.
+        </Info>
+      </div>
+      <ol className="m-0 flex list-none flex-col p-0">
+        {visiveis.map((s) => (
+          <li
+            key={s.id}
+            className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-t border-borda-suave py-2.5 first:border-t-0"
+          >
+            <Link
+              to="/pacientes/$id/sessoes/$sessao"
+              params={{ id: s.paciente.id, sessao: s.id }}
+              className="flex min-w-0 flex-1 basis-32 flex-col text-texto no-underline"
+            >
+              <span className="truncate text-sm font-semibold">{s.paciente.nome}</span>
+              <span className="text-xs text-texto-suave tabular-nums">
+                {s.data && dataBr(s.data)}
+                {s.hora_inicio && ` · ${s.hora_inicio}`}
+                {s.online && ' · online'}
+              </span>
+            </Link>
+            <div className="flex shrink-0 gap-1.5">
+              <Botao
+                variante="sucesso"
+                tamanho="pequeno"
+                disabled={gravando === s.id}
+                onClick={() => void marcar(s.id, 'presente')}
+                aria-label={`${s.paciente.nome}: presente`}
+              >
+                Veio
+              </Botao>
+              <Botao
+                variante="apagar"
+                tamanho="pequeno"
+                disabled={gravando === s.id}
+                onClick={() => void marcar(s.id, 'falta')}
+                aria-label={`${s.paciente.nome}: faltou`}
+              >
+                Faltou
+              </Botao>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {pendentes.length > visiveis.length && (
+        <Botao variante="fantasma" tamanho="pequeno" onClick={() => setTodas(true)}>
+          Ver mais {Math.min(pendentes.length, MAX_PENDENTES) - visiveis.length}
+        </Botao>
+      )}
+    </section>
+  );
+}
+
 /**
- * Grupo F (06/11): os horários vazios do dia dentro do horário de atendimento, com quantos da
- * lista de espera combinam. Tocar abre o "Horário livre" (quem avisar, com o texto pronto).
+ * Grupo F (06/11): os horários vazios dentro do horário de atendimento, com quantos da lista de
+ * espera combinam. Tocar abre o "Horário livre" (quem avisar, com o texto pronto). No layout novo
+ * fica na coluna ao lado: do dia aberto ou, na semana, dos dias que ainda vêm.
  */
-function HorariosLivres({
-  dia,
-  hoje,
-  externos,
-  aoEscolher,
-}: {
-  dia: string;
-  hoje: string;
-  externos: readonly CompromissoExterno[];
-  aoEscolher: (hora: string) => void;
-}) {
+function LivresNoLado({ dias }: { dias: readonly string[] }) {
   const { pacientes } = useSessao();
   const { horario } = usePreferencias();
   const { lista } = useListaEspera();
+  const hoje = hojeLocal();
   const agora = useAgora();
   const agoraMin = agora.getHours() * 60 + agora.getMinutes();
-  const horas = useMemo(
-    () => horariosLivres(pacientes, externos, horario, dia, hoje, agoraMin),
-    [pacientes, externos, horario, dia, hoje, agoraMin],
+  const externos = useCompromissosExternos(dias[0] as string, dias.at(-1) as string);
+  const [livre, setLivre] = useState<{ data: string; hora: string } | null>(null);
+  const [todos, setTodos] = useState(false);
+  const livres = useMemo(
+    () =>
+      dias.flatMap((d) =>
+        horariosLivres(pacientes, externos, horario, d, hoje, agoraMin).map((hora) => ({
+          data: d,
+          hora,
+        })),
+      ),
+    [pacientes, externos, horario, dias, hoje, agoraMin],
   );
   const naLista = lista.filter((e) => !e.resolvidoEm).length;
+  const umDia = dias.length === 1;
   if (!horario) {
-    if (!naLista || dia < hoje) return null;
+    if (!naLista || (dias.at(-1) as string) < hoje) return null;
     return (
-      <p className="m-0 flex flex-wrap items-center gap-1 px-1 text-xs text-texto-suave">
+      <p className="m-0 flex flex-wrap items-center gap-1 rounded-2xl border border-borda bg-superficie-elevada p-4 text-xs text-texto-suave shadow-ui">
         {naLista} {naLista === 1 ? 'pessoa espera' : 'pessoas esperam'} horário.
         <Link to="/configuracoes/horarios" className="text-primaria">
           Diga seu horário de atendimento
@@ -439,11 +540,12 @@ function HorariosLivres({
       </p>
     );
   }
-  if (!horas.length) return null;
+  if (!livres.length) return null;
+  const visiveis = umDia || todos ? livres : livres.slice(0, 12);
   return (
     <section
       aria-label="Horários livres"
-      className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className="flex flex-col gap-2 rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui"
     >
       <h2 className="m-0 flex items-center gap-1.5 text-[15px] font-semibold">
         Horários livres
@@ -451,22 +553,26 @@ function HorariosLivres({
           Os horários vazios dentro do seu horário de atendimento (Configurações › Horários de
           atendimento). O número mostra quantas pessoas da lista de espera aceitam aquele horário.
         </Info>
+        <span className="ml-auto text-xs font-normal text-texto-fraco tabular-nums">
+          {livres.length} {umDia ? 'no dia' : 'na semana'}
+        </span>
       </h2>
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-        {horas.map((h) => {
-          const n = sugestoes(lista, dia, h).length;
+        {visiveis.map(({ data: d, hora: h }) => {
+          const n = sugestoes(lista, d, h).length;
+          const nome = umDia ? h : `${SEMANA_CURTA[(diaDaSemana(d) + 6) % 7]} ${h}`;
           return (
-            <li key={h}>
+            <li key={`${d} ${h}`}>
               <button
                 type="button"
-                onClick={() => aoEscolher(h)}
-                aria-label={`${h}: ${n === 0 ? 'ninguém da lista de espera' : n === 1 ? '1 pessoa da lista de espera' : `${n} pessoas da lista de espera`}`}
+                onClick={() => setLivre({ data: d, hora: h })}
+                aria-label={`${nome}: ${n === 0 ? 'ninguém da lista de espera' : n === 1 ? '1 pessoa da lista de espera' : `${n} pessoas da lista de espera`}`}
                 className={estiloBotao({
                   variante: n ? 'suave' : 'secundaria',
                   tamanho: 'pequeno',
                 })}
               >
-                <span className="tabular-nums">{h}</span>
+                <span className="tabular-nums first-letter:uppercase">{nome}</span>
                 {n > 0 && (
                   <span className="rounded-full bg-primaria px-1.5 text-[11px] font-bold text-sobre-primaria tabular-nums">
                     {n}
@@ -477,6 +583,14 @@ function HorariosLivres({
           );
         })}
       </ul>
+      {livres.length > visiveis.length && (
+        <Botao variante="fantasma" tamanho="pequeno" onClick={() => setTodos(true)}>
+          Ver mais {livres.length - visiveis.length}
+        </Botao>
+      )}
+      {livre && (
+        <HorarioLivre data={livre.data} hora={livre.hora} aoFechar={() => setLivre(null)} />
+      )}
     </section>
   );
 }
@@ -1064,7 +1178,7 @@ function VisaoSemana({
     );
 
   return (
-    <div className="px-4 pb-6 lg:px-6">
+    <div>
       {extras}
       <div className="overflow-x-auto rounded-2xl border border-borda bg-superficie-elevada">
         <div className="min-w-[44rem]">
@@ -1251,7 +1365,7 @@ function VisaoSemana({
           {LEGENDA.map((l) => (
             <li key={l.rotulo} className="inline-flex items-center gap-1.5">
               <span
-                className={`size-3 rounded-[3px] border-l-[3px] ${l.classe}`}
+                className={`size-3 rounded-[4px] border ${l.classe}`}
                 style={l.listras ? { backgroundImage: LISTRAS } : undefined}
                 aria-hidden
               />
@@ -1286,7 +1400,7 @@ function SemanaEmLista({
   diaSobre: string | null;
 }) {
   return (
-    <div className="flex flex-col gap-3 px-4 pb-6">
+    <div className="flex flex-col gap-3">
       {dias.map((d) => {
         const sessoes = daSemana.filter((c) => c.data === d);
         const linhas = linhasDoDia(
@@ -1365,7 +1479,7 @@ const LEGENDA = [
   { rotulo: 'Falta justificada', classe: COR.falta_justificada },
   {
     rotulo: 'Ocupado no Google ou Outlook',
-    classe: 'border-l-texto-fraco bg-superficie',
+    classe: 'border-dashed border-texto-fraco bg-superficie',
     listras: true,
   },
 ];
@@ -1401,7 +1515,7 @@ function BlocoSessao({
         : {})}
       aria-label={`${c.hora_inicio ?? 'Sem hora'}, ${c.paciente.nome}, ${situacao.toLowerCase()}`}
       title={`${c.hora_inicio ?? ''} ${c.paciente.nome} · ${situacao}`}
-      className={`flex flex-col overflow-hidden rounded-lg border-l-[3px] px-2 py-1 text-[11px] leading-tight no-underline shadow-ui transition-[filter,transform,opacity] hover:-translate-y-px hover:brightness-95 ${cor(c)} ${cheio ? 'h-full' : ''} ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${apagado ? 'opacity-40' : ''}`}
+      className={`bloco-agenda flex flex-col overflow-hidden rounded-[10px] border px-2 py-1 text-[11px] leading-tight no-underline ${cor(c)} ${cheio ? 'h-full' : ''} ${arrastavel ? 'cursor-grab active:cursor-grabbing' : ''} ${apagado ? 'opacity-40' : ''}`}
     >
       <span className="truncate text-xs font-semibold">{c.paciente.nome}</span>
       {c.hora_inicio && (
@@ -1484,7 +1598,7 @@ function VisaoMes({
   const externos = useCompromissosExternos(primeiro, ultimo);
 
   return (
-    <div className="px-4 pb-6 lg:px-6">
+    <div>
       <div className="overflow-hidden rounded-2xl border border-borda bg-superficie-elevada">
         <div className="grid grid-cols-7 border-b border-borda">
           {SEMANA_CURTA.map((s) => (

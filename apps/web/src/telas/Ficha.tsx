@@ -20,26 +20,12 @@ import { Link } from '@tanstack/react-router';
 import {
   ArrowRight,
   Cake,
-  CalendarDays,
   Check,
   ChevronRight,
-  ClipboardCheck,
-  ClipboardList,
   Clock,
-  FileText,
-  FolderOpen,
-  HeartHandshake,
-  History,
-  Inbox,
-  type LucideIcon,
   MessageCircle,
   Minus,
-  NotebookPen,
   Pencil,
-  ShieldCheck,
-  Target,
-  UserRound,
-  Wallet,
   X,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -208,31 +194,33 @@ export function TelaFicha({
         valor={secao}
         aoMudar={setSecao}
         opcoes={[
-          { valor: 'atendimento', rotulo: 'Atendimento', icone: NotebookPen },
+          { valor: 'atendimento', rotulo: 'Atendimento' },
           {
             valor: 'sessoes',
             rotulo: 'Sessões',
-            icone: CalendarDays,
             contagem: ficha.sessoes.length,
           },
-          { valor: 'plano', rotulo: 'Plano e metas', icone: Target },
-          { valor: 'financeiro', rotulo: 'Financeiro', icone: Wallet },
-          { valor: 'anamnese', rotulo: 'Anamnese', icone: ClipboardList },
-          { valor: 'historico', rotulo: 'Histórico', icone: History },
-          ...(outros.length > 0
-            ? [{ valor: 'outros' as const, rotulo: 'Outros', icone: FileText }]
-            : []),
-          { valor: 'questionarios', rotulo: 'Questionários', icone: ClipboardCheck },
-          { valor: 'documentos', rotulo: 'Documentos', icone: FolderOpen },
-          { valor: 'casa', rotulo: 'De casa', icone: Inbox },
-          { valor: 'prontuario', rotulo: 'Prontuário', icone: ShieldCheck },
-          ...(temSecaoConvenio(ficha)
-            ? [{ valor: 'convenio' as const, rotulo: 'Convênio', icone: HeartHandshake }]
-            : []),
-          { valor: 'cadastro', rotulo: 'Cadastro', icone: UserRound },
+          { valor: 'plano', rotulo: 'Plano e metas' },
+          { valor: 'financeiro', rotulo: 'Financeiro' },
+          { valor: 'anamnese', rotulo: 'Anamnese' },
+          { valor: 'historico', rotulo: 'Histórico' },
+          ...(outros.length > 0 ? [{ valor: 'outros' as const, rotulo: 'Outros' }] : []),
+          { valor: 'questionarios', rotulo: 'Questionários' },
+          { valor: 'documentos', rotulo: 'Documentos' },
+          { valor: 'casa', rotulo: 'De casa' },
+          { valor: 'prontuario', rotulo: 'Prontuário' },
+          ...(temSecaoConvenio(ficha) ? [{ valor: 'convenio' as const, rotulo: 'Convênio' }] : []),
+          { valor: 'cadastro', rotulo: 'Cadastro' },
         ]}
       />
-      <div role="tabpanel" id={`painel-${secao}`} aria-labelledby={`aba-${secao}`}>
+      {/* Cada aba entra com um movimento curto (layout novo, 22/12): a troca fica visível. */}
+      <div
+        key={secao}
+        role="tabpanel"
+        id={`painel-${secao}`}
+        aria-labelledby={`aba-${secao}`}
+        className="anim-aba"
+      >
         {secao === 'atendimento' && (
           <Atendimento
             ficha={ficha}
@@ -298,20 +286,20 @@ function CabecalhoFicha({
     ],
   ];
   return (
-    <header className="flex flex-col gap-4 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5">
+    // Layout novo (21/12): o cabeçalho é um cartão de noite azul nos dois temas; dentro dele os
+    // botões e as etiquetas usam as cores do tema escuro (.tema-noite).
+    <header className="cartao-noite tema-noite flex flex-col gap-4 rounded-[26px] p-4 md:p-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3.5">
           <span
             aria-hidden
-            className="flex size-14 shrink-0 items-center justify-center rounded-full bg-info-fundo text-lg font-bold text-primaria"
+            className="avatar-perfil flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-bold md:size-16"
           >
             {iniciais(ficha.nome)}
           </span>
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="m-0 text-xl leading-tight font-bold tracking-tight break-words md:text-2xl">
-              {ficha.nome}
-            </h1>
-            <p className="m-0 text-xs text-texto-suave tabular-nums">
+            <h1 className="titulo-tela titulo-interno m-0 break-words">{ficha.nome}</h1>
+            <p className="m-0 text-[13px] text-texto-suave tabular-nums">
               {[ficha.codigo, NOME_STATUS[ficha.status], anos !== null ? `${anos} anos` : null]
                 .filter(Boolean)
                 .join(' · ')}
@@ -373,7 +361,7 @@ function CabecalhoFicha({
             params={{ id: ficha.id }}
             aria-label="Editar cadastro"
             title="Editar cadastro"
-            className={estiloBotao({ tamanho: 'medio', icone: true })}
+            className={estiloBotao({ tamanho: 'medio' })}
           >
             <Pencil size={16} aria-hidden />
           </Link>
@@ -381,7 +369,7 @@ function CabecalhoFicha({
       </div>
       <dl
         aria-label="Dados principais"
-        className="m-0 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-borda-suave pt-4 sm:grid-cols-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto]"
+        className="m-0 grid grid-cols-2 gap-x-5 gap-y-3 border-t border-white/10 pt-4 sm:grid-cols-3 lg:grid-cols-[repeat(6,minmax(0,1fr))_auto]"
       >
         {dados.map(([rotulo, valor]) => (
           <div key={rotulo} className="flex min-w-0 flex-col gap-0.5">
@@ -403,7 +391,7 @@ function CabecalhoFicha({
   );
 }
 
-/** As seções da ficha, com ícone: botões grandes, rolam de lado no celular. */
+/** As seções da ficha, em pílulas: no celular quebram em linhas, sem rolar de lado. */
 function Secoes<T extends string>({
   valor,
   aoMudar,
@@ -411,7 +399,7 @@ function Secoes<T extends string>({
 }: {
   valor: T;
   aoMudar: (v: T) => void;
-  opcoes: { valor: T; rotulo: string; icone: LucideIcon; contagem?: number }[];
+  opcoes: { valor: T; rotulo: string; contagem?: number }[];
 }) {
   function teclas(e: React.KeyboardEvent, i: number) {
     const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
@@ -423,7 +411,7 @@ function Secoes<T extends string>({
     document.getElementById(`aba-${proxima.valor}`)?.focus();
   }
   return (
-    <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-2">
+    <div role="tablist" aria-label="Seções da ficha" className="flex flex-wrap gap-1.5">
       {opcoes.map((o, i) => {
         const ativa = o.valor === valor;
         return (
@@ -437,20 +425,15 @@ function Secoes<T extends string>({
             tabIndex={ativa ? 0 : -1}
             onClick={() => aoMudar(o.valor)}
             onKeyDown={(e) => teclas(e, i)}
-            className={`flex h-10 shrink-0 items-center gap-2 rounded-ui px-3.5 text-sm whitespace-nowrap ${
+            className={`flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] whitespace-nowrap transition-[color,background-color,border-color,transform] duration-200 ease-curva active:scale-[.96] ${
               ativa
                 ? 'bg-primaria font-semibold text-sobre-primaria'
-                : 'border border-borda bg-superficie-elevada font-medium text-texto hover:bg-superficie'
+                : 'border border-borda bg-superficie-elevada font-medium text-texto-suave hover:border-texto/30 hover:text-texto'
             }`}
           >
-            <o.icone size={16} aria-hidden />
             {o.rotulo}
             {o.contagem !== undefined && (
-              <span
-                className={`rounded-full px-1.5 text-xs tabular-nums ${ativa ? 'bg-sobre-primaria/20' : 'bg-superficie text-texto-suave'}`}
-              >
-                {o.contagem}
-              </span>
+              <span className="text-xs font-normal tabular-nums opacity-65">{o.contagem}</span>
             )}
           </button>
         );
@@ -480,7 +463,7 @@ function Cartao({
   return (
     <section
       aria-label={titulo}
-      className={`flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5 ${className}`}
+      className={`flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui md:p-5 lg:col-span-3 ${className}`}
     >
       <header className="flex min-h-7 items-center gap-2">
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${cor}`} />
@@ -534,8 +517,15 @@ function Atendimento({
   aoRegistrar: () => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <AntesDaSessao pacienteId={ficha.id} ficha={ficha} className="lg:col-span-3" />
+    // Layout novo (21/12): faixas da mesma altura. Quatro cartões no alto (dois por linha na tela
+    // média), a nova sessão com a evolução ao lado e a linha do tempo de ponta a ponta.
+    <div className="faixas-da-ficha grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6 xl:grid-cols-12">
+      <AntesDaSessao
+        pacienteId={ficha.id}
+        ficha={ficha}
+        empilhado
+        className="shadow-ui lg:col-span-3"
+      />
       <UltimoRegistro ficha={ficha} contas={c} hoje={hoje} />
       <Plano ficha={ficha} contas={c} abrir={abrir} />
       <RiscoDoPaciente ficha={ficha} hoje={hoje} />
@@ -707,7 +697,7 @@ function Evolucao({ ficha, hoje }: { ficha: FichaPaciente; hoje: string }) {
     [pct(e.pagamentosEmDia), 'pagamentos em dia'],
   ];
   return (
-    <Cartao titulo="Como vem evoluindo" cor="bg-primaria">
+    <Cartao titulo="Como vem evoluindo" cor="bg-primaria" className="lg:col-span-6 xl:col-span-4">
       <dl className="m-0 grid grid-cols-2 gap-2.5">
         {numeros.map(([valor, rotulo]) => (
           <div
@@ -784,7 +774,7 @@ function LinhaDoTempo({
   return (
     <section
       aria-label="Linha do tempo"
-      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 md:p-5 lg:col-span-3"
+      className="flex min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui md:col-span-2 md:p-5 lg:col-span-6 xl:col-span-12"
     >
       <header className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="m-0 text-[15px] font-bold">Linha do tempo</h2>

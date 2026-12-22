@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-capturas/
+test-results-capturas/
 coverage/
 test-results/
 playwright-report/

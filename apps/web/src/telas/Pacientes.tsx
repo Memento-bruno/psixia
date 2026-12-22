@@ -6,7 +6,7 @@ import {
   hojeLocal,
   resumoFinanceiro,
 } from '@psixia/core';
-import { Cabecalho, CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
+import { CampoBusca, Etiqueta, estiloBotao, Segmentado } from '@psixia/ui';
 import { Link, useParams } from '@tanstack/react-router';
 import {
   ChevronRight,
@@ -118,7 +118,7 @@ function SeletorExibicao({ valor, aoMudar }: { valor: Exibicao; aoMudar: (e: Exi
     <div
       role="radiogroup"
       aria-label="Ver pacientes em"
-      className="flex gap-0.5 rounded-ui bg-superficie p-[3px]"
+      className="flex shrink-0 gap-0.5 rounded-full border border-borda bg-superficie-elevada p-[3px]"
     >
       {OPCOES_EXIBICAO.map(({ valor: v, rotulo, Icone }) => {
         const ativo = v === valor;
@@ -132,8 +132,8 @@ function SeletorExibicao({ valor, aoMudar }: { valor: Exibicao; aoMudar: (e: Exi
             aria-label={rotulo}
             title={rotulo}
             onClick={() => aoMudar(v)}
-            className={`grid size-[34px] place-items-center rounded-[6px] transition-colors ${
-              ativo ? 'bg-segmento text-texto shadow-ui' : 'text-texto-suave hover:text-texto'
+            className={`grid size-9 place-items-center rounded-full transition-colors duration-200 ease-curva ${
+              ativo ? 'bg-primaria text-sobre-primaria' : 'text-texto-suave hover:text-texto'
             }`}
           >
             <Icone size={16} strokeWidth={2.2} aria-hidden />
@@ -185,31 +185,31 @@ export function ListaPacientes({
     [linhas, filtro, termoAdiado],
   );
 
-  const busca = (
-    <>
-      <CampoBusca
-        rotulo="Buscar paciente"
-        placeholder={lateral ? 'Nome, CPF ou P000123' : 'Buscar por nome, CPF ou P000123'}
-        value={termo}
-        onChange={(e) => setTermo(e.target.value)}
-      />
-      <Segmentado<Filtro>
-        rotulo="Situação"
-        valor={filtro}
-        aoMudar={setFiltro}
-        opcoes={[
-          // Na gaveta (300 px) os números não cabem ao lado dos nomes.
-          { valor: 'ativo', rotulo: 'Ativos', ...(lateral ? {} : { contagem: contagem('ativo') }) },
-          {
-            valor: 'inativo',
-            rotulo: 'Inativos',
-            ...(lateral ? {} : { contagem: contagem('inativo') }),
-          },
-          { valor: 'alta', rotulo: 'Alta', ...(lateral ? {} : { contagem: contagem('alta') }) },
-          { valor: 'todos', rotulo: 'Todos' },
-        ]}
-      />
-    </>
+  const campoBusca = (
+    <CampoBusca
+      rotulo="Buscar paciente"
+      placeholder={lateral ? 'Nome, CPF ou P000123' : 'Buscar por nome, CPF ou P000123'}
+      value={termo}
+      onChange={(e) => setTermo(e.target.value)}
+    />
+  );
+  const situacao = (
+    <Segmentado<Filtro>
+      rotulo="Situação"
+      valor={filtro}
+      aoMudar={setFiltro}
+      opcoes={[
+        // Na gaveta (300 px) os números não cabem ao lado dos nomes.
+        { valor: 'ativo', rotulo: 'Ativos', ...(lateral ? {} : { contagem: contagem('ativo') }) },
+        {
+          valor: 'inativo',
+          rotulo: 'Inativos',
+          ...(lateral ? {} : { contagem: contagem('inativo') }),
+        },
+        { valor: 'alta', rotulo: 'Alta', ...(lateral ? {} : { contagem: contagem('alta') }) },
+        { valor: 'todos', rotulo: 'Todos' },
+      ]}
+    />
   );
 
   const lista =
@@ -244,58 +244,87 @@ export function ListaPacientes({
               Novo
             </Link>
           </div>
-          {busca}
+          {campoBusca}
+          {situacao}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">{lista}</div>
       </div>
     );
 
+  // Quem começou neste mês (a primeira sessão cai nele), para o resumo do alto.
+  const mes = hojeLocal().slice(0, 7);
+  const novosNoMes = linhas.filter((p) => {
+    let primeira: string | null = null;
+    for (const s of p.sessoes) if (s.data && (!primeira || s.data < primeira)) primeira = s.data;
+    return primeira?.startsWith(mes);
+  }).length;
+
   return (
     <>
-      <Cabecalho
-        titulo="Pacientes"
-        acao={
-          <div className="flex items-center gap-2">
-            {seletor}
-            {/* Grupo F (06/11): a lista de espera fica junto dos pacientes. */}
-            <Link
-              to="/pacientes/espera"
-              aria-label="Lista de espera"
-              title="Lista de espera"
-              className={estiloBotao({})}
-            >
-              <Hourglass size={16} aria-hidden />
-              <span className="max-sm:sr-only">Lista de espera</span>
-            </Link>
-            <Link
-              to="/receber"
-              aria-label="Receber respostas"
-              title="Receber respostas dos pacientes"
-              // No celular não cabe na fileira; lá ele fica na aba "De casa" da ficha.
-              className={`${estiloBotao({ variante: 'secundaria' })} max-sm:hidden`}
-            >
-              <Inbox size={16} aria-hidden />
-              <span className="hidden sm:inline">Receber respostas</span>
-            </Link>
-            <Link
-              to="/pacientes/supervisao"
-              className={estiloBotao({})}
-              title="Pacote para supervisão e horas de supervisão"
-            >
-              <GraduationCap size={16} aria-hidden />
-              <span className="max-sm:sr-only">Supervisão</span>
-            </Link>
-            <Link to="/pacientes/novo" className={BOTAO_NOVO} data-tutorial="novo-paciente">
-              <Plus size={16} strokeWidth={2.4} aria-hidden />
-              Novo
-            </Link>
-          </div>
-        }
-      >
-        {busca}
-      </Cabecalho>
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2 px-4 pt-3 pb-1 lg:px-6">
+        <h1 className="titulo-tela m-0">Pacientes</h1>
+        {carregado && pacientes.length > 0 && (
+          <dl className="resumo-do-dia m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 tabular-nums">
+            <div>
+              <dt>Ativos</dt>
+              <dd>{contagem('ativo')}</dd>
+            </div>
+            <div>
+              <dt>Inativos</dt>
+              <dd>{contagem('inativo')}</dd>
+            </div>
+            <div>
+              <dt>Alta</dt>
+              <dd>{contagem('alta')}</dd>
+            </div>
+            <div>
+              <dt>Novos no mês</dt>
+              <dd>{novosNoMes}</dd>
+            </div>
+          </dl>
+        )}
+      </header>
       {/* Sem nenhum paciente, os cartões só mostrariam zeros. */}
       {carregado && pacientes.length === 0 ? null : <NumerosPacientes linhas={linhas} />}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-3 lg:px-6">
+        <div className="min-w-0 flex-1 basis-64">{campoBusca}</div>
+        <div className="w-full md:w-[25rem]">{situacao}</div>
+        {seletor}
+        <div className="flex flex-wrap items-center justify-end gap-2 xl:ml-auto">
+          {/* Grupo F (06/11): a lista de espera fica junto dos pacientes. */}
+          <Link
+            to="/pacientes/espera"
+            aria-label="Lista de espera"
+            title="Lista de espera"
+            className={estiloBotao({})}
+          >
+            <Hourglass size={16} aria-hidden />
+            <span className="max-sm:sr-only">Lista de espera</span>
+          </Link>
+          <Link
+            to="/receber"
+            aria-label="Receber respostas"
+            title="Receber respostas dos pacientes"
+            // No celular não cabe na fileira; lá ele fica na aba "De casa" da ficha.
+            className={`${estiloBotao({ variante: 'secundaria' })} max-sm:hidden`}
+          >
+            <Inbox size={16} aria-hidden />
+            <span className="hidden sm:inline">Receber respostas</span>
+          </Link>
+          <Link
+            to="/pacientes/supervisao"
+            className={estiloBotao({})}
+            title="Pacote para supervisão e horas de supervisão"
+          >
+            <GraduationCap size={16} aria-hidden />
+            <span className="max-sm:sr-only">Supervisão</span>
+          </Link>
+          <Link to="/pacientes/novo" className={BOTAO_NOVO} data-tutorial="novo-paciente">
+            <Plus size={16} strokeWidth={2.4} aria-hidden />
+            Novo
+          </Link>
+        </div>
+      </div>
       <AvisoImportacao />
       <AvisoInativados aoVer={() => setFiltro('inativo')} />
       {/* Antes da lista chegar, não oferecer a importação para quem já tem pacientes. */}
@@ -378,7 +407,7 @@ function AvisoInativados({ aoVer }: { aoVer: () => void }) {
   return (
     <div
       role="status"
-      className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-ui bg-info-fundo px-3 py-2 text-sm lg:mx-6"
+      className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-2xl bg-info-fundo px-4 py-2.5 text-sm lg:mx-6"
     >
       <span className="flex-1">
         {inativadosAgora} {um ? 'paciente passou' : 'pacientes passaram'} para Inativos por não

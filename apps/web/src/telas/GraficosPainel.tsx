@@ -642,8 +642,11 @@ export function ColunasPares({
   aoEscolher,
   formatar = String,
   cores = ['var(--grafico)', 'color-mix(in oklab, var(--grafico) 40%, var(--fundo))'],
+  apagarOutros = true,
 }: {
   pontos: readonly { curto: string; longo: string; a: number; b: number; marcado?: boolean }[];
+  /** Com um mês marcado, os outros ficam apagados (filtro do painel). No Financeiro, não. */
+  apagarOutros?: boolean;
   nomes: [string, string];
   rotulo: string;
   /** Tocar num mês escolhe esse mês no filtro. */
@@ -653,7 +656,7 @@ export function ColunasPares({
   cores?: [string, string];
 }) {
   const max = Math.max(1, ...pontos.flatMap((p) => [p.a, p.b]));
-  const algumMarcado = pontos.some((p) => p.marcado);
+  const algumMarcado = apagarOutros && pontos.some((p) => p.marcado);
   const animar = useAnimarAoVer<HTMLDivElement>();
   return (
     <div ref={animar} className="flex flex-col gap-2">

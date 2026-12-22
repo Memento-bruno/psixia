@@ -27,7 +27,7 @@ test('campanha com {profissional} sem o nome preenchido: avisa onde preencher', 
   await usarExemplo(page);
   await page.goto('/#/campanhas');
   await page
-    .getByRole('button', { name: /Nova campanha/ })
+    .getByRole('button', { name: /Criar campanha/ })
     .first()
     .click();
   await page
