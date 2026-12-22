@@ -2,9 +2,8 @@
 // (cada um pode ser dispensado neste aparelho); na Agenda, o que cai nos dias à vista. Tudo é
 // calculado aqui, a partir da data e da configuração em Financeiro › Despesas e impostos.
 import { dataBr, hojeLocal } from '@psixia/core';
-import { estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
-import { BellRing, ChevronRight, X } from 'lucide-react';
+import { BellRing, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { diasDaSemana, type Visao } from '../app/agenda';
 import { useFiscal } from '../app/fiscalDoAno';
@@ -42,13 +41,14 @@ const somarDias = (d: string, n: number) => {
   return x.toISOString().slice(0, 10);
 };
 
-/** No Início: os vencimentos próximos, cada um com "dispensar". */
-export function LembretesInicio() {
+/**
+ * No Início (cartão "Pedem atenção hoje"): os vencimentos dos próximos dias, cada um com
+ * "dispensar" (vale neste aparelho).
+ */
+export function useLembretesInicio() {
   const hoje = hojeLocal();
   const { lista } = useObrigacoes(hoje, somarDias(hoje, DIAS_LEMBRETE));
   const [vistos, setVistos] = useState(lerVistos);
-  const visiveis = lista.filter((o) => !vistos.includes(o.id));
-  if (visiveis.length === 0) return null;
   const dispensar = (id: string) => {
     // Guarda só os recentes: os ids têm o mês ou o ano, então a lista não cresce sem fim.
     const novos = [...vistos, id].slice(-40);
@@ -57,48 +57,12 @@ export function LembretesInicio() {
       localStorage.setItem(CHAVE_VISTOS, JSON.stringify(novos));
     } catch {}
   };
-  return (
-    <section
-      aria-label="Lembretes de impostos"
-      className="flex flex-col gap-1 rounded-2xl border border-aviso/30 bg-aviso-fundo px-3 py-2"
-    >
-      <h2 className="m-0 flex items-center gap-1.5 text-xs font-semibold text-aviso">
-        <BellRing size={14} aria-hidden />
-        Vence nos próximos dias
-        <Info rotulo="Sobre os lembretes">
-          Calculados pelo Psixia com a data e a sua configuração em Financeiro › Despesas e
-          impostos. Valores são estimativas: confira com seu contador.
-        </Info>
-      </h2>
-      <ul className="m-0 flex list-none flex-col p-0">
-        {visiveis.map((o) => (
-          <li key={o.id} className="flex items-center gap-2 py-1 text-sm">
-            <Link
-              to="/financeiro/despesas"
-              search={{ aba: o.tipo === 'darf' ? 'carne' : 'obrigacoes' }}
-              className="flex min-w-0 flex-1 flex-col text-texto no-underline"
-            >
-              <span className="font-semibold">
-                {o.titulo}{' '}
-                <span className="font-normal text-aviso">
-                  · {quandoVence(hoje, o.data)} ({dataBr(o.data)})
-                </span>
-              </span>
-              <span className="text-xs text-texto-suave">{o.detalhe}</span>
-            </Link>
-            <button
-              type="button"
-              aria-label={`Dispensar: ${o.titulo}`}
-              onClick={() => dispensar(o.id)}
-              className={estiloBotao({ variante: 'fantasma', tamanho: 'pequeno', icone: true })}
-            >
-              <X size={14} aria-hidden />
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  return {
+    visiveis: lista.filter((o) => !vistos.includes(o.id)),
+    dispensar,
+    /** "vence amanhã (23/12)". */
+    quando: (data: string) => `${quandoVence(hoje, data)} (${dataBr(data)})`,
+  };
 }
 
 /** Na Agenda: os vencimentos que caem nos dias à vista (dia, semana ou mês). */

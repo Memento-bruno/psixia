@@ -5,7 +5,7 @@
 // entradas e saídas, horários, faixa etária, e adicionar/remover widgets. As contas ficam em
 // app/painel.ts e app/analises.ts; a arrumação sincroniza (tabela paineis).
 import { formatarReais, hojeLocal } from '@psixia/core';
-import { Botao, Cabecalho, estiloBotao, Info } from '@psixia/ui';
+import { Botao, estiloBotao, Info } from '@psixia/ui';
 import { Link } from '@tanstack/react-router';
 import {
   Check,
@@ -83,7 +83,7 @@ import {
   reaisCurtos,
   textoDelta,
 } from './Blocos';
-import { CartaoProximaOnline } from './EntrarNoMeet';
+import { LinhaDoDia, PedemAtencao, ProximaSessao, ReguaDoDia } from './DiaDeHoje';
 import { Colunas } from './Graficos';
 import {
   BarrasDeitadas,
@@ -98,7 +98,6 @@ import {
   type PontoMensal,
 } from './GraficosPainel';
 import { LembretesConformidade } from './LembretesConformidade';
-import { LembretesInicio } from './LembretesFiscais';
 import { usePlanilha } from './Planilhas';
 
 const CHAVE_FILTRO = 'psixia.painel.filtro';
@@ -1186,6 +1185,8 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
     guardar([...arrumacao.filter((w) => w.id !== id), { id, visivel: true }]);
   const numeros = visiveis.filter((w) => WIDGETS[w.id].tamanho === 'numero');
   const blocos = visiveis.filter((w) => WIDGETS[w.id].tamanho !== 'numero');
+  /** A próxima sessão e o "pedem atenção" cabem ao lado do primeiro gráfico (2/3 da largura). */
+  const diaAoLado = !pid && !!blocos[0] && larguraDe(blocos[0]) === 4;
   /** Para pôr um widget logo depois de outro: antes do que vem em seguida no painel. */
   const depoisDe = (w: (typeof visiveis)[number] | undefined) =>
     w ? (visiveis[visiveis.indexOf(w) + 1]?.id ?? null) : null;
@@ -1204,8 +1205,13 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       larguraNoPainel(grupo[k]) === 4 &&
       larguraNoPainel(grupo[k + 1]) === 2 &&
       larguraNoPainel(grupo[k + 2]) === 2;
-    const alto = !numero && empilhaAoLado(i);
-    const pilha = !numero && (empilhaAoLado(i - 1) || empilhaAoLado(i - 2));
+    // Layout novo (21/12): no painel largo, a próxima sessão e o que pede atenção ficam ao lado
+    // do primeiro gráfico quando ele tem 2/3 da largura; os dois cartões de 1/3 que vinham
+    // empilhados ali descem e dividem a linha de baixo.
+    const comDia = diaAoLado && grupo === blocos;
+    const alto = !numero && (comDia ? i === 0 : empilhaAoLado(i));
+    const meia = comDia && (i === 1 || i === 2) && empilhaAoLado(0);
+    const pilha = !numero && !comDia && (empilhaAoLado(i - 1) || empilhaAoLado(i - 2));
     return (
       // biome-ignore lint/a11y/useSemanticElements: um widget do painel, não um formulário
       <div
@@ -1213,7 +1219,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
         data-widget={w.id}
         aria-label={WIDGETS[w.id].nome}
         role="group"
-        className={`relative flex flex-col ${numero ? '' : COLUNAS[largura]} ${
+        className={`relative flex flex-col ${numero ? '' : meia ? COLUNAS[3] : COLUNAS[largura]} ${
           alto ? '@6xl:row-span-2' : ''
         } ${pilha ? 'pilha' : ''} ${
           arraste?.id === w.id ? 'opacity-50' : ''
@@ -1304,7 +1310,16 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       </div>
     );
   };
-  const select = 'h-10 min-w-0 rounded-ui border border-borda bg-superficie px-2 text-sm';
+  const select =
+    'h-[42px] min-w-0 rounded-full border border-borda bg-superficie-elevada px-3 text-sm';
+  /** O período do filtro em palavras, para o título do painel: "2026 até hoje", "Março de 2026". */
+  const periodoTexto = (() => {
+    if (!filtro.ano) return 'Todos os anos';
+    const parte = filtro.mes ? PARTES.find((p) => p.valor === filtro.mes) : null;
+    const nome = parte ? parte.nome : filtro.mes ? MESES[Number(filtro.mes) - 1] : null;
+    if (nome) return `${nome.charAt(0).toUpperCase()}${nome.slice(1)} de ${filtro.ano}`;
+    return filtro.ano === anoAtual ? `${filtro.ano} até hoje` : filtro.ano;
+  })();
   const nomeAnterior =
     granularidade === 'tri'
       ? 'Trimestre anterior'
@@ -1326,7 +1341,16 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
 
   return (
     <>
-      <Cabecalho titulo={titulo}>
+      <LinhaDoDia titulo={titulo} />
+      {!pid && <ReguaDoDia />}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pt-5 pb-1 lg:px-6">
+        <div className="min-w-0">
+          <span className="rotulo-miudo text-texto-fraco">Faturamento e painel</span>
+          <h2 className="titulo-tela titulo-secao m-0">
+            {periodoTexto}
+            {comp && <span className="text-texto-fraco"> · comparando com {comp.rotulo}</span>}
+          </h2>
+        </div>
         <fieldset
           aria-label="Filtro do painel"
           className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0"
@@ -1402,7 +1426,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             role="radiogroup"
             aria-label="Comparar"
             title="Comparar com outro período"
-            className="flex max-w-full flex-wrap items-center gap-0.5 rounded-ui bg-superficie p-[3px]"
+            className="flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] border border-borda bg-superficie-elevada p-[3px]"
           >
             <span className="hidden shrink-0 px-2 text-xs text-texto-suave sm:inline">
               Comparar
@@ -1417,9 +1441,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   role="radio"
                   aria-checked={ativo}
                   onClick={() => comparar(o.valor)}
-                  className={`h-[34px] shrink-0 rounded-[6px] px-2.5 text-[13px] whitespace-nowrap sm:px-3 ${
+                  className={`h-9 shrink-0 rounded-full transition-colors duration-200 ease-curva px-2.5 text-[13px] whitespace-nowrap sm:px-3 ${
                     ativo
-                      ? 'bg-segmento font-semibold text-texto shadow-ui'
+                      ? 'bg-primaria font-semibold text-sobre-primaria'
                       : 'text-texto-suave hover:text-texto'
                   }`}
                 >
@@ -1437,7 +1461,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             <div
               role="radiogroup"
               aria-label="Comparar com"
-              className="flex max-w-full flex-wrap items-center gap-0.5 rounded-ui bg-superficie p-[3px]"
+              className="flex max-w-full flex-wrap items-center gap-0.5 rounded-[22px] border border-borda bg-superficie-elevada p-[3px]"
             >
               {(
                 [
@@ -1452,9 +1476,9 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
                   role="radio"
                   aria-checked={filtro.comparar === v}
                   onClick={() => setFiltro({ ...filtro, comparar: v })}
-                  className={`h-[34px] shrink-0 rounded-[6px] px-3 text-[13px] whitespace-nowrap ${
+                  className={`h-9 shrink-0 rounded-full transition-colors duration-200 ease-curva px-3 text-[13px] whitespace-nowrap ${
                     filtro.comparar === v
-                      ? 'bg-segmento font-semibold text-texto shadow-ui'
+                      ? 'bg-primaria font-semibold text-sobre-primaria'
                       : 'text-texto-suave hover:text-texto'
                   }`}
                 >
@@ -1474,7 +1498,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             </Info>
           )}
         </fieldset>
-      </Cabecalho>
+      </div>
 
       {planilha.aviso}
       <LembretesConformidade />
@@ -1561,7 +1585,7 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
       <section
         aria-label="Painel do consultório"
         aria-busy={!carregado}
-        className="@container flex flex-col gap-3 px-4 pt-4 pb-6"
+        className="@container flex flex-col gap-3 px-4 pt-4 pb-6 lg:px-6"
       >
         {/* Antes da lista chegar do banco, os números seriam zero: melhor dizer que está contando. */}
         {!carregado && (
@@ -1569,10 +1593,6 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             Contando os números do consultório…
           </p>
         )}
-        {/* Entrar no Meet rápido (grupo meet-nfse): a sessão online de hoje que está na hora. */}
-        {carregado && <CartaoProximaOnline />}
-        {/* Impostos e CRP que vencem nos próximos dias (grupo B, 06/11/2026). */}
-        {carregado && <LembretesInicio />}
         {/* No computador os números ficam numa linha só (pedido do Bruno); no celular, em duas colunas
             que descem com a tela, sem deslizar para o lado (pedido de 31/10). */}
         {carregado && numeros.length > 0 && (
@@ -1585,8 +1605,20 @@ export function Painel({ titulo = 'Início' }: { titulo?: string }) {
             {numeros.map((w) => widget(w, numeros))}
           </div>
         )}
-        {carregado && blocos.length > 0 && (
+        {carregado && (blocos.length > 0 || !pid) && (
           <div className="grid grid-flow-row-dense grid-cols-2 items-stretch gap-3 @2xl:grid-cols-4 @6xl:grid-cols-6 [&>*]:min-w-0">
+            {!pid && (
+              <div
+                className={`col-span-full grid content-start gap-3 @2xl:grid-cols-2 ${
+                  diaAoLado
+                    ? '@6xl:col-span-2 @6xl:col-start-5 @6xl:row-span-2 @6xl:row-start-1 @6xl:flex @6xl:flex-col'
+                    : ''
+                }`}
+              >
+                <ProximaSessao />
+                <PedemAtencao />
+              </div>
+            )}
             {blocos.map((w) => widget(w, blocos))}
           </div>
         )}

@@ -58,6 +58,8 @@ const TELAS: [string, string][] = [
 test('layouts', async ({ page }, info) => {
   test.setTimeout(900_000);
   const qual = info.project.name;
+  // HORA=2026-12-21T14:40:00-03:00 fixa o relógio (o Início mostra o dia pela hora).
+  if (process.env.HORA) await page.clock.setFixedTime(new Date(process.env.HORA));
   await entrarNoApp(page);
   await ir(page, '/configuracoes/banco');
   await page.getByRole('button', { name: 'Carregar banco de exemplo' }).click();
@@ -78,7 +80,18 @@ test('layouts', async ({ page }, info) => {
     const url = url0.replace('/11', `/${id}`);
     await ir(page, url);
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/${nome}.png`, fullPage: true });
+    // A foto da página inteira reinicia as animações de entrada (o Chromium refaz a tela): em
+    // vez dela, a janela cresce até caber tudo, espera as animações e fotografa a janela.
+    const janela = page.viewportSize();
+    const altura = await page.evaluate(() => document.documentElement.scrollHeight);
+    if (janela && altura > janela.height) {
+      await page.setViewportSize({ width: janela.width, height: altura });
+      await page.waitForTimeout(1500);
+    }
+    await page.screenshot({
+      path: `${SAIDA}/${qual}${process.env.ESCURO ? '-escuro' : ''}/${nome}.png`,
+    });
+    if (janela) await page.setViewportSize(janela);
     // Largura útil: quanto do <main> o conteúdo ocupa.
     const medida = await page.evaluate(() => {
       const main = document.querySelector('main');
@@ -88,6 +101,20 @@ test('layouts', async ({ page }, info) => {
       return { h1x: h1 ? Math.round(h1.x) : null, larg, vw: innerWidth };
     });
     console.log(qual, nome, JSON.stringify(medida));
+    if (process.env.DUMP) {
+      console.log(
+        await page.evaluate(
+          (sel) =>
+            [...document.querySelectorAll(sel)]
+              .map((e) => {
+                const r = e.getBoundingClientRect();
+                return `${e.className.toString().slice(0, 60)} ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} op=${getComputedStyle(e).opacity}`;
+              })
+              .join('\n'),
+          process.env.DUMP,
+        ),
+      );
+    }
   }
   if (!so || so.includes('sessao')) {
     await ir(page, `/pacientes/${id}`);
@@ -99,7 +126,10 @@ test('layouts', async ({ page }, info) => {
     const sessao = /sessoes\/([^/?#]+)/.exec(links[0] ?? '')?.[1];
     if (sessao) {
       await ir(page, `/pacientes/${id}/sessoes/${sessao}`);
-      await page.screenshot({ path: `${SAIDA}/${qual}${process.env.ESCURO ? "-escuro" : ""}/sessao.png`, fullPage: true });
+      await page.screenshot({
+        path: `${SAIDA}/${qual}${process.env.ESCURO ? '-escuro' : ''}/sessao.png`,
+        fullPage: true,
+      });
     }
   }
 });

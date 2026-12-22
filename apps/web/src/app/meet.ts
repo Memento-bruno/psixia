@@ -89,7 +89,7 @@ export function proximoLimiar(lista: readonly SessaoOnlineHoje[], agora: Date): 
 }
 
 /** "às 14:00", "agora (até 14:50)" ou "em 10 min": o que o cartão diz da hora. */
-export function quandoTexto(s: SessaoOnlineHoje, agora: Date): string {
+export function quandoTexto(s: Pick<SessaoOnlineHoje, 'inicio' | 'fim'>, agora: Date): string {
   const hhmm = (d: Date) =>
     `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   if (agora >= s.inicio) return `Agora, até ${hhmm(s.fim)}`;

@@ -70,6 +70,31 @@ export function baixarMensal(
 
 export type Delta = { texto: string; bom: boolean | null; contra: string };
 
+/**
+ * Um valor em destaque no desenho novo (21/12): o número grande e leve, com o "R$" e os centavos
+ * (ou as casas da porcentagem) menores e apagados. O que não é dinheiro nem taxa sai como veio.
+ */
+export function ValorLeve({ valor }: { valor: string | number }) {
+  const texto = String(valor);
+  const m = /^(-?)(R\$)?\s*([\d.]+)(,\d+)?(\s?%| p\.p\.)?$/.exec(texto);
+  if (!m || (!m[2] && !m[4])) return <>{texto}</>;
+  return (
+    <>
+      {m[2] && (
+        <small className="mr-1 align-[0.5em] text-[0.42em] font-medium opacity-60">R$</small>
+      )}
+      {m[1]}
+      {m[3]}
+      {(m[4] || m[5]) && (
+        <small className="text-[0.5em] font-normal opacity-50">
+          {m[4]}
+          {m[5]}
+        </small>
+      )}
+    </>
+  );
+}
+
 export function Numero({
   rotulo,
   valor,
@@ -87,7 +112,7 @@ export function Numero({
   baixar?: (() => void) | undefined;
 }) {
   return (
-    <div className="relative flex h-full min-w-0 flex-col gap-1 rounded-2xl border border-borda bg-superficie-elevada px-3 py-3">
+    <div className="relative flex h-full min-w-0 flex-col gap-1.5 rounded-2xl border border-borda bg-superficie-elevada px-4 py-3.5 shadow-ui">
       {baixar && (
         <button
           type="button"
@@ -99,18 +124,25 @@ export function Numero({
           <Download size={14} aria-hidden />
         </button>
       )}
-      <span className={`truncate text-xs font-medium text-texto-suave ${baixar ? 'pr-7' : ''}`}>
+      <span
+        className={`rotulo-miudo line-clamp-2 text-texto-suave ${baixar ? 'pr-7' : ''}`}
+        title={rotulo}
+      >
         {rotulo}
       </span>
       <span
-        className={`truncate text-lg leading-tight font-bold tracking-tight tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
+        className={`numero-leve truncate text-[clamp(22px,2.1vw,30px)] leading-[1.1] tabular-nums ${tom === 'perigo' ? 'text-perigo' : ''}`}
+        title={String(valor)}
       >
-        {valor}
+        <ValorLeve valor={valor} />
       </span>
       {delta && (
-        <span className="flex min-w-0 items-center gap-1.5 text-xs" title={`vs. ${delta.contra}`}>
+        <span
+          className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs"
+          title={`vs. ${delta.contra}`}
+        >
           <span
-            className={`shrink-0 rounded-full px-1.5 py-px font-semibold tabular-nums ${
+            className={`shrink-0 rounded-full px-2 py-0.5 font-semibold tabular-nums ${
               delta.bom === null
                 ? 'bg-superficie text-texto-suave'
                 : delta.bom
@@ -147,7 +179,7 @@ export function Cartao({
   return (
     <section
       aria-label={titulo}
-      className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4"
+      className="flex h-full min-w-0 flex-col gap-3 rounded-2xl border border-borda bg-superficie-elevada p-4 shadow-ui"
     >
       <header className="flex flex-wrap items-start gap-x-3 gap-y-1">
         {/* A explicação do cartão fica no ⓘ ao lado do título (pedido do Bruno, 31/10). */}
@@ -181,7 +213,9 @@ export function Cartao({
 
 export const Destaque = ({ valor, rotulo }: { valor: string; rotulo: string }) => (
   <>
-    <div className="text-lg font-bold tabular-nums">{valor}</div>
+    <div className="numero-leve text-[26px] leading-[1.1] tabular-nums">
+      <ValorLeve valor={valor} />
+    </div>
     <div className="text-xs text-texto-suave">{rotulo}</div>
   </>
 );
