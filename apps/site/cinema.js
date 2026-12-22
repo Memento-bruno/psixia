@@ -43,10 +43,10 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const el of revelar) olho.observe(el);
   } else for (const el of revelar) el.classList.add('visto');
 
-  // Os vídeos de fundo só tocam enquanto estão na tela; com pedido de menos movimento, ficam
-  // parados na primeira imagem.
+  // Os vídeos de fundo só tocam enquanto estão na tela. Tocam também com pedido de menos
+  // movimento (o Windows com animações desligadas manda esse pedido; pedido do Bruno).
   for (const video of document.querySelectorAll('video')) {
-    if (calmo || !temObservador) {
+    if (!temObservador) {
       video.removeAttribute('autoplay');
       video.pause();
       continue;
