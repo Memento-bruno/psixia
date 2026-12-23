@@ -1,5 +1,6 @@
 // Licenças, Mercado Pago, código do autenticador e administração (servidor/licencas.ts e
 // servidor/rotasLicenca.ts), com o SQLite do Node no lugar do Durable Object.
+import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { guardarAnexo, lerAnexo, MAX_ANEXOS } from '../../../../servidor/anexos';
@@ -364,6 +365,29 @@ describe('rotas no Worker', () => {
     expect(
       (await ponte.fetch(new Request(`${SITE}/api/admin/${ENV.ADMIN_CAMINHO}/`), semSenha)).status,
     ).toBe(404);
+  });
+
+  it('administração: a página cabe na regra de segurança dela e o script acha o que procura', async () => {
+    const env = montarEnv();
+    const base = `${SITE}/api/admin/${ENV.ADMIN_CAMINHO}/`;
+    const pagina = await ponte.fetch(new Request(base), env);
+    // A CSP da página não deixa estilo nem script embutido: se entrar um, o navegador ignora calado.
+    expect(pagina.headers.get('Content-Security-Policy')).not.toContain('unsafe');
+    const html = await pagina.text();
+    expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=/);
+    expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script src="admin.js" defer>']);
+    const js = await (await ponte.fetch(new Request(`${base}admin.js`), env)).text();
+    const css = await (await ponte.fetch(new Request(`${base}admin.css`), env)).text();
+    // Cada peça que o script busca pelo id existe na página.
+    const ids = [...new Set([...js.matchAll(/\$\('#([a-z0-9-]+)'\)/g)].map((m) => m[1]))];
+    expect(ids.length).toBeGreaterThan(40);
+    expect(ids.filter((id) => !html.includes(`id="${id}"`))).toEqual([]);
+    // As fontes vêm do próprio site (a CSP não deixa buscar fora).
+    const fontes = [...new Set([...css.matchAll(/url\("?(\/fonte\/[^")]+)/g)].map((m) => m[1]))];
+    expect(fontes.length).toBeGreaterThan(0);
+    for (const f of fontes) {
+      expect(existsSync(new URL(`../../../site${f}`, import.meta.url)), f).toBe(true);
+    }
   });
 });
 
