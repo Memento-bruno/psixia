@@ -13,7 +13,7 @@ import { avisarMudancaFiscal, useFiscal } from '../app/fiscalDoAno';
 import { useSessao } from '../app/sessao';
 import { ErroBanco, pedir } from '../banco/cliente';
 import type { ConfigFiscal } from '../banco/despesas';
-import { CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
+import { AvisoImpostosEmTeste, CabecalhoInterno, Carregando, CorpoTela, SECAO } from './comum';
 import { classeSelect, reais } from './Despesas';
 import { reais as reaisCampo } from './FormPaciente';
 
@@ -71,6 +71,7 @@ export function TelaImpostos() {
         <Carregando />
       ) : (
         <CorpoTela>
+          <AvisoImpostosEmTeste />
           <section aria-label="Como você atende" className={SECAO}>
             <h2 className="m-0 text-base font-semibold">Como você atende</h2>
             <div role="radiogroup" aria-label="Regime" className="grid gap-2 lg:grid-cols-3">
