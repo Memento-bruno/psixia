@@ -27,6 +27,7 @@ import { avisarMudancaFiscal, type DadosFiscais } from '../app/fiscalDoAno';
 import { nomeDoMes, quandoVence } from '../app/obrigacoes';
 import { useTelaMedia } from '../app/telaLarga';
 import { pedir } from '../banco/cliente';
+import { AvisoImpostosEmTeste } from './comum';
 import { Caixa, classeSelect, reais, Valor } from './Despesas';
 import { reais as reaisCampo } from './FormPaciente';
 
@@ -80,6 +81,7 @@ function AbaPessoaFisica({ fiscal }: { fiscal: DadosFiscais }) {
 
   return (
     <>
+      <AvisoImpostosEmTeste />
       <Regime fiscal={fiscal} />
       <div className="flex flex-wrap items-end gap-3">
         <CampoTexto

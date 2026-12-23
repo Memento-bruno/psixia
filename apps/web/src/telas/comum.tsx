@@ -177,3 +177,28 @@ export function AvisoRascunho({
     </div>
   );
 }
+
+/** Aviso fixo dos impostos: recurso novo, ainda em teste, e o retorno de quem usa é o que o melhora. */
+export function AvisoImpostosEmTeste() {
+  return (
+    <aside
+      aria-label="Recurso em teste"
+      className="flex flex-col gap-1 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm"
+    >
+      <p className="m-0 font-semibold">Impostos: recurso em teste</p>
+      <p className="m-0">
+        Os cálculos ainda estão sendo validados e são só uma estimativa. Ajude a deixá-los certos:
+        quando fechar o imposto de verdade, compare com o valor que o Psixia calculou e conte para
+        nós, informando os dois valores.{' '}
+        <a
+          href={`/suporte?o=app&v=${encodeURIComponent(__VERSAO_APP__)}`}
+          target="_blank"
+          rel="noopener"
+          className="font-semibold underline"
+        >
+          Enviar o valor real do imposto
+        </a>
+      </p>
+    </aside>
+  );
+}
