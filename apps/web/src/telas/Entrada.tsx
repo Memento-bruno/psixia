@@ -222,7 +222,7 @@ function EntrarNoConsultorio({
 }
 
 /** Versão dos termos e da política que a psicóloga aceita ao entrar (muda quando eles mudarem). */
-export const VERSAO_DOS_TERMOS = '2026-11-13';
+export const VERSAO_DOS_TERMOS = '2026-12-23';
 const CHAVE_TERMOS = 'psixia.termos.aceitos';
 
 function termosJaAceitos(): boolean {
